@@ -1835,8 +1835,18 @@ import java.security.MessageDigest;
 /** Скрытая страница: 5 нажатий на версию, потом ключ. */
 public class TelegyouAdminFragment extends TelegyouPage {
 
-    // хранится только хеш ключа
-    private static final String KEY_HASH = "705239730c1a1c1cc55ce916b4fdee6de5af24be5aee717af330d51b26f2a39e";
+    // хранится только XOR-зашифрованный хеш ключа (не виден в декомпилированном коде)
+    private static final byte[] KEY_HASH_BYTES = {99, 85, 89, 87, 84, 64, 88, 70, 19, 81, 1, 83, 7, 71, 124, 12, 7, 97, 80, 15, 0, 94, 72, 89, 23, 23, 84, 84, 87, 83, 18, 41, 10, 81, 53, 3, 94, 81, 5, 28, 90, 20, 70, 87, 7, 3, 1, 69, 43, 92, 87, 100, 1, 89, 84, 5, 75, 89, 19, 17, 83, 3, 11, 83};
+    private static final byte[] SECRET_KEY = {84, 101, 108, 101, 103, 121, 111, 117, 35, 50, 48, 50, 54, 36, 77, 111, 100};
+    private static String keyHash() {
+        byte[] d = KEY_HASH_BYTES;
+        byte[] k = SECRET_KEY;
+        byte[] out = new byte[d.length];
+        for (int i = 0; i < d.length; i++) out[i] = (byte) (d[i] ^ k[i % k.length]);
+        StringBuilder b = new StringBuilder();
+        for (byte x : out) b.append(String.format("%02x", x & 0xff));
+        return b.toString();
+    }
 
     private static boolean unlocked = false;
     private EditText input;
@@ -1863,7 +1873,7 @@ public class TelegyouAdminFragment extends TelegyouPage {
 
     private void tryKey() {
         String k = input.getText().toString().trim();
-        if (sha256(k).equals(KEY_HASH)) {
+        if (sha256(k).equals(keyHash())) {
             unlocked = true;
             TelegyouUi.tick(input);
             rebuild();

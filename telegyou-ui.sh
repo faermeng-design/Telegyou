@@ -51,6 +51,9 @@ public class TelegyouSettingsActivity extends Activity {
             {"keep_deleted", "Сохранять удалённые",
                     "Удалённые собеседником сообщения остаются",
                     "M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z"},
+            {"quests", "Квесты и инвентарь",
+                    "Прогресс квестов и выбор косметики",
+                    "M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21z"},
     };
 
     private int surface, onSurface, onSurfaceVariant, primary, onPrimary, outlineVariant, container;
@@ -126,7 +129,11 @@ public class TelegyouSettingsActivity extends Activity {
 
         for (int i = 0; i < ITEMS.length; i++) {
             String[] it = ITEMS[i];
-            content.addView(row(it[0], it[1], it[2], it[3]));
+            if ("quests".equals(it[0])) {
+                content.addView(openRow(it[1], it[2], it[3]));
+            } else {
+                content.addView(row(it[0], it[1], it[2], it[3]));
+            }
             if (i < ITEMS.length - 1) {
                 View line = new View(this);
                 line.setBackgroundColor(outlineVariant);
@@ -182,6 +189,32 @@ public class TelegyouSettingsActivity extends Activity {
         sw.setOnCheckedChangeListener((v, checked) -> GhostMode.set(key, checked));
         row.addView(sw);
         row.setOnClickListener(v -> sw.toggle());
+        return row;
+    }
+
+    /** Строка-открыватель: открывает TelegyouQuestsActivity. */
+    private View openRow(String title, String desc, String iconPath) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(24), dp(14), dp(24), dp(14));
+        row.setMinimumHeight(dp(76));
+        ImageView icon = new ImageView(this);
+        icon.setImageDrawable(new PathIcon(iconPath, primary));
+        row.addView(icon, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(text(title, 16, onSurface, false));
+        col.addView(text(desc, 14, onSurfaceVariant, false));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        cp.leftMargin = dp(22);
+        cp.rightMargin = dp(12);
+        row.addView(col, cp);
+        ImageView chev = new ImageView(this);
+        chev.setImageDrawable(new PathIcon(ARROW, onSurfaceVariant));
+        row.addView(chev, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        row.setOnClickListener(v -> startActivity(new android.content.Intent(this, org.telegram.messenger.TelegyouQuestsActivity.class)));
         return row;
     }
 
