@@ -10,6 +10,7 @@ import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -28,11 +29,13 @@ public class TelegyouBannerNet {
 
     private static class Entry {
         Bitmap bitmap;
+        boolean hasVideo;
         long until;
     }
 
     private static final LruCache<Long, Entry> CACHE = new LruCache<>(24);
     private static final HashSet<Long> LOADING = new HashSet<>();
+    private static final HashSet<Long> VIDEO_LOADING = new HashSet<>();
     private static final ExecutorService NET = Executors.newFixedThreadPool(2);
 
     private static android.content.SharedPreferences prefs() {
@@ -55,7 +58,7 @@ public class TelegyouBannerNet {
     /** Вызывается из шапки профиля при каждой отрисовке. */
     public static void draw(View view, Canvas canvas, long userId, boolean self, int width, int height, float fade) {
         if (self) {
-            TelegyouProfileBanner.draw(canvas, width, height, fade);
+            TelegyouProfileBanner.draw(view, canvas, width, height, fade);
             return;
         }
         if (userId <= 0) {
@@ -64,6 +67,21 @@ public class TelegyouBannerNet {
         Entry e = CACHE.get(userId);
         if (e == null || e.until < System.currentTimeMillis()) {
             load(view, userId);
+        }
+        if (e != null && e.hasVideo) {
+            TelegyouBannerVideo.Anim anim = TelegyouBannerVideo.get(userId);
+            if (anim == null) {
+                loadVideo(view, userId);
+            } else {
+                Bitmap frame = anim.frameFor(System.currentTimeMillis());
+                if (frame != null) {
+                    TelegyouProfileBanner.drawBitmap(canvas, frame, width, height, fade);
+                    if (fade < 1f) {
+                        view.postInvalidateDelayed(anim.frameDelayMs);
+                    }
+                    return;
+                }
+            }
         }
         if (e != null && e.bitmap != null) {
             TelegyouProfileBanner.drawBitmap(canvas, e.bitmap, width, height, fade);
@@ -85,16 +103,19 @@ public class TelegyouBannerNet {
                 if (code == 200) {
                     byte[] data = read(c.getInputStream(), MAX_DOWNLOAD);
                     e.bitmap = decode(data);
+                    e.hasVideo = "1".equals(c.getHeaderField("X-Telegyou-Has-Video"));
                     ttl = 10 * 60 * 1000L;
                 } else if (code == 404) {
                     ttl = 10 * 60 * 1000L;
                 } else if (old != null) {
                     e.bitmap = old.bitmap;
+                    e.hasVideo = old.hasVideo;
                 }
             } catch (Throwable t) {
                 FileLog.e(t);
                 if (old != null) {
                     e.bitmap = old.bitmap;
+                    e.hasVideo = old.hasVideo;
                 }
             } finally {
                 if (c != null) {
@@ -107,6 +128,50 @@ public class TelegyouBannerNet {
                 LOADING.remove(userId);
                 view.invalidate();
             });
+        });
+    }
+
+    private static File videoCacheFile(long userId) {
+        File dir = new File(ApplicationLoader.applicationContext.getCacheDir(), "telegyou_banners");
+        dir.mkdirs();
+        return new File(dir, userId + ".mp4");
+    }
+
+    /** Скачивает и разбирает на кадры видео-баннер чужого профиля. */
+    private static void loadVideo(final View view, final long userId) {
+        if (!VIDEO_LOADING.add(userId)) {
+            return;
+        }
+        NET.execute(() -> {
+            HttpURLConnection c = null;
+            TelegyouBannerVideo.Anim anim = null;
+            try {
+                c = open("/bv/" + userId, "GET");
+                int code = c.getResponseCode();
+                if (code == 200) {
+                    byte[] data = read(c.getInputStream(), TelegyouBannerVideo.MAX_VIDEO_BYTES + 256 * 1024);
+                    File f = videoCacheFile(userId);
+                    try (OutputStream out = new java.io.FileOutputStream(f)) {
+                        out.write(data);
+                    }
+                    anim = TelegyouBannerVideo.decode(f);
+                }
+            } catch (Throwable t) {
+                FileLog.e(t);
+            } finally {
+                if (c != null) {
+                    c.disconnect();
+                }
+            }
+            if (anim != null) {
+                TelegyouBannerVideo.put(userId, anim);
+                AndroidUtilities.runOnUIThread(() -> {
+                    VIDEO_LOADING.remove(userId);
+                    view.invalidate();
+                });
+            } else {
+                AndroidUtilities.runOnUIThread(() -> VIDEO_LOADING.remove(userId));
+            }
         });
     }
 
@@ -240,7 +305,12 @@ public class TelegyouBannerNet {
             int code = c.getResponseCode();
             if (code == 200) {
                 setPublished(self, banner != null);
-                finish(done, null);
+                File video = banner != null ? TelegyouProfileBanner.getVideoFile() : null;
+                if (video != null) {
+                    uploadVideo(initData, video, done);
+                } else {
+                    finish(done, null);
+                }
             } else if (code == 401 || code == 503) {
                 finish(done, "Сервер баннеров ещё не настроен");
             } else {
@@ -249,6 +319,35 @@ public class TelegyouBannerNet {
         } catch (Throwable t) {
             FileLog.e(t);
             finish(done, "Нет связи с сервером");
+        } finally {
+            if (c != null) {
+                c.disconnect();
+            }
+        }
+    }
+
+    /** Шлётся вторым запросом сразу после успешной загрузки обложки-фото. */
+    private static void uploadVideo(String initData, File video, Utilities.Callback<String> done) {
+        HttpURLConnection c = null;
+        try {
+            byte[] data;
+            try (java.io.FileInputStream in = new java.io.FileInputStream(video)) {
+                data = read(in, TelegyouBannerVideo.MAX_VIDEO_BYTES);
+            }
+            c = open("/me/video", "POST");
+            c.setRequestProperty("x-init-data", initData);
+            c.setDoOutput(true);
+            c.setRequestProperty("content-type", "video/mp4");
+            c.setFixedLengthStreamingMode(data.length);
+            try (OutputStream out = c.getOutputStream()) {
+                out.write(data);
+            }
+            int code = c.getResponseCode();
+            // фото-обложка к этому моменту уже опубликована успешно — сообщаем об итоге с видео как есть
+            finish(done, code == 200 ? null : "Фото опубликовано, но видео сервер не принял");
+        } catch (Throwable t) {
+            FileLog.e(t);
+            finish(done, "Фото опубликовано, но видео не загрузилось");
         } finally {
             if (c != null) {
                 c.disconnect();

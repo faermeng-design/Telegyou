@@ -14,17 +14,22 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.TelegyouBannerNet;
+import org.telegram.messenger.TelegyouBannerVideo;
 import org.telegram.messenger.TelegyouLang;
 import org.telegram.messenger.TelegyouProfileBanner;
 import org.telegram.messenger.Utilities;
+
+import java.io.File;
 
 /** Telegyou: баннер профиля. */
 public class TelegyouBannerFragment extends TelegyouPage {
 
     private static final int PICK = 7741;
+    private static final int PICK_VIDEO = 7742;
     private boolean busy;
 
     @Override
@@ -45,7 +50,8 @@ public class TelegyouBannerFragment extends TelegyouPage {
             iv.setColorFilter(0x56000000, android.graphics.PorterDuff.Mode.SRC_ATOP);
             stage.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
-        TextView label = TelegyouUi.text(c, b == null ? "Здесь будет твой баннер" : "Так баннер выглядит в профиле", 16, Color.WHITE, true);
+        boolean video = TelegyouProfileBanner.hasVideo();
+        TextView label = TelegyouUi.text(c, b == null ? "Здесь будет твой баннер" : video ? "▶ Видео-баннер — так выглядит обложка" : "Так баннер выглядит в профиле", 16, Color.WHITE, true);
         label.setGravity(Gravity.CENTER);
         label.setShadowLayer(TelegyouUi.dp(4), 0, TelegyouUi.dp(1), 0x99000000);
         stage.addView(label, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
@@ -74,6 +80,26 @@ public class TelegyouBannerFragment extends TelegyouPage {
                 });
             }
         }), 16);
+        TelegyouKit.add(list, TelegyouKit.button(c, busy ? "Подожди…" : video ? "Выбрать другое видео" : "Выбрать видео", false, new TelegyouUi.OnClick() {
+            @Override
+            public void run() {
+                TelegyouKit.confirm(TelegyouBannerFragment.this, "Видео-баннер",
+                        "Видео загрузится на сервер Telegyou и будет видно всем, кто пользуется этим модом (до " + (TelegyouBannerVideo.MAX_DURATION_MS / 1000) + " секунд). Бот сервера получит твоё имя, юзернейм и ID.",
+                        "Выбрать видео", new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                            i.setType("video/*");
+                            i.addCategory(Intent.CATEGORY_OPENABLE);
+                            startActivityForResult(i, PICK_VIDEO);
+                        } catch (Throwable t) {
+                            FileLog.e(t);
+                        }
+                    }
+                });
+            }
+        }), 10);
         if (b != null) {
             TelegyouKit.add(list, TelegyouKit.button(c, "Убрать баннер", true, new TelegyouUi.OnClick() {
                 @Override
@@ -119,31 +145,69 @@ public class TelegyouBannerFragment extends TelegyouPage {
 
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
-        if (requestCode != PICK || resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
+        if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
             return;
         }
-        final android.net.Uri uri = data.getData();
-        Utilities.globalQueue.postRunnable(() -> {
-            boolean ok = false;
-            try {
-                ok = TelegyouProfileBanner.save(ImageLoader.loadBitmap(null, uri, 1440, 1440, true));
-            } catch (Throwable t) {
-                FileLog.e(t);
-            }
-            final boolean done = ok;
-            AndroidUtilities.runOnUIThread(() -> {
-                if (!done && getParentActivity() != null) {
-                    Toast.makeText(getParentActivity(), TelegyouLang.t("Не получилось открыть это фото"), Toast.LENGTH_SHORT).show();
-                    rebuild();
-                    return;
+        if (requestCode == PICK) {
+            final android.net.Uri uri = data.getData();
+            Utilities.globalQueue.postRunnable(() -> {
+                boolean ok = false;
+                try {
+                    ok = TelegyouProfileBanner.save(ImageLoader.loadBitmap(null, uri, 1440, 1440, true));
+                } catch (Throwable t) {
+                    FileLog.e(t);
                 }
-                if (done) {
-                    // telegyou: баннер всегда публичный — публикуем сразу после выбора фото
-                    sync(true, false);
-                } else {
-                    rebuild();
-                }
+                final boolean done = ok;
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!done && getParentActivity() != null) {
+                        Toast.makeText(getParentActivity(), TelegyouLang.t("Не получилось открыть это фото"), Toast.LENGTH_SHORT).show();
+                        rebuild();
+                        return;
+                    }
+                    if (done) {
+                        // telegyou: баннер всегда публичный — публикуем сразу после выбора фото
+                        sync(true, false);
+                    } else {
+                        rebuild();
+                    }
+                });
             });
-        });
+        } else if (requestCode == PICK_VIDEO) {
+            final android.net.Uri uri = data.getData();
+            Utilities.globalQueue.postRunnable(() -> {
+                String error = null;
+                File tmp = new File(ApplicationLoader.applicationContext.getCacheDir(), "telegyou_banner_pick.mp4");
+                try {
+                    try (java.io.InputStream in = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri)) {
+                        if (in == null || !AndroidUtilities.copyFile(in, tmp)) {
+                            error = "Не получилось открыть это видео";
+                        }
+                    }
+                    if (error == null) {
+                        error = TelegyouBannerVideo.validate(tmp);
+                    }
+                    if (error == null && !TelegyouProfileBanner.saveVideo(tmp)) {
+                        error = "Не получилось открыть это видео";
+                    }
+                } catch (Throwable t) {
+                    FileLog.e(t);
+                    error = "Не получилось открыть это видео";
+                } finally {
+                    tmp.delete();
+                }
+                final String err = error;
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (err != null) {
+                        if (getParentActivity() != null) {
+                            Toast.makeText(getParentActivity(), TelegyouLang.t(err), Toast.LENGTH_LONG).show();
+                        }
+                        rebuild();
+                        return;
+                    }
+                    // telegyou: баннер всегда публичный — публикуем сразу после выбора видео
+                    sync(true, false);
+                });
+            });
+        }
     }
 }
