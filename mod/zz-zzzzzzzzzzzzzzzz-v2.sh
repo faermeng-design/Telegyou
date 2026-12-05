@@ -7,7 +7,7 @@ sys.path.insert(0, "mod")
 from _ascii import to_ascii, install
 B = "TMessagesProj/src/main/java/org/telegram/"
 
-for n in ("TelegyouProfileBanner.java", "TelegyouBannerNet.java", "TelegyouTranslate.java"):
+for n in ("TelegyouProfileBanner.java", "TelegyouBannerNet.java", "TelegyouBannerVideo.java", "TelegyouTranslate.java"):
     install(n, B + "messenger/")
 for n in ("TelegyouKit.java", "TelegyouBannerFragment.java", "TelegyouTyping.java",
           "TelegyouTypingFragment.java", "TelegyouLanguageFragment.java"):
