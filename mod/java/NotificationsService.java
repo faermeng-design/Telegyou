@@ -18,7 +18,7 @@ import androidx.core.app.NotificationCompat;
 
 import java.util.Calendar;
 
-/** Telegyou: постоянное уведомление с питомцем (telegyou_pet_v2). */
+/** Telegyou: постоянное уведомление с питомцем (telegyou_pet_v2 + background fixes). */
 public class NotificationsService extends Service {
 
     private static final String CHANNEL = "telegyou_pet";
@@ -33,10 +33,34 @@ public class NotificationsService extends Service {
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
+            if (!isEnabled()) {
+                try {
+                    stopForeground(true);
+                } catch (Throwable ignore) {
+                }
+                stopSelf();
+                return;
+            }
             goForeground();
+            try {
+                org.telegram.tgnet.ConnectionsManager.getInstance(UserConfig.selectedAccount).resumeNetworkMaybe();
+            } catch (Throwable ignore) {
+            }
             tickHandler.postDelayed(this, 15 * 60 * 1000L);
         }
     };
+
+    private static boolean isEnabled() {
+        try {
+            SharedPreferences prefs = MessagesController.getGlobalNotificationsSettings();
+            if (prefs.contains("pushService")) {
+                return prefs.getBoolean("pushService", true);
+            }
+            return MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", true);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
 
     public static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences("telegyou_pet", Context.MODE_PRIVATE);
@@ -56,10 +80,17 @@ public class NotificationsService extends Service {
     }
 
     public static void send(Context c, String action) {
+        if (c == null) {
+            return;
+        }
         try {
             Intent i = new Intent(c, NotificationsService.class);
             i.setAction(action);
-            c.startService(i);
+            if (Build.VERSION.SDK_INT >= 26) {
+                c.startForegroundService(i);
+            } else {
+                c.startService(i);
+            }
         } catch (Throwable t) {
             FileLog.e(t);
         }
@@ -78,6 +109,14 @@ public class NotificationsService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (!isEnabled()) {
+            try {
+                stopForeground(true);
+            } catch (Throwable ignore) {
+            }
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         try {
             if (intent != null && intent.getAction() != null) {
                 handleAction(this, intent.getAction());
@@ -275,7 +314,11 @@ public class NotificationsService extends Service {
     private PendingIntent actionIntent(String action, int code) {
         Intent i = new Intent(this, NotificationsService.class);
         i.setAction(action);
-        return PendingIntent.getService(this, code, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        if (Build.VERSION.SDK_INT >= 26) {
+            return PendingIntent.getForegroundService(this, code, i, flags);
+        }
+        return PendingIntent.getService(this, code, i, flags);
     }
 
     private Notification buildNotification() {
@@ -283,6 +326,8 @@ public class NotificationsService extends Service {
         if (Build.VERSION.SDK_INT >= 26 && nm != null && nm.getNotificationChannel(CHANNEL) == null) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Telegyou", NotificationManager.IMPORTANCE_LOW);
             ch.setShowBadge(false);
+            ch.setSound(null, null);
+            ch.enableVibration(false);
             nm.createNotificationChannel(ch);
         }
         Intent open = new Intent(this, org.telegram.ui.LaunchActivity.class);
@@ -295,6 +340,7 @@ public class NotificationsService extends Service {
         b.setOngoing(true);
         b.setAutoCancel(false);
         b.setOnlyAlertOnce(true);
+        b.setSilent(true);
         b.setShowWhen(false);
         b.setPriority(NotificationCompat.PRIORITY_LOW);
         b.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE);
@@ -312,14 +358,16 @@ public class NotificationsService extends Service {
     private void goForeground() {
         try {
             Notification n = buildNotification();
-            if (Build.VERSION.SDK_INT >= 29) {
+            if (Build.VERSION.SDK_INT >= 34) {
+                try {
+                    startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING);
+                } catch (Throwable fallback) {
+                    startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+                }
+            } else if (Build.VERSION.SDK_INT >= 29) {
                 startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
             } else {
                 startForeground(NOTIF_ID, n);
-            }
-            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-            if (nm != null) {
-                nm.notify(NOTIF_ID, n);
             }
         } catch (Throwable t) {
             FileLog.e(t);
@@ -335,8 +383,7 @@ public class NotificationsService extends Service {
     public void onDestroy() {
         super.onDestroy();
         tickHandler.removeCallbacks(tick);
-        SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();
-        if (preferences.getBoolean("pushService", true)) {
+        if (isEnabled()) {
             Intent intent = new Intent("org.telegram.start");
             intent.setPackage(getPackageName());
             sendBroadcast(intent);

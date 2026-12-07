@@ -9,7 +9,7 @@ import org.telegram.ui.ActionBar.Theme;
 
 /**
  * Telegyou: свои цвета поверх любой темы Telegram (сообщения, текст, ссылки, список чатов, фон).
- * Для каждой группы хранится выбранный цвет; 0 — «как в теме».
+ * Для каждой группы хранится выбранный цвет; 0 — «как в теме» (или Material 3 Expressive, если дизайн включён).
  */
 public class TelegyouColors {
 
@@ -159,16 +159,14 @@ public class TelegyouColors {
     /** Свой цвет для ключа темы или null, если ключ не переопределён. table — цвета текущей темы. */
     public static Integer override(int key, SparseIntArray table) {
         SparseIntArray m = map();
-        if (m == null) {
-            return null;
-        }
-        int i = m.indexOfKey(key);
-        if (i >= 0) {
-            return m.valueAt(i);
+        if (m != null) {
+            int i = m.indexOfKey(key);
+            if (i >= 0) {
+                return m.valueAt(i);
+            }
         }
         if (appBgKey(key)) {
             int c = get(APP_BG);
-            // тёмный фон применяется только к тёмным темам, иначе чёрный текст станет невидимым
             if (c != 0 && table != null && !light(table.get(Theme.key_windowBackgroundWhite, 0xFFFFFFFF))) {
                 if (key == Theme.key_graySection) {
                     return shade(c);
@@ -176,12 +174,23 @@ public class TelegyouColors {
                 return c;
             }
         }
+        try {
+            if (TelegyouExpressive.design()) {
+                boolean isDark = table == null || !light(table.get(Theme.key_windowBackgroundWhite, 0xFFFFFFFF));
+                Integer m3 = TelegyouExpressive.overrideThemeColor(key, isDark);
+                if (m3 != null) {
+                    return m3;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
         return null;
     }
 
-    /** Подставить свои цвета в готовую таблицу темы (нужно обоям чата, которые читают её напрямую). */
+    /** Подставить свои цвета в готовую таблицу темы (сначала M3, затем пользовательские переопределения). */
     public static void apply(SparseIntArray colors) {
         try {
+            TelegyouExpressive.applyThemeColors(colors);
             SparseIntArray m = map();
             if (m == null) {
                 return;

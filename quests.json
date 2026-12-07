@@ -1,0 +1,33 @@
+{
+  "_comment": "Telegyou: система квестов и инвентаря косметики. Квесты автоматические (по действиям). Награды: badge (бейдж у ника), color (цвет ника), bg (фон профиля), fx (эффект). active — активное состояние, видно другим пользователям (без сервера) в формате type:userId.",
+
+  "rewards": {
+    "first_msg":   { "type": 0, "label": "🗨 Первый шаг", "info": "Отправьте первое сообщение в Telegyou.", "value": "badge_first", "icon": "🗨" },
+    "chatter":     { "type": 0, "label": "💬 Разговорчик", "info": "Отправьте 10 сообщений.", "value": "badge_talk", "icon": "💬" },
+    "social":      { "type": 1, "label": "🤝 Социал", "info": "Получите 5 входящих сообщений.", "value": "badge_social", "icon": "🤝" },
+    "chatter20":   { "type": 0, "label": "🔥 Chatter", "info": "Отправьте 50 сообщений.", "value": "badge_chatter", "icon": "🔥" },
+    "veteran":     { "type": 2, "label": "⭐ Ветеран", "info": "100 всего действий в чате.", "value": "badge_veteran", "icon": "⭐" },
+    "blue_name":   { "type": 1, "label": "🔵 Голубой ник", "info": "Получите входящее сообщение — голубой цвет ника.", "value": "#4FC3F7", "icon": "🔵" },
+    "rose_name":   { "type": 2, "label": "🌹 Розовый ник", "info": "25 всего действий — розовый цвет ника.", "value": "#E91E63", "icon": "🌹" },
+    "violet_name": { "type": 0, "label": "💜 Фиолетовый ник", "info": "Отправьте 25 сообщений — фиолетовый цвет ника.", "value": "#9C27B0", "icon": "💜" },
+    "dawn_bg":     { "type": 2, "label": "🌅 Фон «Рассвет»", "info": "50 всего действий — фон профиля «Рассвет».", "value": "bg_dawn", "icon": "🌅" },
+    "aurora_bg":   { "type": 1, "label": "🌌 Фон «Аврора»", "info": "Получите 20 входящих — фон профиля «Аврора».", "value": "bg_aurora", "icon": "🌌" },
+    "sparkle_fx":  { "type": 2, "label": "✨ Эффект «Искра»", "info": "150 всего действий — эффект свечения ника.", "value": "fx_sparkle", "icon": "✨" }
+  },
+
+  "quests": [
+    { "id": "send_first",    "title": "Добро пожаловать", "desc": "Отправьте первое сообщение.", "type": 0, "target": 1,   "rewardId": "first_msg" },
+    { "id": "send_10",       "title": "Разговорчик",     "desc": "Отправьте 10 сообщений.",  "type": 0, "target": 10,  "rewardId": "chatter" },
+    { "id": "send_25",       "title": "Треугольник",      "desc": "Отправьте 25 сообщений.",  "type": 0, "target": 25,  "rewardId": "violet_name" },
+    { "id": "send_50",       "title": "Chatter",         "desc": "Отправьте 50 сообщений.",  "type": 0, "target": 50,  "rewardId": "chatter20" },
+    { "id": "recv_5",        "title": "Социал",          "desc": "Получите 5 входящих.",     "type": 1, "target": 5,   "rewardId": "social" },
+    { "id": "recv_blue",     "title": "Голубой ник",     "desc": "Получите входящее.",       "type": 1, "target": 1,   "rewardId": "blue_name" },
+    { "id": "recv_aurora",   "title": "Аврора",          "desc": "Получите 20 входящих.",    "type": 1, "target": 20,  "rewardId": "aurora_bg" },
+    { "id": "total_25",      "title": "Розовый ник",      "desc": "25 всего действий.",        "type": 2, "target": 25,  "rewardId": "rose_name" },
+    { "id": "total_50",      "title": "Рассвет",          "desc": "50 всего действий.",        "type": 2, "target": 50,  "rewardId": "dawn_bg" },
+    { "id": "total_100",     "title": "Ветеран",         "desc": "100 всего действий.",      "type": 2, "target": 100, "rewardId": "veteran" },
+    { "id": "total_150",     "title": "Искра",           "desc": "150 всего действий.",      "type": 2, "target": 150, "rewardId": "sparkle_fx" }
+  ],
+
+  "active": {}
+}
