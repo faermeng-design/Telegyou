@@ -1,7 +1,8 @@
 #!/bin/bash
 # Выдача бейджей владельцем из приложения + «ID и статистика» в профиле.
+# Плитка «Выдача бейджей» владельца (ID 8512557198) подключается в веб-настройках (zz-zzzzzzzzzzzzzzzzzzzzzzzzzz-webfeatures.sh).
 python3 - <<'PY'
-import sys
+import os, sys
 sys.path.insert(0, "mod")
 from _ascii import to_ascii, install
 B = "TMessagesProj/src/main/java/org/telegram/"
@@ -35,28 +36,4 @@ else:
     s = s.replace(a2, "                } else if (id == 0x7e1e) {\n                    presentFragment(new TelegyouUserInfoFragment(userId));\n" + a2, 1)
     open(p, "w", encoding="utf-8").write(s)
     print("admin: пункт «ID и статистика» добавлен")
-
-# Плитка для владельца
-p = B + "ui/TelegyouSettingsFragment.java"
-s = open(p, encoding="utf-8").read()
-a = "list.addView(row2(c, tPet, tDesign));"
-CROWN = "M5,16L3,5l5.5,5L12,4l3.5,6L21,5l-2,11H5zM19,19c0,0.6 -0.4,1 -1,1H6c-0.6,0 -1,-0.4 -1,-1v-1h14v1z"
-if "TelegyouBadgeAdmin" in s:
-    print("admin: плитка уже есть")
-elif s.count(a) != 1:
-    print("WARNING admin: место для плитки владельца не найдено")
-else:
-    t = '''
-        if (TelegyouBadgeAdmin.isOwner(currentAccount)) {
-            View tBadges = tile(c, "%s", "Выдача бейджей", "только для владельца", new TelegyouUi.OnClick() {
-                @Override
-                public void run() {
-                    presentFragment(new TelegyouBadgeAdmin());
-                }
-            });
-            list.addView(row2(c, tBadges, new android.view.View(c)));
-        }''' % CROWN
-    s = s.replace(a, a + to_ascii(t), 1)
-    open(p, "w", encoding="utf-8").write(s)
-    print("admin: плитка владельца добавлена")
 PY
