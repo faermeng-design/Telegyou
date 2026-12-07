@@ -24,6 +24,17 @@ public class TelegyouPluginsFragment extends TelegyouPage {
 
     private static final int PICK = 7311;
 
+    private boolean betaShown;
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (!betaShown) {
+            betaShown = true;
+            TelegyouNotice.pluginsBeta(this);
+        }
+    }
+
     @Override
     protected String pageTitle() {
         return "Плагины";
@@ -63,6 +74,54 @@ public class TelegyouPluginsFragment extends TelegyouPage {
         }
     }
 
+    private void askUrl() {
+        final Context c = getParentActivity();
+        if (c == null) {
+            return;
+        }
+        final android.widget.EditText e = new android.widget.EditText(c);
+        e.setHint("https://…/plugin.plugin");
+        e.setSingleLine(true);
+        e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        e.setTextColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogTextBlack));
+        e.setHintTextColor(org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_dialogTextHint));
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+                CharSequence clip = cm.getPrimaryClip().getItemAt(0).getText();
+                if (clip != null && clip.toString().trim().startsWith("http")) {
+                    e.setText(clip.toString().trim());
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        LinearLayout box = new LinearLayout(c);
+        box.setPadding(TelegyouUi.dp(22), TelegyouUi.dp(4), TelegyouUi.dp(22), 0);
+        box.addView(e, TelegyouUi.matchWrap());
+        org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(c);
+        b.setTitle("Установить по ссылке");
+        b.setMessage("Вставьте прямую ссылку на файл .plugin, .py, .elyx, .eaf или .zip (до 8 МБ). Ссылки GitHub тоже подходят.");
+        b.setView(box);
+        b.setPositiveButton("Установить", new org.telegram.ui.ActionBar.AlertDialog.OnButtonClickListener() {
+            @Override
+            public void onClick(org.telegram.ui.ActionBar.AlertDialog d, int w) {
+                String u = e.getText().toString().trim();
+                if (u.length() == 0) {
+                    return;
+                }
+                toast("Скачиваю…");
+                TelegyouPlugins.installFromUrl(getParentActivity(), u, new Runnable() {
+                    @Override
+                    public void run() {
+                        rebuild();
+                    }
+                });
+            }
+        });
+        b.setNegativeButton("Отмена", null);
+        showDialog(b.create());
+    }
+
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
         super.onActivityResultFragment(requestCode, resultCode, data);
@@ -72,7 +131,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
         Uri uri = data.getData();
         String name = TelegyouPlugins.install(getParentActivity(), uri);
         if (name == null) {
-            toast("Нужен файл .plugin, .py, .elyx или .eaf (до 8 МБ)");
+            toast("Нужен файл .plugin, .py, .elyx, .eaf или .zip (до 8 МБ)");
             return;
         }
         toast("Установлен: " + name);
@@ -145,10 +204,17 @@ public class TelegyouPluginsFragment extends TelegyouPage {
         }), TelegyouUi.matchWrap());
         add(list, master, 16);
         LinearLayout top = TelegyouUi.card(c);
-        top.addView(TelegyouUi.arrowRow(c, "Установить из файла", ".plugin .elyx", new TelegyouUi.OnClick() {
+        top.addView(TelegyouUi.arrowRow(c, "Установить из файла", ".plugin .py .elyx .eaf .zip", new TelegyouUi.OnClick() {
             @Override
             public void run() {
                 pickFile();
+            }
+        }), TelegyouUi.matchWrap());
+        top.addView(TelegyouUi.divider(c));
+        top.addView(TelegyouUi.arrowRow(c, "Установить по ссылке", "GitHub, прямая ссылка", new TelegyouUi.OnClick() {
+            @Override
+            public void run() {
+                askUrl();
             }
         }), TelegyouUi.matchWrap());
         top.addView(TelegyouUi.divider(c));
@@ -181,7 +247,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
         add(list, TelegyouUi.section(c, "Установленные"), 18);
         if (items.isEmpty()) {
             add(list, TelegyouKit.empty(c, TelegyouUi.PLUGIN, "Пока пусто",
-                    "Скачай файл .plugin, .elyx или .eaf и нажми «Установить из файла»"), 6);
+                    "Нажми «Установить из файла» или «Установить по ссылке». Подходят .plugin, .py, .elyx, .eaf и .zip"), 6);
         } else {
             for (int i = 0; i < items.size(); i++) {
                 add(list, pluginCard(c, items.get(i)), 8);

@@ -9,6 +9,11 @@ class ParsedMessage:
 
 
 def parse_markdown(text):
-    """Убирает **, __, ` и возвращает чистый текст (сущности пока не передаются)."""
-    clean = re.sub(r"(\*\*|__|~~|`)", "", str(text))
-    return ParsedMessage(clean, [])
+    """Markdown -> чистый текст + TLRPC.MessageEntity (через extera_utils.text_formatting)."""
+    try:
+        from extera_utils.text_formatting import parse_text
+        r = parse_text(str(text), "Markdown")
+        return ParsedMessage(r["message"], r["entities"])
+    except Exception:
+        clean = re.sub(r"(\*\*|__|~~|`)", "", str(text))
+        return ParsedMessage(clean, [])

@@ -13,6 +13,17 @@ import org.telegram.messenger.TelegyouTheme;
 /** Telegyou: меню плагинов exteraGram. */
 public class TelegyouPluginsFragment extends TelegyouPage {
 
+    private boolean betaShown;
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (!betaShown) {
+            betaShown = true;
+            TelegyouNotice.pluginsBeta(this);
+        }
+    }
+
     @Override
     protected String pageTitle() {
         return TelegyouLang.t("Плагины");
@@ -22,7 +33,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
     protected void build(final Context c, LinearLayout list) {
         LinearLayout card = TelegyouUi.card(c);
         card.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Поддержка плагинов"),
-                TelegyouLang.t("Файлы .plugin, .elyx, .eaf открываются установкой"),
+                TelegyouLang.t("Файлы .plugin, .py, .elyx, .eaf открываются установкой"),
                 true, new TelegyouUi.OnBool() {
             @Override
             public void on(boolean v) {

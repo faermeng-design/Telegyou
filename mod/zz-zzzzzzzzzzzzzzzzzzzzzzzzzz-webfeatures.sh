@@ -1,7 +1,7 @@
 #!/bin/bash
 # Telegyou: подключение в новый веб-экран настроек:
 # 1) интерактивный питомец в фоне (лицо, настроение, погладить/покормить + переход в TelegyouPetFragment)
-# 2) плитка «Квесты и инвентарь» (TelegyouQuestsFragment)
+# 2) квесты открываются из профиля (кнопка-кубок), плитка убрана
 # 3) плитка владельца «Выдача бейджей» (TelegyouBadgeAdmin, gate isOwner 8512557198)
 # 4) обновлённое название плитки «Стиль и чаты» с живым статусом дизайна
 set -e
@@ -150,14 +150,11 @@ n_mark = '''      <div class="card" onclick="nativeOpen('pet')" style="cursor:po
         </div>
       </div>
 
-      <div class="card row-card" onclick="nativeOpen('quests')">
-        <div class="icon-badge" style="margin:0;">''' + QUEST_SVG + '''</div>
-        <div><div class="tile-title">Квесты и инвентарь</div><p class="subtext">Задания, награды и бейджи</p></div>
-      </div>
+      <!-- квесты перенесены в профиль (кнопка-кубок в шапке своего профиля) -->
 
       ${state.isOwner ? `<div class="card row-card" onclick="nativeOpen('badges')">
         <div class="icon-badge" style="margin:0;">''' + CROWN_SVG + '''</div>
-        <div><div class="tile-title">Выдача бейджей</div><p class="subtext">Панель владельца</p></div>
+        <div><div class="tile-title">Панель владельца</div><p class="subtext">Бейджи и проверка стриков</p></div>
       </div>` : ''}
 
       <!-- telegyou:settingsmerge -->

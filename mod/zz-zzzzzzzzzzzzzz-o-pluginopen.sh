@@ -14,7 +14,7 @@ if "telegyou:pluginopen" in s:
 elif s.count(a) != 1:
     print("WARNING pluginopen: openForView не найден")
 else:
-    s = s.replace(a, a + "        if (f != null && f.exists() && TelegyouPluginOpen.isPlugin(fileName) && TelegyouPluginOpen.open(activity, f, fileName)) return true; // telegyou:pluginopen\n", 1)
+    s = s.replace(a, a + "        if (f != null && f.exists() && TelegyouPluginOpen.isPlugin(f, fileName) && TelegyouPluginOpen.open(activity, f, fileName)) return true; // telegyou:pluginopen\n", 1)
     open(p, "w", encoding="utf-8").write(s)
     print("pluginopen: установка плагинов из чата подключена")
 PY

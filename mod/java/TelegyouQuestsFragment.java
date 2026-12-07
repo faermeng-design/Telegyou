@@ -23,7 +23,7 @@ public class TelegyouQuestsFragment extends TelegyouPage {
 
     @Override
     protected String pageTitle() {
-        return TelegyouLang.t("Квесты и инвентарь");
+        return TelegyouLang.t("Квесты");
     }
 
     private void add(LinearLayout list, View v, int topDp) {
@@ -120,6 +120,16 @@ public class TelegyouQuestsFragment extends TelegyouPage {
         add(hero, refreshBtn, 12);
         list.addView(hero);
 
+        // Стрики (огонёк у имени в чатах)
+        LinearLayout st = TelegyouUi.card(c);
+        st.addView(TelegyouUi.arrowRow(c, "\uD83D\uDD25 " + TelegyouLang.t("Мои стрики"), TelegyouLang.t("дни общения подряд"), new TelegyouUi.OnClick() {
+            @Override
+            public void run() {
+                presentFragment(new TelegyouStreakListFragment());
+            }
+        }));
+        add(list, st, 12);
+
         // Инвентарь
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Инвентарь")));
         if (inv.isEmpty()) {
@@ -182,7 +192,7 @@ public class TelegyouQuestsFragment extends TelegyouPage {
                 int cur = Math.min(TelegyouQuests.progress(q.id), q.target);
                 boolean done = cur >= q.target;
                 TelegyouQuests.Reward rw = TelegyouQuests.reward(q.rewardId);
-                String rwText = rw != null ? (rw.icon + " " + rw.label) : q.rewardId;
+                String rwText = rw != null ? (rw.icon + " " + rw.label) : "";
 
                 LinearLayout row = new LinearLayout(c);
                 row.setOrientation(LinearLayout.VERTICAL);
@@ -197,7 +207,7 @@ public class TelegyouQuestsFragment extends TelegyouPage {
                 top.addView(TelegyouUi.text(c, cur + " / " + q.target, 13, 0xCCFFFFFF, true));
                 row.addView(top);
 
-                TextView d = TelegyouUi.text(c, q.desc + " • " + TelegyouLang.t("Награда: ") + rwText,
+                TextView d = TelegyouUi.text(c, q.desc + (rwText.length() > 0 ? " • " + TelegyouLang.t("Награда: ") + rwText : ""),
                         13, 0x99FFFFFF, false);
                 add(row, d, 4);
 
