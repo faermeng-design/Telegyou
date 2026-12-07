@@ -28,32 +28,13 @@ public class TelegyouQuests {
     public static final int TYPE_BG = 2;
     public static final int TYPE_FX = 3;
 
+    /** Тип квеста «вход в приложение». 0 — отправка, 1 — получение, 2 — всего действий. */
+    public static final int QUEST_OPEN = 3;
+
     private static final String FALLBACK_JSON = "{"
-            + "\"rewards\":{"
-            + "\"first_msg\":{\"type\":0,\"label\":\"\ud83d\udde8 Первый шаг\",\"info\":\"Отправьте первое сообщение в Telegyou.\",\"value\":\"badge_first\",\"icon\":\"\ud83d\udde8\"},"
-            + "\"chatter\":{\"type\":0,\"label\":\"\ud83d\udcac Разговорчик\",\"info\":\"Отправьте 10 сообщений.\",\"value\":\"badge_talk\",\"icon\":\"\ud83d\udcac\"},"
-            + "\"social\":{\"type\":1,\"label\":\"\ud83e\udd1d Социал\",\"info\":\"Получите 5 входящих сообщений.\",\"value\":\"badge_social\",\"icon\":\"\ud83e\udd1d\"},"
-            + "\"chatter20\":{\"type\":0,\"label\":\"\ud83d\udd25 Chatter\",\"info\":\"Отправьте 50 сообщений.\",\"value\":\"badge_chatter\",\"icon\":\"\ud83d\udd25\"},"
-            + "\"veteran\":{\"type\":2,\"label\":\"\u2b50 Ветеран\",\"info\":\"100 всего действий в чате.\",\"value\":\"badge_veteran\",\"icon\":\"\u2b50\"},"
-            + "\"blue_name\":{\"type\":1,\"label\":\"\ud83d\udd35 Голубой ник\",\"info\":\"Получите входящее сообщение — голубой цвет ника.\",\"value\":\"#4FC3F7\",\"icon\":\"\ud83d\udd35\"},"
-            + "\"rose_name\":{\"type\":2,\"label\":\"\ud83c\udf39 Розовый ник\",\"info\":\"25 всего действий — розовый цвет ника.\",\"value\":\"#E91E63\",\"icon\":\"\ud83c\udf39\"},"
-            + "\"violet_name\":{\"type\":0,\"label\":\"\ud83d\udc9c Фиолетовый ник\",\"info\":\"Отправьте 25 сообщений — фиолетовый цвет ника.\",\"value\":\"#9C27B0\",\"icon\":\"\ud83d\udc9c\"},"
-            + "\"dawn_bg\":{\"type\":2,\"label\":\"\ud83c\udf05 Фон «Рассвет»\",\"info\":\"50 всего действий — фон профиля «Рассвет».\",\"value\":\"bg_dawn\",\"icon\":\"\ud83c\udf05\"},"
-            + "\"aurora_bg\":{\"type\":1,\"label\":\"\ud83c\udf0c Фон «Аврора»\",\"info\":\"Получите 20 входящих — фон профиля «Аврора».\",\"value\":\"bg_aurora\",\"icon\":\"\ud83c\udf0c\"},"
-            + "\"sparkle_fx\":{\"type\":2,\"label\":\"\u2728 Эффект «Искра»\",\"info\":\"150 всего действий — эффект свечения ника.\",\"value\":\"fx_sparkle\",\"icon\":\"\u2728\"}"
-            + "},"
+            + "\"rewards\":{},"
             + "\"quests\":["
-            + "{\"id\":\"send_first\",\"title\":\"Добро пожаловать\",\"desc\":\"Отправьте первое сообщение.\",\"type\":0,\"target\":1,\"rewardId\":\"first_msg\"},"
-            + "{\"id\":\"send_10\",\"title\":\"Разговорчик\",\"desc\":\"Отправьте 10 сообщений.\",\"type\":0,\"target\":10,\"rewardId\":\"chatter\"},"
-            + "{\"id\":\"send_25\",\"title\":\"Треугольник\",\"desc\":\"Отправьте 25 сообщений.\",\"type\":0,\"target\":25,\"rewardId\":\"violet_name\"},"
-            + "{\"id\":\"send_50\",\"title\":\"Chatter\",\"desc\":\"Отправьте 50 сообщений.\",\"type\":0,\"target\":50,\"rewardId\":\"chatter20\"},"
-            + "{\"id\":\"recv_5\",\"title\":\"Социал\",\"desc\":\"Получите 5 входящих.\",\"type\":1,\"target\":5,\"rewardId\":\"social\"},"
-            + "{\"id\":\"recv_blue\",\"title\":\"Голубой ник\",\"desc\":\"Получите входящее.\",\"type\":1,\"target\":1,\"rewardId\":\"blue_name\"},"
-            + "{\"id\":\"recv_aurora\",\"title\":\"Аврора\",\"desc\":\"Получите 20 входящих.\",\"type\":1,\"target\":20,\"rewardId\":\"aurora_bg\"},"
-            + "{\"id\":\"total_25\",\"title\":\"Розовый ник\",\"desc\":\"25 всего действий.\",\"type\":2,\"target\":25,\"rewardId\":\"rose_name\"},"
-            + "{\"id\":\"total_50\",\"title\":\"Рассвет\",\"desc\":\"50 всего действий.\",\"type\":2,\"target\":50,\"rewardId\":\"dawn_bg\"},"
-            + "{\"id\":\"total_100\",\"title\":\"Ветеран\",\"desc\":\"100 всего действий.\",\"type\":2,\"target\":100,\"rewardId\":\"veteran\"},"
-            + "{\"id\":\"total_150\",\"title\":\"Искра\",\"desc\":\"150 всего действий.\",\"type\":2,\"target\":150,\"rewardId\":\"sparkle_fx\"}"
+            + "{\"id\":\"welcome\",\"title\":\"Добро пожаловать в Telegyou\",\"desc\":\"Откройте Telegyou.\",\"type\":3,\"target\":1,\"rewardId\":\"\"}"
             + "],\"active\":{}}";
 
     public static class Reward {
@@ -101,7 +82,7 @@ public class TelegyouQuests {
             return;
         }
         try {
-            String cached = prefs().getString("cached_json", null);
+            String cached = prefs().getString("cached_json2", null);
             if (cached != null && cached.length() > 0) {
                 parse(cached);
             }
@@ -131,7 +112,7 @@ public class TelegyouQuests {
                     if (json != null && json.length() > 0) {
                         parse(json);
                         try {
-                            prefs().edit().putString("cached_json", json).apply();
+                            prefs().edit().putString("cached_json2", json).apply();
                         } catch (Throwable ignored) {
                         }
                     }
@@ -146,31 +127,17 @@ public class TelegyouQuests {
         }).start();
     }
 
+    /** Никогда не блокирует вызывающий поток (может вызываться из BadgeManager.decorate). */
     public static void refresh() {
         ensureLoaded();
         if (System.currentTimeMillis() - lastFetch < REFRESH_MS && quests.size() > 0) {
             return;
         }
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            refreshAsync(null);
-            return;
-        }
         if (loading) {
             return;
         }
-        loading = true;
-        try {
-            String json = fetch(URL_STR);
-            if (json != null && json.length() > 0) {
-                parse(json);
-                try {
-                    prefs().edit().putString("cached_json", json).apply();
-                } catch (Throwable ignored) {
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        loading = false;
+        lastFetch = System.currentTimeMillis();
+        refreshAsync(null);
     }
 
     private static String fetch(String urlStr) {
@@ -270,12 +237,7 @@ public class TelegyouQuests {
         refresh();
         for (Quest q : quests) {
             if (q.type != actionType) continue;
-            int cur = progress(q.id);
-            if (cur >= q.target) continue;
-            prefs().edit().putInt(progressKey(q.id), cur + 1).apply();
-            if (cur + 1 >= q.target) {
-                grant(q.rewardId);
-            }
+            step(q);
         }
     }
 
@@ -284,13 +246,48 @@ public class TelegyouQuests {
         refresh();
         for (Quest q : quests) {
             if (q.type != 2) continue;
-            int cur = progress(q.id);
-            if (cur >= q.target) continue;
-            prefs().edit().putInt(progressKey(q.id), cur + 1).apply();
-            if (cur + 1 >= q.target) {
-                grant(q.rewardId);
-            }
+            step(q);
         }
+    }
+
+    private static void step(Quest q) {
+        int cur = progress(q.id);
+        if (cur >= q.target) return;
+        prefs().edit().putInt(progressKey(q.id), cur + 1).apply();
+        if (cur + 1 >= q.target) {
+            grant(q.rewardId);
+            notifyDone(q);
+        }
+    }
+
+    /** Вход в Telegyou (вызывается из LaunchActivity.onResume). */
+    public static void onAppOpen() {
+        try {
+            Utilities.globalQueue.postRunnable(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        count(QUEST_OPEN);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Окошко «Выполнен квест» снизу экрана (Material 3). */
+    private static void notifyDone(final Quest q) {
+        final Reward r = q.rewardId == null || q.rewardId.length() == 0 ? null : rewards.get(q.rewardId);
+        AndroidUtilities.runOnUIThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    org.telegram.ui.TelegyouQuestToast.show(q.title, r);
+                } catch (Throwable ignored) {
+                }
+            }
+        }, 1200);
     }
 
     public static int progress(String questId) {

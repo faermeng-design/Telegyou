@@ -128,8 +128,20 @@ def _safe_join(root, rel):
     return p
 
 
+_ROOTS = {}
+
+
 def _elyx_info(root):
     """Возвращает (refmap, meta, entry_path)."""
+    # архив упакован вместе с папкой (zip -r name.elyx name/): заходим внутрь
+    for _ in range(2):
+        if _first(root, ("refmap.yaml", "refmap.yml", "refmap.json", "main.py", "main.pyc")):
+            break
+        kids = [k for k in os.listdir(root) if not k.startswith((".", "__MACOSX"))]
+        if len(kids) == 1 and os.path.isdir(os.path.join(root, kids[0])):
+            root = os.path.join(root, kids[0])
+        else:
+            break
     rp = _first(root, ("refmap.yaml", "refmap.yml", "refmap.json"))
     refmap = _read_map(rp) if rp else {}
     entry = _safe_join(root, refmap["main"]) if refmap.get("main") else \
@@ -145,6 +157,7 @@ def _elyx_info(root):
             meta[str(k).strip("_")] = v
     elif entry.endswith(".py"):
         meta = _read_meta(entry)
+    _ROOTS[entry] = root
     return refmap, meta, entry
 
 
@@ -164,6 +177,7 @@ class _Assets(object):
 
 
 def _load_elyx(root, refmap, meta, entry):
+    root = _ROOTS.get(entry, root)
     pid = str(meta.get("id"))
     assets_dir = _safe_join(root, refmap.get("assets", "assets"))
     elyx = types.ModuleType("elyx")

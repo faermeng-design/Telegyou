@@ -46,6 +46,7 @@ public class NotificationsService extends Service {
                 org.telegram.tgnet.ConnectionsManager.getInstance(UserConfig.selectedAccount).resumeNetworkMaybe();
             } catch (Throwable ignore) {
             }
+            try { if (TelegyouStreak.popupsEnabled()) { Utilities.globalQueue.postRunnable(TelegyouStreak::tickAll); } } catch (Throwable ignore) { } // telegyou:streaktick
             tickHandler.postDelayed(this, 15 * 60 * 1000L);
         }
     };

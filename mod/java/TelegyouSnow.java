@@ -155,20 +155,36 @@ public class TelegyouSnow extends View {
         }
     }
 
-    // ---- сугроб на поле ввода ----
+    // ---- сугроб на поле ввода (живой: хлопья падают и наметают сугроб, снег оседает и осыпается) ----
 
     private static final class InputSnowState {
-        static final int BINS = 20;
-        static final int FALL = 28;
+        static final int BINS = 28;
+        static final int LAND = 7;   // хлопья, которые летят на поле
+        static final int FALL = 48;  // осыпающиеся при нажатии комочки
+        static final int GLINT = 4;  // искорки на сугробе
 
-        final float[] w = new float[BINS];
+        final float[] cap = new float[BINS];   // форма: сколько снега помещается в столбике
+        final float[] h = new float[BINS];     // сколько снега лежит (0..cap)
+        final float[] tmp = new float[BINS];
+        final long[] collapseAt = new long[BINS];
         final float[] xs = new float[BINS];
         final float[] ys = new float[BINS];
         final Path path = new Path();
+        final Path shade = new Path();
         final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint shadeP = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint flake = new Paint(Paint.ANTI_ALIAS_FLAG);
 
+        // летящие хлопья
+        final float[] lx = new float[LAND];
+        final float[] ly = new float[LAND];
+        final float[] lvy = new float[LAND];
+        final float[] lr = new float[LAND];
+        final float[] lph = new float[LAND];
+        final boolean[] lOn = new boolean[LAND];
+
+        // осыпание
         final float[] fx = new float[FALL];
         final float[] fy = new float[FALL];
         final float[] fvx = new float[FALL];
@@ -176,31 +192,83 @@ public class TelegyouSnow extends View {
         final float[] fr = new float[FALL];
         final float[] fa = new float[FALL];
 
-        float pile; // 0..1
+        final float[] gu = new float[GLINT];
+        final float[] gt = new float[GLINT];
+
         long lastTick;
-        long lastFall;
-        boolean falling;
+        long nextSpawn;
+        long collapseUntil;
+        float wind;
+        float windTarget;
+        long windChange;
         final Random rng = new Random();
+        float tapU = 0.5f;
+
+        float tapDir(int bin, int n) {
+            float u = bin / (float) (n - 1);
+            return u >= tapU ? 1f : -1f;
+        }
 
         InputSnowState() {
             stroke.setStyle(Paint.Style.STROKE);
             stroke.setStrokeWidth(Math.max(1f, AndroidUtilities.density * 0.8f));
             reseedShape();
+            for (int i = 0; i < GLINT; i++) {
+                gu[i] = rng.nextFloat();
+                gt[i] = rng.nextFloat() * 6.28f;
+            }
         }
 
         void reseedShape() {
-            // неравномерные бугорки по ширине: выше в нескольких местах, плавно сходят по краям
+            // неровная форма: несколько бугров, плавно сходит к краям
             float p1 = rng.nextFloat() * 6.28f;
             float p2 = rng.nextFloat() * 6.28f;
             for (int i = 0; i < BINS; i++) {
                 float u = i / (float) (BINS - 1);
-                float edge = (float) Math.sin(u * Math.PI); // 0 по краям, 1 в центре
-                float edgeCurve = (float) Math.pow(edge, 0.55);
-                float bump = 0.65f
-                        + 0.35f * (float) Math.sin(u * 9.5f + p1)
-                        + 0.25f * (float) Math.cos(u * 17.0f + p2)
-                        + 0.25f * rng.nextFloat();
-                w[i] = Math.max(0.15f, edgeCurve * bump);
+                float edge = (float) Math.pow(Math.sin(u * Math.PI), 0.5);
+                float bump = 0.62f
+                        + 0.30f * (float) Math.sin(u * 8.5f + p1)
+                        + 0.20f * (float) Math.cos(u * 15.0f + p2)
+                        + 0.18f * rng.nextFloat();
+                cap[i] = Math.max(0.12f, Math.min(1f, edge * bump));
+            }
+        }
+
+        float fullness() {
+            float a = 0, b = 0;
+            for (int i = 0; i < BINS; i++) {
+                a += h[i];
+                b += cap[i];
+            }
+            return b <= 0 ? 0 : a / b;
+        }
+
+        boolean flakesAlive() {
+            for (int i = 0; i < LAND; i++) {
+                if (lOn[i]) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** Снег оседает: слишком крутые склоны осыпаются к соседям, лишнее у краёв падает. */
+        void settle(float dt) {
+            float k = Math.min(1f, dt * 5f);
+            for (int i = 0; i < BINS; i++) {
+                tmp[i] = h[i];
+            }
+            for (int i = 0; i < BINS - 1; i++) {
+                float diff = h[i] - h[i + 1];
+                float lim = 0.12f;
+                if (Math.abs(diff) > lim) {
+                    float move = (Math.abs(diff) - lim) * 0.5f * k * Math.signum(diff);
+                    tmp[i] -= move;
+                    tmp[i + 1] += move;
+                }
+            }
+            for (int i = 0; i < BINS; i++) {
+                h[i] = Math.max(0f, Math.min(cap[i] * 1.08f, tmp[i]));
             }
         }
     }
@@ -218,7 +286,7 @@ public class TelegyouSnow extends View {
         return st;
     }
 
-    /** Рисует неравномерно скопившийся снег на верхнем крае поля ввода и падающие при нажатии хлопья. */
+    /** Рисует живой сугроб на верхнем крае поля ввода: падающие хлопья наметают снег, ветер, искорки. */
     public static void drawInputSnow(Canvas canvas, View host, Rect island) {
         if (canvas == null || host == null || island == null || island.isEmpty()) {
             return;
@@ -226,8 +294,9 @@ public class TelegyouSnow extends View {
         if (!isOn() || isPowerSave(host.getContext())) {
             InputSnowState st = stateOf(host, false);
             if (st != null) {
-                st.pile = 0f;
-                st.falling = false;
+                java.util.Arrays.fill(st.h, 0f);
+                java.util.Arrays.fill(st.lOn, false);
+                java.util.Arrays.fill(st.fa, 0f);
                 st.lastTick = 0;
             }
             return;
@@ -236,17 +305,8 @@ public class TelegyouSnow extends View {
         InputSnowState st = stateOf(host, true);
         long now = SystemClock.uptimeMillis();
         float d = AndroidUtilities.density;
-
-        // постепенное накопление (~28 сек до полного сугроба), без лишних перерисовок когда сугроб уже полон
-        if (!st.falling) {
-            if (st.lastTick == 0) {
-                st.lastTick = now;
-            } else if (st.pile < 1f) {
-                float dt = Math.min(0.5f, (now - st.lastTick) / 1000f);
-                st.lastTick = now;
-                st.pile = Math.min(1f, st.pile + dt * 0.036f);
-            }
-        }
+        float dt = st.lastTick == 0 ? 0.016f : Math.min(0.06f, (now - st.lastTick) / 1000f);
+        st.lastTick = now;
 
         boolean dark = true;
         try {
@@ -254,20 +314,65 @@ public class TelegyouSnow extends View {
         } catch (Throwable ignored) {
         }
 
-        float cornerPad = Math.min(island.width() * 0.12f, d * 14f);
+        float cornerPad = Math.min(island.width() * 0.10f, d * 12f);
         float left = island.left + cornerPad;
         float right = island.right - cornerPad;
         float span = right - left;
         float baseY = island.top + d * 1.2f;
+        float maxH = d * 11f;
+        int n = InputSnowState.BINS;
+        if (span < d * 20f) {
+            return;
+        }
 
-        if (span > d * 20f && st.pile > 0.02f) {
-            float maxH = d * 9.5f * st.pile;
-            int n = InputSnowState.BINS;
+        boolean collapsing = now < st.collapseUntil;
+
+        // ветер меняется плавно
+        if (now > st.windChange) {
+            st.windChange = now + 2500 + st.rng.nextInt(3500);
+            st.windTarget = (st.rng.nextFloat() - 0.5f) * d * 26f;
+        }
+        st.wind += (st.windTarget - st.wind) * Math.min(1f, dt * 0.8f);
+
+        // осыпание после нажатия: столбики опускаются волной от места нажатия
+        if (collapsing) {
             for (int i = 0; i < n; i++) {
-                float u = i / (float) (n - 1);
-                st.xs[i] = left + span * u;
-                st.ys[i] = baseY - maxH * st.w[i];
+                if (st.collapseAt[i] != 0 && now >= st.collapseAt[i] && st.h[i] > 0f) {
+                    float before = st.h[i];
+                    st.h[i] = Math.max(0f, st.h[i] - dt * 5.5f);
+                    if (before > 0.05f && st.rng.nextFloat() < 0.55f) {
+                        spawnChunk(st, left + span * (i / (float) (n - 1)), baseY - maxH * before, d, i, n);
+                    }
+                }
             }
+        } else {
+            // новые хлопья, пока сугроб не полон (когда полон — изредка, чтобы снег «жил»)
+            float full = st.fullness();
+            if (now >= st.nextSpawn) {
+                st.nextSpawn = now + (full < 0.98f ? 160 + st.rng.nextInt(220) : 2200 + st.rng.nextInt(2600));
+                for (int i = 0; i < InputSnowState.LAND; i++) {
+                    if (!st.lOn[i]) {
+                        st.lOn[i] = true;
+                        st.lx[i] = left + span * (0.04f + 0.92f * st.rng.nextFloat());
+                        st.ly[i] = baseY - maxH - d * (8f + st.rng.nextFloat() * 10f);
+                        st.lvy[i] = d * (18f + st.rng.nextFloat() * 16f);
+                        st.lr[i] = d * (1.1f + st.rng.nextFloat() * 1.3f);
+                        st.lph[i] = st.rng.nextFloat() * 6.28f;
+                        break;
+                    }
+                }
+            }
+            st.settle(dt);
+        }
+
+        // форма сугроба
+        float total = 0f;
+        for (int i = 0; i < n; i++) {
+            total += st.h[i];
+            st.xs[i] = left + span * (i / (float) (n - 1));
+            st.ys[i] = baseY - maxH * st.h[i];
+        }
+        if (total > 0.02f) {
             st.path.rewind();
             st.path.moveTo(st.xs[0], baseY + d * 0.8f);
             st.path.lineTo(st.xs[0], st.ys[0]);
@@ -278,53 +383,134 @@ public class TelegyouSnow extends View {
             }
             st.path.lineTo(st.xs[n - 1], st.ys[n - 1]);
             st.path.lineTo(st.xs[n - 1], baseY + d * 0.8f);
-            // слегка повторяем мягкую линию нижнего края сугроба по капсуле ввода
             st.path.quadTo(left + span * 0.5f, baseY + d * 2.1f, st.xs[0], baseY + d * 0.8f);
             st.path.close();
 
+            float pileK = Math.min(1f, total / (n * 0.45f));
             st.fill.setColor(dark ? 0xFFF4F8FF : 0xFFEAF2FF);
-            st.fill.setAlpha(Math.min(242, (int) (170 + 72 * st.pile)));
+            st.fill.setAlpha(Math.min(245, (int) (175 + 70 * pileK)));
             canvas.drawPath(st.path, st.fill);
 
-            st.stroke.setColor(dark ? 0x55FFFFFF : 0x888FB8F0);
-            canvas.drawPath(st.path, st.stroke);
-        }
+            // мягкая голубая тень снизу — объём
+            st.shade.rewind();
+            st.shade.moveTo(st.xs[0], baseY + d * 0.8f);
+            for (int i = 0; i < n; i++) {
+                st.shade.lineTo(st.xs[i], baseY - maxH * st.h[i] * 0.35f);
+            }
+            st.shade.lineTo(st.xs[n - 1], baseY + d * 0.8f);
+            st.shade.close();
+            st.shadeP.setColor(dark ? 0x3390B4E6 : 0x2A6E96D2);
+            canvas.drawPath(st.shade, st.shadeP);
 
-        // анимация опадания снега после нажатия (идёт ~0.8 сек, затем замирает)
-        if (st.falling) {
-            float dt = st.lastFall == 0 ? 0.016f : Math.min(0.05f, (now - st.lastFall) / 1000f);
-            st.lastFall = now;
-            boolean anyAlive = false;
-            st.flake.setColor(dark ? 0xFFFFFFFF : 0xFF8FB8F0);
-            for (int i = 0; i < InputSnowState.FALL; i++) {
-                if (st.fa[i] <= 0f) {
+            st.stroke.setColor(dark ? 0x66FFFFFF : 0x888FB8F0);
+            canvas.drawPath(st.path, st.stroke);
+
+            // искорки на верхушке
+            st.flake.setColor(0xFFFFFFFF);
+            for (int g = 0; g < InputSnowState.GLINT; g++) {
+                st.gt[g] += dt * (2.2f + g * 0.4f);
+                float tw = (float) Math.sin(st.gt[g]);
+                if (tw <= 0.35f) {
+                    if (tw < -0.95f) {
+                        st.gu[g] = st.rng.nextFloat();
+                    }
                     continue;
                 }
-                st.fvy[i] += d * 360f * dt; // мягкая гравитация
-                st.fx[i] += st.fvx[i] * dt;
-                st.fy[i] += st.fvy[i] * dt;
-                st.fa[i] -= dt * 1.45f;
-                if (st.fa[i] > 0f) {
-                    anyAlive = true;
-                    st.flake.setAlpha((int) (235 * Math.min(1f, st.fa[i])));
-                    canvas.drawCircle(st.fx[i], st.fy[i], st.fr[i], st.flake);
+                int bi = Math.min(n - 1, Math.max(0, (int) (st.gu[g] * (n - 1))));
+                if (st.h[bi] < 0.2f) {
+                    continue;
                 }
+                st.flake.setAlpha((int) (255 * (tw - 0.35f) / 0.65f));
+                canvas.drawCircle(st.xs[bi], st.ys[bi] + d * 1.6f, d * 0.9f, st.flake);
             }
-            if (anyAlive) {
-                host.postInvalidateDelayed(25);
-            } else {
-                st.falling = false;
-                st.lastTick = now;
-                st.reseedShape();
-                host.postInvalidateDelayed(120);
+        }
+
+        // летящие хлопья: падают с покачиванием и ложатся на сугроб
+        boolean anyLand = false;
+        st.flake.setColor(dark ? 0xFFFFFFFF : 0xFF9CC2F2);
+        for (int i = 0; i < InputSnowState.LAND; i++) {
+            if (!st.lOn[i]) {
+                continue;
             }
-        } else if (st.pile < 1f) {
-            // редкий тик (~8 FPS) только пока сугроб растёт
-            host.postInvalidateDelayed(120);
+            anyLand = true;
+            st.lph[i] += dt * 3.2f;
+            st.ly[i] += st.lvy[i] * dt;
+            st.lx[i] += (st.wind + (float) Math.sin(st.lph[i]) * d * 14f) * dt;
+            if (st.lx[i] < left || st.lx[i] > right) {
+                st.lOn[i] = false;
+                continue;
+            }
+            float u = (st.lx[i] - left) / span;
+            int bi = Math.min(n - 1, Math.max(0, Math.round(u * (n - 1))));
+            float top = baseY - maxH * st.h[bi];
+            if (st.ly[i] >= top - st.lr[i] * 0.5f) {
+                st.lOn[i] = false;
+                if (!collapsing) {
+                    float add = 0.10f;
+                    st.h[bi] += add * 0.5f;
+                    if (bi > 0) st.h[bi - 1] += add * 0.25f;
+                    if (bi < n - 1) st.h[bi + 1] += add * 0.25f;
+                }
+                continue;
+            }
+            float fade = Math.min(1f, (st.ly[i] - (baseY - maxH - d * 19f)) / (d * 7f));
+            st.flake.setAlpha((int) (230 * Math.max(0f, fade)));
+            canvas.drawCircle(st.lx[i], st.ly[i], st.lr[i], st.flake);
+        }
+
+        // осыпающиеся комочки
+        boolean anyFall = false;
+        st.flake.setColor(dark ? 0xFFFFFFFF : 0xFF8FB8F0);
+        for (int i = 0; i < InputSnowState.FALL; i++) {
+            if (st.fa[i] <= 0f) {
+                continue;
+            }
+            st.fvy[i] += d * 520f * dt;
+            st.fvx[i] *= (1f - Math.min(0.9f, dt * 1.2f));
+            st.fx[i] += st.fvx[i] * dt;
+            st.fy[i] += st.fvy[i] * dt;
+            st.fa[i] -= dt * 1.25f;
+            if (st.fa[i] > 0f) {
+                anyFall = true;
+                st.flake.setAlpha((int) (240 * Math.min(1f, st.fa[i])));
+                canvas.drawCircle(st.fx[i], st.fy[i], st.fr[i], st.flake);
+            }
+        }
+
+        if (!collapsing && st.collapseUntil != 0) {
+            st.collapseUntil = 0;
+            java.util.Arrays.fill(st.collapseAt, 0L);
+            st.reseedShape();
+            st.nextSpawn = now + 900;
+        }
+
+        if (anyLand || anyFall || collapsing) {
+            host.postInvalidateDelayed(16);
+        } else if (total > 0.2f) {
+            // сугроб лежит: редкие искорки и новые хлопья
+            host.postInvalidateDelayed(Math.max(60, Math.min(250, st.nextSpawn - now)));
+        } else {
+            host.postInvalidateDelayed(Math.max(30, Math.min(300, st.nextSpawn - now)));
         }
     }
 
-    /** При нажатии на поле ввода весь накопившийся снег опадает вниз. */
+    private static void spawnChunk(InputSnowState st, float x, float y, float d, int bin, int n) {
+        for (int k = 0; k < InputSnowState.FALL; k++) {
+            if (st.fa[k] > 0f) {
+                continue;
+            }
+            float dir = st.tapDir(bin, n);
+            st.fx[k] = x + (st.rng.nextFloat() - 0.5f) * d * 4f;
+            st.fy[k] = y + st.rng.nextFloat() * d * 3f;
+            st.fvx[k] = dir * d * (30f + st.rng.nextFloat() * 90f) + (st.rng.nextFloat() - 0.5f) * d * 30f;
+            st.fvy[k] = -d * (40f + st.rng.nextFloat() * 90f);
+            st.fr[k] = d * (1.2f + st.rng.nextFloat() * 2.4f);
+            st.fa[k] = 0.9f + st.rng.nextFloat() * 0.3f;
+            return;
+        }
+    }
+
+    /** При нажатии на поле ввода снег осыпается волной от места нажатия. */
     public static void onInputTap(View host, float x, float y, Rect island) {
         if (host == null || island == null || island.isEmpty()) {
             return;
@@ -333,7 +519,7 @@ public class TelegyouSnow extends View {
             return;
         }
         InputSnowState st = stateOf(host, false);
-        if (st == null || st.pile <= 0.08f) {
+        if (st == null || st.fullness() <= 0.04f) {
             return;
         }
         float d = AndroidUtilities.density;
@@ -341,25 +527,19 @@ public class TelegyouSnow extends View {
                 || y < island.top - d * 24f || y > island.bottom + d * 8f) {
             return;
         }
-        float cornerPad = Math.min(island.width() * 0.12f, d * 14f);
+        float cornerPad = Math.min(island.width() * 0.10f, d * 12f);
         float left = island.left + cornerPad;
         float span = Math.max(d * 20f, island.right - cornerPad - left);
-        float maxH = d * 9.5f * st.pile;
-        float baseY = island.top + d * 1.2f;
-
-        for (int i = 0; i < InputSnowState.FALL; i++) {
-            float u = st.rng.nextFloat();
-            int bin = Math.min(InputSnowState.BINS - 1, Math.max(0, (int) (u * (InputSnowState.BINS - 1))));
-            st.fx[i] = left + span * u;
-            st.fy[i] = baseY - maxH * st.w[bin] * (0.3f + 0.7f * st.rng.nextFloat());
-            st.fvx[i] = (st.rng.nextFloat() - 0.5f) * d * 55f;
-            st.fvy[i] = d * (18f + st.rng.nextFloat() * 45f);
-            st.fr[i] = d * (1.4f + st.rng.nextFloat() * 2.2f);
-            st.fa[i] = 0.85f + st.rng.nextFloat() * 0.25f;
+        float tu = Math.max(0f, Math.min(1f, (x - left) / span));
+        long now = SystemClock.uptimeMillis();
+        int n = InputSnowState.BINS;
+        st.tapU = tu;
+        for (int i = 0; i < n; i++) {
+            float u = i / (float) (n - 1);
+            st.collapseAt[i] = now + (long) (Math.abs(u - tu) * 420f);
         }
-        st.pile = 0f;
-        st.falling = true;
-        st.lastFall = SystemClock.uptimeMillis();
+        st.collapseUntil = now + 1400;
+        java.util.Arrays.fill(st.lOn, false);
         host.invalidate();
     }
 }

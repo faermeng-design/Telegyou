@@ -64,18 +64,66 @@ def run_on_queue(func, queue_name="pluginsQueue", delay=0):
     t.start()
 
 
-def send_text(peer_id, text, replyToMsg=None, replyToTopMsg=None):
-    SMH = _cls("org.telegram.messenger.SendMessagesHelper")
-    params = SMH.SendMessageParams.of(str(text), int(peer_id))
+def _entities_list(ents):
+    from java import jclass
+    AL = jclass("java.util.ArrayList")
+    out = AL()
+    for e in ents or []:
+        if e is not None:
+            out.add(e)
+    return out
+
+
+def send_text(peer_id, text, replyToMsg=None, replyToTopMsg=None, parse_mode=None, **kwargs):
+    """Отправить текст. parse_mode: None, 'HTML' или 'Markdown' (как в SDK exteraGram)."""
+    params = {"peer": peer_id, "message": text, "replyToMsg": replyToMsg,
+              "replyToTopMsg": replyToTopMsg, "parse_mode": parse_mode}
+    params.update(kwargs)
     send_message(params)
 
 
-def send_message(params):
+def send_message(params, parse_mode=None):
     if isinstance(params, dict):
         SMH = _cls("org.telegram.messenger.SendMessagesHelper")
-        p = SMH.SendMessageParams.of(str(params.get("message", "")), int(params.get("peer")))
+        text = params.get("message", params.get("caption", ""))
+        text = "" if text is None else str(text)
+        entities = params.get("entities")
+        mode = params.get("parse_mode", parse_mode)
+        if mode and not entities:
+            from extera_utils.text_formatting import parse_text
+            parsed = parse_text(text, mode)
+            text, entities = parsed["message"], parsed["entities"]
+        p = SMH.SendMessageParams.of(text, int(params.get("peer")))
+        if entities:
+            p.entities = _entities_list(entities)
+        for k in ("replyToMsg", "replyToTopMsg"):
+            if params.get(k) is not None:
+                setattr(p, k, params.get(k))
+        if params.get("notify") is not None:
+            p.notify = bool(params.get("notify"))
+        if params.get("scheduleDate"):
+            p.scheduleDate = int(params.get("scheduleDate"))
         params = p
     android_utils.run_on_ui_thread(lambda: get_send_messages_helper().sendMessage(params))
+
+
+def edit_message(message_object, text, parse_mode=None, **kwargs):
+    """Изменить своё сообщение (MessageObject)."""
+    entities = kwargs.get("entities")
+    if parse_mode and not entities:
+        from extera_utils.text_formatting import parse_text
+        parsed = parse_text(text, parse_mode)
+        text, entities = parsed["message"], parsed["entities"]
+    TLRPC = "org.telegram.tgnet.TLRPC$"
+    req = _cls(TLRPC + "TL_messages_editMessage")()
+    req.peer = get_messages_controller().getInputPeer(message_object.getDialogId())
+    req.id = message_object.getId()
+    req.message = str(text)
+    req.flags |= 2048
+    if entities:
+        req.entities = _entities_list(entities)
+        req.flags |= 8
+    return send_request(req, kwargs.get("callback"))
 
 
 def send_request(request, callback=None):

@@ -31,6 +31,11 @@ import java.net.URL;
 import java.util.Iterator;
 
 /**
+ * Telegyou: панель владельца — выдача бейджей и проверка стриков.
+ * Защита: страница открывается только владельцу (ID), а все действия требуют токен GitHub,
+ * у которого есть право ЗАПИСИ в оригинальный репозиторий. Это проверяет сервер GitHub,
+ * поэтому форк с переписанным кодом не сможет менять общие данные (бейджи и т. п.).
+ *
  * Telegyou: выдача бейджей владельцем прямо из приложения.
  * Бейджи хранятся в badges.json в ветке «badges» репозитория; приложение меняет файл через GitHub API
  * токеном владельца (он хранится только на этом телефоне). Все пользователи мода видят бейджи
@@ -50,6 +55,11 @@ public class TelegyouBadgeAdmin extends TelegyouPage {
     private String targetName = "";
     private String targetChannel;
     private EditText who;
+    /** Сервер GitHub подтвердил: у токена есть право записи в оригинальный репозиторий. */
+    private static volatile String verifiedToken;
+    private EditText streakWho;
+    private EditText streakDays;
+    private String streakStatus = "";
 
     public static boolean isOwner(int account) {
         try {
@@ -85,7 +95,7 @@ public class TelegyouBadgeAdmin extends TelegyouPage {
 
     @Override
     protected String pageTitle() {
-        return TelegyouLang.t("Выдача бейджей");
+        return TelegyouLang.t("Панель владельца");
     }
 
     @Override
@@ -138,12 +148,22 @@ public class TelegyouBadgeAdmin extends TelegyouPage {
             status = TelegyouLang.t("Сначала вставьте токен GitHub");
             return;
         }
-        status = TelegyouLang.t("Загружаю список…");
+        status = TelegyouLang.t("Проверяю доступ…");
         new Thread(new Runnable() {
             @Override
             public void run() {
                 String st;
                 try {
+                    if (!token().equals(verifiedToken)) {
+                        // проверку делает сервер GitHub — подделать её в своём форке нельзя
+                        JSONObject repo = new JSONObject(http("GET", "https://api.github.com/repos/" + REPO, null));
+                        JSONObject perm = repo.optJSONObject("permissions");
+                        boolean canWrite = perm != null && (perm.optBoolean("admin") || perm.optBoolean("maintain") || perm.optBoolean("push"));
+                        if (!canWrite) {
+                            throw new Exception(TelegyouLang.t("у токена нет права записи в репозиторий ") + REPO);
+                        }
+                        verifiedToken = token();
+                    }
                     JSONObject f = new JSONObject(http("GET", "https://api.github.com/repos/" + REPO + "/contents/badges.json?ref=" + BRANCH, null));
                     sha = f.getString("sha");
                     String content = new String(Base64.decode(f.getString("content"), Base64.DEFAULT), "UTF-8");
@@ -309,6 +329,75 @@ public class TelegyouBadgeAdmin extends TelegyouPage {
         l.addView(v, p);
     }
 
+    /** Подтверждён ли доступ владельца сервером GitHub (для других экранов). */
+    public static boolean verified(int account) {
+        return isOwner(account) && verifiedToken != null && verifiedToken.equals(token());
+    }
+
+    private void streakAction(final boolean start) {
+        String q = streakWho.getText().toString().trim();
+        int days = 0;
+        try {
+            days = Integer.parseInt(streakDays.getText().toString().trim());
+        } catch (Throwable ignored) {
+        }
+        if (q.length() == 0) {
+            streakStatus = TelegyouLang.t("Впишите @ник");
+            rebuild();
+            return;
+        }
+        if (start && (days < 1 || days > 3650)) {
+            streakStatus = TelegyouLang.t("Дней: от 1 до 3650");
+            rebuild();
+            return;
+        }
+        final int fd = days;
+        final String uname = q.replace("@", "").replace("https://t.me/", "").replace("t.me/", "");
+        if (uname.matches("\\d+")) {
+            long id = Long.parseLong(uname);
+            TLRPC.User u = MessagesController.getInstance(currentAccount).getUser(id);
+            applyStreak(start, id, u != null ? UserObject.getUserName(u) : "ID " + id, fd);
+            return;
+        }
+        streakStatus = TelegyouLang.t("Ищу…");
+        rebuild();
+        TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
+        req.username = uname;
+        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (response instanceof TLRPC.TL_contacts_resolvedPeer) {
+                TLRPC.TL_contacts_resolvedPeer res = (TLRPC.TL_contacts_resolvedPeer) response;
+                MessagesController.getInstance(currentAccount).putUsers(res.users, false);
+                if (res.peer instanceof TLRPC.TL_peerUser && !res.users.isEmpty()) {
+                    TLRPC.User u = res.users.get(0);
+                    applyStreak(start, u.id, UserObject.getUserName(u), fd);
+                    return;
+                }
+            }
+            streakStatus = TelegyouLang.t("Пользователь не найден");
+            rebuild();
+        }));
+    }
+
+    private void applyStreak(boolean start, long id, String name, int days) {
+        if (!verified(currentAccount)) {
+            streakStatus = TelegyouLang.t("Нет подтверждённого доступа владельца");
+            rebuild();
+            return;
+        }
+        if (start) {
+            org.telegram.messenger.TelegyouStreak.adminStart(id, name, days);
+            streakStatus = TelegyouLang.t("Стрик запущен: ") + name + " \uD83D\uDD25" + days;
+        } else {
+            org.telegram.messenger.TelegyouStreak.adminCancel(id);
+            streakStatus = TelegyouLang.t("Стрик отменён: ") + name;
+        }
+        try {
+            org.telegram.messenger.NotificationCenter.getInstance(currentAccount).postNotificationName(org.telegram.messenger.NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_NAME);
+        } catch (Throwable ignored) {
+        }
+        rebuild();
+    }
+
     @Override
     protected void build(final Context c, LinearLayout list) {
         if (!isOwner(currentAccount)) {
@@ -339,9 +428,54 @@ public class TelegyouBadgeAdmin extends TelegyouPage {
         tc.addView(TelegyouUi.note(c, TelegyouLang.t("Fine-grained токен: только репозиторий Telegyou, право Contents — Read and write. Хранится только на этом телефоне.")));
         list.addView(tc, TelegyouUi.matchWrap());
 
-        if (data == null) {
+        if (data == null || !verified(currentAccount)) {
+            list.addView(TelegyouUi.note(c, TelegyouLang.t("Функции владельца откроются после проверки токена сервером GitHub: нужен токен с правом записи в репозиторий faermeng-design/Telegyou.")));
             return;
         }
+
+        // проверка стриков
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Проверка стриков")));
+        LinearLayout sc = TelegyouUi.card(c);
+        sc.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(14), TelegyouUi.dp(14), TelegyouUi.dp(14));
+        streakWho = input(c, TelegyouLang.t("@ник или ID"), false);
+        sc.addView(streakWho, TelegyouUi.matchWrap());
+        streakDays = input(c, TelegyouLang.t("Сколько дней"), false);
+        streakDays.setInputType(InputType.TYPE_CLASS_NUMBER);
+        streakDays.setText("7");
+        gap(sc, streakDays, 8);
+        LinearLayout chips = new LinearLayout(c);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        for (final int dd : new int[]{3, 7, 30, 100, 365}) {
+            TextView ch = button(c, String.valueOf(dd), false, new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    streakDays.setText(String.valueOf(dd));
+                }
+            });
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, TelegyouUi.dp(40), 1f);
+            cp.rightMargin = TelegyouUi.dp(6);
+            chips.addView(ch, cp);
+        }
+        gap(sc, chips, 8);
+        gap(sc, button(c, TelegyouLang.t("Запустить стрик"), true, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                streakAction(true);
+            }
+        }), 10);
+        gap(sc, button(c, TelegyouLang.t("Отменить стрик"), false, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                streakAction(false);
+            }
+        }), 8);
+        if (streakStatus.length() > 0) {
+            TextView ss = TelegyouUi.text(c, streakStatus, 14, 0xCCFFFFFF, false);
+            ss.setPadding(TelegyouUi.dp(4), TelegyouUi.dp(10), TelegyouUi.dp(4), 0);
+            sc.addView(ss);
+        }
+        sc.addView(TelegyouUi.note(c, TelegyouLang.t("Стрик появится огоньком у имени в списке чатов (с 3 дней). Проверочный стрик хранится только на этом телефоне.")));
+        list.addView(sc, TelegyouUi.matchWrap());
 
         // кому
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Кому выдать")));

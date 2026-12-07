@@ -39,6 +39,9 @@ public class TelegyouStreak {
         public long bestDays = 0;
         public long totalMsgs = 0;
         public String name = "";
+        public long meDay = 0;
+        public long themDay = 0;
+        public boolean test = false;
     }
 
     /** Статистика чата. */
@@ -87,6 +90,9 @@ public class TelegyouStreak {
             e.bestDays = o.optLong("best");
             e.totalMsgs = o.optLong("total");
             e.name = o.optString("name");
+            e.meDay = o.optLong("me");
+            e.themDay = o.optLong("them");
+            e.test = o.optBoolean("test");
             return e;
         } catch (Throwable t) {
             return null;
@@ -107,6 +113,9 @@ public class TelegyouStreak {
             o.put("best", e.bestDays);
             o.put("total", e.totalMsgs);
             o.put("name", e.name);
+            o.put("me", e.meDay);
+            o.put("them", e.themDay);
+            o.put("test", e.test);
             prefs().edit().putString(key(e.dialogId), o.toString()).apply();
         } catch (Throwable ignored) {
         }
@@ -137,7 +146,10 @@ public class TelegyouStreak {
         return out;
     }
 
-    /** Обновить стрик при сообщении: returns true если стрик активен/продолжается. */
+    /**
+     * Обновить стрик при сообщении. День засчитывается, когда за этот день написали ОБА.
+     * Дни подряд складываются; пропуск целого дня обрывает стрик (8 часов на восстановление).
+     */
     public static synchronized boolean onMessage(long dialogId, String name, boolean fromMe) {
         try {
             long now = System.currentTimeMillis();
@@ -147,29 +159,34 @@ public class TelegyouStreak {
                 e = new Entry();
                 e.dialogId = dialogId;
                 e.startTime = now;
-                e.name = name == null ? "" : name;
             }
             e.lastMsgTime = now;
-            if (e.name == null || e.name.length() == 0) {
-                e.name = name == null ? "" : name;
+            if (name != null && name.length() > 0) {
+                e.name = name;
             }
-            boolean cont = e.days > 0 && e.lastDay == day - 1;
-            if (cont) {
-                e.days++;
-                e.lastDay = day;
+            if (e.brokenAt != 0 && now - e.brokenAt > RECOVER_WINDOW) {
+                // восстановить уже нельзя: начинаем заново
+                e.brokenAt = 0;
+                e.days = 0;
+                e.test = false;
+            }
+            if (fromMe) {
+                e.meDay = day;
             } else {
-                // новый день общения: считаем, если стрик уже активен или достиг порога
-                if (e.days >= ACTIVATE_DAYS - 1) {
+                e.themDay = day;
+            }
+            if (e.brokenAt == 0 && e.meDay == day && e.themDay == day && e.lastDay != day) {
+                if (e.days > 0 && e.lastDay == day - 1) {
                     e.days++;
-                    e.lastDay = day;
                 } else {
                     e.days = 1;
-                    e.lastDay = day;
                     e.startTime = now;
                 }
-            }
-            if (e.days > e.bestDays) {
-                e.bestDays = e.days;
+                e.lastDay = day;
+                if (e.days > e.bestDays) {
+                    e.bestDays = e.days;
+                }
+                clearBadges();
             }
             e.totalMsgs++;
             save(e);
@@ -179,9 +196,78 @@ public class TelegyouStreak {
         }
     }
 
+    /** Владелец: запустить проверочный стрик на N дней с этим чатом. */
+    public static synchronized void adminStart(long dialogId, String name, int days) {
+        Entry e = get(dialogId);
+        if (e == null) {
+            e = new Entry();
+            e.dialogId = dialogId;
+        }
+        long now = System.currentTimeMillis();
+        e.name = name == null ? "" : name;
+        e.days = Math.max(1, days);
+        e.bestDays = Math.max(e.bestDays, e.days);
+        e.lastDay = today();
+        e.meDay = e.lastDay;
+        e.themDay = e.lastDay;
+        e.brokenAt = 0;
+        e.startTime = now - (e.days - 1) * 86400000L;
+        e.lastMsgTime = now;
+        e.test = true;
+        save(e);
+        clearBadges();
+    }
+
+    /** Владелец: отменить стрик с этим чатом. */
+    public static synchronized void adminCancel(long dialogId) {
+        remove(dialogId);
+        clearBadges();
+    }
+
+    private static final java.util.HashMap<Long, long[]> BADGE_CACHE = new java.util.HashMap<>();
+
+    private static void clearBadges() {
+        synchronized (BADGE_CACHE) {
+            BADGE_CACHE.clear();
+        }
+    }
+
+    /** Сколько дней показать у имени в списке чатов (0 — не показывать). Кэш 5 секунд. */
+    public static int badgeDays(long dialogId) {
+        try {
+            if (dialogId <= 0) {
+                return 0;
+            }
+            long now = System.currentTimeMillis();
+            synchronized (BADGE_CACHE) {
+                long[] c = BADGE_CACHE.get(dialogId);
+                if (c != null && now - c[1] < 5000L) {
+                    return (int) c[0];
+                }
+            }
+            Entry e = get(dialogId);
+            int v = active(e) ? e.days : 0;
+            synchronized (BADGE_CACHE) {
+                BADGE_CACHE.put(dialogId, new long[]{v, now});
+            }
+            return v;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    /** Имя в списке чатов с огоньком стрика: «Имя 🔥 5». */
+    public static CharSequence decorateName(long dialogId, CharSequence name) {
+        int d = badgeDays(dialogId);
+        if (d <= 0 || name == null) {
+            return name;
+        }
+        return android.text.TextUtils.concat(name, " \uD83D\uDD25" + d);
+    }
+
     /** Активен ли стрик (>= порог). */
     public static boolean active(Entry e) {
-        return e != null && e.days >= ACTIVATE_DAYS && e.brokenAt == 0;
+        return e != null && e.days >= ACTIVATE_DAYS && e.brokenAt == 0 && e.lastDay >= today() - 1;
     }
 
     /** Кэшированная проверка для пилл в списке чатов (онDraw): не парсит JSON каждый раз. */
@@ -218,11 +304,11 @@ public class TelegyouStreak {
             }
             long now = System.currentTimeMillis();
             long day = today();
-            // если с прошлого сообщения прошёл целый день без нового — обрыв
-            if (e.lastDay < day) {
+            // целый день пропущен (вчера не засчитан) — обрыв; дни сохраняются для восстановления
+            if (e.lastDay < day - 1) {
                 e.brokenAt = now;
-                e.days = Math.max(0, e.days - 1);
                 save(e);
+                clearBadges();
                 return true;
             }
             return false;
@@ -252,8 +338,9 @@ public class TelegyouStreak {
             }
             e.recoverUsed++;
             e.brokenAt = 0;
-            e.lastDay = today();
+            e.lastDay = today() - 1; // сегодня нужно написать друг другу, чтобы продолжить
             save(e);
+            clearBadges();
             return true;
         } catch (Throwable t) {
             return false;
@@ -437,11 +524,20 @@ public class TelegyouStreak {
     }
 
     /** Универсальная точка для hook: обновляет стрик + статистику + историю. */
-    public static void record(long dialogId, String name, boolean fromMe) {
+    public static void record(final long dialogId, final String name, final boolean fromMe) {
+        // не тормозим поток сети/отправки: вся работа с prefs и JSON — в фоне
         try {
-            onMessage(dialogId, name, fromMe);
-            recordStats(dialogId, fromMe, fromMe ? 0 : lastSent(dialogId));
-            recordHistory(dialogId);
+            Utilities.globalQueue.postRunnable(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        onMessage(dialogId, name, fromMe);
+                        recordStats(dialogId, fromMe, fromMe ? 0 : lastSent(dialogId));
+                        recordHistory(dialogId);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
         } catch (Throwable ignored) {
         }
     }
@@ -462,7 +558,7 @@ public class TelegyouStreak {
                     continue;
                 }
                 long left = deadline - now;
-                if (left < twoHours && left >= 0) {
+                if (fresh.lastDay != today() && left < twoHours && left >= 0) {
                     // уже предупреждали? ключ "warn_" + dialogId + "_" + day
                     long day = today();
                     String wk = "warn_" + fresh.dialogId + "_" + day;
@@ -486,7 +582,15 @@ public class TelegyouStreak {
             if (nm == null) {
                 return;
             }
-            android.app.Notification n = new android.app.Notification.Builder(ApplicationLoader.applicationContext)
+            android.app.Notification.Builder nb;
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                android.app.NotificationChannel ch = new android.app.NotificationChannel("telegyou_streaks", TelegyouLang.t("Стрики"), NotificationManager.IMPORTANCE_DEFAULT);
+                nm.createNotificationChannel(ch);
+                nb = new android.app.Notification.Builder(ApplicationLoader.applicationContext, "telegyou_streaks");
+            } else {
+                nb = new android.app.Notification.Builder(ApplicationLoader.applicationContext);
+            }
+            android.app.Notification n = nb
                     .setContentTitle(TelegyouLang.t("Стрик заканчивается"))
                     .setContentText(msg)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)

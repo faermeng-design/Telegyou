@@ -1,5 +1,5 @@
 #!/bin/bash
-# Telegyou: баннер профиля, языки, «кто печатает», без стриков, исправления страниц мода.
+# Telegyou: баннер профиля, языки, «кто печатает», исправления страниц мода.
 set -e
 python3 - <<'PY'
 import os, sys
@@ -39,11 +39,12 @@ def cut(path, start, end, new, what):
     open(B + path, "w", encoding="utf-8").write(s)
     print("v2:", what)
 
-# ---------- 1. Стрики убраны полностью (и белые кружки у времени) ----------
+# ---------- 1. Стрики (запрос 12: снова включены) ----------
+# Старый значок-самолётик рисовался поверх времени (белые кружки) — убираем только его.
+# Огонёк стрика теперь дописывается к имени в списке чатов (zz-...-req12.sh).
 cut("ui/Cells/DialogCell.java", "            if (TelegyouStreak.pillActive(currentDialogId)) { // telegyou:streakpill",
-    "            if (timeLayout != null && currentDialogFolderId == 0) {", "", "значок стрика в списке чатов")
-edit("ui/Cells/DialogCell.java", "import org.telegram.messenger.TelegyouStreakPill;\n", "// telegyou: без стриков\n", "импорт значка")
-edit("ui/Cells/DialogCell.java", "import org.telegram.messenger.TelegyouStreak;\n", "// telegyou: без стриков.\n", "импорт стриков")
+    "            if (timeLayout != null && currentDialogFolderId == 0) {", "", "старый значок стрика в списке чатов")
+edit("ui/Cells/DialogCell.java", "import org.telegram.messenger.TelegyouStreakPill;\n", "// telegyou: старый значок стрика убран\n", "импорт старого значка")
 
 def drop_line(path, needle, what):
     s = open(B + path, encoding="utf-8").read()
@@ -55,18 +56,7 @@ def drop_line(path, needle, what):
     open(B + path, "w", encoding="utf-8").write("\n".join(kept))
     print("v2:", what)
 
-drop_line("messenger/SendMessagesHelper.java", "TelegyouStreak.record(", "стрики: отправка")
-drop_line("messenger/MessagesController.java", "TelegyouStreak.record(", "стрики: получение")
-drop_line("messenger/NotificationsService.java", "telegyou:streaktick", "стрики: фоновая проверка")
-for path in ("messenger/SendMessagesHelper.java", "messenger/MessagesController.java", "messenger/NotificationsService.java"):
-    s = open(B + path, encoding="utf-8").read()
-    s = s.replace("import org.telegram.messenger.TelegyouStreak;\n", "")
-    open(B + path, "w", encoding="utf-8").write(s)
-drop_line("ui/TelegyouAdminFragment.java", "TelegyouTheme.bestStreak()", "стрики: панель мода")
-for f in ("messenger/TelegyouStreak.java", "messenger/TelegyouStreakPill.java",
-          "ui/TelegyouStreakFragment.java", "ui/TelegyouStreakListFragment.java"):
-    if os.path.exists(B + f):
-        os.remove(B + f)
+drop_line("ui/TelegyouAdminFragment.java", "TelegyouTheme.bestStreak()", "старая строка «Стрик / лучший» в панели мода")
 
 # ---------- 2. Страницы мода ----------
 # тексты переводятся на выбранный язык
