@@ -110,6 +110,9 @@ public class NotificationsService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (!isEnabled()) {
+            // Службу запустили через startForegroundService: Android требует startForeground(),
+            // иначе приложение падает (ForegroundServiceDidNotStartInTimeException). Показываем и сразу убираем.
+            goForeground();
             try {
                 stopForeground(true);
             } catch (Throwable ignore) {

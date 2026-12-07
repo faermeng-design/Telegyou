@@ -34,12 +34,29 @@ public class TelegyouExpressive {
     }
 
     /** Общий переключатель «Дизайн Telegyou» (активен в режиме M3 Expressive). */
+    // design() вызывается при каждом запросе цвета темы, поэтому значение кэшируется
+    // и пересчитывается только после смены дизайна (TelegyouDesignSwitch.version).
+    private static volatile int designVer = Integer.MIN_VALUE;
+    private static volatile boolean designOn;
+
     public static boolean design() {
-        return TelegyouDesignSwitch.expressive() && prefs().getBoolean("design_on", true);
+        int v = TelegyouDesignSwitch.version;
+        if (designVer != v) {
+            boolean on;
+            try {
+                on = TelegyouDesignSwitch.expressive() && prefs().getBoolean("design_on", true);
+            } catch (Throwable t) {
+                on = false;
+            }
+            designOn = on;
+            designVer = v;
+        }
+        return designOn;
     }
 
     public static void setDesign(boolean on) {
         prefs().edit().putBoolean("design_on", on).apply();
+        TelegyouDesignSwitch.version++;
         changed();
     }
 
@@ -113,8 +130,17 @@ public class TelegyouExpressive {
         if (!design()) {
             return Theme.getColor(Theme.key_chat_outBubble);
         }
+        return m3OutBubble(dark());
+    }
+
+    /** M3-цвет исходящего пузыря без обращения к Theme.getColor (безопасно внутри расчёта цветов темы). */
+    private static int m3OutBubble(boolean isDark) {
+        int custom = TelegyouColors.get(TelegyouColors.OUT);
+        if (custom != 0) {
+            return custom;
+        }
         int acc = TelegyouTheme.accent();
-        return dark()
+        return isDark
                 ? ColorUtils.blendARGB(0xFF1F1A2E, acc, 0.44f)
                 : ColorUtils.blendARGB(0xFFF3EEFF, acc, 0.26f);
     }
@@ -128,8 +154,16 @@ public class TelegyouExpressive {
         if (!design()) {
             return Theme.getColor(Theme.key_chat_inBubble);
         }
+        return m3InBubble(dark());
+    }
+
+    private static int m3InBubble(boolean isDark) {
+        int custom = TelegyouColors.get(TelegyouColors.IN);
+        if (custom != 0) {
+            return custom;
+        }
         int acc = TelegyouTheme.accent();
-        return dark()
+        return isDark
                 ? ColorUtils.blendARGB(0xFF21212A, acc, 0.08f)
                 : ColorUtils.blendARGB(0xFFECEBF3, acc, 0.06f);
     }
@@ -179,12 +213,51 @@ public class TelegyouExpressive {
     }
 
     /** Переопределение ролей цветов Telegram для чата M3 (если пользователь не задал свой цвет в TelegyouColors). */
+    private static volatile android.util.SparseBooleanArray overrideKeySet;
+
+    /** Ключи, которые меняет overrideThemeColor (остальные отсекаются сразу, без расчётов). */
+    private static boolean isOverrideKey(int key) {
+        android.util.SparseBooleanArray k = overrideKeySet;
+        if (k == null) {
+            k = new android.util.SparseBooleanArray();
+            for (int x : overrideKeys()) {
+                k.put(x, true);
+            }
+            overrideKeySet = k;
+        }
+        return k.get(key, false);
+    }
+
+    /** Список строится лениво (не в static-поле), чтобы не зависеть от порядка инициализации класса Theme. */
+    private static int[] overrideKeys() {
+        return new int[]{
+            Theme.key_chat_outBubble, Theme.key_chat_outBubbleSelected,
+            Theme.key_chat_outBubbleGradient1, Theme.key_chat_outBubbleGradient2, Theme.key_chat_outBubbleGradient3,
+            Theme.key_chat_outBubbleShadow, Theme.key_chat_inBubbleShadow,
+            Theme.key_chat_messageTextOut, Theme.key_chat_outTimeText, Theme.key_chat_outSentCheck, Theme.key_chat_outSentCheckRead,
+            Theme.key_chat_outReplyLine, Theme.key_chat_outReplyNameText, Theme.key_chat_outReplyMessageText, Theme.key_chat_messageLinkOut,
+            Theme.key_chat_inBubble, Theme.key_chat_inBubbleSelected,
+            Theme.key_chat_messageTextIn, Theme.key_chat_inTimeText,
+            Theme.key_chat_inReplyLine, Theme.key_chat_inReplyNameText, Theme.key_chat_inReplyMessageText, Theme.key_chat_messageLinkIn,
+            Theme.key_chat_messagePanelBackground, Theme.key_chat_messagePanelText, Theme.key_chat_messagePanelHint, Theme.key_chat_messagePanelIcons,
+            Theme.key_chat_messagePanelSend, Theme.key_chat_messagePanelVoiceBackground, Theme.key_chat_messagePanelVoicePressed,
+            Theme.key_chat_topPanelBackground, Theme.key_chat_topPanelTitle, Theme.key_chat_topPanelMessage, Theme.key_chat_topPanelLine,
+            Theme.key_chat_serviceBackground, Theme.key_chat_serviceBackgroundSelected, Theme.key_chat_serviceText,
+            Theme.key_chat_wallpaper, Theme.key_chat_wallpaper_gradient_to1, Theme.key_chat_wallpaper_gradient_to2, Theme.key_chat_wallpaper_gradient_to3
+        };
+    }
+
+    /**
+     * ВАЖНО: вызывается изнутри Theme.getColor (через TelegyouColors.override).
+     * Здесь нельзя вызывать Theme.getColor / dark() / outBubble() / inBubble() — это бесконечная рекурсия
+     * (именно она вешала приложение на заставке). Тёмность темы приходит параметром isDark.
+     */
     public static Integer overrideThemeColor(int key, boolean isDark) {
-        if (!design()) {
+        if (!isOverrideKey(key) || !design()) {
             return null;
         }
         int acc = TelegyouTheme.accent();
-        int outBg = outBubble();
+        int outBg = m3OutBubble(isDark);
         int onOut = onContainer(outBg);
         int onIn = isDark ? 0xFFEBE9F2 : 0xFF1C1B22;
         int pri = primaryReadable(isDark);
@@ -202,8 +275,8 @@ public class TelegyouExpressive {
         }
         if (key == Theme.key_chat_outReplyMessageText) return ColorUtils.setAlphaComponent(onOut, 215);
 
-        if (key == Theme.key_chat_inBubble) return inBubble();
-        if (key == Theme.key_chat_inBubbleSelected) return ColorUtils.blendARGB(inBubble(), acc, 0.14f);
+        if (key == Theme.key_chat_inBubble) return m3InBubble(isDark);
+        if (key == Theme.key_chat_inBubbleSelected) return ColorUtils.blendARGB(m3InBubble(isDark), acc, 0.14f);
         if (key == Theme.key_chat_messageTextIn) return onIn;
         if (key == Theme.key_chat_inTimeText) return ColorUtils.setAlphaComponent(onIn, 165);
         if (key == Theme.key_chat_inReplyLine || key == Theme.key_chat_inReplyNameText || key == Theme.key_chat_messageLinkIn) return pri;
@@ -237,21 +310,7 @@ public class TelegyouExpressive {
             return;
         }
         boolean isDark = ColorUtils.calculateLuminance(colors.get(Theme.key_windowBackgroundWhite, 0xFF121216)) < 0.35;
-        int[] keys = {
-                Theme.key_chat_outBubble, Theme.key_chat_outBubbleSelected,
-                Theme.key_chat_outBubbleGradient1, Theme.key_chat_outBubbleGradient2, Theme.key_chat_outBubbleGradient3,
-                Theme.key_chat_outBubbleShadow, Theme.key_chat_inBubbleShadow,
-                Theme.key_chat_messageTextOut, Theme.key_chat_outTimeText, Theme.key_chat_outSentCheck, Theme.key_chat_outSentCheckRead,
-                Theme.key_chat_outReplyLine, Theme.key_chat_outReplyNameText, Theme.key_chat_outReplyMessageText, Theme.key_chat_messageLinkOut,
-                Theme.key_chat_inBubble, Theme.key_chat_inBubbleSelected,
-                Theme.key_chat_messageTextIn, Theme.key_chat_inTimeText,
-                Theme.key_chat_inReplyLine, Theme.key_chat_inReplyNameText, Theme.key_chat_inReplyMessageText, Theme.key_chat_messageLinkIn,
-                Theme.key_chat_messagePanelBackground, Theme.key_chat_messagePanelText, Theme.key_chat_messagePanelHint, Theme.key_chat_messagePanelIcons,
-                Theme.key_chat_messagePanelSend, Theme.key_chat_messagePanelVoiceBackground, Theme.key_chat_messagePanelVoicePressed,
-                Theme.key_chat_topPanelBackground, Theme.key_chat_topPanelTitle, Theme.key_chat_topPanelMessage, Theme.key_chat_topPanelLine,
-                Theme.key_chat_serviceBackground, Theme.key_chat_serviceBackgroundSelected, Theme.key_chat_serviceText,
-                Theme.key_chat_wallpaper, Theme.key_chat_wallpaper_gradient_to1, Theme.key_chat_wallpaper_gradient_to2, Theme.key_chat_wallpaper_gradient_to3
-        };
+        int[] keys = overrideKeys();
         for (int k : keys) {
             Integer v = overrideThemeColor(k, isDark);
             if (v != null) {

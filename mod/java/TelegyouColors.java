@@ -30,6 +30,14 @@ public class TelegyouColors {
             0xFF05141C, 0xFF16100C, 0xFF241033, 0xFF0B2230, 0xFF2A0F18};
 
     private static volatile SparseIntArray map;
+    private static volatile int appBg;
+    /** Защита от повторного входа: override вызывается изнутри Theme.getColor. */
+    private static final ThreadLocal<boolean[]> BUSY = new ThreadLocal<boolean[]>() {
+        @Override
+        protected boolean[] initialValue() {
+            return new boolean[1];
+        }
+    };
 
     public static int[] palette(int group) {
         return group == CHAT_BG || group == APP_BG ? DARK : PALETTE;
@@ -81,6 +89,7 @@ public class TelegyouColors {
 
     private static SparseIntArray build() {
         SparseIntArray m = new SparseIntArray();
+        appBg = get(APP_BG);
         int c = get(OUT);
         if (c != 0) {
             put(m, c, Theme.key_chat_outBubble);
@@ -158,6 +167,19 @@ public class TelegyouColors {
 
     /** Свой цвет для ключа темы или null, если ключ не переопределён. table — цвета текущей темы. */
     public static Integer override(int key, SparseIntArray table) {
+        boolean[] busy = BUSY.get();
+        if (busy[0]) {
+            return null;
+        }
+        busy[0] = true;
+        try {
+            return overrideInner(key, table);
+        } finally {
+            busy[0] = false;
+        }
+    }
+
+    private static Integer overrideInner(int key, SparseIntArray table) {
         SparseIntArray m = map();
         if (m != null) {
             int i = m.indexOfKey(key);
@@ -165,8 +187,8 @@ public class TelegyouColors {
                 return m.valueAt(i);
             }
         }
-        if (appBgKey(key)) {
-            int c = get(APP_BG);
+        if (m != null && appBgKey(key)) {
+            int c = appBg;
             if (c != 0 && table != null && !light(table.get(Theme.key_windowBackgroundWhite, 0xFFFFFFFF))) {
                 if (key == Theme.key_graySection) {
                     return shade(c);
