@@ -1,5 +1,7 @@
 name: Build Telegyou
 on:
+  push:
+    branches: [master]
   workflow_dispatch:
     inputs:
       plugins:
@@ -96,6 +98,6 @@ jobs:
 
   plugins:
     # Second build in parallel: Telegyou + plugins (feature of exteraGram, exteraSquad)
-    if: ${{ inputs.plugins }}
+    if: ${{ github.event_name == 'push' || inputs.plugins }}
     uses: ./.github/workflows/build-plugins.yml
     secrets: inherit
