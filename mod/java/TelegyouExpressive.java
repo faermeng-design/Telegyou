@@ -8,6 +8,7 @@ import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.util.SparseIntArray;
 import android.view.View;
 import android.view.ViewOutlineProvider;
 
@@ -18,9 +19,8 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.DialogCell;
 
 /**
- * Telegyou: «наш дизайн» в окнах Telegram (можно выключить в настройках мода).
- * Список чатов в стиле Material 3 Expressive: скруглённые тональные карточки с промежутками.
- * Настройки мода и меню плагинов от этого переключателя не зависят.
+ * Telegyou: Material 3 Expressive в окнах Telegram (чаты, список, нижняя панель, ввод).
+ * Можно переключить на Glassmorphism или выключить в настройках дизайна.
  */
 public class TelegyouExpressive {
 
@@ -28,9 +28,14 @@ public class TelegyouExpressive {
         return ApplicationLoader.applicationContext.getSharedPreferences("telegyou_theme", Context.MODE_PRIVATE);
     }
 
-    /** Общий переключатель «Дизайн Telegyou». */
-    public static boolean design() {
+    /** Тумблер «Дизайн в окнах Telegram» (без учёта режима Glassmorphism). */
+    public static boolean designRaw() {
         return prefs().getBoolean("design_on", true);
+    }
+
+    /** Общий переключатель «Дизайн Telegyou» (активен в режиме M3 Expressive). */
+    public static boolean design() {
+        return TelegyouDesignSwitch.expressive() && prefs().getBoolean("design_on", true);
     }
 
     public static void setDesign(boolean on) {
@@ -49,89 +54,240 @@ public class TelegyouExpressive {
     }
 
     private static void changed() {
-        // список чатов сам заметит изменение при следующей отрисовке
     }
 
-    // ---- поле ввода ----
+    // ---- поле ввода и кнопки ----
 
     public static int inputAccent() {
+        int custom = TelegyouColors.get(TelegyouColors.SEND);
+        if (custom != 0) {
+            return custom;
+        }
         return design() ? TelegyouTheme.accent() : Theme.getColor(Theme.key_chat_messagePanelSend);
     }
 
     public static int inputOnAccent() {
+        int custom = TelegyouColors.get(TelegyouColors.SEND);
+        if (custom != 0) {
+            return ColorUtils.calculateLuminance(custom) > 0.45 ? 0xFF111111 : 0xFFFFFFFF;
+        }
         return design() ? TelegyouTheme.onAccent() : Color.WHITE;
     }
 
-    // ---- чаты: пузыри сообщений ----
+    public static int inputPanelBg(boolean isDark) {
+        int acc = TelegyouTheme.accent();
+        return isDark
+                ? ColorUtils.blendARGB(0xFF202029, acc, 0.09f)
+                : ColorUtils.blendARGB(0xFFECEAF4, acc, 0.06f);
+    }
 
-    /** Цвет пузырька исходящего сообщения в стиле Telegyou (акцент + лёгкая затемнённая поверхность). */
+    public static int inputPanelStroke(boolean isDark) {
+        int acc = TelegyouTheme.accent();
+        return isDark
+                ? ColorUtils.setAlphaComponent(ColorUtils.blendARGB(0xFF424250, acc, 0.18f), 90)
+                : ColorUtils.setAlphaComponent(ColorUtils.blendARGB(0xFFBDBAD0, acc, 0.16f), 90);
+    }
+
+    public static int topPanelBg(boolean isDark) {
+        int acc = TelegyouTheme.accent();
+        return isDark
+                ? ColorUtils.blendARGB(0xFF17171F, acc, 0.08f)
+                : ColorUtils.blendARGB(0xFFF3F1F9, acc, 0.05f);
+    }
+
+    public static int topPanelStroke(boolean isDark) {
+        int acc = TelegyouTheme.accent();
+        return isDark
+                ? ColorUtils.setAlphaComponent(ColorUtils.blendARGB(0xFF3A3A48, acc, 0.16f), 80)
+                : ColorUtils.setAlphaComponent(ColorUtils.blendARGB(0xFFC8C5D8, acc, 0.14f), 85);
+    }
+
+    // ---- чаты: пузыри сообщений (Material 3) ----
+
+    /** Исходящий пузырь в стиле Material 3 primaryContainer (с уважением к TelegyouColors). */
     public static int outBubble() {
+        int custom = TelegyouColors.get(TelegyouColors.OUT);
+        if (custom != 0) {
+            return custom;
+        }
         if (!design()) {
             return Theme.getColor(Theme.key_chat_outBubble);
         }
-        int base = Theme.getColor(Theme.key_chat_outBubble);
-        return ColorUtils.blendARGB(base, TelegyouTheme.accent(), dark() ? 0.55f : 0.45f);
+        int acc = TelegyouTheme.accent();
+        return dark()
+                ? ColorUtils.blendARGB(0xFF1F1A2E, acc, 0.44f)
+                : ColorUtils.blendARGB(0xFFF3EEFF, acc, 0.26f);
     }
 
-    /** Цвет пузырька входящего сообщения: полупрозрачное стекло (surface container). */
+    /** Входящий пузырь в стиле Material 3 surfaceContainerHigh (с уважением к TelegyouColors). */
     public static int inBubble() {
+        int custom = TelegyouColors.get(TelegyouColors.IN);
+        if (custom != 0) {
+            return custom;
+        }
         if (!design()) {
             return Theme.getColor(Theme.key_chat_inBubble);
         }
-        int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
-        return ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark() ? 0.06f : 0.04f);
+        int acc = TelegyouTheme.accent();
+        return dark()
+                ? ColorUtils.blendARGB(0xFF21212A, acc, 0.08f)
+                : ColorUtils.blendARGB(0xFFECEBF3, acc, 0.06f);
     }
 
-    /** Затенение под пузырем исходящего сообщения. */
+    /** В Material 3 тени пузырей заменены чистой тональной глубиной. */
     public static int outBubbleShadow() {
         if (!design()) {
             return Theme.getColor(Theme.key_chat_outBubbleShadow);
         }
-        return ColorUtils.setAlphaComponent(TelegyouTheme.accent(), 70);
+        return 0;
     }
 
-    /** Затенение под пузырем входящего сообщения. */
     public static int inBubbleShadow() {
         if (!design()) {
             return Theme.getColor(Theme.key_chat_inBubbleShadow);
         }
-        return 0x40000000;
+        return 0;
     }
 
-    /** Закругление пузырьков в стиле Telegyou (Material 3). */
+    /** Внешний радиус пузыря (dp) в стиле M3 Expressive (22dp). */
+    public static int bubbleRadiusDp() {
+        return design() ? Math.max(22, SharedConfig.bubbleRadius) : SharedConfig.bubbleRadius;
+    }
+
     public static float bubbleRadius(float sizeDp) {
-        return Math.max(AndroidUtilities.dp(16), sizeDp * 0.5f);
+        return Math.max(AndroidUtilities.dp(22), sizeDp * 0.5f);
+    }
+
+    // ---- цвета ролей Material 3 для чатов ----
+
+    private static int primaryReadable(boolean isDark) {
+        int acc = TelegyouTheme.accent();
+        return isDark
+                ? ColorUtils.blendARGB(acc, 0xFFFFFFFF, 0.24f)
+                : ColorUtils.blendARGB(acc, 0xFF000000, 0.14f);
+    }
+
+    private static int onContainer(int container) {
+        return ColorUtils.calculateLuminance(container) > 0.42 ? 0xFF1B1826 : 0xFFF4F1FA;
+    }
+
+    public static int chatSurface(boolean isDark) {
+        int acc = TelegyouTheme.accent();
+        return isDark
+                ? ColorUtils.blendARGB(0xFF0E0E13, acc, 0.04f)
+                : ColorUtils.blendARGB(0xFFFAF9FD, acc, 0.03f);
+    }
+
+    /** Переопределение ролей цветов Telegram для чата M3 (если пользователь не задал свой цвет в TelegyouColors). */
+    public static Integer overrideThemeColor(int key, boolean isDark) {
+        if (!design()) {
+            return null;
+        }
+        int acc = TelegyouTheme.accent();
+        int outBg = outBubble();
+        int onOut = onContainer(outBg);
+        int onIn = isDark ? 0xFFEBE9F2 : 0xFF1C1B22;
+        int pri = primaryReadable(isDark);
+
+        if (key == Theme.key_chat_outBubble) return outBg;
+        if (key == Theme.key_chat_outBubbleSelected) return ColorUtils.blendARGB(outBg, acc, 0.18f);
+        if (key == Theme.key_chat_outBubbleGradient1 || key == Theme.key_chat_outBubbleGradient2 || key == Theme.key_chat_outBubbleGradient3) return 0;
+        if (key == Theme.key_chat_outBubbleShadow || key == Theme.key_chat_inBubbleShadow) return 0;
+        if (key == Theme.key_chat_messageTextOut) return onOut;
+        if (key == Theme.key_chat_outTimeText || key == Theme.key_chat_outSentCheck || key == Theme.key_chat_outSentCheckRead) {
+            return ColorUtils.setAlphaComponent(onOut, 200);
+        }
+        if (key == Theme.key_chat_outReplyLine || key == Theme.key_chat_outReplyNameText || key == Theme.key_chat_messageLinkOut) {
+            return ColorUtils.calculateLuminance(outBg) > 0.42 ? ColorUtils.blendARGB(acc, 0xFF000000, 0.22f) : ColorUtils.blendARGB(acc, 0xFFFFFFFF, 0.40f);
+        }
+        if (key == Theme.key_chat_outReplyMessageText) return ColorUtils.setAlphaComponent(onOut, 215);
+
+        if (key == Theme.key_chat_inBubble) return inBubble();
+        if (key == Theme.key_chat_inBubbleSelected) return ColorUtils.blendARGB(inBubble(), acc, 0.14f);
+        if (key == Theme.key_chat_messageTextIn) return onIn;
+        if (key == Theme.key_chat_inTimeText) return ColorUtils.setAlphaComponent(onIn, 165);
+        if (key == Theme.key_chat_inReplyLine || key == Theme.key_chat_inReplyNameText || key == Theme.key_chat_messageLinkIn) return pri;
+        if (key == Theme.key_chat_inReplyMessageText) return ColorUtils.setAlphaComponent(onIn, 200);
+
+        if (key == Theme.key_chat_messagePanelBackground) return inputPanelBg(isDark);
+        if (key == Theme.key_chat_messagePanelText) return onIn;
+        if (key == Theme.key_chat_messagePanelHint) return ColorUtils.setAlphaComponent(onIn, 140);
+        if (key == Theme.key_chat_messagePanelIcons) return ColorUtils.setAlphaComponent(onIn, 185);
+        if (key == Theme.key_chat_messagePanelSend || key == Theme.key_chat_messagePanelVoiceBackground) return acc;
+        if (key == Theme.key_chat_messagePanelVoicePressed) return TelegyouTheme.onAccent();
+
+        if (key == Theme.key_chat_topPanelBackground) return topPanelBg(isDark);
+        if (key == Theme.key_chat_topPanelTitle) return onIn;
+        if (key == Theme.key_chat_topPanelMessage) return pri;
+        if (key == Theme.key_chat_topPanelLine) return pri;
+
+        if (key == Theme.key_chat_serviceBackground || key == Theme.key_chat_serviceBackgroundSelected) {
+            return isDark ? ColorUtils.blendARGB(0xE01A1A23, acc, 0.12f) : ColorUtils.blendARGB(0xE0E9E7F2, acc, 0.10f);
+        }
+        if (key == Theme.key_chat_serviceText) return onIn;
+
+        if (key == Theme.key_chat_wallpaper || key == Theme.key_chat_wallpaper_gradient_to1) return chatSurface(isDark);
+        if (key == Theme.key_chat_wallpaper_gradient_to2 || key == Theme.key_chat_wallpaper_gradient_to3) return 0;
+
+        return null;
+    }
+
+    public static void applyThemeColors(SparseIntArray colors) {
+        if (!design() || colors == null) {
+            return;
+        }
+        boolean isDark = ColorUtils.calculateLuminance(colors.get(Theme.key_windowBackgroundWhite, 0xFF121216)) < 0.35;
+        int[] keys = {
+                Theme.key_chat_outBubble, Theme.key_chat_outBubbleSelected,
+                Theme.key_chat_outBubbleGradient1, Theme.key_chat_outBubbleGradient2, Theme.key_chat_outBubbleGradient3,
+                Theme.key_chat_outBubbleShadow, Theme.key_chat_inBubbleShadow,
+                Theme.key_chat_messageTextOut, Theme.key_chat_outTimeText, Theme.key_chat_outSentCheck, Theme.key_chat_outSentCheckRead,
+                Theme.key_chat_outReplyLine, Theme.key_chat_outReplyNameText, Theme.key_chat_outReplyMessageText, Theme.key_chat_messageLinkOut,
+                Theme.key_chat_inBubble, Theme.key_chat_inBubbleSelected,
+                Theme.key_chat_messageTextIn, Theme.key_chat_inTimeText,
+                Theme.key_chat_inReplyLine, Theme.key_chat_inReplyNameText, Theme.key_chat_inReplyMessageText, Theme.key_chat_messageLinkIn,
+                Theme.key_chat_messagePanelBackground, Theme.key_chat_messagePanelText, Theme.key_chat_messagePanelHint, Theme.key_chat_messagePanelIcons,
+                Theme.key_chat_messagePanelSend, Theme.key_chat_messagePanelVoiceBackground, Theme.key_chat_messagePanelVoicePressed,
+                Theme.key_chat_topPanelBackground, Theme.key_chat_topPanelTitle, Theme.key_chat_topPanelMessage, Theme.key_chat_topPanelLine,
+                Theme.key_chat_serviceBackground, Theme.key_chat_serviceBackgroundSelected, Theme.key_chat_serviceText,
+                Theme.key_chat_wallpaper, Theme.key_chat_wallpaper_gradient_to1, Theme.key_chat_wallpaper_gradient_to2, Theme.key_chat_wallpaper_gradient_to3
+        };
+        for (int k : keys) {
+            Integer v = overrideThemeColor(k, isDark);
+            if (v != null) {
+                if (v == 0) {
+                    colors.delete(k);
+                } else {
+                    colors.put(k, v);
+                }
+            }
+        }
     }
 
     // ---- фон чата и шапка ----
 
-    /** Фон чата в стиле Telegyou: тёмное/светлое стекло с акцентным оттенком. */
+    /** Фон чата в стиле Material 3 surface. */
     public static void styleChatBackground(android.view.ViewGroup view) {
         if (view == null || !design()) {
             return;
         }
         try {
-            int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
-            int color = ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark() ? 0.05f : 0.03f);
-            view.setBackgroundColor(color);
+            int customBg = TelegyouColors.get(TelegyouColors.CHAT_BG);
+            view.setBackgroundColor(customBg != 0 ? customBg : chatSurface(dark()));
         } catch (Throwable ignored) {
         }
     }
 
-    /** Шапка чата (ActionBar) в стиле Telegyou: стекло и закруглённые углы. */
+    /** Шапка чата (Top App Bar) в стиле Material 3: тональная поверхность с мягкой линией разделения. */
     public static void styleChatHeader(android.view.ViewGroup bar) {
         if (bar == null || !design()) {
             return;
         }
         try {
-            bar.setBackgroundColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhite),
-                    TelegyouTheme.accent(), dark() ? 0.08f : 0.05f));
-            android.graphics.drawable.Drawable bg = bar.getBackground();
-            if (bg instanceof android.graphics.drawable.GradientDrawable) {
-                float r = TabsBg.squareRadius(bar.getMeasuredHeight());
-                ((android.graphics.drawable.GradientDrawable) bg).setCornerRadii(
-                        new float[]{r, r, 0, 0, 0, 0, 0, 0});
-            }
+            boolean isDark = dark();
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+            gd.setColor(topPanelBg(isDark));
+            bar.setBackground(gd);
         } catch (Throwable ignored) {
         }
     }
@@ -150,7 +306,6 @@ public class TelegyouExpressive {
 
     private static final float SIDE = 10, GAP = 1.5f, RADIUS = 26, INNER = 8;
 
-    // форма карточки зависит от места в группе: верх / середина / низ / одиночная
     private static final int POS_SINGLE = 0, POS_TOP = 1, POS_MID = 2, POS_BOTTOM = 3;
     private static final int TAG_POS = 0x7e1e9002;
 
@@ -165,7 +320,7 @@ public class TelegyouExpressive {
                     int g = AndroidUtilities.dp(GAP);
                     int R = AndroidUtilities.dp(RADIUS);
                     int w = view.getWidth(), h = view.getHeight();
-                    outline.setAlpha(0f); // без тени: строки прозрачные, тень просвечивала квадратами при свайпе
+                    outline.setAlpha(0f);
                     if (pos == POS_TOP) {
                         outline.setRoundRect(0, g, w, h + R, R);
                     } else if (pos == POS_BOTTOM) {
@@ -184,7 +339,6 @@ public class TelegyouExpressive {
         return ColorUtils.calculateLuminance(Theme.getColor(Theme.key_windowBackgroundWhite)) < 0.35;
     }
 
-    /** Цвет, которым нарисована карточка этой строки; fallback — если строка не карточка. */
     public static int rowColor(org.telegram.ui.Cells.DialogCell cell, int fallback) {
         android.view.ViewOutlineProvider p = cell.getOutlineProvider();
         for (android.view.ViewOutlineProvider o : OUTLINES) {
@@ -196,19 +350,16 @@ public class TelegyouExpressive {
         return fallback;
     }
 
-    /** Тональный цвет карточки (surface container) из фона и акцента. */
     public static int cardColor() {
         int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
         return ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark() ? 0.11f : 0.07f);
     }
 
-    /** Непрочитанный чат — насыщеннее (secondary container). */
     public static int unreadColor() {
         int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
         return ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark() ? 0.24f : 0.17f);
     }
 
-    /** Закреплённый чат — промежуточный тон. */
     public static int pinnedColor() {
         int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
         return ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark() ? 0.16f : 0.11f);
@@ -216,7 +367,6 @@ public class TelegyouExpressive {
 
     // ---- нижняя панель (вкладки) ----
 
-    /** Нижняя панель в стиле M3 Expressive: тональный контейнер и акцентная «таблетка» под выбранной вкладкой. */
     public static void styleTabs(final android.view.ViewGroup tabs, android.graphics.drawable.Drawable original, int marginDp) {
         if (tabs == null || !design()) {
             return;
@@ -236,7 +386,6 @@ public class TelegyouExpressive {
             this.margin = margin;
         }
 
-        /** Радиус «более квадратного, но со скруглёнными углами» для M3 Expressive. */
         public static float squareRadius(float heightDp) {
             return Math.max(AndroidUtilities.dp(10), heightDp * 0.42f);
         }
@@ -296,7 +445,6 @@ public class TelegyouExpressive {
 
     // ---- папки (FilterTabsView) ----
 
-    /** Стиль M3 Expressive для строки папок: квадратные табы с закруглёнными углами. */
     public static void styleFolders(android.view.ViewGroup folders) {
         if (folders == null || !design()) {
             return;
@@ -341,7 +489,6 @@ public class TelegyouExpressive {
 
     // ---- шапка (ActionBar) ----
 
-    /** Меньше прозрачности и квадратные скруглённые углы для шапки списка чатов. */
     public static void styleHeader(android.view.ViewGroup bar) {
         if (bar == null || !design()) {
             return;
@@ -416,7 +563,6 @@ public class TelegyouExpressive {
                 }
                 return;
             }
-            // дети RecyclerView идут не по порядку — сортируем по высоте
             View[] views = new View[n];
             for (int i = 0; i < n; i++) {
                 views[i] = parent.getChildAt(i);
@@ -452,7 +598,6 @@ public class TelegyouExpressive {
                 paint.setAlpha((int) (255 * v.getAlpha()));
                 c.drawPath(path, paint);
                 if (unread) {
-                    // акцентная полоска слева у непрочитанных
                     bar.setColor(TelegyouTheme.accent());
                     bar.setAlpha((int) (255 * v.getAlpha()));
                     float cy = rect.centerY();

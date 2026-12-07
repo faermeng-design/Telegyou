@@ -6,22 +6,26 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 import org.telegram.messenger.TelegyouDesignSwitch;
+import org.telegram.messenger.TelegyouExpressive;
 import org.telegram.messenger.TelegyouLang;
 import org.telegram.messenger.TelegyouTheme;
+import org.telegram.ui.ActionBar.Theme;
 
-/** Telegyou: «Дизайн» — переключение дизайна и включение нашего вида в окнах Telegram. */
+/** Telegyou: «Стиль и чаты» — выбор Material 3 Expressive / Glassmorphism или отключение дизайна. */
 public class TelegyouDesignFragment extends TelegyouPage {
 
     @Override
     protected String pageTitle() {
-        return TelegyouLang.t("Дизайн");
+        return TelegyouLang.t("Стиль и чаты");
     }
 
     public static String shortStatus() {
-        return TelegyouDesignSwitch.expressive() ? "M3 Expressive" : "Glassmorphism";
+        if (TelegyouDesignSwitch.expressive() && !TelegyouExpressive.designRaw()) {
+            return TelegyouLang.t("Выкл");
+        }
+        return TelegyouDesignSwitch.expressive() ? "Material 3 Expressive" : "Glassmorphism";
     }
 
     private View designOption(Context c, final String mode, String title, String sub, String icon, boolean on) {
@@ -50,8 +54,13 @@ public class TelegyouDesignFragment extends TelegyouPage {
             @Override
             public void onClick(View v) {
                 TelegyouUi.tick(v);
+                TelegyouExpressive.setDesign(true);
                 TelegyouDesignSwitch.setMode(mode);
                 TelegyouDesignSwitch.apply();
+                Theme.refreshThemeColors();
+                if (getParentLayout() != null) {
+                    getParentLayout().rebuildAllFragmentViews(false, false);
+                }
                 rebuild();
             }
         });
@@ -61,12 +70,12 @@ public class TelegyouDesignFragment extends TelegyouPage {
 
     @Override
     protected void build(Context c, LinearLayout list) {
-        list.addView(TelegyouUi.section(c, TelegyouLang.t("Дизайн интерфейса")));
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Стиль интерфейса и чатов")));
         boolean ex = TelegyouDesignSwitch.expressive();
         View optA = designOption(c, TelegyouDesignSwitch.EXPRESSIVE,
-                TelegyouLang.t("Мой дизайн"),
-                TelegyouLang.t("Material 3 Expressive: карточки, панель, поле ввода"),
-                TelegyouUi.STAR, ex);
+                "Material 3 Expressive",
+                TelegyouLang.t("Чаты M3, пузыри 22dp, поле ввода, карточки и панель"),
+                TelegyouUi.STAR, ex && TelegyouExpressive.designRaw());
         list.addView(optA, TelegyouUi.matchWrap());
         View optB = designOption(c, TelegyouDesignSwitch.LOOK,
                 "Glassmorphism",
@@ -75,9 +84,32 @@ public class TelegyouDesignFragment extends TelegyouPage {
         LinearLayout.LayoutParams bp = TelegyouUi.matchWrap();
         bp.topMargin = TelegyouUi.dp(10);
         list.addView(optB, bp);
+
+        if (ex) {
+            LinearLayout swCard = TelegyouUi.card(c);
+            swCard.addView(new TelegyouUi.SwitchRow(c,
+                    TelegyouLang.t("Оформление M3 в окнах Telegram"),
+                    TelegyouLang.t("Отключите, если нужен стандартный вид чатов и списка"),
+                    TelegyouExpressive.designRaw(),
+                    new TelegyouUi.OnBool() {
+                        @Override
+                        public void on(boolean v) {
+                            TelegyouExpressive.setDesign(v);
+                            Theme.refreshThemeColors();
+                            if (getParentLayout() != null) {
+                                getParentLayout().rebuildAllFragmentViews(false, false);
+                            }
+                            rebuild();
+                        }
+                    }));
+            LinearLayout.LayoutParams sp = TelegyouUi.matchWrap();
+            sp.topMargin = TelegyouUi.dp(12);
+            list.addView(swCard, sp);
+        }
+
         LinearLayout.LayoutParams np = TelegyouUi.matchWrap();
         np.topMargin = TelegyouUi.dp(14);
-        list.addView(TelegyouUi.note(c, TelegyouLang.t("Выбранный дизайн действует во всём приложении. Настройки мода и плагины всегда в стиле Telegyou.")), np);
+        list.addView(TelegyouUi.note(c, TelegyouLang.t("Выбранный стиль действует в чатах, списке и вкладках. Экраны мода и плагины всегда в стиле Telegyou.")), np);
     }
 
     /** Страница «Расшифровка»: спрашивать / Telegram / Telegyou. */

@@ -14,6 +14,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationsService;
 import org.telegram.messenger.TelegyouTheme;
+import org.telegram.messenger.UserConfig;
 
 /** Telegyou: настройки питомца в постоянном уведомлении. */
 public class TelegyouPetFragment extends TelegyouPage {
@@ -36,6 +37,10 @@ public class TelegyouPetFragment extends TelegyouPage {
 
     private static void setServiceOn(boolean on) {
         MessagesController.getGlobalNotificationsSettings().edit().putBoolean("pushService", on).apply();
+        try {
+            MessagesController.getMainSettings(UserConfig.selectedAccount).edit().putBoolean("keepAliveService", on).apply();
+        } catch (Throwable ignored) {
+        }
         ApplicationLoader.startPushService();
     }
 
@@ -198,7 +203,28 @@ public class TelegyouPetFragment extends TelegyouPage {
         });
         sw.addView(row[0], TelegyouUi.matchWrap());
         add(list, sw, 6);
-        add(list, TelegyouUi.note(c, "Смахнуть уведомление нельзя — оно сразу вернётся. Убрать его можно только этим переключателем."), 10);
+        boolean unrestricted = false;
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
+            unrestricted = pm != null && android.os.Build.VERSION.SDK_INT >= 23 && pm.isIgnoringBatteryOptimizations(c.getPackageName());
+        } catch (Throwable ignored) {
+        }
+        if (!unrestricted) {
+            add(list, pill(c, "Разрешить фон без ограничений батареи", false, new TelegyouUi.OnClick() {
+                @Override
+                public void run() {
+                    try {
+                        if (getParentActivity() != null) {
+                            getParentActivity().startActivity(new android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }), 10);
+        }
+        add(list, TelegyouUi.note(c, unrestricted
+                ? "Батарея: без ограничений — питомец и фон работают стабильно. Смахнуть уведомление нельзя."
+                : "Смахнуть уведомление нельзя — оно сразу вернётся. Для стабильной работы в фоне отключите оптимизацию батареи для Telegyou."), 10);
     }
 
     @Override
