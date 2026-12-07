@@ -1,5 +1,5 @@
 #!/bin/bash
-# Падающий снег поверх приложения, сугроб на поле ввода (опадает при нажатии) и бесплатный прокси.
+# Падающий снег поверх приложения и кнопка «Бесплатный сервер» на странице прокси.
 python3 - <<'PY'
 import sys, json
 sys.path.insert(0, "mod")
@@ -29,44 +29,6 @@ patch("ui/LaunchActivity.java",
       "        frameLayout.addView(drawerLayoutContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));\n",
       "        frameLayout.addView(new TelegyouSnow(this), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT)); // telegyou:snow\n",
       "падающий снег", "telegyou:snow")
-
-# Снег на поле ввода (накопление и опадание при нажатии)
-patch("ui/Components/chat/ChatInputViewsContainer.java",
-      """        if (needDrawInAppKeyboard) {
-            underKeyboardBackgroundDrawable.draw(canvas);
-        }
-
-        super.dispatchDraw(canvas);""",
-      """
-        if (drawInputBackground && blurredBackgroundDrawable != null) {
-            org.telegram.ui.TelegyouSnow.drawInputSnow(canvas, this, blurredBackgroundDrawable.getPaddedBounds()); // telegyou:inputsnow
-        }""",
-      "сугроб на поле ввода (draw)", "telegyou:inputsnow")
-
-p_civ = B + "ui/Components/chat/ChatInputViewsContainer.java"
-try:
-    sciv = open(p_civ, encoding="utf-8").read()
-    a_touch = "    @Override\n    public boolean onTouchEvent(MotionEvent event) {\n"
-    if "telegyou:inputsnow-tap" not in sciv:
-        if sciv.count(a_touch) == 1:
-            tap_hook = """    @Override
-    public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (ev != null && ev.getAction() == MotionEvent.ACTION_DOWN && blurredBackgroundDrawable != null) {
-            org.telegram.ui.TelegyouSnow.onInputTap(this, ev.getX(), ev.getY(), blurredBackgroundDrawable.getPaddedBounds()); // telegyou:inputsnow-tap
-        }
-        return super.dispatchTouchEvent(ev);
-    }
-
-"""
-            sciv = sciv.replace(a_touch, tap_hook + a_touch, 1)
-            open(p_civ, "w", encoding="utf-8").write(sciv)
-            print("winter: нажатие на сугроб поля ввода")
-        else:
-            print("WARNING winter: место onTouchEvent в ChatInputViewsContainer не найдено")
-    else:
-        print("winter: нажатие на сугроб уже есть")
-except FileNotFoundError:
-    print("WARNING winter: ChatInputViewsContainer.java не найден")
 
 install("TelegyouFreeProxy.java", B + "ui/")
 button = '''        add(list, pill(c, org.telegram.messenger.TelegyouLang.t("Бесплатный сервер (авто)"), true, new TelegyouUi.OnClick() {
@@ -140,7 +102,7 @@ T = {
     "Скачиваю список": ["Downloading the list", "Завантажую список"],
     "Проверяю подключение": ["Testing the connection", "Перевіряю підключення"],
     "Рабочий сервер не нашёлся. Попробуй ещё раз": ["No working server found. Try again", "Робочий сервер не знайдено. Спробуй ще раз"],
-    "Подключено. Рабочих серверов: ": ["Connected. Working servers: ", "Підключено. Робочих серверов: "],
+    "Подключено. Рабочих серверов: ": ["Connected. Working servers: ", "Підключено. Робочих серверів: "],
     "Смахни запись влево, чтобы удалить её из архива.": ["Swipe an entry left to delete it from the archive.", "Змахни запис ліворуч, щоб видалити його з архіву."],
     "Удалить": ["Delete", "Видалити"],
 }
