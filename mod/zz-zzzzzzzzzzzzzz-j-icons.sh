@@ -106,6 +106,10 @@ else:
         if key == "classic" or ("org.telegram.messenger." + alias + '"') in s:
             continue
         b = block.replace('android:enabled="true"', 'android:enabled="false"', 1)
+        # The default adaptive icon now declares icon/roundIcon itself. The new
+        # alias gets its own pair below, so remove inherited attributes first.
+        b = re.sub(r'(?m)^\s*android:icon="[^"]+"\s*\n', '', b)
+        b = re.sub(r'(?m)^\s*android:roundIcon="[^"]+"\s*\n', '', b)
         b = b.replace("org.telegram.messenger.DefaultIcon",
                       'org.telegram.messenger.%s"\n            android:icon="@mipmap/tgy_ic_%s"\n            android:roundIcon="@mipmap/tgy_ic_%s_round' % (alias, key, key), 1)
         new += "\n\n        " + b
