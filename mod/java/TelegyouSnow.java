@@ -61,10 +61,17 @@ public class TelegyouSnow extends View {
 
     public static void setOn(boolean on) {
         enabled = on;
-        try {
-            prefs().edit().putBoolean("snow", on).apply();
-        } catch (Throwable ignored) {
-        }
+        try { prefs().edit().putBoolean("snow", on).apply(); } catch (Throwable ignored) { }
+    }
+
+    public static float snowSpeed() {
+        try { return Math.max(0.25f, Math.min(2.5f, prefs().getFloat("snow_speed", 1f))); }
+        catch (Throwable ignored) { return 1f; }
+    }
+
+    public static void setSnowSpeed(float speed) {
+        try { prefs().edit().putFloat("snow_speed", Math.max(0.25f, Math.min(2.5f, speed))).apply(); }
+        catch (Throwable ignored) { }
     }
 
     private static boolean isPowerSave(Context ctx) {
@@ -390,7 +397,9 @@ public class TelegyouSnow extends View {
             // новые хлопья, пока сугроб не полон (когда полон — изредка, чтобы снег «жил»)
             float full = st.fullness();
             if (now >= st.nextSpawn) {
-                st.nextSpawn = now + (full < 0.98f ? 320 + st.rng.nextInt(460) : 2200 + st.rng.nextInt(2600));
+                float speed = snowSpeed();
+                long baseDelay = full < 0.98f ? 320 + st.rng.nextInt(460) : 2200 + st.rng.nextInt(2600);
+                st.nextSpawn = now + Math.max(140L, (long) (baseDelay / speed));
                 for (int i = 0; i < InputSnowState.LAND; i++) {
                     if (!st.lOn[i]) {
                         st.lOn[i] = true;

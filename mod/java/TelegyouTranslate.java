@@ -49,6 +49,24 @@ public class TelegyouTranslate {
         prefs("telegyou_lang").edit().putString("code", c).apply();
     }
 
+    public static boolean autoTranslateChats() {
+        return prefs("telegyou_lang").getBoolean("auto_translate_chats", false);
+    }
+
+    public static void setAutoTranslateChats(boolean value) {
+        prefs("telegyou_lang").edit().putBoolean("auto_translate_chats", value).apply();
+    }
+
+    /** Use Telegram's own translation controller for dialogs where the account is eligible. */
+    public static void maybeAutoTranslate(int account, long dialogId) {
+        if (!autoTranslateChats() || dialogId == 0) return;
+        try {
+            TranslateController controller = MessagesController.getInstance(account).getTranslateController();
+            if (controller.isDialogTranslatable(dialogId) && !controller.isTranslatingDialog(dialogId))
+                controller.toggleTranslatingDialog(dialogId, true);
+        } catch (Throwable ignored) { }
+    }
+
     public static String cached(String c, String ru) {
         try {
             return prefs("telegyou_tr_" + c).getString(ru, null);
