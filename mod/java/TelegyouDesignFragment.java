@@ -110,6 +110,20 @@ public class TelegyouDesignFragment extends TelegyouPage {
         }
 
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Тема телефона")));
+        LinearLayout phoneThemeCard = TelegyouUi.card(c);
+        phoneThemeCard.addView(new TelegyouUi.SwitchRow(c,
+                TelegyouLang.t("Следовать теме телефона"),
+                TelegyouLang.t("Автоматически переключать светлую и тёмную тему вместе с системой"),
+                Theme.selectedAutoNightType == Theme.AUTO_NIGHT_TYPE_SYSTEM,
+                new TelegyouUi.OnBool() {
+                    @Override public void on(boolean enabled) {
+                        Theme.selectedAutoNightType = enabled ? Theme.AUTO_NIGHT_TYPE_SYSTEM : Theme.AUTO_NIGHT_TYPE_NONE;
+                        Theme.saveAutoNightThemeConfig();
+                        Theme.checkAutoNightThemeConditions(true);
+                        rebuild();
+                    }
+                }));
+        list.addView(phoneThemeCard);
         LinearLayout themeButton = TelegyouUi.card(c);
         themeButton.setOrientation(LinearLayout.HORIZONTAL);
         themeButton.setGravity(Gravity.CENTER_VERTICAL);
@@ -155,6 +169,17 @@ public class TelegyouDesignFragment extends TelegyouPage {
         list.addView(tabsCard);
 
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Снег")));
+        LinearLayout snowToggleCard = TelegyouUi.card(c);
+        snowToggleCard.addView(new TelegyouUi.SwitchRow(c,
+                TelegyouLang.t("Показывать снег"),
+                TelegyouLang.t("Включить или выключить снежинки и сугроб у поля ввода"),
+                org.telegram.ui.TelegyouSnow.isOn(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean enabled) {
+                        org.telegram.ui.TelegyouSnow.setOn(enabled);
+                        rebuild();
+                    }
+                }));
+        list.addView(snowToggleCard);
         LinearLayout snowCard = TelegyouUi.card(c);
         LinearLayout snowBox = new LinearLayout(c);
         snowBox.setOrientation(LinearLayout.VERTICAL);
