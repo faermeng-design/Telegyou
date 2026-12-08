@@ -62,6 +62,13 @@ public class TelegyouLanguageFragment extends TelegyouPage {
     protected void build(final Context c, LinearLayout list) {
         statusView = TelegyouUi.note(c, status.length() > 0 ? status : "Выбери язык: интерфейс Telegram и разделы мода переключатся на него. Первый перевод мода занимает около минуты и нужен интернет.");
         TelegyouKit.add(list, statusView, 0);
+        LinearLayout translateCard = TelegyouUi.card(c);
+        translateCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Автоперевод сообщений"),
+                TelegyouLang.t("Автоматически переводить сообщения в чатах, где перевод доступен Telegram"),
+                TelegyouTranslate.autoTranslateChats(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean enabled) { TelegyouTranslate.setAutoTranslateChats(enabled); }
+                }));
+        TelegyouKit.add(list, translateCard, 12);
 
         EditText search = new EditText(c);
         search.setSingleLine(true);

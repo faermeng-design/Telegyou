@@ -6,6 +6,7 @@ sys.path.insert(0, "mod")
 from _ascii import to_ascii, install
 B = "TMessagesProj/src/main/java/org/telegram/"
 install("TelegyouExpressive.java", B + "messenger/")
+install("TelegyouMotionBlur.java", B + "messenger/")
 install("TelegyouDesignFragment.java", B + "ui/")
 
 # поле ввода: цвет мода только при включённом дизайне
@@ -28,8 +29,24 @@ elif s.count(anchor) != 1:
     print("WARNING design: место в DialogsActivity не найдено")
 else:
     s = s.replace(anchor, anchor + "            org.telegram.messenger.TelegyouExpressive.attachDialogs(viewPage.listView);\n", 1)
+    hook = "                public void onScrolled(RecyclerView recyclerView, int dx, int dy) {\n"
+    if hook in s and "TelegyouMotionBlur.onFastScroll" not in s:
+        s = s.replace(hook, hook + "                    org.telegram.messenger.TelegyouMotionBlur.onFastScroll(recyclerView, dy, org.telegram.messenger.TelegyouMotionBlur.LIST);\n", 1)
     open(p, "w", encoding="utf-8").write(s)
-    print("design: карточки в списке чатов подключены")
+    print("design: карточки и экономный motion blur подключены в списке чатов")
+
+# Основной список сообщений в чате: RenderEffect только на быстрых прокрутках.
+p = B + "ui/ChatActivity.java"
+s = open(p, encoding="utf-8").read()
+chat_hook = "            public void onScrolled(RecyclerView recyclerView, int dx, int dy) {\n                final ChatActivity chatToUpdate = parentChatActivity != null ? parentChatActivity : ChatActivity.this;\n"
+if "TelegyouMotionBlur.CHATS" not in s and s.count(chat_hook) == 1:
+    s = s.replace(chat_hook, chat_hook + "                org.telegram.messenger.TelegyouMotionBlur.onFastScroll(recyclerView, dy, org.telegram.messenger.TelegyouMotionBlur.CHATS);\n", 1)
+    open(p, "w", encoding="utf-8").write(s)
+    print("design: motion blur подключён к быстрым прокруткам чата")
+elif "TelegyouMotionBlur.CHATS" in s:
+    print("design: motion blur в чате уже подключён")
+else:
+    print("WARNING design: не найден обработчик прокрутки списка сообщений")
 
 # плитки в настройках мода
 p = B + "ui/TelegyouSettingsFragment.java"

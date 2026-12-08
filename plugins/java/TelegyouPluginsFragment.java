@@ -152,7 +152,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
         });
         org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(c);
         b.setTitle("Плагины включены");
-        b.setMessage("Плагины — это разработка команды exteraGram (exteraSquad). Telegyou поддерживает их формат.\n\nНекоторые плагины могут конфликтовать с нашим дизайном интерфейса. Вы можете отключить наш вид дизайна в любой момент в настройках мода.");
+        b.setMessage("Плагины — это разработка команды exteraGram (exteraSquad). Формат и часть базового API поддерживаются; совместимость зависит от API, используемых конкретным плагином.\n\nНекоторые плагины могут конфликтовать с нашим дизайном интерфейса. Вы можете отключить наш вид дизайна в любой момент в настройках мода.");
         b.setView(cell);
         b.setPositiveButton("OK", null);
         showDialog(b.create());
@@ -276,9 +276,12 @@ public class TelegyouPluginsFragment extends TelegyouPage {
         head0.setGravity(android.view.Gravity.CENTER_VERTICAL);
         head0.setPadding(TelegyouUi.dp(16), TelegyouUi.dp(14), TelegyouUi.dp(16), 0);
         head0.addView(TelegyouUi.iconBox(c, TelegyouUi.PLUGIN, 34));
-        TextView badge = TelegyouUi.text(c, p.enabled ? "Включён" : "Выключен", 12, p.enabled ? 0xFF6EDB8F : 0x99FFFFFF, true);
+        boolean failed = p.error != null && p.error.length() > 0;
+        int badgeColor = failed ? 0xFFFF8A80 : (p.enabled ? 0xFF6EDB8F : 0x99FFFFFF);
+        String badgeText = failed ? "Ошибка загрузки" : (p.enabled ? "Включён" : "Выключен");
+        TextView badge = TelegyouUi.text(c, badgeText, 12, badgeColor, true);
         badge.setPadding(TelegyouUi.dp(10), TelegyouUi.dp(4), TelegyouUi.dp(10), TelegyouUi.dp(4));
-        badge.setBackground(TelegyouUi.round(TelegyouUi.withAlpha(p.enabled ? 0xFF6EDB8F : 0xFFFFFFFF, p.enabled ? 38 : 24), 12));
+        badge.setBackground(TelegyouUi.round(TelegyouUi.withAlpha(badgeColor, failed || p.enabled ? 38 : 24), 12));
         LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         badgeLp.leftMargin = TelegyouUi.dp(12);
         head0.addView(badge, badgeLp);
@@ -419,6 +422,9 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                 }
                 String type = o.optString("type");
                 final String key = o.optString("key");
+                if (!o.optBoolean("supported", true) && !"custom".equals(type)) {
+                    list.addView(TelegyouUi.note(c, o.optString("reason", "Часть настроек этого типа недоступна.")));
+                }
                 if ("header".equals(type)) {
                     list.addView(TelegyouUi.section(c, o.optString("text")));
                     card = null;
@@ -469,6 +475,10 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                             showDialog(b.create());
                         }
                     }));
+                } else if ("custom".equals(type)) {
+                    String reason = o.optString("reason", "Пользовательский элемент интерфейса не поддерживается этим клиентом.");
+                    card.addView(TelegyouUi.text(c, o.optString("text").length() > 0 ? o.optString("text") : "Пользовательский элемент", 14, 0xCCFFFFFF, false));
+                    card.addView(TelegyouUi.text(c, reason, 12, 0xFFFFC66D, false));
                 } else if ("input".equals(type)) {
                     final String val = o.optString("value");
                     card.addView(TelegyouUi.arrowRow(c, o.optString("text"), val.length() > 18 ? val.substring(0, 18) + "…" : val, new TelegyouUi.OnClick() {
@@ -476,6 +486,16 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                         public void run() {
                             final android.widget.EditText e = new android.widget.EditText(getParentActivity());
                             e.setText(val);
+                            e.setHint(o.optString("text"));
+                            if (o.optBoolean("multiline")) {
+                                e.setSingleLine(false);
+                                e.setMinLines(3);
+                                e.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+                            }
+                            int maxLength = o.optInt("max_length", 0);
+                            if (maxLength > 0) {
+                                e.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(maxLength)});
+                            }
                             org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity());
                             b.setTitle(o.optString("text"));
                             b.setView(e);

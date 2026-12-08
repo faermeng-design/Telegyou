@@ -79,3 +79,35 @@ class Text:
     link_alias: Optional[str] = None
     subtext: Optional[str] = None
     type: str = field(default="text", init=False)
+
+
+@dataclass
+class Custom:
+    """SDK-compatible custom setting descriptor.
+
+    The upstream SDK can render UItem/Android View/factory instances through
+    exteraGram-only Java classes. Telegyou exposes this descriptor so imports
+    and plugin metadata remain loadable; rendering is reported as unsupported
+    unless a supported native representation is supplied by the host.
+    """
+    item: Any = None
+    view: Any = None
+    factory: Any = None
+    factory_args: Any = None
+    on_click: Optional[Callable] = None
+    on_long_click: Optional[Callable] = None
+    create_sub_fragment: Optional[Callable] = None
+    link_alias: Optional[str] = None
+    type: str = field(default="custom", init=False)
+
+    def __post_init__(self):
+        if self.item is None and self.view is None and self.factory is None:
+            raise ValueError("Custom requires item, view, or factory")
+
+
+# Compatibility names used by third-party plugins.
+CheckBox = Switch
+Checkbox = Switch
+
+__all__ = ["Header", "Divider", "Switch", "CheckBox", "Checkbox", "Input",
+           "EditText", "Selector", "Text", "Custom"]

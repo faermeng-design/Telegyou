@@ -9,8 +9,9 @@ python3 - <<'PY'
 from PIL import Image
 A = "TMessagesProj/src/main/assets/telegyou"
 SRC = [("classic","icon.png"),("snow","icons/snow.jpg"),("tropic","icons/tropic.jpg"),("fluffy","icons/fluffy.jpg"),
-       ("bright","icons/bright.jpg"),("neon","icons/neon.jpg"),("drop","icons/drop.jpg"),("spring","icons/spring.jpg"),
-       ("gloss","icons/gloss.jpg"),("midnight","icons/midnight.jpg"),("soft","mod/soft.jpg")]
+       ("bright","icons/bright.jpg"),("neon","icons/neon.jpg"),("drop","icons/drop.jpg"),
+       ("gloss","icons/gloss.jpg"),("midnight","icons/midnight.jpg"),("summer","icons/summer.jpg"),
+       ("autumn","icons/autumn.jpg"),("spring","icons/spring.jpg"),("winter","icons/winter.jpg"),("soft","mod/soft.jpg")]
 for key, src in SRC:
     im = Image.open(src).convert("RGB")
     w, h = im.size
@@ -47,7 +48,8 @@ if "telegyou look" not in s:
 </style>""", "CSS")
     s = cut(s, "const AVATARS = [", "const COLORS = [", """const AVATARS = [
   ['classic','Классика'],['snow','Снежная'],['tropic','Тропики'],['fluffy','Пушистик'],['bright','Яркая'],['neon','Неон'],
-  ['drop','Капля'],['spring','Весна'],['gloss','Глянец'],['midnight','Полночь'],['soft','Объёмная']
+  ['drop','Капля'],['gloss','Глянец'],['midnight','Полночь'],['summer','Лето'],['autumn','Осень'],['spring','Весна'],
+  ['winter','Зима'],['soft','Объёмная']
 ].map(a => ({ id: a[0], name: a[1] }));
 let pickedIcon = null;
 

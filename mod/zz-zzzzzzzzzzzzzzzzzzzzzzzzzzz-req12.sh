@@ -2,7 +2,7 @@
 # Telegyou (запрос 12):
 #  - окошко «Выполнен квест» (Material 3) и квест «Добро пожаловать в Telegyou» при входе;
 #  - кнопка «Квесты» (кубок) в шапке своего профиля, «Стрик» в меню профиля собеседника;
-#  - огонёк стрика у имени в списке чатов;
+#  - самолётик стрика у имени в списке чатов;
 #  - метка «🧩 Плагин» у файлов плагинов в чатах;
 #  - сообщение «тестовая функция» при входе в «Плагины» (TelegyouNotice).
 set -e
@@ -64,7 +64,7 @@ patch("ui/ProfileActivity.java",
       "        otherItem.removeAllSubItems();\n        animatingItem = null;\n"
       "        try { // telegyou:streakmenu\n"
       "            if (userId != 0 && !myProfile && userId != getUserConfig().getClientUserId() && org.telegram.messenger.TelegyouStreak.get(userId) != null) {\n"
-      "                otherItem.addSubItem(0x7e31, R.drawable.filled_fire, org.telegram.messenger.TelegyouLang.t(\"Стрик\"));\n"
+      "                otherItem.addSubItem(0x7e31, R.drawable.icon_plane, org.telegram.messenger.TelegyouLang.t(\"Стрик\") + \" · \" + org.telegram.messenger.TelegyouStreak.badgeDays(userId));\n"
       "            }\n"
       "        } catch (Throwable ignored) {}\n",
       "пункт «Стрик» в меню профиля", "telegyou:streakmenu")

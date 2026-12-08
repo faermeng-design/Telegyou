@@ -135,4 +135,12 @@ for dp, dn, fn in os.walk(ROOT):
             open(p, "w", encoding="utf-8").write("".join(out))
             total += n
 print("i18n: переведено строк в коде:", total, "| слов в словаре:", len(d))
+
+# Опциональный автоперевод: использует только штатный Telegram TranslateController.
+p = ROOT + "ui/ChatActivity.java"
+s = open(p, encoding="utf-8").read()
+a = "        dialog_id_Long = dialog_id;\\n"
+if "TelegyouTranslate.maybeAutoTranslate" not in s and s.count(a) == 1:
+    s = s.replace(a, a + "        org.telegram.messenger.TelegyouTranslate.maybeAutoTranslate(currentAccount, dialog_id); // telegyou:autotranslate\\n", 1)
+    open(p, "w", encoding="utf-8").write(s)
 PY

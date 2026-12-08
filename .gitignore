@@ -3,6 +3,8 @@
 build/
 obj/
 *.iml
+__pycache__/
+*.py[cod]
 local.properties
 TMessagesProj/.cxx/
 TMessagesProj/jniLibs/
