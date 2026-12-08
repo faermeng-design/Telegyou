@@ -75,8 +75,9 @@ jobs:
           ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug --stacktrace > build.log 2>&1
           result=$?
           if [ "$result" -ne 0 ]; then
-            grep -iE '(manifest merger failed|(^| )error:|error occurred|attribute .*not found|uses-sdk|already defined|is also present|what went wrong|execution failed|could not|failure: build failed)' build.log | tail -60 | while IFS= read -r line; do echo "::error::$line"; done
-            tail -80 build.log | while IFS= read -r line; do echo "::error::$line"; done
+            awk '/What went wrong:/{show=1; count=0} show {print; count++} count==35 {exit}' build.log | while IFS= read -r line; do echo "::error::$line"; done
+            grep -iE '(manifest merger failed|(^| )error:|error occurred|attribute .*not found|uses-sdk|already defined|is also present|caused by:|exception|unable to|could not)' build.log | tail -60 | while IFS= read -r line; do echo "::error::$line"; done
+            tail -30 build.log | while IFS= read -r line; do echo "::error::$line"; done
           fi
           exit "$result"
 
