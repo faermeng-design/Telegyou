@@ -124,6 +124,18 @@ public class TelegyouDesignFragment extends TelegyouPage {
                     }
                 }));
         list.addView(phoneThemeCard);
+        LinearLayout phoneColorCard = TelegyouUi.card(c);
+        phoneColorCard.addView(new TelegyouUi.SwitchRow(c,
+                TelegyouLang.t("Цвета как в Android"),
+                TelegyouLang.t("Использовать динамическую палитру телефона (Material You)"),
+                TelegyouTheme.accentAuto(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean enabled) {
+                        TelegyouTheme.setAccentAuto(enabled);
+                        Theme.refreshThemeColors();
+                        rebuild();
+                    }
+                }));
+        list.addView(phoneColorCard);
         LinearLayout themeButton = TelegyouUi.card(c);
         themeButton.setOrientation(LinearLayout.HORIZONTAL);
         themeButton.setGravity(Gravity.CENTER_VERTICAL);

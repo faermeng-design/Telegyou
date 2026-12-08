@@ -43,9 +43,6 @@ public class TelegyouTheme {
 
     public static int accentIndex() {
         try {
-            if (prefs().getBoolean("accent_auto", false)) {
-                return autoAccent();
-            }
             return clamp(prefs().getInt("accent", 0), ACCENTS.length);
         } catch (Throwable t) {
             return 0;
@@ -72,6 +69,12 @@ public class TelegyouTheme {
     public static int autoAccent() {
         try {
             android.content.res.Resources res = ApplicationLoader.applicationContext.getResources();
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                int id = res.getIdentifier("system_accent1_500", "color", "android");
+                if (id != 0) {
+                    return res.getColor(id, ApplicationLoader.applicationContext.getTheme());
+                }
+            }
             boolean dark = (res.getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                     == android.content.res.Configuration.UI_MODE_NIGHT_YES;
             return dark ? 0xFF9B5CFF : 0xFF38BDF8;
@@ -89,7 +92,7 @@ public class TelegyouTheme {
     }
 
     public static int accent() {
-        return ACCENTS[accentIndex()];
+        return accentAuto() ? autoAccent() : ACCENTS[accentIndex()];
     }
 
     public static int accent2() {

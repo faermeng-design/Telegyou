@@ -1870,5 +1870,13 @@
  "Включить или выключить снежинки и сугроб у поля ввода": [
   "Show or hide falling snow and the snowdrift by the input field",
   "Увімкнути або вимкнути сніжинки та замет біля поля введення"
+ ],
+ "Цвета как в Android": [
+  "Use Android colors",
+  "Кольори як в Android"
+ ],
+ "Использовать динамическую палитру телефона (Material You)": [
+  "Use the phone’s dynamic color palette (Material You)",
+  "Використовувати динамічну палітру телефона (Material You)"
  ]
 }
