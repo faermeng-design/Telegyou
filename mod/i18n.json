@@ -1442,5 +1442,25 @@
  "Тонкий провод с подвесными огоньками над панелью и на страницах мода": [
   "A fine wire with hanging lights above the tab bar and mod pages",
   "Тонкий дріт із підвісними вогниками над панеллю та на сторінках моду"
+ ],
+ "Премиум-контент только для Telegyou": [
+  "Premium content for Telegyou only",
+  "Преміумконтент лише для Telegyou"
+ ],
+ "При обычной отправке Telegram может потребовать Premium. В режиме Telegyou-only документ вложится в невидимый текстовый пакет: пользователи Telegyou увидят стикер/эмодзи, остальные — только обычный эмодзи-подстановку. Продолжить?": [
+  "Telegram may require Premium for normal sending. Telegyou-only embeds the document in an invisible text payload: Telegyou users see the sticker/emoji, while other clients see only its ordinary emoji fallback. Continue?",
+  "Для звичайного надсилання Telegram може вимагати Premium. У режимі Telegyou-only документ буде вбудовано в невидимий текстовий пакет: користувачі Telegyou побачать стікер/емодзі, інші — лише звичайну емодзі-підстановку. Продовжити?"
+ ],
+ "Отправить для Telegyou": [
+  "Send for Telegyou users",
+  "Надіслати користувачам Telegyou"
+ ],
+ "Обычная отправка": [
+  "Send normally",
+  "Надіслати звичайно"
+ ],
+ "Не удалось упаковать этот файл (слишком большой или неподдерживаемый).": [
+  "Could not package this file (too large or unsupported).",
+  "Не вдалося упакувати цей файл (завеликий або непідтримуваний)."
  ]
 }
