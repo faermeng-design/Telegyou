@@ -109,6 +109,38 @@ public class TelegyouDesignFragment extends TelegyouPage {
             list.addView(swCard, sp);
         }
 
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Тема телефона")));
+        LinearLayout themeButton = TelegyouUi.card(c);
+        themeButton.setOrientation(LinearLayout.HORIZONTAL);
+        themeButton.setGravity(Gravity.CENTER_VERTICAL);
+        themeButton.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(16), TelegyouUi.dp(18), TelegyouUi.dp(16));
+        themeButton.addView(TelegyouUi.iconBox(c, TelegyouUi.STAR, 38));
+        LinearLayout themeText = new LinearLayout(c);
+        themeText.setOrientation(LinearLayout.VERTICAL);
+        TextView themeTitle = TelegyouUi.text(c, TelegyouLang.t("Открыть настройки темы"), 16, Color.WHITE, true);
+        TextView themeSub = TelegyouUi.text(c, TelegyouLang.t("Выбрать тему и режим по системе"), 12, 0x99FFFFFF, false);
+        themeText.addView(themeTitle);
+        themeText.addView(themeSub);
+        LinearLayout.LayoutParams themeTextLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        themeTextLp.leftMargin = TelegyouUi.dp(12);
+        themeButton.addView(themeText, themeTextLp);
+        themeButton.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                TelegyouUi.tick(v);
+                presentFragment(new ThemeActivity(0));
+            }
+        });
+        list.addView(themeButton, TelegyouUi.matchWrap());
+
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Гирлянда")));
+        LinearLayout garlandCard = TelegyouUi.card(c);
+        garlandCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Показывать гирлянду"),
+                TelegyouLang.t("Тонкий провод с подвесными огоньками над панелью и на страницах мода"),
+                TelegyouGarland.isOn(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean enabled) { TelegyouGarland.setOn(enabled); }
+                }));
+        list.addView(garlandCard);
+
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Нижняя панель")));
         final LinearLayout tabsCard = TelegyouUi.card(c);
         final int tabStyle = TelegyouExpressive.tabsStyle();
