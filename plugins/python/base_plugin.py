@@ -79,9 +79,12 @@ class MethodReplacement(XposedHook):
 SETTINGS_DIR = None  # задаёт telegyou_plugins.load_all
 
 
+class UnsupportedPluginFeature(NotImplementedError):
+    """Raised instead of silently accepting an API Telegyou cannot execute."""
+
+
 def _not_yet(what):
-    android_utils.log("Telegyou: '%s' will be supported in a later stage" % what)
-    return None
+    raise UnsupportedPluginFeature("Plugin API '%s' is not implemented by Telegyou" % what)
 
 
 class BasePlugin:
@@ -131,8 +134,7 @@ class BasePlugin:
         return _not_yet("add_hook")
 
     def add_on_send_message_hook(self, priority=0):
-        self._send_hook = True
-        return None
+        return _not_yet("add_on_send_message_hook")
 
     def hook_method(self, method, hook, priority=10):
         return _not_yet("hook_method")
@@ -144,13 +146,13 @@ class BasePlugin:
         return _not_yet("hook_all_constructors")
 
     def unhook_method(self, unhook):
-        return None
+        return _not_yet("unhook_method")
 
     def add_menu_item(self, data: MenuItemData):
         return _not_yet("add_menu_item")
 
     def remove_menu_item(self, item_id):
-        return False
+        return _not_yet("remove_menu_item")
 
     # --- настройки
     def _settings_path(self):

@@ -197,7 +197,19 @@ public class TelegyouIconFragment extends TelegyouPage {
         grid.setPadding(TelegyouUi.dp(8), TelegyouUi.dp(10), TelegyouUi.dp(8), TelegyouUi.dp(10));
         LinearLayout row = null;
         for (int i = 0; i < TelegyouIcons.LIST.length; i++) {
-            if (i % 3 == 0) {
+            if (i == TelegyouIcons.SEASON_START) {
+                if (row != null && i % 3 != 0) {
+                    for (int k = i % 3; k < 3; k++) {
+                        row.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
+                    }
+                }
+                grid.addView(TelegyouUi.divider(c), TelegyouUi.matchWrap());
+                TextView seasonTitle = TelegyouUi.section(c, TelegyouLang.t("Пора года"));
+                seasonTitle.setPadding(0, TelegyouUi.dp(2), 0, 0);
+                grid.addView(seasonTitle, TelegyouUi.matchWrap());
+                row = null;
+            }
+            if (row == null || i % 3 == 0) {
                 row = new LinearLayout(c);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 grid.addView(row, TelegyouUi.matchWrap());
@@ -205,8 +217,10 @@ public class TelegyouIconFragment extends TelegyouPage {
             cells[i] = cell(c, i);
             row.addView(cells[i], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
-        if (TelegyouIcons.LIST.length % 3 != 0) {
-            for (int k = TelegyouIcons.LIST.length % 3; k < 3; k++) {
+        int seasonalCount = TelegyouIcons.LIST.length - TelegyouIcons.SEASON_START;
+        int trailing = seasonalCount > 0 ? seasonalCount % 3 : TelegyouIcons.LIST.length % 3;
+        if (trailing != 0 && row != null) {
+            for (int k = trailing; k < 3; k++) {
                 row.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
             }
         }

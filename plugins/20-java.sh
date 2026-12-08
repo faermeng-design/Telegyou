@@ -54,16 +54,15 @@ s = open(f, encoding="utf-8").read()
 if "TelegyouPluginsFragment" in s:
     print("plugins-java: пункт в настройках уже есть")
 else:
-    i = s.find("items.add(SettingCell.Factory.of(7777,")
-    j = s.find("\n", i)
-    k = s.find("        if (item.id == 7777) {")
-    if i < 0 or k < 0:
-        print("WARNING plugins-java: место для пункта «Плагины» в SettingsActivity не найдено")
+    import re
+    row = '        items.add(SettingCell.Factory.of(7778, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_plugins, org.telegram.messenger.TelegyouLang.t("%s"), org.telegram.messenger.TelegyouLang.t("%s")));' % (to_ascii("Плагины"), to_ascii("функция exteraGram"))
+    pattern = r'(?m)^([ \t]*items\.add\(SettingCell\.Factory\.of\(10,.*\);\s*)$'
+    s, rows = re.subn(pattern, lambda m: m.group(1) + "\n" + row, s, count=1)
+    click = r'(?m)(^[ \t]*case 10:\s*\n[ \t]*presentSettingFragment\(new LanguageSelectActivity\(\)\);\s*\n[ \t]*break;)'
+    s, clicks = re.subn(click, lambda m: m.group(1) + "\n            case 7778:\n                presentSettingFragment(new TelegyouPluginsFragment());\n                break;", s, count=1)
+    if rows != 1 or clicks != 1:
+        print("WARNING plugins-java: SettingsActivity structure changed (rows=%d clicks=%d); plugin settings entry not injected" % (rows, clicks))
     else:
-        row = '\n        items.add(SettingCell.Factory.of(7778, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_plugins, org.telegram.messenger.TelegyouLang.t("%s"), org.telegram.messenger.TelegyouLang.t("%s")));' % (to_ascii("Плагины"), to_ascii("функция exteraGram"))
-        s = s[:j] + row + s[j:]
-        k = s.find("        if (item.id == 7777) {")
-        s = s[:k] + "        if (item.id == 7778) {\n            presentSettingFragment(new TelegyouPluginsFragment());\n            return;\n        }\n" + s[k:]
         open(f, "w", encoding="utf-8").write(s)
         print("plugins-java: пункт «Плагины» добавлен в настройки Telegram")
 PY

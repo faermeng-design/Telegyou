@@ -1,5 +1,5 @@
 #!/bin/bash
-# Иконки приложения Telegyou: 10 вариантов (icon.png + папка icons/), отдельная страница выбора.
+# Иконки приложения Telegyou: варианты иконок, включая отдельную сезонную группу.
 pip install --quiet pillow >/dev/null 2>&1 || true
 python3 - <<'PY'
 import os, re, sys
@@ -22,9 +22,12 @@ ICONS = [
     ("bright", "icons/bright.jpg", "TelegyouBrightIcon", "Яркая"),
     ("neon", "icons/neon.jpg", "TelegyouNeonIcon", "Неон"),
     ("drop", "icons/drop.jpg", "TelegyouDropIcon", "Капля"),
-    ("spring", "icons/spring.jpg", "TelegyouSpringIcon", "Весна"),
     ("gloss", "icons/gloss.jpg", "TelegyouGlossIcon", "Глянец"),
     ("midnight", "icons/midnight.jpg", "TelegyouMidnightIcon", "Полночь"),
+    ("summer", "icons/summer.jpg", "TelegyouSpringIcon", "Лето"),
+    ("autumn", "icons/autumn.jpg", "TelegyouAutumnIcon", "Осень"),
+    ("spring", "icons/spring.jpg", "TelegyouSpringSeasonIcon", "Весна"),
+    ("winter", "icons/winter.jpg", "TelegyouWinterSeasonIcon", "Зима"),
     ("soft", "mod/soft.jpg", "TelegyouSoftIcon", "Объёмная"),
 ]
 for d in ("mipmap-xxxhdpi", "mipmap-anydpi-v26", "drawable-nodpi"):
@@ -119,6 +122,8 @@ java = '''package org.telegram.messenger;
 
 /** Telegyou: список иконок приложения. Создаётся скриптом mod/zz-zzzzzzzzzzzzzz-j-icons.sh. */
 public class TelegyouIcons {
+    /** Начало группы сезонных иконок: Лето, Осень, Весна, Зима. */
+    public static final int SEASON_START = 9;
     /** ключ, alias, название, цвет 1, цвет 2 */
     public static final String[][] LIST = {
 %s
