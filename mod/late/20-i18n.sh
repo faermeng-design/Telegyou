@@ -9,11 +9,13 @@ ROOT = "TMessagesProj/src/main/java/org/telegram/"
 d = json.load(open("mod/i18n.json", encoding="utf-8"))
 
 def lit(s):
-    return '"' + to_ascii(s.replace('"', '\\"').replace('\\\\"', '\\"')) + '"'
+    # Always emit a valid single-line Java string literal (keys may contain \n from dialogue/UI copy).
+    s = s.replace('\\', '\\\\').replace('"', '\\"').replace('\n', '\\n').replace('\r', '\\r').replace('\t', '\\t')
+    return '"' + to_ascii(s) + '"'
 
 lines = []
 for k, (en, uk) in d.items():
-    lines.append("        put(%s, %s, %s);" % ('"' + to_ascii(k) + '"', lit(en), lit(uk)))
+    lines.append("        put(%s, %s, %s);" % (lit(k), lit(en), lit(uk)))
 java = """package org.telegram.messenger;
 
 import java.util.HashMap;

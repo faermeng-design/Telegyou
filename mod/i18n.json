@@ -1823,10 +1823,6 @@
   "I think it is time to sleep",
   "Думаю, час спати"
  ],
- "Плагины — это разработка команды exteraGram (exteraSquad). Формат и часть базового API поддерживаются; совместимость зависит от API, используемых конкретным плагином.\\n\\nНекоторые плагины могут конфликтовать с нашим дизайном интерфейса. Вы можете отключить наш вид дизайна в любой момент в настройках мода.": [
-  "The plugin system is developed by exteraGram (exteraSquad). This client supports the format and part of the base API; compatibility depends on each plugin.\\n\\nSome plugins may conflict with our interface design. You can disable the Telegyou design in the mod settings at any time.",
-  "Систему плагінів розробила команда exteraGram (exteraSquad). Підтримуються формат і частина базового API; сумісність залежить від конкретного плагіна.\\n\\nДеякі плагіни можуть конфліктувати з дизайном інтерфейсу. Дизайн Telegyou можна будь-коли вимкнути в налаштуваннях моду."
- ],
  "Плагины — это разработка команды exteraGram (exteraSquad). Формат и часть базового API поддерживаются; совместимость зависит от API, используемых конкретным плагином.\n\nНекоторые плагины могут конфликтовать с нашим дизайном интерфейса. Вы можете отключить наш вид дизайна в любой момент в настройках мода.": [
   "Plugins are developed by exteraGram (exteraSquad). This client supports the format and part of the base API; compatibility depends on each plugin.\n\nSome plugins may conflict with our interface design. You can disable the Telegyou design in the mod settings at any time.",
   "Плагіни розробляє команда exteraGram (exteraSquad). Підтримуються формат і частина базового API; сумісність залежить від кожного плагіна.\n\nДеякі плагіни можуть конфліктувати з дизайном інтерфейсу. Дизайн Telegyou можна будь-коли вимкнути в налаштуваннях моду."
