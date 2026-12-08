@@ -201,6 +201,20 @@ edit("ui/ProfileActivity.java", "                editColorItem = otherItem.addSu
 edit("ui/ProfileActivity.java", "                } else if (id == 0x7e1e) {",
      "                } else if (id == 0x7e1f) {\n                    presentFragment(new TelegyouBannerFragment());\n                } else if (id == 0x7e1e) {", "открытие баннера")
 
+# Landscape: keep the last profile rows above system navigation and guard collapsed-header math.
+edit("ui/ProfileActivity.java", "                    if (isInLandscapeMode) {\n                        paddingTop = getHeaderExtraHeight() + actionBarHeight;\n                        paddingBottom = 0;\n",
+     "                    if (isInLandscapeMode) {\n                        paddingTop = getHeaderExtraHeight() + actionBarHeight;\n                        paddingBottom = AndroidUtilities.navigationBarHeight + dp(24);\n",
+     "нижний inset профиля в альбомном режиме")
+edit("ui/ProfileActivity.java", "                    if (!hasMainTabs && (isInLandscapeMode || AndroidUtilities.isTablet())) {\n                        paddingTop = getHeaderExtraHeight();\n                        paddingBottom = 0;\n",
+     "                    if (!hasMainTabs && (isInLandscapeMode || AndroidUtilities.isTablet())) {\n                        paddingTop = getHeaderExtraHeight();\n                        paddingBottom = AndroidUtilities.navigationBarHeight + dp(24);\n",
+     "inset профиля после пересчёта макета")
+edit("ui/ProfileActivity.java", "                expandProgress = Math.max(0f, Math.min(1f, (h - headerExtraHeight) / (listView.getMeasuredWidth() - newTop - getHeaderOnlyExtraHeight())));",
+     "                int expandRange = Math.max(dp(1), listView.getMeasuredWidth() - newTop - getHeaderOnlyExtraHeight());\n                expandProgress = Math.max(0f, Math.min(1f, (h - headerExtraHeight) / (float) expandRange));",
+     "защита сворачивания шапки профиля от нулевого диапазона")
+edit("ui/ProfileActivity.java", "        fixLayout();\n    }\n\n    private void invalidateIsInLandscapeMode() {",
+     "        fixLayout();\n        if (listView != null) {\n            listView.post(() -> {\n                if (listView != null) {\n                    listView.setClipToPadding(false);\n                    listView.setClipChildren(false);\n                    listView.requestLayout();\n                    listView.invalidate();\n                }\n                if (fragmentView != null) fragmentView.invalidate();\n            });\n        }\n    }\n\n    private void invalidateIsInLandscapeMode() {",
+     "перерасчёт и перерисовка профиля после поворота")
+
 # ---------- 5. Кто печатает ----------
 edit("messenger/MessagesController.java", "                long uid = -chatId;\n                if (uid == 0) {\n                    uid = userId;\n                }\n                if (action instanceof TLRPC.TL_sendMessageTextDraftAction) {",
      "                long uid = -chatId;\n                if (uid == 0) {\n                    uid = userId;\n                }\n                if (baseUpdate instanceof TL_update.TL_updateUserTyping && userId != getUserConfig().getClientUserId()) { // telegyou:typing\n                    org.telegram.ui.TelegyouTyping.on(currentAccount, userId, action);\n                }\n                if (action instanceof TLRPC.TL_sendMessageTextDraftAction) {", "кто печатает")

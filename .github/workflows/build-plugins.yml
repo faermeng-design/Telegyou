@@ -71,7 +71,14 @@ jobs:
       - name: Build APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug
+          set +e
+          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug --stacktrace > build.log 2>&1
+          result=$?
+          if [ "$result" -ne 0 ]; then
+            grep -E '(^e: |error:|What went wrong|Execution failed|Could not|FAILURE: Build failed)' build.log | tail -60 | while IFS= read -r line; do echo "::error::$line"; done
+            tail -80 build.log
+          fi
+          exit "$result"
 
       - uses: actions/upload-artifact@v4
         with:

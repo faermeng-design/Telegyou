@@ -52,6 +52,13 @@ NEW = '''      <div class="grid-2">
         ''' + t_design + '''
       </div>
 
+      <div class="card row-card" onclick="nativeOpen('plugins')">
+        <div class="icon-badge" style="margin:0;">
+          ''' + PUZZLE + '''
+        </div>
+        <div><div class="tile-title">Плагины</div><p class="subtext">exteraGram</p></div>
+      </div>
+
       <div class="grid-2">
         ''' + t_banner + '''
         ''' + t_lang + '''
@@ -60,13 +67,6 @@ NEW = '''      <div class="grid-2">
       <div class="grid-2">
         ''' + t_typing + '''
         ''' + t_voice + '''
-      </div>
-
-      <div class="card row-card" onclick="nativeOpen('plugins')">
-        <div class="icon-badge" style="margin:0;">
-          ''' + PUZZLE + '''
-        </div>
-        <div><div class="tile-title">Плагины</div><p class="subtext">exteraGram</p></div>
       </div>
 
       <!-- ''' + MARK + ''' -->'''

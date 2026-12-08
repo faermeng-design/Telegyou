@@ -48,16 +48,18 @@ public class TelegyouStreakListFragment extends TelegyouPage {
             LinearLayout mid = new LinearLayout(c);
             mid.setOrientation(LinearLayout.VERTICAL);
             TextView name = TelegyouUi.text(c, e.name != null && e.name.length() > 0 ? e.name : "Чат", 17, Color.WHITE, true);
-            mid.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            mid.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             String sub;
             if (active) {
                 long left = TelegyouStreak.deadlineMs() - System.currentTimeMillis();
                 if (left < 0) left = 0;
-                sub = TelegyouLang.t("Дней: ") + TelegyouTheme.daysWord(e.days) + " · " + TelegyouLang.t("до конца: ") + TelegyouStreak.formatDuration(left);
+                sub = TelegyouTheme.daysWord(e.days) + " · " + TelegyouLang.t("До конца дня: ") + TelegyouStreak.formatDuration(left) + " · " + TelegyouLang.t("обменяйтесь сообщениями");
             } else if (broken) {
-                sub = TelegyouLang.t("Разорван · ") + TelegyouTheme.daysWord(e.days);
+                sub = TelegyouLang.t("Серия завершена: ") + TelegyouTheme.daysWord(e.days) + " · " + e.streakMsgs + " " + TelegyouLang.t("сообщений");
+            } else if (e.days > 0) {
+                sub = TelegyouLang.t("Серия начинается: ") + TelegyouTheme.daysWord(e.days) + " · " + TelegyouLang.t("напишите друг другу сегодня");
             } else {
-                sub = TelegyouLang.t("Дней: ") + TelegyouTheme.daysWord(e.days);
+                sub = TelegyouLang.t("Серия пока не началась · напишите друг другу несколько дней подряд");
             }
             mid.addView(TelegyouUi.text(c, sub, 14, 0x99FFFFFF, false));
             row.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));

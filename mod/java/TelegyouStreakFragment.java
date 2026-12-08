@@ -11,7 +11,6 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import org.json.JSONArray;
 import org.telegram.messenger.TelegyouLang;
 import org.telegram.messenger.TelegyouStreak;
 import org.telegram.messenger.TelegyouTheme;
@@ -81,6 +80,7 @@ public class TelegyouStreakFragment extends TelegyouPage {
         hero.setOrientation(LinearLayout.VERTICAL);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
         TelegyouPlaneView plane = new TelegyouPlaneView(c);
+        plane.setStreakDays(entry.days);
         plane.setFlying(active && !broken);
         hero.addView(plane, new LinearLayout.LayoutParams(TelegyouUi.dp(240), TelegyouUi.dp(180)));
 
@@ -136,16 +136,7 @@ public class TelegyouStreakFragment extends TelegyouPage {
         // ---- хранение ----
         list.addView(TelegyouUi.note(c, TelegyouLang.t("Статистика хранится только на вашем устройстве и не отправляется куда-либо. Сообщения не читаются — фиксируются только время и количество.")));
 
-        // ---- импорт из Streaks ----
-        list.addView(TelegyouUi.section(c, TelegyouLang.t("Импорт из плагина Streaks")));
-        LinearLayout card2 = TelegyouUi.card(c);
-        card2.addView(TelegyouUi.arrowRow(c, TelegyouLang.t("Импорт стрика"), TelegyouLang.t("из exteraGram Streaks"), new TelegyouUi.OnClick() {
-            @Override
-            public void run() {
-                importStreaks(c, list);
-            }
-        }));
-        list.addView(card2);
+
     }
 
     private void confirmBreak(Context c, final LinearLayout list) {
@@ -157,40 +148,9 @@ public class TelegyouStreakFragment extends TelegyouPage {
             public void onClick(DialogInterface dialog, int which) {
                 TelegyouStreak.Entry e = TelegyouStreak.get(dialogId);
                 if (e != null) {
-                    e.brokenAt = System.currentTimeMillis();
-                    TelegyouStreak.save(e);
+                    TelegyouStreak.endByUser(dialogId);
                     rebuild();
                 }
-            }
-        });
-        b.setNegativeButton(TelegyouLang.t("Отмена"), null);
-        b.show();
-    }
-
-    private void importStreaks(Context c, final LinearLayout list) {
-        // простой ввод: дни и число сообщений
-        AlertDialog.Builder b = new AlertDialog.Builder(c);
-        b.setTitle(TelegyouLang.t("Импорт из Streaks"));
-        final android.widget.EditText daysInput = new android.widget.EditText(c);
-        daysInput.setHint(TelegyouLang.t("Дни стрика"));
-        daysInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        final android.widget.EditText msgsInput = new android.widget.EditText(c);
-        msgsInput.setHint(TelegyouLang.t("Число сообщений"));
-        msgsInput.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        LinearLayout lay = new LinearLayout(c);
-        lay.setOrientation(LinearLayout.VERTICAL);
-        lay.setPadding(TelegyouUi.dp(20), TelegyouUi.dp(10), TelegyouUi.dp(20), TelegyouUi.dp(10));
-        lay.addView(daysInput);
-        lay.addView(msgsInput);
-        b.setView(lay);
-        b.setPositiveButton(TelegyouLang.t("Импортировать"), new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                int days = 0, msgs = 0;
-                try { days = Integer.parseInt(daysInput.getText().toString().trim()); } catch (Throwable ignored) {}
-                try { msgs = Integer.parseInt(msgsInput.getText().toString().trim()); } catch (Throwable ignored) {}
-                TelegyouStreak.importFromStreaks(dialogId, days, msgs);
-                rebuild();
             }
         });
         b.setNegativeButton(TelegyouLang.t("Отмена"), null);
@@ -206,40 +166,23 @@ public class TelegyouStreakFragment extends TelegyouPage {
         card.addView(TelegyouUi.divider(c));
         card.addView(stat(c, TelegyouLang.t("Сообщений за месяц"), String.valueOf(s.monthMsgs)));
         card.addView(TelegyouUi.divider(c));
-        card.addView(stat(c, TelegyouLang.t("Всего сообщений"), String.valueOf(s.totalMsgs)));
+        card.addView(stat(c, TelegyouLang.t("Всего сообщений в чате"), String.valueOf(s.totalMsgs)));
+        card.addView(TelegyouUi.divider(c));
+        card.addView(stat(c, TelegyouLang.t("Сообщений за эту серию"), String.valueOf(entry == null ? 0 : entry.streakMsgs)));
         if (s.fastestReplyMs >= 0) {
             card.addView(TelegyouUi.divider(c));
             card.addView(stat(c, TelegyouLang.t("Самый быстрый ответ"), formatMs(s.fastestReplyMs)));
         }
         list.addView(card);
 
-        // график по дням из истории
-        try {
-            JSONArray hist = new JSONArray(org.telegram.messenger.ApplicationLoader.applicationContext
-                    .getSharedPreferences("telegyou_streak", 0).getString("hist_" + dialogId, "[]"));
-            if (hist.length() > 0) {
-                list.addView(TelegyouUi.section(c, TelegyouLang.t("График общения")));
-                LinearLayout graphCard = TelegyouUi.card(c);
-                graphCard.addView(barChart(c, hist));
-                list.addView(graphCard);
-            }
-        } catch (Throwable ignored) {}
+        int[] counts = TelegyouStreak.dailyCounts(dialogId, 14);
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("График сообщений · 14 дней")));
+        LinearLayout graphCard = TelegyouUi.card(c);
+        graphCard.addView(barChart(c, counts));
+        list.addView(graphCard);
     }
 
-    private View barChart(Context c, JSONArray hist) {
-        // считаем сообщения за последние 14 дней
-        long day = (System.currentTimeMillis() + java.util.TimeZone.getDefault().getRawOffset()) / 86400000L;
-        int[] counts = new int[14];
-        for (int i = 0; i < hist.length(); i++) {
-            try {
-                long t = hist.getLong(i);
-                long d = (t + java.util.TimeZone.getDefault().getRawOffset()) / 86400000L;
-                int idx = (int) (day - d);
-                if (idx >= 0 && idx < 14) {
-                    counts[idx]++;
-                }
-            } catch (Throwable ignored) {}
-        }
+    private View barChart(Context c, int[] counts) {
         int max = 1;
         for (int v : counts) {
             if (v > max) max = v;

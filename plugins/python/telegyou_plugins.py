@@ -12,15 +12,20 @@ import android_utils
 import base_plugin
 
 _loaded = {}  # id -> (module, instance)
+_managed_paths = set()
 META_KEYS = ("__id__", "__name__", "__description__", "__author__", "__version__",
              "__icon__", "__min_version__")
+
+
+def _read_tree(path):
+    with open(path, encoding="utf-8-sig") as f:
+        return ast.parse(f.read(), path)
 
 
 def _read_meta(path):
     """Читает метаданные без запуска кода (как в exteraGram: __id__, __name__ ...)."""
     meta = {}
-    with open(path, encoding="utf-8") as f:
-        tree = ast.parse(f.read(), path)
+    tree = _read_tree(path)
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 \
                 and isinstance(node.targets[0], ast.Name) and node.targets[0].id in META_KEYS:
@@ -29,6 +34,26 @@ def _read_meta(path):
             except Exception:
                 pass
     return meta
+
+
+def _looks_like_plugin(path):
+    """Do not mistake helper .py files in plugin bundles for standalone plugins."""
+    try:
+        tree = _read_tree(path)
+        if any(isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in META_KEYS for t in n.targets)
+               for n in tree.body):
+            return True
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef):
+                continue
+            for base in node.bases:
+                name = base.id if isinstance(base, ast.Name) else base.attr if isinstance(base, ast.Attribute) else ""
+                if name in ("BasePlugin", "Plugin"):
+                    return True
+        return False
+    except Exception:
+        # Keep malformed standalone scripts visible so the user sees a useful error.
+        return True
 
 
 def _find_plugin_class(module):
@@ -45,38 +70,102 @@ def _unload(pid):
         return
     module, inst = item
     try:
-        inst.on_plugin_unload()
-    except Exception:
+        inst.on_app_event(base_plugin.AppEvent.STOP)
+    except BaseException:
         android_utils.log(traceback.format_exc())
-    for c in getattr(inst, "_cleanups", []):
+    try:
+        inst.on_plugin_unload()
+    except BaseException:
+        android_utils.log(traceback.format_exc())
+    for c in reversed(getattr(inst, "_cleanups", [])):
         try:
             c()
-        except Exception:
-            pass
-    sys.modules.pop("telegyou_plugin_" + pid, None)
+        except BaseException:
+            android_utils.log(traceback.format_exc())
+    sys.modules.pop(getattr(module, "__name__", ""), None)
+    for imported in reversed(getattr(module, "__telegyou_imports__", [])):
+        sys.modules.pop(imported, None)
+
+
+def _module_imports_since(before, roots):
+    roots = [os.path.realpath(root) + os.sep for root in roots]
+    found = []
+    for name in set(sys.modules) - before:
+        loaded = sys.modules.get(name)
+        path = getattr(loaded, "__file__", None)
+        if path:
+            try:
+                real = os.path.realpath(path)
+                if any(real.startswith(root) for root in roots):
+                    found.append(name)
+            except (OSError, TypeError):
+                pass
+    return found
 
 
 def _finish(module, meta, pid):
     cls = _find_plugin_class(module)
     if cls is None:
-        raise RuntimeError("no BasePlugin subclass in plugin")
+        raise RuntimeError("no BasePlugin subclass in plugin (expected class derived from BasePlugin)")
+    if pid in _loaded:
+        _unload(pid)
     inst = cls()
     inst.id = pid
     inst.name = str(meta.get("name", pid))
+    inst.description = str(meta.get("description", ""))
+    inst.author = str(meta.get("author", ""))
+    inst.version = str(meta.get("version", ""))
+    inst.min_version = str(meta.get("min_version", ""))
     inst._load_settings()
-    inst.on_plugin_load()
+    try:
+        inst.on_plugin_load()
+        inst.on_app_event(base_plugin.AppEvent.START)
+    except BaseException:
+        for cleanup in reversed(getattr(inst, "_cleanups", [])):
+            try:
+                cleanup()
+            except Exception:
+                android_utils.log(traceback.format_exc())
+        raise
     _loaded[pid] = (module, inst)
+
+
+def _add_path(path):
+    path = os.path.realpath(path)
+    if path not in sys.path:
+        sys.path.insert(0, path)
+    _managed_paths.add(path)
+
+
+def _module_name(pid):
+    # IDs are arbitrary plugin metadata, not valid Python identifiers.
+    import hashlib
+    return "telegyou_plugin_" + hashlib.sha256(str(pid).encode("utf-8")).hexdigest()[:16]
 
 
 def _load(path, meta):
     pid = str(meta.get("id"))
-    with open(path, encoding="utf-8-sig") as f:
-        code = compile(f.read(), path, "exec")
-    module = types.ModuleType("telegyou_plugin_" + pid)
+    module_name = _module_name(pid)
+    module = types.ModuleType(module_name)
     module.__file__ = path
-    sys.modules[module.__name__] = module
-    exec(code, module.__dict__)
-    _finish(module, meta, pid)
+    module.__package__ = module_name
+    sys.modules[module_name] = module
+    before = set(sys.modules)
+    plugin_dir = os.path.dirname(os.path.realpath(path))
+    try:
+        # Add the plugin directory for sibling imports, without permanently
+        # accumulating duplicate entries across reloads.
+        _add_path(plugin_dir)
+        with open(path, encoding="utf-8-sig") as f:
+            code = compile(f.read(), path, "exec")
+        exec(code, module.__dict__)
+        _finish(module, meta, pid)
+        module.__telegyou_imports__ = _module_imports_since(before, [plugin_dir])
+    except BaseException:
+        for imported in _module_imports_since(before, [plugin_dir]):
+            sys.modules.pop(imported, None)
+        sys.modules.pop(module_name, None)
+        raise
 
 
 # ---------- архивы .elyx / .eaf (формат exteraGram) ----------
@@ -190,41 +279,71 @@ def _load_elyx(root, refmap, meta, entry):
     if os.path.isdir(wheels):
         paths += [os.path.join(wheels, w) for w in sorted(os.listdir(wheels)) if w.endswith(".whl")]
     for p in reversed(paths):
-        if p not in sys.path:
-            sys.path.insert(0, p)
-    name = "telegyou_plugin_" + pid
-    if entry.endswith(".pyc"):
-        import importlib.machinery
-        import importlib.util
-        loader = importlib.machinery.SourcelessFileLoader(name, entry)
-        spec = importlib.util.spec_from_loader(name, loader)
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        loader.exec_module(module)
-    else:
-        with open(entry, encoding="utf-8-sig") as f:
-            code = compile(f.read(), entry, "exec")
-        module = types.ModuleType(name)
-        module.__file__ = entry
-        sys.modules[name] = module
-        exec(code, module.__dict__)
-    _finish(module, meta, pid)
+        _add_path(p)
+    name = _module_name(pid)
+    module = None
+    before = set(sys.modules)
+    try:
+        if entry.endswith(".pyc"):
+            import importlib.machinery
+            import importlib.util
+            loader = importlib.machinery.SourcelessFileLoader(name, entry)
+            spec = importlib.util.spec_from_loader(name, loader)
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[name] = module
+            loader.exec_module(module)
+        else:
+            with open(entry, encoding="utf-8-sig") as f:
+                code = compile(f.read(), entry, "exec")
+            module = types.ModuleType(name)
+            module.__file__ = entry
+            module.__package__ = name
+            sys.modules[name] = module
+            exec(code, module.__dict__)
+        _finish(module, meta, pid)
+        module.__telegyou_imports__ = _module_imports_since(before, paths)
+    except BaseException:
+        for imported in _module_imports_since(before, paths):
+            sys.modules.pop(imported, None)
+        sys.modules.pop(name, None)
+        raise
 
 
 def load_all(folder, disabled_json="[]"):
     """Загружает все включённые плагины из папки. Возвращает JSON со списком."""
-    disabled = set(json.loads(disabled_json or "[]"))
+    global _managed_paths
+    # Drop import paths added by the previous scan; removed/replaced plugins
+    # must not leave executable code reachable from sys.path.
+    for path in _managed_paths:
+        try:
+            while path in sys.path:
+                sys.path.remove(path)
+        except ValueError:
+            pass
+    _managed_paths = set()
+    try:
+        raw_disabled = json.loads(disabled_json or "[]")
+        if not isinstance(raw_disabled, list):
+            raise ValueError("disabled plugin list must be a JSON array")
+        disabled = set(str(x) for x in raw_disabled)
+    except Exception as e:
+        android_utils.log("Invalid disabled plugin list; disabling all plugins: %s" % e)
+        disabled = {"*"}
     base_plugin.SETTINGS_DIR = folder
     all_off = "*" in disabled
     for pid in list(_loaded):
         _unload(pid)
     result = []
+    seen_ids = set()
     if not os.path.isdir(folder):
         os.makedirs(folder, exist_ok=True)
     for name in sorted(os.listdir(folder)):
-        if not (name.endswith(".py") or name.endswith(".plugin")):
+        lower_name = name.lower()
+        if not lower_name.endswith((".py", ".plugin")):
             continue
         path = os.path.join(folder, name)
+        if lower_name.endswith(".py") and not _looks_like_plugin(path):
+            continue
         info = {"file": name, "id": name.rsplit(".", 1)[0], "name": name, "author": "",
                 "version": "", "description": "", "enabled": False, "error": ""}
         try:
@@ -233,6 +352,11 @@ def load_all(folder, disabled_json="[]"):
                 meta["id"] = info["id"]
             info.update({k: str(meta.get(k, info.get(k, ""))) for k in
                          ("id", "name", "author", "version", "description")})
+            if not info["id"].strip():
+                raise RuntimeError("plugin id is empty")
+            if info["id"] in seen_ids:
+                raise RuntimeError("duplicate plugin id: %s" % info["id"])
+            seen_ids.add(info["id"])
             if all_off or info["id"] in disabled:
                 info["error"] = ""
             else:
@@ -256,6 +380,11 @@ def load_all(folder, disabled_json="[]"):
                     meta["id"] = d
                 info.update({k: str(meta.get(k, info.get(k, ""))) for k in
                              ("id", "name", "author", "version", "description")})
+                if not info["id"].strip():
+                    raise RuntimeError("plugin id is empty")
+                if info["id"] in seen_ids:
+                    raise RuntimeError("duplicate plugin id: %s" % info["id"])
+                seen_ids.add(info["id"])
                 if not (all_off or info["id"] in disabled):
                     _load_elyx(root, refmap, meta, entry)
                     info["enabled"] = True
@@ -295,6 +424,26 @@ def settings_json(pid):
         t = getattr(it, "type", it.__class__.__name__.lower())
         d = {"i": i, "type": t, "text": str(getattr(it, "text", "") or ""),
              "subtext": str(getattr(it, "subtext", "") or "")}
+        if t == "custom":
+            # Custom UItem/View/factory rendering relies on exteraGram Java
+            # classes and cannot be safely fabricated by the Telegyou host.
+            d["supported"] = False
+            d["reason"] = "Custom settings require exteraGram-only UI classes"
+        elif getattr(it, "create_sub_fragment", None):
+            d["supported"] = False
+            d["reason"] = "Nested plugin settings screens are not supported"
+        if hasattr(it, "icon"):
+            d["icon"] = getattr(it, "icon", None)
+        if hasattr(it, "link_alias"):
+            d["link_alias"] = getattr(it, "link_alias", None)
+        if hasattr(it, "on_long_click"):
+            d["has_long_click"] = bool(getattr(it, "on_long_click", None))
+        if hasattr(it, "multiline"):
+            d["multiline"] = bool(it.multiline)
+        if hasattr(it, "max_length"):
+            d["max_length"] = int(it.max_length or 0)
+        if hasattr(it, "mask"):
+            d["mask"] = getattr(it, "mask", None)
         key = getattr(it, "key", None)
         if key is not None:
             d["key"] = key

@@ -14,9 +14,9 @@ import java.util.Random;
 
 /**
  * Telegyou: живой фон предпросмотра иконки.
- * Весна — веточки с листьями качаются по бокам, Снежная — идёт снег, Тропики — пальмовые листья,
- * Пушистик — летают пушинки, Яркая — искры, Неон — бегущие неоновые линии, Капля — капли и круги,
- * Глянец — блик, Полночь — звёзды и падающая звезда, Классика — пузырьки.
+ * Лето — тёплые блики и листья, Осень — опадающая листва, Весна — цветущие ветви, Зима — снег и иней;
+ * Снежная — тихий снегопад, Тропики — пальмовые листья, Пушистик — пушинки, Яркая — искры,
+ * Неон — бегущие линии, Капля — капли и круги, Глянец — блик, Полночь — звёзды, Классика — пузырьки.
  */
 public class TelegyouIconFx extends View {
 
@@ -78,6 +78,16 @@ public class TelegyouIconFx extends View {
                 branch(c, w, h * 0.58f, -1, t + 1.3f, a255);
                 branch(c, 0, h * 0.82f, 1, t + 2.1f, a255);
                 petals(c, w, h, t, a255);
+                break;
+            case "summer":
+                summer(c, w, h, t, a255);
+                break;
+            case "autumn":
+                autumn(c, w, h, t, a255);
+                break;
+            case "winter":
+                snow(c, w, h, t, a255);
+                frost(c, w, h, t, a255);
                 break;
             case "snow":
                 snow(c, w, h, t, a255);
@@ -171,6 +181,91 @@ public class TelegyouIconFx extends View {
             c.drawOval(-dp(4), -dp(2), dp(4), dp(2), p);
             c.restore();
         }
+    }
+
+    /** Тёплые солнечные блики, лёгкие листья и порхающие семена для «Лета». */
+    private void summer(Canvas c, float w, float h, float t, int a) {
+        float pulse = 0.5f + 0.5f * (float) Math.sin(t * 1.1f);
+        float sx = w * 0.82f;
+        float sy = h * 0.20f;
+        glow.setStyle(Paint.Style.FILL);
+        glow.setColor(0xFFFFE99A);
+        glow.setAlpha((int) (a * (0.18f + pulse * 0.18f)));
+        c.drawCircle(sx, sy, dp(28 + pulse * 8), glow);
+        p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFFFFE7A1);
+        p.setAlpha((int) (a * 0.88f));
+        c.drawCircle(sx, sy, dp(13 + pulse * 2), p);
+        branch(c, 0, h * 0.76f, 1, t, a);
+        branch(c, w, h * 0.46f, -1, t + 1.1f, a);
+        for (int i = 0; i < 7; i++) {
+            float[] q = pts[i];
+            float y = ((q[1] + t * 0.055f * q[2]) % 1f) * h;
+            float x = q[0] * w + (float) Math.sin(t * 1.5f + q[3]) * dp(12);
+            float flap = (float) Math.sin(t * 5f + q[3]);
+            c.save();
+            c.translate(x, y);
+            c.rotate(flap * 24f);
+            p.setColor(i % 2 == 0 ? 0xFFFFF5C1 : 0xFFFFD77A);
+            p.setAlpha((int) (a * 0.72f));
+            c.drawOval(-dp(4), -dp(2), dp(4), dp(2), p);
+            c.drawCircle(-dp(4), 0, dp(1), p);
+            c.restore();
+        }
+    }
+
+    /** Опадающие золотистые листья с вращением и лёгким боковым ветром. */
+    private void autumn(Canvas c, float w, float h, float t, int a) {
+        int[] palette = {0xFFE98A35, 0xFFD85C35, 0xFFF2B94B, 0xFFB64C47, 0xFFDB793B};
+        p.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < 18; i++) {
+            float[] q = pts[i];
+            float speed = 0.045f + q[2] * 0.045f;
+            float y = ((q[1] + t * speed) % 1f) * (h + dp(18)) - dp(9);
+            float x = q[0] * w + (float) Math.sin(t * 0.85f + q[3]) * dp(20);
+            float angle = (float) Math.sin(t * 1.6f + q[3]) * 48f + (t * (q[4] > 0.5f ? 24f : -20f));
+            float size = dp(3.5f + q[2] * 3.5f);
+            c.save();
+            c.translate(x, y);
+            c.rotate(angle);
+            p.setColor(palette[i % palette.length]);
+            p.setAlpha((int) (a * (0.55f + q[2] * 0.35f)));
+            path.reset();
+            path.moveTo(0, -size * 1.6f);
+            path.quadTo(size * 1.8f, -size * 0.7f, 0, size * 1.6f);
+            path.quadTo(-size * 1.8f, -size * 0.7f, 0, -size * 1.6f);
+            c.drawPath(path, p);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(dp(0.6f), size * 0.12f));
+            p.setColor(0x99FFF1C2);
+            c.drawLine(0, -size * 1.25f, 0, size * 1.25f, p);
+            p.setStyle(Paint.Style.FILL);
+            c.restore();
+        }
+    }
+
+    /** Тонкие мерцающие снежинки поверх тихого зимнего снегопада. */
+    private void frost(Canvas c, float w, float h, float t, int a) {
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(dp(0.9f));
+        for (int i = 0; i < 7; i++) {
+            float[] q = pts[i + 20];
+            float twinkle = 0.35f + 0.65f * (0.5f + 0.5f * (float) Math.sin(t * 1.4f + q[3]));
+            float x = q[0] * w + (float) Math.sin(t * 0.35f + q[3]) * dp(5);
+            float y = q[1] * h;
+            float r = dp(3.5f + q[2] * 2.5f);
+            p.setColor(0xFFEAF7FF);
+            p.setAlpha((int) (a * twinkle * 0.72f));
+            c.save();
+            c.rotate(30f, x, y);
+            for (int arm = 0; arm < 3; arm++) {
+                c.drawLine(x - r, y, x + r, y, p);
+                c.rotate(60f, x, y);
+            }
+            c.restore();
+        }
+        p.setStyle(Paint.Style.FILL);
     }
 
     private void snow(Canvas c, float w, float h, float t, int a) {

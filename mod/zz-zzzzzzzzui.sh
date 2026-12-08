@@ -43,9 +43,6 @@ public class TelegyouTheme {
 
     public static int accentIndex() {
         try {
-            if (prefs().getBoolean("accent_auto", false)) {
-                return autoAccent();
-            }
             return clamp(prefs().getInt("accent", 0), ACCENTS.length);
         } catch (Throwable t) {
             return 0;
@@ -72,6 +69,12 @@ public class TelegyouTheme {
     public static int autoAccent() {
         try {
             android.content.res.Resources res = ApplicationLoader.applicationContext.getResources();
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                int id = res.getIdentifier("system_accent1_500", "color", "android");
+                if (id != 0) {
+                    return res.getColor(id, ApplicationLoader.applicationContext.getTheme());
+                }
+            }
             boolean dark = (res.getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
                     == android.content.res.Configuration.UI_MODE_NIGHT_YES;
             return dark ? 0xFF9B5CFF : 0xFF38BDF8;
@@ -89,7 +92,7 @@ public class TelegyouTheme {
     }
 
     public static int accent() {
-        return ACCENTS[accentIndex()];
+        return accentAuto() ? autoAccent() : ACCENTS[accentIndex()];
     }
 
     public static int accent2() {
@@ -255,6 +258,17 @@ public class TelegyouPlaneView extends View {
     private boolean flying;
     private int glowColor = 0;
     private int glowSize = 0;
+    private int streakColor = 0;
+
+    public void setStreakDays(int days) {
+        streakColor = days < 7 ? 0xFFB8C7D9 : days < 30 ? 0xFF63B3FF : days < 100 ? 0xFFFFC857 : 0xFFFF7B54;
+        glowShader = null;
+        invalidate();
+    }
+
+    private int planeColor() {
+        return streakColor != 0 ? streakColor : TelegyouTheme.accent();
+    }
     private RadialGradient glowShader;
     private RadialGradient shadowShader;
 
@@ -380,7 +394,7 @@ public class TelegyouPlaneView extends View {
     }
 
     private void drawPlane(Canvas c, float size, float cx, float cy, float angle, float bank) {
-        int acc = TelegyouTheme.accent();
+        int acc = planeColor();
         float s = size / 100f;
         c.save();
         c.translate(cx, cy);
@@ -407,7 +421,7 @@ public class TelegyouPlaneView extends View {
         float cx = w / 2f;
         float cy = h / 2f;
         float base = Math.min(w, h);
-        int acc = TelegyouTheme.accent();
+        int acc = planeColor();
 
         // мягкое свечение за самолётиком
         if (glowShader == null || glowColor != acc || glowSize != (int) base) {
@@ -605,6 +619,10 @@ public class TelegyouUi {
         t.setTextColor(color);
         t.setIncludeFontPadding(false);
         t.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        t.setGravity(Gravity.START);
+        t.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        t.setHorizontallyScrolling(false);
         return t;
     }
 
@@ -752,11 +770,17 @@ public class TelegyouUi {
             setPadding(dp(20), dp(15), dp(18), dp(15));
             LinearLayout col = new LinearLayout(c);
             col.setOrientation(VERTICAL);
-            col.addView(text(c, title, 17, 0xFFFFFFFF, true));
+            col.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            TextView titleView = text(c, title, 17, 0xFFFFFFFF, true);
+            titleView.setMaxLines(2);
+            titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            col.addView(titleView, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             if (sub != null && sub.length() > 0) {
                 TextView s = text(c, sub, 13.5f, 0x99FFFFFF, false);
+                s.setMaxLines(3);
+                s.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 s.setPadding(0, dp(4), 0, 0);
-                col.addView(s);
+                col.addView(s, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
             addView(col, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             sw = new Sw(c, checked);
@@ -790,10 +814,20 @@ public class TelegyouUi {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(20), dp(17), dp(16), dp(17));
-        row.addView(text(c, title, 17, 0xFFFFFFFF, true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView titleView = text(c, title, 17, 0xFFFFFFFF, true);
+        titleView.setMaxLines(2);
+        titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        row.addView(titleView, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (value != null) {
             TextView v = text(c, value, 15, withAlpha(TelegyouTheme.accent(), 255), true);
-            row.addView(v);
+            v.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            v.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_END);
+            v.setMaxLines(1);
+            v.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            v.setMaxWidth(dp(110));
+            LinearLayout.LayoutParams valueLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            valueLp.leftMargin = dp(8);
+            row.addView(v, valueLp);
         }
         Icon ch = new Icon(c, CHEV, 0x80FFFFFF);
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(dp(22), dp(22));
@@ -1113,10 +1147,14 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         t.setBackground(TelegyouUi.glass(26));
         t.addView(TelegyouUi.iconBox(c, icon, 46));
         TextView tt = TelegyouUi.text(c, title, 18, Color.WHITE, true);
+        tt.setMaxLines(2);
+        tt.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams tl = TelegyouUi.matchWrap();
         tl.topMargin = TelegyouUi.dp(26);
         t.addView(tt, tl);
         TextView ts = TelegyouUi.text(c, sub, 13.5f, 0x99FFFFFF, false);
+        ts.setMaxLines(3);
+        ts.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams sl = TelegyouUi.matchWrap();
         sl.topMargin = TelegyouUi.dp(5);
         t.addView(ts, sl);
