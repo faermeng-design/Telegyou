@@ -255,6 +255,17 @@ public class TelegyouPlaneView extends View {
     private boolean flying;
     private int glowColor = 0;
     private int glowSize = 0;
+    private int streakColor = 0;
+
+    public void setStreakDays(int days) {
+        streakColor = days < 7 ? 0xFFB8C7D9 : days < 30 ? 0xFF63B3FF : days < 100 ? 0xFFFFC857 : 0xFFFF7B54;
+        glowShader = null;
+        invalidate();
+    }
+
+    private int planeColor() {
+        return streakColor != 0 ? streakColor : TelegyouTheme.accent();
+    }
     private RadialGradient glowShader;
     private RadialGradient shadowShader;
 
@@ -380,7 +391,7 @@ public class TelegyouPlaneView extends View {
     }
 
     private void drawPlane(Canvas c, float size, float cx, float cy, float angle, float bank) {
-        int acc = TelegyouTheme.accent();
+        int acc = planeColor();
         float s = size / 100f;
         c.save();
         c.translate(cx, cy);
@@ -407,7 +418,7 @@ public class TelegyouPlaneView extends View {
         float cx = w / 2f;
         float cy = h / 2f;
         float base = Math.min(w, h);
-        int acc = TelegyouTheme.accent();
+        int acc = planeColor();
 
         // мягкое свечение за самолётиком
         if (glowShader == null || glowColor != acc || glowSize != (int) base) {

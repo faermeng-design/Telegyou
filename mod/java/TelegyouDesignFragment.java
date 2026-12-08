@@ -6,6 +6,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
 
 import org.telegram.messenger.TelegyouDesignSwitch;
 import org.telegram.messenger.TelegyouExpressive;
@@ -106,6 +108,47 @@ public class TelegyouDesignFragment extends TelegyouPage {
             sp.topMargin = TelegyouUi.dp(12);
             list.addView(swCard, sp);
         }
+
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Размытие при движении")));
+        final LinearLayout blurCard = TelegyouUi.card(c);
+        blurCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Включить размытие"),
+                TelegyouLang.t("Лёгкий эффект только при быстрой прокрутке. По умолчанию выключен."),
+                org.telegram.messenger.TelegyouMotionBlur.enabled(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean v) {
+                        org.telegram.messenger.TelegyouMotionBlur.setEnabled(v);
+                        rebuild();
+                    }
+                }));
+        blurCard.addView(TelegyouUi.divider(c));
+        blurCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Список чатов"), "",
+                (org.telegram.messenger.TelegyouMotionBlur.scopes() & org.telegram.messenger.TelegyouMotionBlur.LIST) != 0,
+                new TelegyouUi.OnBool() { @Override public void on(boolean v) { org.telegram.messenger.TelegyouMotionBlur.setScope(org.telegram.messenger.TelegyouMotionBlur.LIST, v); } }));
+        blurCard.addView(TelegyouUi.divider(c));
+        blurCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Внутри чатов"), "",
+                (org.telegram.messenger.TelegyouMotionBlur.scopes() & org.telegram.messenger.TelegyouMotionBlur.CHATS) != 0,
+                new TelegyouUi.OnBool() { @Override public void on(boolean v) { org.telegram.messenger.TelegyouMotionBlur.setScope(org.telegram.messenger.TelegyouMotionBlur.CHATS, v); } }));
+        LinearLayout strengthBox = new LinearLayout(c);
+        strengthBox.setOrientation(LinearLayout.VERTICAL);
+        strengthBox.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(12));
+        final TextView strengthLabel = TelegyouUi.text(c, TelegyouLang.t("Сила размытия") + ": " + org.telegram.messenger.TelegyouMotionBlur.strength(), 14, Color.WHITE, true);
+        strengthBox.addView(strengthLabel);
+        SeekBar strength = new SeekBar(c);
+        strength.setMax(9);
+        strength.setProgress(org.telegram.messenger.TelegyouMotionBlur.strength() - 1);
+        strength.setContentDescription(TelegyouLang.t("Сила размытия"));
+        strength.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int value = progress + 1;
+                org.telegram.messenger.TelegyouMotionBlur.setStrength(value);
+                strengthLabel.setText(TelegyouLang.t("Сила размытия") + ": " + value);
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) { }
+            @Override public void onStopTrackingTouch(SeekBar seekBar) { }
+        });
+        strengthBox.addView(strength, TelegyouUi.matchWrap());
+        blurCard.addView(strengthBox);
+        list.addView(blurCard, TelegyouUi.matchWrap());
+        list.addView(TelegyouUi.note(c, TelegyouLang.t("На Android 12 и новее эффект работает только для видимых элементов списка; более ранние версии его пропускают, чтобы не нагружать устройство.")));
 
         LinearLayout.LayoutParams np = TelegyouUi.matchWrap();
         np.topMargin = TelegyouUi.dp(14);

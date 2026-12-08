@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
-import java.util.TimeZone;
 
 /**
  * Telegyou: система стриков (самолётики вместо огонька).
@@ -38,6 +37,7 @@ public class TelegyouStreak {
         public long brokenAt = 0;
         public long bestDays = 0;
         public long totalMsgs = 0;
+        public long streakMsgs = 0;
         public String name = "";
         public long meDay = 0;
         public long themDay = 0;
@@ -62,8 +62,15 @@ public class TelegyouStreak {
         return "streak_" + dialogId;
     }
 
-    private static long today() {
-        return (System.currentTimeMillis() + TimeZone.getDefault().getRawOffset()) / 86400000L;
+    private static long today() { return localDay(System.currentTimeMillis()); }
+    public static long currentDayKey() { return today(); }
+    public static long dayKey(long timestamp) { return localDay(timestamp); }
+
+    private static long localDay(long timestamp) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(timestamp);
+        long year = c.get(Calendar.YEAR) - 1L;
+        return year * 365L + year / 4L - year / 100L + year / 400L + c.get(Calendar.DAY_OF_YEAR) - 1L;
     }
 
     private static long month() {
@@ -89,6 +96,7 @@ public class TelegyouStreak {
             e.brokenAt = o.optLong("broken");
             e.bestDays = o.optLong("best");
             e.totalMsgs = o.optLong("total");
+            e.streakMsgs = o.optLong("streakMsgs");
             e.name = o.optString("name");
             e.meDay = o.optLong("me");
             e.themDay = o.optLong("them");
@@ -112,6 +120,7 @@ public class TelegyouStreak {
             o.put("broken", e.brokenAt);
             o.put("best", e.bestDays);
             o.put("total", e.totalMsgs);
+            o.put("streakMsgs", e.streakMsgs);
             o.put("name", e.name);
             o.put("me", e.meDay);
             o.put("them", e.themDay);
@@ -181,6 +190,7 @@ public class TelegyouStreak {
                 } else {
                     e.days = 1;
                     e.startTime = now;
+                    e.streakMsgs = 1;
                 }
                 e.lastDay = day;
                 if (e.days > e.bestDays) {
@@ -189,11 +199,23 @@ public class TelegyouStreak {
                 clearBadges();
             }
             e.totalMsgs++;
+            e.streakMsgs++;
             save(e);
             return e.days >= ACTIVATE_DAYS;
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /** Завершить текущий стрик пользователем, сразу обновив ник и локальную статистику. */
+    public static synchronized boolean endByUser(long dialogId) {
+        Entry e = get(dialogId);
+        if (e == null || e.brokenAt != 0 || e.days < ACTIVATE_DAYS) return false;
+        e.brokenAt = System.currentTimeMillis();
+        save(e);
+        clearBadges();
+        notifyBroken(e);
+        return true;
     }
 
     /** Владелец: запустить проверочный стрик на N дней с этим чатом. */
@@ -256,13 +278,17 @@ public class TelegyouStreak {
         }
     }
 
-    /** Имя в списке чатов с огоньком стрика: «Имя 🔥 5». */
+    /** Самолётик и дни стрика у ника; оттенок постепенно меняется с длиной серии. */
     public static CharSequence decorateName(long dialogId, CharSequence name) {
         int d = badgeDays(dialogId);
-        if (d <= 0 || name == null) {
-            return name;
-        }
-        return android.text.TextUtils.concat(name, " \uD83D\uDD25" + d);
+        if (d <= 0 || name == null) return name;
+        android.text.SpannableStringBuilder out = new android.text.SpannableStringBuilder(name);
+        int start = out.length();
+        out.append(" \u2708\uFE0E").append(String.valueOf(d));
+        int color = d < 7 ? 0xFFB8C7D9 : d < 30 ? 0xFF63B3FF : d < 100 ? 0xFFFFC857 : 0xFFFF7B54;
+        out.setSpan(new android.text.style.ForegroundColorSpan(color), start, out.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        out.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, out.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return out;
     }
 
     /** Активен ли стрик (>= порог). */
@@ -309,6 +335,7 @@ public class TelegyouStreak {
                 e.brokenAt = now;
                 save(e);
                 clearBadges();
+                notifyBroken(e);
                 return true;
             }
             return false;
@@ -419,7 +446,7 @@ public class TelegyouStreak {
             Stats s = stats(dialogId);
             long day = today();
 
-            if (fromMe && prevTime > 0) {
+            if (!fromMe && prevTime > 0) {
                 long reply = now - prevTime;
                 if (s.fastestReplyMs < 0 || reply < s.fastestReplyMs) {
                     s.fastestReplyMs = reply;
@@ -433,34 +460,19 @@ public class TelegyouStreak {
                 prefs().edit().putLong(sentKey(dialogId), now).apply();
             }
 
-            // инкремент: +1 в сегодняшний/недельный/месячный счётчик
-            long sd = statDay(dialogId);
-            if (sd != day) {
-                // новый день — пересчитаем всё из истории один раз
-                Calendar c = Calendar.getInstance();
-                long weekStart = day - (c.get(Calendar.DAY_OF_WEEK) - 1);
-                long monthStart = day - (c.get(Calendar.DAY_OF_MONTH) - 1);
-                JSONArray hist = history(dialogId);
-                int today = 0, week = 0, month = 0;
-                for (int i = 0; i < hist.length(); i++) {
-                    long t = hist.getLong(i);
-                    long d = (t + TimeZone.getDefault().getRawOffset()) / 86400000L;
-                    if (d == day) today++;
-                    if (d >= weekStart) week++;
-                    if (d >= monthStart) month++;
-                }
-                s.todayMsgs = today;
-                s.weekMsgs = week;
-                s.monthMsgs = month;
-                prefs().edit().putLong(STAT_DAY_KEY + dialogId, day).apply();
-            } else {
-                Calendar c = Calendar.getInstance();
-                long weekStart = day - (c.get(Calendar.DAY_OF_WEEK) - 1);
-                long monthStart = day - (c.get(Calendar.DAY_OF_MONTH) - 1);
-                s.todayMsgs++;
-                s.weekMsgs++;
-                s.monthMsgs++;
-            }
+            // Exact local counters; do not derive message totals from the sampled chart history.
+            android.content.SharedPreferences p = prefs();
+            long weekKey = day - (Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1);
+            long monthKey = month();
+            long oldDay = p.getLong(STAT_DAY_KEY + dialogId, Long.MIN_VALUE);
+            long oldWeek = p.getLong("statWeek_" + dialogId, Long.MIN_VALUE);
+            long oldMonth = p.getLong("statMonth_" + dialogId, Long.MIN_VALUE);
+            s.todayMsgs = oldDay == day ? s.todayMsgs + 1 : 1;
+            s.weekMsgs = oldWeek == weekKey ? s.weekMsgs + 1 : 1;
+            s.monthMsgs = oldMonth == monthKey ? s.monthMsgs + 1 : 1;
+            p.edit().putLong(STAT_DAY_KEY + dialogId, day)
+                    .putLong("statWeek_" + dialogId, weekKey)
+                    .putLong("statMonth_" + dialogId, monthKey).apply();
 
             JSONObject o = new JSONObject();
             o.put("today", s.todayMsgs);
@@ -485,21 +497,36 @@ public class TelegyouStreak {
 
     public static synchronized void recordHistory(long dialogId) {
         try {
-            long now = System.currentTimeMillis();
-            // время последней записи храним отдельно — не читаем весь массив каждый раз
-            long last = prefs().getLong("histLast_" + dialogId, 0L);
-            if (now - last < 60000) {
-                return;
+            android.content.SharedPreferences p = prefs();
+            long day = today();
+            String prefix = "histCount_" + dialogId + "_";
+            String lastKey = "histDay_" + dialogId;
+            long previousDay = p.getLong(lastKey, Long.MIN_VALUE);
+            android.content.SharedPreferences.Editor edit = p.edit();
+            edit.putInt(prefix + day, p.getInt(prefix + day, 0) + 1).putLong(lastKey, day);
+            if (previousDay != day) {
+                for (String key : p.getAll().keySet()) {
+                    if (key.startsWith(prefix)) {
+                        try {
+                            long storedDay = Long.parseLong(key.substring(prefix.length()));
+                            if (storedDay < day - 90) edit.remove(key);
+                        } catch (NumberFormatException ignored) { }
+                    }
+                }
             }
-            prefs().edit().putLong("histLast_" + dialogId, now).apply();
-            JSONArray arr = history(dialogId);
-            arr.put(now);
-            while (arr.length() > 3650) {
-                arr.remove(0);
-            }
-            prefs().edit().putString("hist_" + dialogId, arr.toString()).apply();
-        } catch (Throwable ignored) {
-        }
+            edit.apply();
+        } catch (Throwable ignored) { }
+    }
+
+    /** Exact per-day message totals for the recent chart. */
+    public static int[] dailyCounts(long dialogId, int days) {
+        int[] result = new int[Math.max(0, days)];
+        try {
+            long end = today();
+            String prefix = "histCount_" + dialogId + "_";
+            for (int i = 0; i < result.length; i++) result[i] = prefs().getInt(prefix + (end - (result.length - 1 - i)), 0);
+        } catch (Throwable ignored) { }
+        return result;
     }
 
     /** Импорт статистики из плагина Streaks (exteraGram). */
@@ -572,7 +599,34 @@ public class TelegyouStreak {
         }
     }
 
-    /** Показать в-апп сообщение о стрике, который заканчивается. */
+    /** Локальное уведомление об обрыве с доступом к чату и сохранённой статистике. */
+    private static void notifyBroken(Entry e) {
+        try {
+            Context c = ApplicationLoader.applicationContext;
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm == null) return;
+            String name = e.name == null || e.name.length() == 0 ? "чатом" : e.name;
+            android.app.Notification.Builder b;
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                if (nm.getNotificationChannel("telegyou_streaks") == null)
+                    nm.createNotificationChannel(new android.app.NotificationChannel("telegyou_streaks", TelegyouLang.t("Стрики"), NotificationManager.IMPORTANCE_DEFAULT));
+                b = new android.app.Notification.Builder(c, "telegyou_streaks");
+            } else b = new android.app.Notification.Builder(c);
+            android.content.Intent open = new android.content.Intent(c, org.telegram.ui.LaunchActivity.class);
+            open.setAction("com.tmessages.openchat.streak." + e.dialogId);
+            open.setFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (e.dialogId > 0) open.putExtra("userId", e.dialogId); else open.putExtra("chatId", -e.dialogId);
+            open.putExtra("currentAccount", UserConfig.selectedAccount);
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(c, (int) (e.dialogId ^ (e.dialogId >>> 32)), open,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+            android.app.Notification n = b.setContentTitle(TelegyouLang.t("Стрик завершён"))
+                    .setContentText(name + ": " + e.days + " дн. · " + e.streakMsgs + " сообщений за серию. Статистика сохранена в профиле чата.")
+                    .setSmallIcon(android.R.drawable.ic_dialog_info).setContentIntent(pi).setAutoCancel(true).build();
+            nm.notify("telegyou_streak_broken_" + e.dialogId, 700002, n);
+        } catch (Throwable ignored) { }
+    }
+
+    /** Показать уведомление о стрике, который скоро закончится. */
     private static void notifyDeadline(Entry e, long left) {
         try {
             String msg = "Стрик с " + (e.name != null && e.name.length() > 0 ? e.name : "чатом")
@@ -590,10 +644,19 @@ public class TelegyouStreak {
             } else {
                 nb = new android.app.Notification.Builder(ApplicationLoader.applicationContext);
             }
+            android.content.Intent open = new android.content.Intent(ApplicationLoader.applicationContext, org.telegram.ui.LaunchActivity.class);
+            open.setAction("com.tmessages.openchat.streak.warn." + e.dialogId);
+            open.setFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (e.dialogId > 0) open.putExtra("userId", e.dialogId); else open.putExtra("chatId", -e.dialogId);
+            open.putExtra("currentAccount", UserConfig.selectedAccount);
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(ApplicationLoader.applicationContext,
+                    (int) (e.dialogId ^ (e.dialogId >>> 32)), open,
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
             android.app.Notification n = nb
                     .setContentTitle(TelegyouLang.t("Стрик заканчивается"))
                     .setContentText(msg)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
+                    .setContentIntent(pi)
                     .setAutoCancel(true)
                     .build();
             nm.notify("telegyou_streak_" + e.dialogId, 700001, n);
