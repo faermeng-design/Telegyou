@@ -40,7 +40,7 @@ if "TelegyouPremiumShare.isPremium(sticker)" not in s:
                 && org.telegram.messenger.TelegyouPremiumShare.isPremium(sticker)) {
             new AlertDialog.Builder(parentActivity)
                     .setTitle(org.telegram.messenger.TelegyouLang.t("Премиум-контент только для Telegyou"))
-                    .setMessage(org.telegram.messenger.TelegyouLang.t("При обычной отправке Telegram может потребовать Premium. В режиме Telegyou-only документ вложится в невидимый текстовый пакет: пользователи Telegyou увидят стикер/эмодзи, остальные — только обычный эмодзи-подстановку. Продолжить?"))
+                    .setMessage(org.telegram.messenger.TelegyouLang.t("Этот стикер или премиум-эмодзи в исходном виде увидят только пользователи мода Telegyou. Остальные увидят обычную эмодзи-подстановку. Telegram может потребовать Premium для обычной отправки. Продолжить?"))
                     .setPositiveButton(org.telegram.messenger.TelegyouLang.t("Отправить для Telegyou"), (dialog, which) -> {
                         String envelope = org.telegram.messenger.TelegyouPremiumShare.encode(sticker);
                         if (envelope == null) {
@@ -58,6 +58,7 @@ if "TelegyouPremiumShare.isPremium(sticker)" not in s:
                         params.monoForumPeer = getSendMonoForumPeerId();
                         params.suggestionParams = getSendMessageSuggestionParams();
                         org.telegram.messenger.SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
+                        android.widget.Toast.makeText(parentActivity, org.telegram.messenger.TelegyouLang.t("Отправлено: оригинал увидят только пользователи Telegyou"), android.widget.Toast.LENGTH_SHORT).show();
                         setStickersExpanded(false, true, false);
                         if (clearsInputField) setFieldText("");
                         if (delegate != null) delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, 0);
