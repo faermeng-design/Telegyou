@@ -76,7 +76,7 @@ jobs:
           result=$?
           if [ "$result" -ne 0 ]; then
             grep -E '(^e: |error:|Error:|What went wrong|Execution failed|Could not|FAILURE: Build failed|manifest|Manifest|attribute|Merging)' build.log | tail -100 | while IFS= read -r line; do echo "::error::$line"; done
-            tail -80 build.log
+            tail -80 build.log | while IFS= read -r line; do echo "::error::$line"; done
           fi
           exit "$result"
 
