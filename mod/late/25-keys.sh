@@ -18,7 +18,8 @@ def decode(raw):
         return None
 
 keys = {}
-for path in sorted(glob.glob(ROOT + "ui/Telegyou*.java") + glob.glob(ROOT + "messenger/Telegyou*.java")):
+for path in sorted(glob.glob(ROOT + "ui/Telegyou*.java") + glob.glob(ROOT + "messenger/Telegyou*.java")
+                    + [ROOT + "messenger/NotificationsService.java"]):
     if path.endswith(SKIP):
         continue
     for line in open(path, encoding="utf-8"):

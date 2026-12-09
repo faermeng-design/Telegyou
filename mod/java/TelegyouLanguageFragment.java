@@ -173,6 +173,22 @@ public class TelegyouLanguageFragment extends TelegyouPage {
         if (code.length() == 0) {
             say("");
             refreshAll();
+            final String telegramCode = TelegyouTranslate.telegramCode();
+            if (telegramCode.length() > 0 && !"ru".equalsIgnoreCase(telegramCode)) {
+                TelegyouTranslate.download(currentAccount, telegramCode, new TelegyouTranslate.Progress() {
+                    @Override
+                    public void step(int done, int total) {
+                        // Cached translation progress is intentionally quiet in automatic mode.
+                    }
+
+                    @Override
+                    public void finish(boolean ok) {
+                        if (TelegyouTranslate.code().length() == 0) {
+                            refreshAll();
+                        }
+                    }
+                });
+            }
             return;
         }
         say(TelegyouLang.t("Переключаю язык…"));

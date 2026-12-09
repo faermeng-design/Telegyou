@@ -22,10 +22,10 @@ def _read_tree(path):
         return ast.parse(f.read(), path)
 
 
-def _read_meta(path):
+def _read_meta(path, tree=None):
     """Читает метаданные без запуска кода (как в exteraGram: __id__, __name__ ...)."""
     meta = {}
-    tree = _read_tree(path)
+    tree = tree or _read_tree(path)
     for node in tree.body:
         if isinstance(node, ast.Assign) and len(node.targets) == 1 \
                 and isinstance(node.targets[0], ast.Name) and node.targets[0].id in META_KEYS:
@@ -36,10 +36,10 @@ def _read_meta(path):
     return meta
 
 
-def _looks_like_plugin(path):
+def _looks_like_plugin(path, tree=None):
     """Do not mistake helper .py files in plugin bundles for standalone plugins."""
     try:
-        tree = _read_tree(path)
+        tree = tree or _read_tree(path)
         if any(isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in META_KEYS for t in n.targets)
                for n in tree.body):
             return True
@@ -342,7 +342,14 @@ def load_all(folder, disabled_json="[]"):
         if not lower_name.endswith((".py", ".plugin")):
             continue
         path = os.path.join(folder, name)
-        if lower_name.endswith(".py") and not _looks_like_plugin(path):
+        tree = None
+        if lower_name.endswith(".py"):
+            try:
+                tree = _read_tree(path)
+            except Exception:
+                # Let the regular per-plugin error handler report syntax/IO errors.
+                pass
+        if lower_name.endswith(".py") and not _looks_like_plugin(path, tree):
             continue
         info = {"file": name, "id": name.rsplit(".", 1)[0], "name": name, "author": "",
                 "version": "", "description": "", "enabled": False, "error": ""}

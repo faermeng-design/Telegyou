@@ -18,7 +18,7 @@ def to_ascii(s):
 UI = "TMessagesProj/src/main/java/org/telegram/ui/"
 
 if not os.path.exists(UI + "TelegyouPage.java"):
-    print("WARNING zz-proxy: TelegyouPage.java не найден (нужен zz-zzzzzzzzui.sh)")
+    print("WARNING zz-proxy: TelegyouPage.java не найден (нужен 035-native-ui-foundation.sh)")
     raise SystemExit(0)
 
 java = r'''package org.telegram.ui;

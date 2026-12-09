@@ -181,8 +181,8 @@ public class TelegyouDesignFragment extends TelegyouPage {
         list.addView(tabsCard);
 
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Снег")));
-        LinearLayout snowToggleCard = TelegyouUi.card(c);
-        snowToggleCard.addView(new TelegyouUi.SwitchRow(c,
+        LinearLayout snowCard = TelegyouUi.card(c);
+        snowCard.addView(new TelegyouUi.SwitchRow(c,
                 TelegyouLang.t("Показывать снег"),
                 TelegyouLang.t("Включить или выключить снежинки и сугроб у поля ввода"),
                 org.telegram.ui.TelegyouSnow.isOn(), new TelegyouUi.OnBool() {
@@ -191,8 +191,7 @@ public class TelegyouDesignFragment extends TelegyouPage {
                         rebuild();
                     }
                 }));
-        list.addView(snowToggleCard);
-        LinearLayout snowCard = TelegyouUi.card(c);
+        snowCard.addView(TelegyouUi.divider(c));
         LinearLayout snowBox = new LinearLayout(c);
         snowBox.setOrientation(LinearLayout.VERTICAL);
         snowBox.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(12));

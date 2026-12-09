@@ -1,0 +1,48 @@
+"""Guard built-in and Telegram-backed localization against regressions."""
+import json
+import pathlib
+import re
+import unittest
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+JAVA = ROOT / "mod" / "java"
+TRANSLATIONS = json.loads((ROOT / "mod" / "i18n.json").read_text(encoding="utf-8"))
+RUSSIAN = re.compile(r"[А-Яа-яЁё]")
+JAVA_STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
+
+
+def decode_java_string(value):
+    return value.replace(r'\"', '"').replace(r"\\", "\\")
+
+
+class ModLocalizationTest(unittest.TestCase):
+    def test_builtin_translation_pairs_are_complete(self):
+        malformed = [key for key, value in TRANSLATIONS.items()
+                     if not isinstance(value, list) or len(value) != 2
+                     or not all(isinstance(item, str) and item.strip() for item in value)]
+        self.assertEqual([], malformed)
+
+    def test_language_index_covers_all_mod_pages_and_notifications(self):
+        # 25-keys.sh builds the list downloaded for every selectable Telegram
+        # language, including strings outside the hand-maintained RU/EN/UK map.
+        script = (ROOT / "mod" / "late" / "25-keys.sh").read_text(encoding="utf-8")
+        self.assertIn('glob.glob(ROOT + "ui/Telegyou*.java")', script)
+        self.assertIn('glob.glob(ROOT + "messenger/Telegyou*.java")', script)
+        self.assertIn('ROOT + "messenger/NotificationsService.java"', script)
+        self.assertIn("TelegyouKeys.all()", (JAVA / "TelegyouTranslate.java").read_text(encoding="utf-8"))
+
+    def test_automatic_language_selection_downloads_telegram_language_cache(self):
+        source = (JAVA / "TelegyouLanguageFragment.java").read_text(encoding="utf-8")
+        self.assertIn("TelegyouTranslate.telegramCode()", source)
+        self.assertIn("TelegyouTranslate.download(currentAccount, telegramCode", source)
+        translate = (JAVA / "TelegyouTranslate.java").read_text(encoding="utf-8")
+        self.assertIn("public static String telegramCode()", translate)
+
+    def test_builtin_map_has_complete_translation_pairs(self):
+        self.assertGreater(len(TRANSLATIONS), 0)
+        self.assertTrue(all(len(pair) == 2 and all(pair) for pair in TRANSLATIONS.values()))
+
+
+if __name__ == "__main__":
+    unittest.main()

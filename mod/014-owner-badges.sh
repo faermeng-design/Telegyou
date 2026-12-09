@@ -49,6 +49,7 @@ public class BadgeManager {
     private static volatile Map<String, String> icons = defaultIcons();
     private static volatile Map<String, String> labels = defaultLabels();
     private static volatile Map<String, String> images = new HashMap<>();
+    private static volatile Map<String, String> fallbackImages = new HashMap<>();
     private static volatile Map<String, String> infos = new HashMap<>();
     private static final Map<String, Bitmap> bitmaps = new HashMap<>();
     private static volatile long lastFetch = 0;
@@ -85,6 +86,7 @@ public class BadgeManager {
             Map<String, String> newIcons = defaultIcons();
             Map<String, String> newLabels = defaultLabels();
             Map<String, String> newImages = new HashMap<>();
+            Map<String, String> newFallbackImages = new HashMap<>();
             Map<String, String> newInfos = new HashMap<>();
             JSONObject b = root.optJSONObject("badges");
             if (b != null) {
@@ -95,8 +97,12 @@ public class BadgeManager {
                     if (o != null) {
                         newIcons.put(k, o.optString("icon", "*"));
                         newLabels.put(k, o.optString("label", k));
+                        String svg = o.optString("svg", "");
                         String img = o.optString("image", "");
-                        if (img.length() > 0) {
+                        if (svg.length() > 0) {
+                            newImages.put(k, svg);
+                            if (img.length() > 0) newFallbackImages.put(k, img);
+                        } else if (img.length() > 0) {
                             newImages.put(k, img);
                         }
                         String info = o.optString("info", "");
@@ -121,6 +127,7 @@ public class BadgeManager {
             icons = newIcons;
             labels = newLabels;
             images = newImages;
+            fallbackImages = newFallbackImages;
             infos = newInfos;
             users = newUsers;
         } catch (Throwable ignored) {
@@ -185,7 +192,14 @@ public class BadgeManager {
                         prefs().edit().putString("json", json).apply();
                         ok = true;
                         for (Map.Entry<String, String> e : images.entrySet()) {
-                            if (download(BASE_URL + e.getValue(), imageFile(e.getKey()))) {
+                            boolean imageOk = download(BASE_URL + e.getValue(), imageFile(e.getKey()));
+                            if (!imageOk) {
+                                String fallback = fallbackImages.get(e.getKey());
+                                if (fallback != null && fallback.length() > 0) {
+                                    imageOk = download(BASE_URL + fallback, imageFile(e.getKey()));
+                                }
+                            }
+                            if (imageOk) {
                                 synchronized (bitmaps) {
                                     bitmaps.remove(e.getKey());
                                 }

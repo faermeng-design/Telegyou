@@ -1,6 +1,6 @@
 #!/bin/bash
 # Выдача бейджей владельцем из приложения + «ID и статистика» в профиле.
-# Плитка «Выдача бейджей» владельца (ID 8512557198) подключается в веб-настройках (zz-zzzzzzzzzzzzzzzzzzzzzzzzzz-webfeatures.sh).
+# Плитка «Выдача бейджей» владельца (ID 8512557198) подключается в веб-настройках (086-web-settings-features.sh).
 python3 - <<'PY'
 import os, sys
 sys.path.insert(0, "mod")

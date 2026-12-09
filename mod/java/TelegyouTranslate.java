@@ -49,6 +49,22 @@ public class TelegyouTranslate {
         prefs("telegyou_lang").edit().putString("code", c).apply();
     }
 
+    /** Telegram's active language, normalized to the translation cache format. */
+    public static String telegramCode() {
+        try {
+            LocaleController.LocaleInfo li = LocaleController.getInstance().getCurrentLocaleInfo();
+            if (li != null) {
+                String value = li.pluralLangCode != null && li.pluralLangCode.length() > 0
+                        ? li.pluralLangCode : li.shortName;
+                if (value != null && value.length() > 0) {
+                    return value.replace('_', '-');
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return java.util.Locale.getDefault().toLanguageTag();
+    }
+
     public static boolean autoTranslateChats() {
         return prefs("telegyou_lang").getBoolean("auto_translate_chats", false);
     }

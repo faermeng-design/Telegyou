@@ -5,7 +5,7 @@ import re, os
 B = "TMessagesProj/src/main/java/org/telegram/"
 
 if not os.path.exists(B + "messenger/EditHistory.java"):
-    print("WARNING zz-edits2: EditHistory.java не найден (сначала нужен zz-zzzzzzzzzedits.sh)")
+    print("WARNING zz-edits2: EditHistory.java не найден (сначала нужен 036-edit-history.sh)")
     raise SystemExit(0)
 
 p = B + "messenger/MessagesController.java"

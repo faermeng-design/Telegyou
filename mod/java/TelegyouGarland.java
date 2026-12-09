@@ -27,7 +27,7 @@ import java.util.WeakHashMap;
  * Лампочки красные, зелёные и синие, светятся и переливаются, петли покачиваются.
  * При каждом запуске приложения выбирается новый режим свечения.
  *
- * Как убрать: удалить файлы mod/zz-zzzzzzzzzzzzzz-n-newyear.sh и mod/java/TelegyouGarland.java.
+ * Как убрать: удалить файлы mod/059-holiday-garland.sh и mod/java/TelegyouGarland.java.
  */
 public class TelegyouGarland extends View {
 

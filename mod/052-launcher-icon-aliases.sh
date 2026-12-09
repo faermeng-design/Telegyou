@@ -124,7 +124,7 @@ for key, alias, name, c1, c2 in done:
     rows.append('        {"%s", "%s", "%s", "#%02X%02X%02X", "#%02X%02X%02X"},' % ((key, alias, name) + c1 + c2))
 java = '''package org.telegram.messenger;
 
-/** Telegyou: список иконок приложения. Создаётся скриптом mod/zz-zzzzzzzzzzzzzz-j-icons.sh. */
+/** Telegyou: список иконок приложения. Создаётся скриптом mod/052-launcher-icon-aliases.sh. */
 public class TelegyouIcons {
     /** Начало группы сезонных иконок: Лето, Осень, Весна, Зима. */
     public static final int SEASON_START = 9;
