@@ -168,6 +168,22 @@ public class TelegyouBadgeAdmin extends TelegyouPage {
                     sha = f.getString("sha");
                     String content = new String(Base64.decode(f.getString("content"), Base64.DEFAULT), "UTF-8");
                     data = new JSONObject(content);
+                    // Ensure this badge is available in the grant menu even before
+                    // the shared badges branch has been refreshed with its definition.
+                    JSONObject badgeDefs = data.optJSONObject("badges");
+                    if (badgeDefs == null) {
+                        badgeDefs = new JSONObject();
+                        data.put("badges", badgeDefs);
+                    }
+                    if (!badgeDefs.has("developer")) {
+                        JSONObject developer = new JSONObject();
+                        developer.put("label", "Разработчик");
+                        developer.put("icon", "🛠️");
+                        developer.put("image", "badges/developer.png");
+                        developer.put("svg", "badges/developer.svg");
+                        developer.put("info", "Этот пользователь разработчик мода");
+                        badgeDefs.put("developer", developer);
+                    }
                     st = TelegyouLang.t("Список загружен");
                 } catch (Throwable e) {
                     st = TelegyouLang.t("Ошибка: ") + e.getMessage();

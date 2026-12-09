@@ -43,6 +43,21 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertGreater(len(TRANSLATIONS), 0)
         self.assertTrue(all(len(pair) == 2 and all(pair) for pair in TRANSLATIONS.values()))
 
+    def test_developer_badge_has_art_and_profile_info(self):
+        import os
+        badge = json.loads((ROOT / "badges.json").read_text(encoding="utf-8"))["badges"]["developer"]
+        self.assertEqual("Этот пользователь разработчик мода", badge["info"])
+        self.assertTrue(os.path.isfile(ROOT / badge["image"]))
+        source = (ROOT / "mod" / "014-owner-badges.sh").read_text(encoding="utf-8")
+        self.assertIn("svgImages", source)
+        self.assertIn("imageFile(e.getKey())", source)
+        self.assertIn("svgFile(e.getKey())", source)
+        renderer = (ROOT / "mod" / "043-svg-renderer.sh").read_text(encoding="utf-8")
+        self.assertIn("TelegyouSvg.render(svg, 192)", renderer)
+        self.assertIn("BitmapFactory.decodeFile(f.getPath())", renderer)
+        admin = (JAVA / "TelegyouBadgeAdmin.java").read_text(encoding="utf-8")
+        self.assertIn('badgeDefs.has("developer")', admin)
+
 
 if __name__ == "__main__":
     unittest.main()

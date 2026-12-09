@@ -49,7 +49,7 @@ public class BadgeManager {
     private static volatile Map<String, String> icons = defaultIcons();
     private static volatile Map<String, String> labels = defaultLabels();
     private static volatile Map<String, String> images = new HashMap<>();
-    private static volatile Map<String, String> fallbackImages = new HashMap<>();
+    private static volatile Map<String, String> svgImages = new HashMap<>();
     private static volatile Map<String, String> infos = new HashMap<>();
     private static final Map<String, Bitmap> bitmaps = new HashMap<>();
     private static volatile long lastFetch = 0;
@@ -80,13 +80,17 @@ public class BadgeManager {
         return new File(ApplicationLoader.applicationContext.getFilesDir(), "telegyou_badge_" + name + ".png");
     }
 
+    private static File svgFile(String name) {
+        return new File(ApplicationLoader.applicationContext.getFilesDir(), "telegyou_badge_" + name + ".svg");
+    }
+
     private static void parse(String json) {
         try {
             JSONObject root = new JSONObject(json);
             Map<String, String> newIcons = defaultIcons();
             Map<String, String> newLabels = defaultLabels();
             Map<String, String> newImages = new HashMap<>();
-            Map<String, String> newFallbackImages = new HashMap<>();
+            Map<String, String> newSvgImages = new HashMap<>();
             Map<String, String> newInfos = new HashMap<>();
             JSONObject b = root.optJSONObject("badges");
             if (b != null) {
@@ -99,12 +103,8 @@ public class BadgeManager {
                         newLabels.put(k, o.optString("label", k));
                         String svg = o.optString("svg", "");
                         String img = o.optString("image", "");
-                        if (svg.length() > 0) {
-                            newImages.put(k, svg);
-                            if (img.length() > 0) newFallbackImages.put(k, img);
-                        } else if (img.length() > 0) {
-                            newImages.put(k, img);
-                        }
+                        if (img.length() > 0) newImages.put(k, img);
+                        if (svg.length() > 0) newSvgImages.put(k, svg);
                         String info = o.optString("info", "");
                         if (info.length() > 0) {
                             newInfos.put(k, info);
@@ -127,7 +127,7 @@ public class BadgeManager {
             icons = newIcons;
             labels = newLabels;
             images = newImages;
-            fallbackImages = newFallbackImages;
+            svgImages = newSvgImages;
             infos = newInfos;
             users = newUsers;
         } catch (Throwable ignored) {
@@ -176,7 +176,7 @@ public class BadgeManager {
             public void run() {
                 boolean ok = false;
                 try {
-                    HttpURLConnection c = (HttpURLConnection) new URL(URL_STR + "?t=" + System.currentTimeMillis()).openConnection();
+                    HttpURLConnection c = org.telegram.ui.TelegyouBadgeAdmin.open(URL_STR);
                     c.setConnectTimeout(8000);
                     c.setReadTimeout(8000);
                     if (c.getResponseCode() == 200) {
@@ -192,17 +192,13 @@ public class BadgeManager {
                         prefs().edit().putString("json", json).apply();
                         ok = true;
                         for (Map.Entry<String, String> e : images.entrySet()) {
-                            boolean imageOk = download(BASE_URL + e.getValue(), imageFile(e.getKey()));
-                            if (!imageOk) {
-                                String fallback = fallbackImages.get(e.getKey());
-                                if (fallback != null && fallback.length() > 0) {
-                                    imageOk = download(BASE_URL + fallback, imageFile(e.getKey()));
-                                }
+                            if (download(BASE_URL + e.getValue(), imageFile(e.getKey()))) {
+                                synchronized (bitmaps) { bitmaps.remove(e.getKey()); }
                             }
-                            if (imageOk) {
-                                synchronized (bitmaps) {
-                                    bitmaps.remove(e.getKey());
-                                }
+                        }
+                        for (Map.Entry<String, String> e : svgImages.entrySet()) {
+                            if (download(BASE_URL + e.getValue(), svgFile(e.getKey()))) {
+                                synchronized (bitmaps) { bitmaps.remove(e.getKey()); }
                             }
                         }
                     }
@@ -269,7 +265,8 @@ public class BadgeManager {
                 return b;
             }
             File f = imageFile(name);
-            if (!f.exists()) {
+            File svg = svgFile(name);
+            if (!f.exists() && !svg.exists()) {
                 return null;
             }
             b = BitmapFactory.decodeFile(f.getPath());
@@ -294,7 +291,7 @@ public class BadgeManager {
             if (icon == null) {
                 return name;
             }
-            boolean hasImage = images.containsKey(badge) && bitmapOf(badge) != null;
+            boolean hasImage = (images.containsKey(badge) || svgImages.containsKey(badge)) && bitmapOf(badge) != null;
             return name + " " + icon + (hasImage ? String.valueOf(MARK) : "");
         } catch (Throwable t) {
             return name;
@@ -304,7 +301,7 @@ public class BadgeManager {
     /** Заменяет эмодзи значка на картинку (вызывается из Emoji.replaceEmoji). */
     public static CharSequence applyImages(CharSequence cs, Paint.FontMetricsInt fm) {
         try {
-            if (cs == null || cs.length() < 2 || TextUtils.indexOf(cs, MARK) < 0 || images.isEmpty()) {
+            if (cs == null || cs.length() < 2 || TextUtils.indexOf(cs, MARK) < 0 || (images.isEmpty() && svgImages.isEmpty())) {
                 return cs;
             }
             Spannable sp;
@@ -322,8 +319,8 @@ public class BadgeManager {
                 if (sp.charAt(i) != MARK) {
                     continue;
                 }
-                for (Map.Entry<String, String> e : images.entrySet()) {
-                    String icon = icons.get(e.getKey());
+                for (Map.Entry<String, String> e : icons.entrySet()) {
+                    String icon = e.getValue();
                     if (icon == null || icon.length() == 0) {
                         continue;
                     }

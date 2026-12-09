@@ -11,7 +11,7 @@ s = open(p, encoding="utf-8").read()
 n = 0
 a = "b = BitmapFactory.decodeFile(f.getPath());"
 if a in s:
-    s = s.replace(a, "b = TelegyouSvg.render(f, 192);\n            if (b == null) { b = BitmapFactory.decodeFile(f.getPath()); }")
+    s = s.replace(a, "b = svg.exists() ? TelegyouSvg.render(svg, 192) : null;\n            if (b == null && f.exists()) { b = BitmapFactory.decodeFile(f.getPath()); }")
     n += 1
 if "TelegyouSvg.render" not in s or 'String svg = o.optString("svg", "");' not in s:
     print("WARNING svg: места в BadgeManager не найдены")
