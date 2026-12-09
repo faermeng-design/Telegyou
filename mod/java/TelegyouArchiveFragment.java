@@ -165,7 +165,6 @@ public class TelegyouArchiveFragment extends TelegyouPage {
         } else {
             add(list, TelegyouUi.note(c, "Нажми на запись, чтобы открыть чат. Смахни влево, чтобы удалить."), 12);
         }
-        boolean multi = activeAccounts() > 1;
         for (int i = 0; i < shown.size(); i++) {
             final JSONObject o = shown.get(i);
             LinearLayout row = TelegyouUi.card(c);
@@ -192,9 +191,11 @@ public class TelegyouArchiveFragment extends TelegyouPage {
             if (chat.length() > 0 && !chat.equals(name)) {
                 sub = chat + "  ·  " + sub;
             }
-            if (multi && o.optString("acc_name").length() > 0) {
-                sub += "  ·  " + o.optString("acc_name");
+            String savedAccount = o.optString("acc_name");
+            if (savedAccount.length() == 0) {
+                savedAccount = "Аккаунт " + (o.optInt("acc", 0) + 1);
             }
+            sub += "  ·  " + savedAccount;
             TextView d = TelegyouUi.text(c, sub, 12, 0x88FFFFFF, false);
             d.setSingleLine(true);
             d.setEllipsize(android.text.TextUtils.TruncateAt.END);

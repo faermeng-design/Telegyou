@@ -135,6 +135,12 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertIn("builtLangVersion != TelegyouTranslate.version", foundation)
         self.assertIn("AndroidUtilities.runOnUIThread(this, 900)", foundation)
 
+    def test_archive_always_identifies_the_account_that_saved_the_message(self):
+        archive = (JAVA / "TelegyouArchiveFragment.java").read_text(encoding="utf-8")
+        self.assertIn('String savedAccount = o.optString("acc_name")', archive)
+        self.assertIn('sub += "  ·  " + savedAccount', archive)
+        self.assertIn('"Аккаунт " + (o.optInt("acc", 0) + 1)', archive)
+
     def test_read_receipt_times_are_shown_where_telegram_exposes_them(self):
         seen = (ROOT / "TMessagesProj" / "src" / "main" / "java" / "org" / "telegram" / "ui" / "MessageSeenView.java").read_text(encoding="utf-8")
         private_seen = (ROOT / "TMessagesProj" / "src" / "main" / "java" / "org" / "telegram" / "ui" / "Components" / "MessagePrivateSeenView.java").read_text(encoding="utf-8")
