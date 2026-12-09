@@ -180,6 +180,29 @@ public class TelegyouDesignFragment extends TelegyouPage {
                 new TelegyouUi.OnBool() { @Override public void on(boolean v) { if (v) { TelegyouExpressive.setTabsStyle(2); refreshTabs(); } } }));
         list.addView(tabsCard);
 
+        LinearLayout checkCard = TelegyouUi.card(c);
+        LinearLayout checkBox = new LinearLayout(c);
+        checkBox.setOrientation(LinearLayout.VERTICAL);
+        checkBox.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(10));
+        final TextView checkLabel = TelegyouUi.text(c, TelegyouLang.t("Контраст прочитанных галочек") + ": " + Math.round(TelegyouExpressive.readCheckDarkness()) + "%", 14, Color.WHITE, true);
+        checkBox.addView(checkLabel);
+        SeekBar checkSeek = new SeekBar(c);
+        checkSeek.setMax(100);
+        checkSeek.setProgress(Math.round(TelegyouExpressive.readCheckDarkness()));
+        checkSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser) {
+                    TelegyouExpressive.setReadCheckDarkness(progress);
+                    checkLabel.setText(TelegyouLang.t("Контраст прочитанных галочек") + ": " + progress + "%");
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) { }
+            @Override public void onStopTrackingTouch(SeekBar seekBar) { }
+        });
+        checkBox.addView(checkSeek, TelegyouUi.matchWrap());
+        checkCard.addView(checkBox);
+        list.addView(checkCard);
+
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Снег")));
         LinearLayout snowCard = TelegyouUi.card(c);
         snowCard.addView(new TelegyouUi.SwitchRow(c,

@@ -54,12 +54,15 @@ method = '''    private void requestTelegyouSummary(final MessageObject object) 
             String summary = response instanceof TLRPC.TL_textWithEntities
                     ? ((TLRPC.TL_textWithEntities) response).text : null;
             if (TextUtils.isEmpty(summary)) {
-                // The server summary can be Premium-gated. Keep the action useful with a concise local excerpt.
-                String source = object.messageOwner.message == null ? "" : object.messageOwner.message.trim();
-                int limit = Math.min(source.length(), 260);
-                int sentence = source.indexOf('.', Math.min(60, limit));
-                if (sentence > 0 && sentence + 1 < limit) limit = sentence + 1;
-                summary = source.substring(0, limit) + (source.length() > limit ? "…" : "");
+                String reason = error == null
+                        ? "Сервер не вернул краткий пересказ. Попробуйте позже."
+                        : "Суммаризация недоступна для этого аккаунта или сообщения.";
+                new AlertDialog.Builder(getParentActivity(), themeDelegate)
+                        .setTitle(org.telegram.messenger.TelegyouLang.t("Короткий пересказ"))
+                        .setMessage(org.telegram.messenger.TelegyouLang.t(reason))
+                        .setPositiveButton(org.telegram.messenger.TelegyouLang.t("Закрыть"), null)
+                        .show();
+                return;
             }
             new AlertDialog.Builder(getParentActivity(), themeDelegate)
                     .setTitle(org.telegram.messenger.TelegyouLang.t("Короткий пересказ"))

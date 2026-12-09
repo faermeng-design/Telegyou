@@ -125,7 +125,9 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertIn("refreshTabs()", expressive)
         self.assertIn("TelegyouExpressive.refreshTabs()", theme)
         self.assertIn("key == Theme.key_chat_outSentCheckRead", expressive)
-        self.assertIn("outBg, 0.24f", expressive)
+        self.assertIn("readCheckBlend()", expressive)
+        self.assertIn("setReadCheckDarkness", expressive)
+        self.assertIn('TelegyouLang.t("Контраст прочитанных галочек")', (JAVA / "TelegyouDesignFragment.java").read_text(encoding="utf-8"))
 
     def test_translation_pages_refresh_when_downloaded_strings_arrive(self):
         foundation = (ROOT / "mod" / "035-native-ui-foundation.sh").read_text(encoding="utf-8")
@@ -133,12 +135,23 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertIn("builtLangVersion != TelegyouTranslate.version", foundation)
         self.assertIn("AndroidUtilities.runOnUIThread(this, 900)", foundation)
 
+    def test_read_receipt_times_are_shown_where_telegram_exposes_them(self):
+        seen = (ROOT / "TMessagesProj" / "src" / "main" / "java" / "org" / "telegram" / "ui" / "MessageSeenView.java").read_text(encoding="utf-8")
+        private_seen = (ROOT / "TMessagesProj" / "src" / "main" / "java" / "org" / "telegram" / "ui" / "Components" / "MessagePrivateSeenView.java").read_text(encoding="utf-8")
+        chat = (ROOT / "TMessagesProj" / "src" / "main" / "java" / "org" / "telegram" / "ui" / "ChatActivity.java").read_text(encoding="utf-8")
+        self.assertIn("LocaleController.formatSeenDate(date)", seen)
+        self.assertIn("LocaleController.formatPmSeenDate(r.date)", private_seen)
+        self.assertIn("new MessageSeenView", chat)
+        self.assertIn("new MessagePrivateSeenView(getContext(), MessagePrivateSeenView.TYPE_SEEN", chat)
+
     def test_summary_and_edit_archive_features_are_patched(self):
         summary = (ROOT / "mod" / "088-message-summary.sh").read_text(encoding="utf-8")
         archive = (JAVA / "TelegyouDeletedArchive.java").read_text(encoding="utf-8")
         edits = (ROOT / "mod" / "036-edit-history.sh").read_text(encoding="utf-8")
         self.assertIn("TL_messages_summarizeText", summary)
         self.assertIn("OPTION_TELEGYOU_SUMMARY", summary)
+        self.assertIn("Суммаризация недоступна", summary)
+        self.assertNotIn("source.substring(0, limit)", summary)
         self.assertIn("saveEdit", archive)
         self.assertIn("notifyArchived", archive)
         self.assertIn("TelegyouDeletedArchive.saveEdit", edits)

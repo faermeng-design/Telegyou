@@ -75,6 +75,17 @@ public class TelegyouExpressive {
 
     // ---- поле ввода и кнопки ----
 
+    public static float readCheckBlend() {
+        int darkness = Math.max(0, Math.min(100, prefs().getInt("read_check_darkness", 75)));
+        return 0.72f - darkness * 0.0064f;
+    }
+
+    public static void setReadCheckDarkness(int value) {
+        prefs().edit().putInt("read_check_darkness", Math.max(0, Math.min(100, value))).apply();
+        changed();
+        Theme.refreshThemeColors();
+    }
+
     public static int inputAccent() {
         int custom = TelegyouColors.get(TelegyouColors.SEND);
         if (custom != 0) {
@@ -271,8 +282,8 @@ public class TelegyouExpressive {
             return ColorUtils.setAlphaComponent(onOut, 170);
         }
         if (key == Theme.key_chat_outSentCheckRead) {
-            // Read receipt is visually denser than the single sent check.
-            return ColorUtils.blendARGB(onOut, outBg, 0.24f);
+            // Read receipt is visually denser than the single sent check; adjustable from appearance settings.
+            return ColorUtils.blendARGB(onOut, outBg, readCheckBlend());
         }
         if (key == Theme.key_chat_outReplyLine || key == Theme.key_chat_outReplyNameText || key == Theme.key_chat_messageLinkOut) {
             return ColorUtils.calculateLuminance(outBg) > 0.42 ? ColorUtils.blendARGB(acc, 0xFF000000, 0.22f) : ColorUtils.blendARGB(acc, 0xFFFFFFFF, 0.40f);
