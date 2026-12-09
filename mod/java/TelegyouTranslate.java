@@ -13,6 +13,7 @@ public class TelegyouTranslate {
 
     private static final int BATCH = 20;
     private static volatile String code;
+    private static volatile String autoCode = "";
     private static volatile int run;
 
     /** Растёт при смене языка и по мере прихода перевода — страницы мода перестраиваются. */
@@ -45,6 +46,7 @@ public class TelegyouTranslate {
     public static void setCode(String c) {
         code = c;
         run++;
+        autoCode = "";
         version++;
         prefs("telegyou_lang").edit().putString("code", c).apply();
     }
@@ -63,6 +65,22 @@ public class TelegyouTranslate {
         } catch (Throwable ignored) {
         }
         return java.util.Locale.getDefault().toLanguageTag();
+    }
+
+    /** Download untranslated Telegyou strings for Telegram's current language once per language. */
+    public static void ensureTelegramLanguage(int account) {
+        if (code().length() > 0) return;
+        String target = telegramCode();
+        if (target.length() == 0 || target.toLowerCase(java.util.Locale.ROOT).startsWith("ru")
+                || target.equals(autoCode)) return;
+        synchronized (TelegyouTranslate.class) {
+            if (code().length() > 0 || target.equals(autoCode)) return;
+            autoCode = target;
+        }
+        download(account, target, new Progress() {
+            @Override public void step(int done, int total) { }
+            @Override public void finish(boolean ok) { }
+        });
     }
 
     public static boolean autoTranslateChats() {

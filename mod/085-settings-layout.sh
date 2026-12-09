@@ -40,7 +40,7 @@ MIC = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="curre
 PUZZLE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7.5" height="7.5" rx="1.2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.2"/></svg>'
 
 t_security = tile("nativeOpen('security')", SHIELD, "Защита", "Призрак, удалённые, изменённые")
-t_design = tile("nativeOpen('design')", STARI, "Дизайн", "Glassmorphism и M3 Expressive")
+t_design = tile("nativeOpen('appearance')", STARI, "Внешний вид", "Цвета, иконки, тема, снег и эффекты")
 t_banner = tile("nativeOpen('banner')", IMG, "Баннер", "Картинка в твоём профиле")
 t_lang = tile("nativeOpen('language')", GLOBE, "Языки", "Больше 50 языков")
 t_typing = tile("nativeOpen('typing')", EYE, "Кто печатает", "Подсказка, когда тебе пишут")
@@ -86,6 +86,8 @@ OLD = '''} else if ("more".equals(page)) {
 
 NEW = '''} else if ("security".equals(page)) {
                     presentFragment(new TelegyouSecurityFragment());
+                } else if ("appearance".equals(page)) {
+                    presentFragment(new TelegyouLookFragment());
                 } else if ("design".equals(page)) {
                     presentFragment(new TelegyouDesignFragment());
                 } else if ("banner".equals(page)) {

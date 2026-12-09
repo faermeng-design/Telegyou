@@ -1031,6 +1031,9 @@ public abstract class TelegyouPage extends BaseFragment {
         scroll.addView(list, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         root.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        // Auto-download gaps in the mod's translation for Telegram's active language.
+        TelegyouTranslate.ensureTelegramLanguage(currentAccount);
+
         // кнопка «назад» — стеклянный кружок
         FrameLayout back = new FrameLayout(context);
         back.setBackground(TelegyouUi.glass(22));
@@ -1657,8 +1660,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.telegram.messenger.TelegyouTheme;
+import org.telegram.messenger.TelegyouLang;
 
-/** Внешний вид: цвет мода, фон и режим «стекло». */
+/** Внешний вид: цвета, иконка, тема и остальные настройки оформления. */
 public class TelegyouLookFragment extends TelegyouPage {
 
     @Override
@@ -1788,8 +1792,20 @@ public class TelegyouLookFragment extends TelegyouPage {
 
     @Override
     protected void build(Context c, LinearLayout list) {
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Дополнительная настройка оформления")));
+        LinearLayout designCard = TelegyouUi.card(c);
+        designCard.addView(TelegyouUi.arrowRow(c,
+                TelegyouLang.t("Дизайн, снег и размытие"),
+                TelegyouLang.t("Стиль чатов, скорость снега и плавность эффектов"),
+                new TelegyouUi.OnClick() {
+                    @Override public void run() {
+                        presentFragment(new TelegyouDesignFragment());
+                    }
+                }));
+        list.addView(designCard);
+
         // ---- иконка приложения
-        list.addView(TelegyouUi.section(c, "Иконка приложения"));
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Иконка приложения")));
         LinearLayout iconCard = TelegyouUi.card(c);
         iconCard.addView(TelegyouUi.arrowRow(c, "Сменить иконку",
                 TelegyouIconFragment.name(TelegyouIconFragment.currentIndex(c)),

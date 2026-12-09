@@ -392,3 +392,22 @@ else:
     open(p, "w", encoding="utf-8").write(s)
     print("Emoji: картинки значков подключены")
 PY
+
+# --- Notification popup text: render badge images beside names and in message previews
+python3 - <<'PY'
+p = "TMessagesProj/src/main/java/org/telegram/messenger/NotificationsController.java"
+s = open(p, encoding="utf-8").read()
+replacements = (
+    (".setContentTitle(name)", ".setContentTitle(BadgeManager.applyImages(name, null))"),
+    ("inboxStyle.setBigContentTitle(name);", "inboxStyle.setBigContentTitle(BadgeManager.applyImages(name, null));"),
+    ("new Person.Builder().setName(personName)", "new Person.Builder().setName(BadgeManager.applyImages(personName, null))"),
+    ("new Person.Builder().setName(title)", "new Person.Builder().setName(BadgeManager.applyImages(title, null))"),
+    ("new Person.Builder().setName(name)", "new Person.Builder().setName(BadgeManager.applyImages(name, null))"),
+    (".setContentText(message)", ".setContentText(BadgeManager.applyImages(message, null))"),
+    (".setTicker(lastMessage);", ".setTicker(BadgeManager.applyImages(lastMessage, null));"),
+)
+for old, new in replacements:
+    s = s.replace(old, new)
+open(p, "w", encoding="utf-8").write(s)
+print("BadgeManager: images applied to notification titles, senders and preview text")
+PY

@@ -121,13 +121,7 @@ public class TelegyouSettingsFragment extends TelegyouPage {
                 presentFragment(new TelegyouLookFragment());
             }
         });
-        View g4 = tile(c, TelegyouUi.STAR, "Дизайн", TelegyouDesignSwitch.expressive() ? "M3 Expressive" : "Glassmorphism", new TelegyouUi.OnClick() {
-            @Override
-            public void run() {
-                presentFragment(new TelegyouDesignFragment());
-            }
-        });
-        list.addView(row2(c, g3, g4));
+        list.addView(g3, TelegyouUi.matchWrap());
 
         // ---- группа: баннер и язык
         View gb = tile(c, TelegyouUi.DASH, "Баннер", "Картинка в твоём профиле", new TelegyouUi.OnClick() {

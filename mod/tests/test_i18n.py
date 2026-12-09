@@ -57,7 +57,17 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertIn("BitmapFactory.decodeFile(f.getPath())", renderer)
         admin = (JAVA / "TelegyouBadgeAdmin.java").read_text(encoding="utf-8")
         self.assertIn('badgeDefs.has("developer")', admin)
+        installer = (ROOT / "mod" / "014-owner-badges.sh").read_text(encoding="utf-8")
+        self.assertIn("BadgeManager.applyImages(name, null)", installer)
+        self.assertIn("NotificationsController.java", installer)
 
+    def test_appearance_entry_routes_to_the_full_style_page(self):
+        layout = (ROOT / "mod" / "085-settings-layout.sh").read_text(encoding="utf-8")
+        self.assertIn("nativeOpen('appearance')", layout)
+        self.assertIn('new TelegyouLookFragment()', layout)
+        foundation = (ROOT / "mod" / "035-native-ui-foundation.sh").read_text(encoding="utf-8")
+        self.assertIn("Дизайн, снег и размытие", foundation)
+        self.assertIn("TelegyouTranslate.ensureTelegramLanguage(currentAccount)", foundation)
 
 if __name__ == "__main__":
     unittest.main()
