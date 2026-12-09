@@ -75,9 +75,12 @@ public class TelegyouExpressive {
 
     // ---- поле ввода и кнопки ----
 
+    public static int readCheckDarkness() {
+        return Math.max(0, Math.min(100, prefs().getInt("read_check_darkness", 75)));
+    }
+
     public static float readCheckBlend() {
-        int darkness = Math.max(0, Math.min(100, prefs().getInt("read_check_darkness", 75)));
-        return 0.72f - darkness * 0.0064f;
+        return 0.72f - readCheckDarkness() * 0.0064f;
     }
 
     public static void setReadCheckDarkness(int value) {

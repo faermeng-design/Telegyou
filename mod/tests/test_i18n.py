@@ -128,6 +128,7 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertIn("TelegyouExpressive.refreshTabs()", theme)
         self.assertIn("key == Theme.key_chat_outSentCheckRead", expressive)
         self.assertIn("readCheckBlend()", expressive)
+        self.assertIn("readCheckDarkness()", expressive)
         self.assertIn("setReadCheckDarkness", expressive)
         self.assertIn('TelegyouLang.t("Контраст прочитанных галочек")', (JAVA / "TelegyouDesignFragment.java").read_text(encoding="utf-8"))
 
