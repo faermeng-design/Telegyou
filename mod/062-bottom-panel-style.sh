@@ -34,7 +34,7 @@ a = cls.find("p.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBac
 b = cls.find("p.setShadowLayer(", a)
 if a < 0 or b < 0:
     raise SystemExit("Telegyou panel: не найден цвет фона панели")
-cls = cls[:a] + "p.setColor(dark() ? 0xE6000000 : 0xF2E4E6EA); // telegyou:panel\n            " + cls[b:]
+cls = cls[:a] + "p.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhite), TelegyouTheme.accent(), dark() ? 0.22f : 0.14f)); // telegyou:panel\n            " + cls[b:]
 
 a = cls.find("View sel = null;")
 b = cls.find("if (sel != null) {", a)

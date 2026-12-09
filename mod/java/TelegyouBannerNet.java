@@ -76,7 +76,8 @@ public class TelegyouBannerNet {
                 Bitmap frame = anim.frameFor(System.currentTimeMillis());
                 if (frame != null) {
                     TelegyouProfileBanner.drawBitmap(canvas, frame, width, height, fade);
-                    if (fade < 1f) {
+                    if (view != null) {
+                        // Video must keep invalidating at its frame cadence after fade settles.
                         view.postInvalidateDelayed(anim.frameDelayMs);
                     }
                     return;

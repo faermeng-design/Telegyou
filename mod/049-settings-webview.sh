@@ -1,5 +1,5 @@
 #!/bin/bash
-# Telegyou 1.4.2: новая страница мода внутри Telegram, связанная с настоящими настройками.
+# Telegyou 1.0.0 beta: новая страница мода внутри Telegram, связанная с настоящими настройками.
 set -e
 M="TMessagesProj/src/main"
 mkdir -p "$M/assets/telegyou"
@@ -1032,7 +1032,7 @@ function render() {
           <span class="accent-dot"></span>
           <span>${col.name}</span>
         </div><br/>
-        <div class="version-trigger" onclick="handleVersionTap()">Версия 1.4.2 • Telegyou Build</div>
+        <div class="version-trigger" onclick="handleVersionTap()">Версия мода: 1.0.0 beta</div>
       </div>
 
       <div class="grid-2">
@@ -1080,6 +1080,16 @@ function render() {
           </div>
         </div>
         <a class="go-btn" href="#" onclick="nativeOpen('channel');return false;">Перейти</a>
+      </div>
+      <div class="card channel-card" style="margin-top:8px;">
+        <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+          <div class="icon-badge" style="margin:0;">💬</div>
+          <div style="min-width:0;">
+            <div class="tile-title" style="font-size:15px;">Чат Telegyou</div>
+            <p class="subtext" style="font-size:12px;">Общение с сообществом</p>
+          </div>
+        </div>
+        <a class="go-btn" href="#" onclick="nativeOpen('community');return false;">Перейти</a>
       </div>
     `;
   } else if (state.tab === 1) {
@@ -1490,6 +1500,8 @@ public class TelegyouWebFragment extends BaseFragment {
                     presentFragment(new TelegyouAdminFragment());
                 } else if ("channel".equals(page)) {
                     Browser.openUrl(getParentActivity(), "https://t.me/telegyoumod");
+                } else if ("community".equals(page)) {
+                    Browser.openUrl(getParentActivity(), "https://t.me/+VvfmgwAyxYM4Njcy");
                 }
             });
         }

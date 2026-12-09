@@ -145,7 +145,7 @@ public class TelegyouBannerVideo {
                 long t = (long) i * FRAME_INTERVAL_MS;
                 Bitmap full;
                 try {
-                    full = mmr.getFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                    full = mmr.getFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST);
                 } catch (Throwable t2) {
                     full = null;
                 }

@@ -227,6 +227,13 @@ public class TelegyouArchiveFragment extends TelegyouPage {
                 t.setPadding(TelegyouUi.dp(2), TelegyouUi.dp(12), 0, 0);
                 row.addView(t, TelegyouUi.matchWrap());
             }
+            if (isEdit && o.has("new_text")) {
+                TextView newer = TelegyouUi.text(c, "Новая версия: " + o.optString("new_text"), 13.5f, 0xBFFFFFFF, false);
+                newer.setMaxLines(4);
+                newer.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                newer.setPadding(TelegyouUi.dp(2), TelegyouUi.dp(8), 0, 0);
+                row.addView(newer, TelegyouUi.matchWrap());
+            }
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {

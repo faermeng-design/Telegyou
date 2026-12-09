@@ -70,6 +70,16 @@ class ModLocalizationTest(unittest.TestCase):
         installer = (ROOT / "mod" / "067-settings-groups.sh").read_text(encoding="utf-8")
         self.assertIn('install("TelegyouSettingsFragment.java"', installer)
 
+    def test_all_locales_have_an_on_device_translation_fallback(self):
+        translate = (JAVA / "TelegyouTranslate.java").read_text(encoding="utf-8")
+        self.assertIn("translateLocally(c, list, 0, id, account, cb)", translate)
+        self.assertIn("TranslateLanguage.fromLanguageTag(base)", translate)
+        self.assertIn("translator.downloadModelIfNeeded", translate)
+        generator = (ROOT / "mod" / "080-profile-banner-and-languages.sh").read_text(encoding="utf-8")
+        self.assertIn("com.google.mlkit:translate:17.0.3", generator)
+        lang = (ROOT / "mod" / "late" / "20-i18n.sh").read_text(encoding="utf-8")
+        self.assertIn('"en".equals(base) || "uk".equals(base)', lang)
+
     def test_appearance_entry_routes_to_the_full_style_page(self):
         layout = (ROOT / "mod" / "085-settings-layout.sh").read_text(encoding="utf-8")
         self.assertIn("nativeOpen('appearance')", layout)
@@ -77,6 +87,61 @@ class ModLocalizationTest(unittest.TestCase):
         foundation = (ROOT / "mod" / "035-native-ui-foundation.sh").read_text(encoding="utf-8")
         self.assertIn("Дизайн, снег и размытие", foundation)
         self.assertIn("TelegyouTranslate.ensureTelegramLanguage(currentAccount)", foundation)
+
+    def test_banner_video_keeps_animation_running_after_fade(self):
+        profile = (JAVA / "TelegyouProfileBanner.java").read_text(encoding="utf-8")
+        remote = (JAVA / "TelegyouBannerNet.java").read_text(encoding="utf-8")
+        decoder = (JAVA / "TelegyouBannerVideo.java").read_text(encoding="utf-8")
+        self.assertIn("if (view != null) {", profile)
+        self.assertIn("if (view != null) {", remote)
+        self.assertIn("MediaMetadataRetriever.OPTION_CLOSEST)", decoder)
+
+    def test_developer_version_and_community_link(self):
+        foundation = (ROOT / "mod" / "035-native-ui-foundation.sh").read_text(encoding="utf-8")
+        web = (ROOT / "mod" / "049-settings-webview.sh").read_text(encoding="utf-8")
+        settings = (JAVA / "TelegyouSettingsFragment.java").read_text(encoding="utf-8")
+        self.assertIn('VERSION = "Telegyou 1.0.0 beta"', foundation)
+        self.assertNotIn("Версия 1.4.2", web)
+        self.assertIn("https://t.me/+VvfmgwAyxYM4Njcy", web)
+        self.assertIn("https://t.me/+VvfmgwAyxYM4Njcy", settings)
+
+    def test_typing_and_achievement_share_dismissible_placement_banner(self):
+        typing = (JAVA / "TelegyouTyping.java").read_text(encoding="utf-8")
+        quest = (JAVA / "TelegyouQuestToast.java").read_text(encoding="utf-8")
+        appearance = (JAVA / "TelegyouDesignFragment.java").read_text(encoding="utf-8")
+        self.assertIn("showAchievement", typing)
+        self.assertIn('return "typing"', typing)
+        self.assertIn("public static String label(String kind)", typing)
+        self.assertIn("Math.abs(e.getX() - start[0])", typing)
+        self.assertIn("position() == 0 ? Gravity.TOP", typing)
+        self.assertIn("TelegyouTyping.showAchievement", quest)
+        self.assertIn("TelegyouTyping.setPosition(0)", appearance)
+
+    def test_bottom_tabs_follow_the_current_accent_and_read_check_is_distinct(self):
+        expressive = (JAVA / "TelegyouExpressive.java").read_text(encoding="utf-8")
+        panel = (ROOT / "mod" / "062-bottom-panel-style.sh").read_text(encoding="utf-8")
+        theme = (ROOT / "mod" / "035-native-ui-foundation.sh").read_text(encoding="utf-8")
+        self.assertIn("TelegyouTheme.accent(), dark() ? 0.22f : 0.14f", panel)
+        self.assertIn("refreshTabs()", expressive)
+        self.assertIn("TelegyouExpressive.refreshTabs()", theme)
+        self.assertIn("key == Theme.key_chat_outSentCheckRead", expressive)
+        self.assertIn("outBg, 0.24f", expressive)
+
+    def test_translation_pages_refresh_when_downloaded_strings_arrive(self):
+        foundation = (ROOT / "mod" / "035-native-ui-foundation.sh").read_text(encoding="utf-8")
+        self.assertIn("telegyouVersionWatch", foundation)
+        self.assertIn("builtLangVersion != TelegyouTranslate.version", foundation)
+        self.assertIn("AndroidUtilities.runOnUIThread(this, 900)", foundation)
+
+    def test_summary_and_edit_archive_features_are_patched(self):
+        summary = (ROOT / "mod" / "088-message-summary.sh").read_text(encoding="utf-8")
+        archive = (JAVA / "TelegyouDeletedArchive.java").read_text(encoding="utf-8")
+        edits = (ROOT / "mod" / "036-edit-history.sh").read_text(encoding="utf-8")
+        self.assertIn("TL_messages_summarizeText", summary)
+        self.assertIn("OPTION_TELEGYOU_SUMMARY", summary)
+        self.assertIn("saveEdit", archive)
+        self.assertIn("notifyArchived", archive)
+        self.assertIn("TelegyouDeletedArchive.saveEdit", edits)
 
 if __name__ == "__main__":
     unittest.main()

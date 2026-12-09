@@ -13,7 +13,7 @@ import java.util.TimeZone;
 /** Telegyou: цвета, фон, стрик и счётчики мода. */
 public class TelegyouTheme {
 
-    public static final String VERSION = "Telegyou 1.0";
+    public static final String VERSION = "Telegyou 1.0.0 beta";
 
     public static final String[] ACCENT_NAMES = {
             "Ультрафиолет", "Мята", "Океан", "Закат", "Лайм", "Роза",
@@ -63,6 +63,7 @@ public class TelegyouTheme {
         } catch (Throwable ignored) {
         }
         version++;
+        try { TelegyouExpressive.refreshTabs(); } catch (Throwable ignored) { }
     }
 
     /** Акцент, подходящий текущей теме (тёмная/светлая). */
@@ -89,6 +90,7 @@ public class TelegyouTheme {
         } catch (Throwable ignored) {
         }
         version++;
+        try { TelegyouExpressive.refreshTabs(); } catch (Throwable ignored) { }
     }
 
     public static int accent() {
@@ -1008,6 +1010,13 @@ public abstract class TelegyouPage extends BaseFragment {
     protected Context ctx;
     private int builtVersion = -1;
     private int builtLangVersion = -1;
+    private final Runnable telegyouVersionWatch = new Runnable() {
+        @Override public void run() {
+            if (fragmentView == null) return;
+            if (builtVersion != TelegyouTheme.version || builtLangVersion != TelegyouTranslate.version) rebuild();
+            AndroidUtilities.runOnUIThread(this, 900);
+        }
+    };
 
     /** Заголовок страницы или null, если страница рисует шапку сама. */
     protected abstract String pageTitle();
@@ -1086,6 +1095,14 @@ public abstract class TelegyouPage extends BaseFragment {
         if (builtVersion != TelegyouTheme.version || builtLangVersion != TelegyouTranslate.version) {
             rebuild();
         }
+        AndroidUtilities.cancelRunOnUIThread(telegyouVersionWatch);
+        AndroidUtilities.runOnUIThread(telegyouVersionWatch, 250);
+    }
+
+    @Override
+    public void onPause() {
+        AndroidUtilities.cancelRunOnUIThread(telegyouVersionWatch);
+        super.onPause();
     }
 
     @Override

@@ -146,7 +146,8 @@ public class TelegyouProfileBanner {
                 Bitmap frame = anim.frameFor(System.currentTimeMillis());
                 if (frame != null) {
                     drawBitmap(canvas, frame, width, height, fade);
-                    if (view != null && fade < 1f) {
+                    if (view != null) {
+                        // Continue scheduling frames after the profile-header fade is complete.
                         view.postInvalidateDelayed(anim.frameDelayMs);
                     }
                     return;

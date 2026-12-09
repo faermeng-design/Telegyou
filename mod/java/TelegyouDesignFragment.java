@@ -254,6 +254,15 @@ public class TelegyouDesignFragment extends TelegyouPage {
         list.addView(blurCard, TelegyouUi.matchWrap());
         list.addView(TelegyouUi.note(c, TelegyouLang.t("На Android 12 и новее эффект работает только для видимых элементов списка; более ранние версии его пропускают, чтобы не нагружать устройство.")));
 
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Уведомление о наборе")));
+        LinearLayout typingPosition = TelegyouUi.card(c);
+        typingPosition.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Показывать сверху"), "", TelegyouTyping.position() == 0,
+                new TelegyouUi.OnBool() { @Override public void on(boolean v) { if (v) { TelegyouTyping.setPosition(0); rebuild(); } } }));
+        typingPosition.addView(TelegyouUi.divider(c));
+        typingPosition.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Показывать снизу"), "", TelegyouTyping.position() == 1,
+                new TelegyouUi.OnBool() { @Override public void on(boolean v) { if (v) { TelegyouTyping.setPosition(1); rebuild(); } } }));
+        list.addView(typingPosition);
+
         LinearLayout.LayoutParams np = TelegyouUi.matchWrap();
         np.topMargin = TelegyouUi.dp(14);
         list.addView(TelegyouUi.note(c, TelegyouLang.t("Выбранный стиль действует в чатах, списке и вкладках. Экраны мода и плагины всегда в стиле Telegyou.")), np);

@@ -17,6 +17,7 @@ import org.telegram.messenger.browser.Browser;
 public class TelegyouSettingsFragment extends TelegyouPage {
 
     private static final String CHANNEL = "https://t.me/telegyoumod";
+    private static final String CHAT = "https://t.me/+VvfmgwAyxYM4Njcy";
     private static final String[] GHOST_KEYS = {"no_online", "no_typing", "no_stories", "no_read"};
 
     @Override
@@ -151,6 +152,14 @@ public class TelegyouSettingsFragment extends TelegyouPage {
             }
         });
         list.addView(row2(c, gt, g6));
+
+        View gChat = tile(c, TelegyouUi.SEND, "Чат Telegyou", "Общение с сообществом", new TelegyouUi.OnClick() {
+            @Override
+            public void run() {
+                Browser.openUrl(getParentActivity(), CHAT);
+            }
+        });
+        list.addView(gChat, TelegyouUi.matchWrap());
 
         // ---- Расшифровка
         View g7 = tile(c, TelegyouUi.DASH, "Расшифровка", "Голос в текст: Telegyou", new TelegyouUi.OnClick() {

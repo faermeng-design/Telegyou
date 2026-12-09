@@ -219,4 +219,28 @@ edit("ui/ProfileActivity.java", "        fixLayout();\n    }\n\n    private void
 edit("messenger/MessagesController.java", "                long uid = -chatId;\n                if (uid == 0) {\n                    uid = userId;\n                }\n                if (action instanceof TLRPC.TL_sendMessageTextDraftAction) {",
      "                long uid = -chatId;\n                if (uid == 0) {\n                    uid = userId;\n                }\n                if (baseUpdate instanceof TL_update.TL_updateUserTyping && userId != getUserConfig().getClientUserId()) { // telegyou:typing\n                    org.telegram.ui.TelegyouTyping.on(currentAccount, userId, action);\n                }\n                if (action instanceof TLRPC.TL_sendMessageTextDraftAction) {", "кто печатает")
 PY
+
+# The Telegram RPC translation endpoint is Premium-gated for many accounts.
+# Bundle ML Kit's on-device translate client so every supported language has a fallback.
+python3 - <<'PY'
+p = "TMessagesProj/build.gradle"
+s = open(p, encoding="utf-8").read()
+active = "implementation 'com.google.mlkit:translate:17.0.3'"
+commented = "//    implementation 'com.google.mlkit:translate:17.0.3'"
+import re
+active_line = re.compile(r"(?m)^\s*implementation 'com\.google\.mlkit:translate:17\.0\.3'\s*$")
+if commented in s:
+    s = s.replace(commented, "    " + active, 1)
+    open(p, "w", encoding="utf-8").write(s)
+    print("i18n: bundled on-device translator enabled")
+elif not active_line.search(s):
+    anchor = "    implementation 'com.google.mlkit:language-id:17.0.6'"
+    if anchor not in s:
+        raise SystemExit("i18n: Gradle anchor for ML Kit Translate not found")
+    s = s.replace(anchor, anchor + "\n    " + active, 1)
+    open(p, "w", encoding="utf-8").write(s)
+    print("i18n: bundled on-device translator enabled")
+else:
+    print("i18n: on-device translator already enabled")
+PY
 echo "v2: готово"

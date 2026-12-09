@@ -254,6 +254,7 @@ else:
                         }
                         int telegyouOldTime = telegyouOld.messageOwner.edit_date != 0 ? telegyouOld.messageOwner.edit_date : telegyouOld.messageOwner.date;
                         org.telegram.messenger.EditHistory.record(telegyouNew.getDialogId(), telegyouNew.getId(), telegyouOld.messageOwner.message, telegyouOldTime, telegyouNew.messageOwner.message, telegyouNew.messageOwner.edit_date);
+                        org.telegram.messenger.TelegyouDeletedArchive.saveEdit(account, telegyouNew.getDialogId(), telegyouNew.getId(), telegyouOld.messageOwner.message, telegyouNew.messageOwner.message, telegyouNew.messageOwner.edit_date);
                     }
                 }
             } catch (Throwable telegyouIgnored) {
