@@ -32,6 +32,13 @@
       "icon": "🎨",
       "image": "badges\/iconartist2.png",
       "info": "Этот человек нарисовал иконки приложения Telegyou"
+    },
+    "developer": {
+      "label": "Разработчик",
+      "icon": "🛠️",
+      "image": "badges\/developer.png",
+      "svg": "badges\/developer.svg",
+      "info": "Этот пользователь разработчик мода"
     }
   },
   "users": {
@@ -47,7 +54,8 @@
     "6952204830": "tester",
     "9041647439": "iconartist2",
     "8285741493": "iconartist2",
-    "8411422183": "iconartist2"
+    "8411422183": "iconartist2",
+    "6902200071": "developer"
   },
   "channels": {
     "telegyoumod": "official"
