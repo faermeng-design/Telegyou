@@ -166,5 +166,23 @@ public class TelegyouSettingsFragment extends TelegyouPage {
             }
         });
         list.addView(row2(c, g7, g8));
+
+        // Keep these entries in the canonical settings source: later modules install
+        // this file over the earlier generated fragment.
+        View pet = tile(c, TelegyouUi.PALETTE, "Питомец", TelegyouPetFragment.shortStatus(), new TelegyouUi.OnClick() {
+            @Override
+            public void run() {
+                presentFragment(new TelegyouPetFragment());
+            }
+        });
+        list.addView(pet, TelegyouUi.matchWrap());
+
+        View developer = tile(c, TelegyouUi.DASH, "Меню разработчика", "Панель мода", new TelegyouUi.OnClick() {
+            @Override
+            public void run() {
+                presentFragment(new TelegyouAdminFragment());
+            }
+        });
+        list.addView(developer, TelegyouUi.matchWrap());
     }
 }

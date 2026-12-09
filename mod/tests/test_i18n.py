@@ -61,6 +61,15 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertIn("BadgeManager.applyImages(name, null)", installer)
         self.assertIn("NotificationsController.java", installer)
 
+    def test_main_settings_keep_pet_and_developer_menu_entries(self):
+        settings = (JAVA / "TelegyouSettingsFragment.java").read_text(encoding="utf-8")
+        self.assertIn("new TelegyouPetFragment()", settings)
+        self.assertIn("TelegyouPetFragment.shortStatus()", settings)
+        self.assertIn('"Меню разработчика"', settings)
+        self.assertIn("new TelegyouAdminFragment()", settings)
+        installer = (ROOT / "mod" / "067-settings-groups.sh").read_text(encoding="utf-8")
+        self.assertIn('install("TelegyouSettingsFragment.java"', installer)
+
     def test_appearance_entry_routes_to_the_full_style_page(self):
         layout = (ROOT / "mod" / "085-settings-layout.sh").read_text(encoding="utf-8")
         self.assertIn("nativeOpen('appearance')", layout)

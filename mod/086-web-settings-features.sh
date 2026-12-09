@@ -124,9 +124,19 @@ a_des = """<div class="tile-title">Дизайн</div>
             <p class="subtext">Glassmorphism и M3 Expressive</p>"""
 n_des = """<div class="tile-title">Стиль и чаты</div>
             <p class="subtext">${esc(state.designStatus)}</p>"""
-if h.count(a_des) != 1:
-    raise SystemExit("webfeatures: плитка Дизайн не найдена")
-h = h.replace(a_des, n_des, 1)
+# The settings-layout module may already have renamed this entry to Внешний вид.
+# Support both source layouts so one optional copy change cannot abort the
+# pet/developer menu integration below.
+a_appearance = """<div class="tile-title">Внешний вид</div>
+            <p class="subtext">Цвета, иконки, тема, снег и эффекты</p>"""
+n_appearance = """<div class="tile-title">Стиль и чаты</div>
+            <p class="subtext">${esc(state.designStatus)}</p>"""
+if h.count(a_des) == 1:
+    h = h.replace(a_des, n_des, 1)
+elif h.count(a_appearance) == 1:
+    h = h.replace(a_appearance, n_appearance, 1)
+else:
+    print("webfeatures: design subtitle rename skipped; settings tile remains intact")
 
 PAW_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6.5" cy="9.5" r="1.5"/><circle cx="10" cy="6.5" r="1.5"/><circle cx="14" cy="6.5" r="1.5"/><circle cx="17.5" cy="9.5" r="1.5"/><path d="M8.5 14.5c1-1.3 2.2-2 3.5-2s2.5.7 3.5 2c1.2 1.5 2 3 1.3 4.3-.6 1.1-2 1.2-4.8 1.2s-4.2-.1-4.8-1.2c-.7-1.3.1-2.8 1.3-4.3z"/></svg>'
 QUEST_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>'
