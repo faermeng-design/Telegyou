@@ -77,5 +77,5 @@ if s.count(anchor) != 1:
     raise SystemExit("summary: selected-option method anchor missing")
 s = s.replace(anchor, method + anchor, 1)
 open(p, "w", encoding="utf-8").write(s)
-print("summary: AI action and local fallback added")
+print("summary: Telegram AI action and explicit unavailable-state message installed")
 PY
