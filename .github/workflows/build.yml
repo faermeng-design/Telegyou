@@ -73,7 +73,15 @@ jobs:
       - name: Build APK
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug
+          set +e
+          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug --stacktrace > build.log 2>&1
+          result=$?
+          if [ "$result" -ne 0 ]; then
+            awk '/What went wrong:/{show=1; count=0} show {print; count++} count==35 {exit}' build.log | while IFS= read -r line; do echo "::error::$line"; done
+            grep -iE '(manifest merger failed|(^| )error:|error occurred|attribute .*not found|uses-sdk|already defined|is also present|caused by:|exception|unable to|could not)' build.log | tail -60 | while IFS= read -r line; do echo "::error::$line"; done
+            tail -30 build.log | while IFS= read -r line; do echo "::error::$line"; done
+          fi
+          exit "$result"
 
       - uses: actions/upload-artifact@v4
         with:
