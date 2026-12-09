@@ -74,6 +74,8 @@ class ModLocalizationTest(unittest.TestCase):
         translate = (JAVA / "TelegyouTranslate.java").read_text(encoding="utf-8")
         self.assertIn("translateLocally(c, list, 0, id, account, cb)", translate)
         self.assertIn("TranslateLanguage.fromLanguageTag(base)", translate)
+        self.assertIn("import com.google.mlkit.common.model.DownloadConditions;", translate)
+        self.assertNotIn("import com.google.mlkit.nl.translate.DownloadConditions;", translate)
         self.assertIn("translator.downloadModelIfNeeded", translate)
         generator = (ROOT / "mod" / "080-profile-banner-and-languages.sh").read_text(encoding="utf-8")
         self.assertIn("com.google.mlkit:translate:17.0.3", generator)
