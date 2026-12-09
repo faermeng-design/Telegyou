@@ -3,7 +3,7 @@
 set -e
 python3 - <<'PY'
 import json
-p = "mod/zz-zzzzzzzzzzzzzz-j-icons.sh"
+p = "mod/052-launcher-icon-aliases.sh"
 s = open(p, encoding="utf-8").read()
 if "TelegyouSoftIcon" not in s:
     key = '"TelegyouMidnightIcon"'

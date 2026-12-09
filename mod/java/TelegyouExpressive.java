@@ -426,23 +426,30 @@ public class TelegyouExpressive {
 
     // ---- нижняя панель (вкладки) ----
 
+    public static int tabsStyle() { return prefs().getInt("tabs_style", 0); }
+
+    public static void setTabsStyle(int style) {
+        prefs().edit().putInt("tabs_style", Math.max(0, Math.min(2, style))).apply();
+    }
+
     public static void styleTabs(final android.view.ViewGroup tabs, android.graphics.drawable.Drawable original, int marginDp) {
-        if (tabs == null || !design()) {
-            return;
-        }
-        tabs.setBackground(new TabsBg(tabs, AndroidUtilities.dp(marginDp)));
+        if (tabs == null) return;
+        if (!design() || tabsStyle() == 2) { tabs.setBackground(original); return; }
+        tabs.setBackground(new TabsBg(tabs, AndroidUtilities.dp(marginDp), tabsStyle()));
     }
 
     private static class TabsBg extends android.graphics.drawable.Drawable {
         private final android.view.ViewGroup host;
         private final int margin;
+        private final int style;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF r = new RectF();
         private float curX = -1, curW;
 
-        TabsBg(android.view.ViewGroup host, int margin) {
+        TabsBg(android.view.ViewGroup host, int margin, int style) {
             this.host = host;
             this.margin = margin;
+            this.style = style;
         }
 
         public static float squareRadius(float heightDp) {
@@ -453,7 +460,7 @@ public class TelegyouExpressive {
         public void draw(Canvas c) {
             Rect b = getBounds();
             r.set(b.left + margin, b.top + margin, b.right - margin, b.bottom - margin);
-            float rad = r.height() / 2f;
+            float rad = style == 1 ? AndroidUtilities.dp(18) : r.height() / 2f;
             p.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhite), TelegyouTheme.accent(), dark() ? 0.18f : 0.12f));
             p.setAlpha(250);
             p.setShadowLayer(AndroidUtilities.dp(10), 0, AndroidUtilities.dp(3), 0x40000000);
@@ -481,7 +488,8 @@ public class TelegyouExpressive {
                 float top = sel.getTop() + AndroidUtilities.dp(5), bottom = sel.getBottom() - AndroidUtilities.dp(5);
                 p.setColor(ColorUtils.setAlphaComponent(TelegyouTheme.accent(), dark() ? 90 : 70));
                 r.set(curX, top, curX + curW, bottom);
-                c.drawRoundRect(r, r.height() / 2f, r.height() / 2f, p);
+                float selectedRadius = style == 1 ? AndroidUtilities.dp(12) : r.height() / 2f;
+                c.drawRoundRect(r, selectedRadius, selectedRadius, p);
                 if (Math.abs(tx - curX) > 0.5f || Math.abs(tw - curW) > 0.5f) {
                     host.postInvalidateOnAnimation();
                 }

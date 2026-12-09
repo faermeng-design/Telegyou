@@ -9,6 +9,8 @@ import android.graphics.Rect;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -59,10 +61,17 @@ public class TelegyouSnow extends View {
 
     public static void setOn(boolean on) {
         enabled = on;
-        try {
-            prefs().edit().putBoolean("snow", on).apply();
-        } catch (Throwable ignored) {
-        }
+        try { prefs().edit().putBoolean("snow", on).apply(); } catch (Throwable ignored) { }
+    }
+
+    public static float snowSpeed() {
+        try { return Math.max(0.25f, Math.min(2.5f, prefs().getFloat("snow_speed", 1f))); }
+        catch (Throwable ignored) { return 1f; }
+    }
+
+    public static void setSnowSpeed(float speed) {
+        try { prefs().edit().putFloat("snow_speed", Math.max(0.25f, Math.min(2.5f, speed))).apply(); }
+        catch (Throwable ignored) { }
     }
 
     private static boolean isPowerSave(Context ctx) {
@@ -171,9 +180,12 @@ public class TelegyouSnow extends View {
         final float[] ys = new float[BINS];
         final Path path = new Path();
         final Path shade = new Path();
+        final Path icePath = new Path();
         final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint shadeP = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint icePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Paint iceShine = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint flake = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         // летящие хлопья
@@ -203,6 +215,8 @@ public class TelegyouSnow extends View {
         long windChange;
         final Random rng = new Random();
         float tapU = 0.5f;
+        float ice;
+        int lastTextCount = -1;
 
         float tapDir(int bin, int n) {
             float u = bin / (float) (n - 1);
@@ -286,6 +300,22 @@ public class TelegyouSnow extends View {
         return st;
     }
 
+    private static int draftLength(View view) {
+        if (view instanceof EditText) {
+            CharSequence text = ((EditText) view).getText();
+            return text == null ? 0 : text.length();
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            int max = 0;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                max = Math.max(max, draftLength(group.getChildAt(i)));
+            }
+            return max;
+        }
+        return 0;
+    }
+
     /** Рисует живой сугроб на верхнем крае поля ввода: падающие хлопья наметают снег, ветер, искорки. */
     public static void drawInputSnow(Canvas canvas, View host, Rect island) {
         if (canvas == null || host == null || island == null || island.isEmpty()) {
@@ -297,6 +327,8 @@ public class TelegyouSnow extends View {
                 java.util.Arrays.fill(st.h, 0f);
                 java.util.Arrays.fill(st.lOn, false);
                 java.util.Arrays.fill(st.fa, 0f);
+                st.ice = 0f;
+                st.lastTextCount = -1;
                 st.lastTick = 0;
             }
             return;
@@ -307,6 +339,22 @@ public class TelegyouSnow extends View {
         float d = AndroidUtilities.density;
         float dt = st.lastTick == 0 ? 0.016f : Math.min(0.06f, (now - st.lastTick) / 1000f);
         st.lastTick = now;
+
+        // Набранные буквы понемногу «съедают» снежный край, не сбрасывая его целиком.
+        int chars = draftLength(host);
+        if (st.lastTextCount < 0) {
+            st.lastTextCount = chars;
+        } else if (chars > st.lastTextCount) {
+            int added = chars - st.lastTextCount;
+            float totalSnow = 0f;
+            for (float amount : st.h) totalSnow += amount;
+            float remaining = Math.max(0f, totalSnow - added * 0.026f);
+            float scale = totalSnow <= 0f ? 0f : remaining / totalSnow;
+            for (int i = 0; i < st.h.length; i++) st.h[i] *= scale;
+        }
+        st.lastTextCount = chars;
+        float iceTarget = Math.min(0.52f, st.fullness() * 0.52f);
+        st.ice += (iceTarget - st.ice) * Math.min(1f, dt * 1.15f);
 
         boolean dark = true;
         try {
@@ -349,7 +397,9 @@ public class TelegyouSnow extends View {
             // новые хлопья, пока сугроб не полон (когда полон — изредка, чтобы снег «жил»)
             float full = st.fullness();
             if (now >= st.nextSpawn) {
-                st.nextSpawn = now + (full < 0.98f ? 160 + st.rng.nextInt(220) : 2200 + st.rng.nextInt(2600));
+                float speed = snowSpeed();
+                long baseDelay = full < 0.98f ? 320 + st.rng.nextInt(460) : 2200 + st.rng.nextInt(2600);
+                st.nextSpawn = now + Math.max(140L, (long) (baseDelay / speed));
                 for (int i = 0; i < InputSnowState.LAND; i++) {
                     if (!st.lOn[i]) {
                         st.lOn[i] = true;
@@ -386,9 +436,11 @@ public class TelegyouSnow extends View {
             st.path.quadTo(left + span * 0.5f, baseY + d * 2.1f, st.xs[0], baseY + d * 0.8f);
             st.path.close();
 
-            float pileK = Math.min(1f, total / (n * 0.45f));
+            float pileK = Math.max(0f, Math.min(1f, total / (n * 0.45f)));
+            float pileEase = pileK * pileK * (3f - 2f * pileK);
             st.fill.setColor(dark ? 0xFFF4F8FF : 0xFFEAF2FF);
-            st.fill.setAlpha(Math.min(245, (int) (175 + 70 * pileK)));
+            // Fade in with actual accumulated volume: no fully-formed white bar on the first flakes.
+            st.fill.setAlpha(Math.min(225, (int) (225f * pileEase)));
             canvas.drawPath(st.path, st.fill);
 
             // мягкая голубая тень снизу — объём
@@ -400,10 +452,36 @@ public class TelegyouSnow extends View {
             st.shade.lineTo(st.xs[n - 1], baseY + d * 0.8f);
             st.shade.close();
             st.shadeP.setColor(dark ? 0x3390B4E6 : 0x2A6E96D2);
+            st.shadeP.setAlpha((int) (255 * pileEase));
             canvas.drawPath(st.shade, st.shadeP);
 
             st.stroke.setColor(dark ? 0x66FFFFFF : 0x888FB8F0);
+            st.stroke.setAlpha((int) (255 * pileEase));
             canvas.drawPath(st.path, st.stroke);
+
+            // Тонкая полупрозрачная наледь по кромке: слабеет вместе с сугробом.
+            if (st.ice > 0.015f) {
+                st.icePath.rewind();
+                st.icePath.moveTo(st.xs[0], st.ys[0] + d * 0.25f);
+                for (int i = 0; i < n - 1; i++) {
+                    float mx = (st.xs[i] + st.xs[i + 1]) * 0.5f;
+                    float my = (st.ys[i] + st.ys[i + 1]) * 0.5f + d * 0.2f;
+                    st.icePath.quadTo(st.xs[i], st.ys[i] + d * 0.25f, mx, my);
+                }
+                st.icePath.lineTo(st.xs[n - 1], st.ys[n - 1] + d * 0.25f);
+                st.icePaint.setStyle(Paint.Style.STROKE);
+                st.icePaint.setStrokeCap(Paint.Cap.ROUND);
+                st.icePaint.setStrokeJoin(Paint.Join.ROUND);
+                st.icePaint.setStrokeWidth(d * (1.2f + st.ice * 1.4f));
+                st.icePaint.setColor(dark ? 0xFFBDEAFF : 0xFF93C8F2);
+                st.icePaint.setAlpha((int) (42f * st.ice));
+                canvas.drawPath(st.icePath, st.icePaint);
+                float shimmer = (0.5f + 0.5f * (float) Math.sin(now / 780f)) * (n - 1);
+                int shineBin = Math.max(0, Math.min(n - 1, (int) shimmer));
+                st.iceShine.setColor(0xFFFFFFFF);
+                st.iceShine.setAlpha((int) (65f * st.ice));
+                canvas.drawCircle(st.xs[shineBin], st.ys[shineBin], d * 1.1f, st.iceShine);
+            }
 
             // искорки на верхушке
             st.flake.setColor(0xFFFFFFFF);

@@ -13,6 +13,7 @@ public class TelegyouTranslate {
 
     private static final int BATCH = 20;
     private static volatile String code;
+    private static volatile String autoCode = "";
     private static volatile int run;
 
     /** Растёт при смене языка и по мере прихода перевода — страницы мода перестраиваются. */
@@ -45,8 +46,59 @@ public class TelegyouTranslate {
     public static void setCode(String c) {
         code = c;
         run++;
+        autoCode = "";
         version++;
         prefs("telegyou_lang").edit().putString("code", c).apply();
+    }
+
+    /** Telegram's active language, normalized to the translation cache format. */
+    public static String telegramCode() {
+        try {
+            LocaleController.LocaleInfo li = LocaleController.getInstance().getCurrentLocaleInfo();
+            if (li != null) {
+                String value = li.pluralLangCode != null && li.pluralLangCode.length() > 0
+                        ? li.pluralLangCode : li.shortName;
+                if (value != null && value.length() > 0) {
+                    return value.replace('_', '-');
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return java.util.Locale.getDefault().toLanguageTag();
+    }
+
+    /** Download untranslated Telegyou strings for Telegram's current language once per language. */
+    public static void ensureTelegramLanguage(int account) {
+        if (code().length() > 0) return;
+        String target = telegramCode();
+        if (target.length() == 0 || target.toLowerCase(java.util.Locale.ROOT).startsWith("ru")
+                || target.equals(autoCode)) return;
+        synchronized (TelegyouTranslate.class) {
+            if (code().length() > 0 || target.equals(autoCode)) return;
+            autoCode = target;
+        }
+        download(account, target, new Progress() {
+            @Override public void step(int done, int total) { }
+            @Override public void finish(boolean ok) { }
+        });
+    }
+
+    public static boolean autoTranslateChats() {
+        return prefs("telegyou_lang").getBoolean("auto_translate_chats", false);
+    }
+
+    public static void setAutoTranslateChats(boolean value) {
+        prefs("telegyou_lang").edit().putBoolean("auto_translate_chats", value).apply();
+    }
+
+    /** Use Telegram's own translation controller for dialogs where the account is eligible. */
+    public static void maybeAutoTranslate(int account, long dialogId) {
+        if (!autoTranslateChats() || dialogId == 0) return;
+        try {
+            TranslateController controller = MessagesController.getInstance(account).getTranslateController();
+            if (controller.isDialogTranslatable(dialogId) && !controller.isTranslatingDialog(dialogId))
+                controller.toggleTranslatingDialog(dialogId, true);
+        } catch (Throwable ignored) { }
     }
 
     public static String cached(String c, String ru) {

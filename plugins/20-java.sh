@@ -44,7 +44,7 @@ else:
         open(f, "w", encoding="utf-8").write(s)
         print("plugins-java: автозапуск добавлен")
 
-# пункт «Плагины» в общих настройках Telegram (под пунктом Telegyou)
+# пункт «Плагины» в начале списка настроек Telegram.
 import os
 d = "TMessagesProj/src/main/res/drawable/settings_plugins.xml"
 PUZZLE = "M20.5,11H19V7c0,-1.1 -0.9,-2 -2,-2h-4V3.5C13,2.12 11.88,1 10.5,1S8,2.12 8,3.5V5H4c-1.1,0 -1.99,0.9 -1.99,2v3.8H3.5c1.49,0 2.7,1.21 2.7,2.7s-1.21,2.7 -2.7,2.7H2V20c0,1.1 0.9,2 2,2h3.8v-1.5c0,-1.49 1.21,-2.7 2.7,-2.7 1.49,0 2.7,1.21 2.7,2.7V22H17c1.1,0 2,-0.9 2,-2v-4h1.5c1.38,0 2.5,-1.12 2.5,-2.5S21.88,11 20.5,11z"
@@ -54,16 +54,15 @@ s = open(f, encoding="utf-8").read()
 if "TelegyouPluginsFragment" in s:
     print("plugins-java: пункт в настройках уже есть")
 else:
-    i = s.find("items.add(SettingCell.Factory.of(7777,")
-    j = s.find("\n", i)
-    k = s.find("        if (item.id == 7777) {")
-    if i < 0 or k < 0:
-        print("WARNING plugins-java: место для пункта «Плагины» в SettingsActivity не найдено")
+    import re
+    row = '        items.add(SettingCell.Factory.of(7778, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_plugins, org.telegram.messenger.TelegyouLang.t("%s"), org.telegram.messenger.TelegyouLang.t("%s")));' % (to_ascii("Плагины"), to_ascii("функция exteraGram"))
+    pattern = r'(?m)^([ \t]*items\.add\(SettingCell\.Factory\.of\(1,.*\);\s*)$'
+    s, rows = re.subn(pattern, lambda m: row + "\n" + m.group(1), s, count=1)
+    click = r'(?m)(^[ \t]*case 10:\s*\n[ \t]*presentSettingFragment\(new LanguageSelectActivity\(\)\);\s*\n[ \t]*break;)'
+    s, clicks = re.subn(click, lambda m: m.group(1) + "\n            case 7778:\n                presentSettingFragment(new TelegyouPluginsFragment());\n                break;", s, count=1)
+    if rows != 1 or clicks != 1:
+        print("WARNING plugins-java: SettingsActivity structure changed (rows=%d clicks=%d); plugin settings entry not injected" % (rows, clicks))
     else:
-        row = '\n        items.add(SettingCell.Factory.of(7778, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_plugins, org.telegram.messenger.TelegyouLang.t("%s"), org.telegram.messenger.TelegyouLang.t("%s")));' % (to_ascii("Плагины"), to_ascii("функция exteraGram"))
-        s = s[:j] + row + s[j:]
-        k = s.find("        if (item.id == 7777) {")
-        s = s[:k] + "        if (item.id == 7778) {\n            presentSettingFragment(new TelegyouPluginsFragment());\n            return;\n        }\n" + s[k:]
         open(f, "w", encoding="utf-8").write(s)
         print("plugins-java: пункт «Плагины» добавлен в настройки Telegram")
 PY

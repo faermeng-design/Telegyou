@@ -132,7 +132,7 @@ public class GhostMode {
 }
 JAVA
 
-# 2-4) BadgeManager.java пишет mod/zz-owner.sh, TelegyouSettingsActivity.java пишет telegyou-ui.sh
+# 2-4) BadgeManager.java пишет mod/014-owner-badges.sh, TelegyouSettingsActivity.java пишет telegyou-ui.sh
 
 # 5) Новые Java-файлы делаем независимыми от кодировки (символы -> \uXXXX)
 python3 - <<'PY'

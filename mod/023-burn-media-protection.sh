@@ -49,14 +49,14 @@ f = "TMessagesProj/src/main/java/org/telegram/ui/TelegyouSettingsFragment.java"
 try:
     t = open(f, encoding="ascii", errors="replace").read()
 except FileNotFoundError:
-    print("WARNING: страница настроек не найдена (нужен zz-menu.sh)")
+    print("WARNING: страница настроек не найдена (нужен 012-settings-menu.sh)")
     raise SystemExit(0)
 if "keep_burn" in t:
     print("Переключатель: уже есть")
 else:
     pat = re.compile(r'TextView soon = new TextView\(context\);.*?keepBody\.addView\(soon, full\(\)\);', re.S)
     if not pat.search(t):
-        print("WARNING: переключатель: место в настройках не найдено (нужна страница из zz-menu.sh)")
+        print("WARNING: переключатель: место в настройках не найдено (нужна страница из 012-settings-menu.sh)")
     else:
         code = to_ascii('''final TextCheckCell burnCell = new TextCheckCell(context);
         burnCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));

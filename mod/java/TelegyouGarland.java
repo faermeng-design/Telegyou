@@ -18,6 +18,7 @@ import android.view.ViewGroup;
 import org.telegram.messenger.AndroidUtilities;
 
 import java.util.Random;
+import java.util.WeakHashMap;
 
 /**
  * Telegyou: новогодняя гирлянда.
@@ -26,12 +27,13 @@ import java.util.Random;
  * Лампочки красные, зелёные и синие, светятся и переливаются, петли покачиваются.
  * При каждом запуске приложения выбирается новый режим свечения.
  *
- * Как убрать: удалить файлы mod/zz-zzzzzzzzzzzzzz-n-newyear.sh и mod/java/TelegyouGarland.java.
+ * Как убрать: удалить файлы mod/059-holiday-garland.sh и mod/java/TelegyouGarland.java.
  */
 public class TelegyouGarland extends View {
 
     /** 0 бегущие огни, 1 мерцание, 2 дыхание, 3 по очереди, 4 волна цвета, 5 вспышки. */
     public static final int MODE = new Random().nextInt(6);
+    private static final WeakHashMap<View, Strip> STRIPS = new WeakHashMap<>();
     private static final int[] COLORS = {0xFFFF3B3B, 0xFF33E06A, 0xFF3D7BFF};
     private static final float[] RND = new float[97];
     private static final long FRAME = 33;
@@ -266,7 +268,16 @@ public class TelegyouGarland extends View {
             if (host == null) {
                 return;
             }
-            final Strip d = new Strip(edge, offsetPx, sagDp, scale);
+            final Strip d;
+            synchronized (STRIPS) {
+                Strip existing = STRIPS.get(host);
+                if (existing != null) {
+                    existing.setBounds(0, 0, host.getWidth(), host.getHeight());
+                    return;
+                }
+                d = new Strip(edge, offsetPx, sagDp, scale);
+                STRIPS.put(host, d);
+            }
             host.getOverlay().add(d);
             d.setBounds(0, 0, host.getWidth(), host.getHeight());
             host.addOnLayoutChangeListener(new OnLayoutChangeListener() {

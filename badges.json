@@ -32,6 +32,13 @@
       "icon": "🎨",
       "image": "badges/iconartist2.png",
       "info": "Этот человек нарисовал иконки приложения Telegyou"
+    },
+    "developer": {
+      "label": "Разработчик",
+      "icon": "🛠️",
+      "image": "badges/developer.png",
+      "info": "Этот пользователь разработчик мода",
+      "svg": "badges/developer.svg"
     }
   },
   "users": {

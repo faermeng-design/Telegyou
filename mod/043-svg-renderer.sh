@@ -9,15 +9,11 @@ install("TelegyouSvg.java", B)
 p = B + "BadgeManager.java"
 s = open(p, encoding="utf-8").read()
 n = 0
-a = "Bitmap svg = SvgHelper.getBitmap(f, 192, 192, false);"
+a = "b = BitmapFactory.decodeFile(f.getPath());"
 if a in s:
-    s = s.replace(a, "Bitmap svg = TelegyouSvg.render(f, 192);")
+    s = s.replace(a, "b = svgFile(name).exists() ? TelegyouSvg.render(svgFile(name), 192) : null;\n            if (b == null && f.exists()) { b = BitmapFactory.decodeFile(f.getPath()); }")
     n += 1
-a = 'String img = o.optString("image", "");'
-if a in s:
-    s = s.replace(a, 'String img = o.optString("svg", o.optString("image", ""));')
-    n += 1
-if "TelegyouSvg.render" not in s or 'optString("svg"' not in s:
+if "TelegyouSvg.render" not in s or 'String svg = o.optString("svg", "");' not in s:
     print("WARNING svg: места в BadgeManager не найдены")
 else:
     open(p, "w", encoding="utf-8").write(s)

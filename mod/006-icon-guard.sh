@@ -1,7 +1,7 @@
 #!/bin/bash
 ROOT="TMessagesProj/src/main/java/org/telegram/messenger"
 
-# IconGuard.java создаёт mod/zz-fix.sh, здесь только подключение
+# IconGuard.java создаёт mod/009-core-compatibility-fixes.sh, здесь только подключение
 G="$ROOT/GhostMode.java"
 if [ -f "$G" ]; then
   python3 - <<'PY'
@@ -17,5 +17,5 @@ else:
     print("WARNING: не нашёл место в GhostMode.java")
 PY
 else
-  echo "WARNING: GhostMode.java ещё нет, IconGuard не подключён (скрипт iconguard.sh запускается слишком рано)"
+  echo "WARNING: GhostMode.java ещё нет, IconGuard не подключён (скрипт 006-icon-guard.sh запускается слишком рано)"
 fi

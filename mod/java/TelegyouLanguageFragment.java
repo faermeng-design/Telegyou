@@ -62,6 +62,13 @@ public class TelegyouLanguageFragment extends TelegyouPage {
     protected void build(final Context c, LinearLayout list) {
         statusView = TelegyouUi.note(c, status.length() > 0 ? status : "Выбери язык: интерфейс Telegram и разделы мода переключатся на него. Первый перевод мода занимает около минуты и нужен интернет.");
         TelegyouKit.add(list, statusView, 0);
+        LinearLayout translateCard = TelegyouUi.card(c);
+        translateCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Автоперевод сообщений"),
+                TelegyouLang.t("Автоматически переводить сообщения в чатах, где перевод доступен Telegram"),
+                TelegyouTranslate.autoTranslateChats(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean enabled) { TelegyouTranslate.setAutoTranslateChats(enabled); }
+                }));
+        TelegyouKit.add(list, translateCard, 12);
 
         EditText search = new EditText(c);
         search.setSingleLine(true);
@@ -166,6 +173,22 @@ public class TelegyouLanguageFragment extends TelegyouPage {
         if (code.length() == 0) {
             say("");
             refreshAll();
+            final String telegramCode = TelegyouTranslate.telegramCode();
+            if (telegramCode.length() > 0 && !"ru".equalsIgnoreCase(telegramCode)) {
+                TelegyouTranslate.download(currentAccount, telegramCode, new TelegyouTranslate.Progress() {
+                    @Override
+                    public void step(int done, int total) {
+                        // Cached translation progress is intentionally quiet in automatic mode.
+                    }
+
+                    @Override
+                    public void finish(boolean ok) {
+                        if (TelegyouTranslate.code().length() == 0) {
+                            refreshAll();
+                        }
+                    }
+                });
+            }
             return;
         }
         say(TelegyouLang.t("Переключаю язык…"));

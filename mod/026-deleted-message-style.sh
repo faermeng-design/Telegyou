@@ -141,7 +141,7 @@ f = B + "ui/TelegyouSettingsFragment.java"
 try:
     t = open(f, encoding="ascii", errors="replace").read()
 except FileNotFoundError:
-    print("WARNING: страница настроек не найдена (нужен zz-menu.sh)")
+    print("WARNING: страница настроек не найдена (нужен 012-settings-menu.sh)")
     raise SystemExit(0)
 if "TelegyouStyle" in t:
     print("Вид удалённых: пункты в настройках уже есть")

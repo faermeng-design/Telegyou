@@ -249,7 +249,37 @@ public class NotificationsService extends Service {
         int hour = cal.get(Calendar.HOUR_OF_DAY);
         int day = cal.get(Calendar.DAY_OF_YEAR);
         boolean night = hour >= 23 || hour < 7;
-
+        // Telegyou pet dialogue: rotate by time bucket, avoiding extra timers or work.
+        String[] lines;
+        if ("feed".equals(act) && actMin < 3) {
+            if (feedCombo >= 4) lines = new String[]{"Уже не лезет", "Хватит пожалуйста", "Я уже наелся", "Не корми меня пока что"};
+            else lines = new String[]{"О спасибо!", "После плотного обеда по закону Архимеда... Не важно"};
+            return new String[]{"(^～^)", lines[(int) (now / 60000L % lines.length)]};
+        }
+        if ("pet".equals(act) && actMin < 3) {
+            lines = new String[]{"О пасиба!", "Давай еще", "Хочу еще"};
+            return new String[]{"(^o^)", lines[(int) (now / 60000L % lines.length)]};
+        }
+        if (feedMin > 3 * 60) {
+            lines = new String[]{"Хочу кушать", "Накорми меня", "Я сегодня не кушал", "Я бы сейчас поел", "Ты покушал? А я нет!"};
+            return new String[]{"(°ロ°)", lines[(int) (now / 60000L % lines.length)]};
+        }
+        if (hour >= 18 && hour < 23) {
+            String[] q = {"Хочу спать", "я сонный, не мешай мне!", "Завтра будет отличный день", "Скоро спать", "На всякий случай, спокойной ночи!"};
+            return new String[]{"(￣o￣) .zZ", q[(hour - 18 + day) % q.length]};
+        }
+        if (hour >= 7 && hour < 11) {
+            String[] q = {"Доброе утро!", "Надеюсь тебе спалось хорошо!", "Еще 5 минут!", "Думаю кто то тебе написал", "Опять вставать."};
+            return new String[]{"(o^▽^o)", q[(hour - 7 + day) % q.length]};
+        }
+        if (hour >= 11 && hour < 18) {
+            String[] q = {"Сегодня хороший день!", "Я по какал", "О на небе солнце", "Не покидай меня на долго", "Думаю не плохо было бы отдохнуть"};
+            return new String[]{"(^_^)", q[(hour - 11 + day) % q.length]};
+        }
+        if (night) {
+            String[] q = {"Чего не спишь?", "Не спишь тогда и я не буду!", "Красивая луна", "Жизнь хороша", "Думаю пора спать"};
+            return new String[]{"(-.-) zZ", q[(hour + day) % q.length]};
+        }
         if (night && actMin < 2) {
             if ("feed".equals(act)) {
                 return new String[]{"(o_o)", "Ночной перекус. Тсс!"};
@@ -338,6 +368,7 @@ public class NotificationsService extends Service {
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent openPi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         String[] m = mood(this);
+        m[1] = TelegyouLang.t(m[1]);
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL);
         int telegyouIcon = getResources().getIdentifier("telegyou_notify", "drawable", getPackageName());
         b.setSmallIcon(telegyouIcon != 0 ? telegyouIcon : R.drawable.notification);
@@ -352,8 +383,8 @@ public class NotificationsService extends Service {
         b.setDeleteIntent(actionIntent(ACT_REPOST, 3));
         b.setContentTitle(m[0] + "  " + petName(this));
         b.setContentText(m[1]);
-        b.addAction(0, "Погладить", actionIntent(ACT_PET, 1));
-        b.addAction(0, "Покормить", actionIntent(ACT_FEED, 2));
+        b.addAction(0, TelegyouLang.t("Погладить"), actionIntent(ACT_PET, 1));
+        b.addAction(0, TelegyouLang.t("Покормить"), actionIntent(ACT_FEED, 2));
         Notification n = b.build();
         n.flags |= Notification.FLAG_ONGOING_EVENT | Notification.FLAG_NO_CLEAR;
         return n;

@@ -121,13 +121,7 @@ public class TelegyouSettingsFragment extends TelegyouPage {
                 presentFragment(new TelegyouLookFragment());
             }
         });
-        View g4 = tile(c, TelegyouUi.STAR, "Дизайн", TelegyouDesignSwitch.expressive() ? "M3 Expressive" : "Glassmorphism", new TelegyouUi.OnClick() {
-            @Override
-            public void run() {
-                presentFragment(new TelegyouDesignFragment());
-            }
-        });
-        list.addView(row2(c, g3, g4));
+        list.addView(g3, TelegyouUi.matchWrap());
 
         // ---- группа: баннер и язык
         View gb = tile(c, TelegyouUi.DASH, "Баннер", "Картинка в твоём профиле", new TelegyouUi.OnClick() {
@@ -172,5 +166,23 @@ public class TelegyouSettingsFragment extends TelegyouPage {
             }
         });
         list.addView(row2(c, g7, g8));
+
+        // Keep these entries in the canonical settings source: later modules install
+        // this file over the earlier generated fragment.
+        View pet = tile(c, TelegyouUi.PALETTE, "Питомец", TelegyouPetFragment.shortStatus(), new TelegyouUi.OnClick() {
+            @Override
+            public void run() {
+                presentFragment(new TelegyouPetFragment());
+            }
+        });
+        list.addView(pet, TelegyouUi.matchWrap());
+
+        View developer = tile(c, TelegyouUi.DASH, "Меню разработчика", "Панель мода", new TelegyouUi.OnClick() {
+            @Override
+            public void run() {
+                presentFragment(new TelegyouAdminFragment());
+            }
+        });
+        list.addView(developer, TelegyouUi.matchWrap());
     }
 }

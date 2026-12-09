@@ -1,5 +1,5 @@
 #!/bin/bash
-# Иконки приложения Telegyou: 10 вариантов (icon.png + папка icons/), отдельная страница выбора.
+# Иконки приложения Telegyou: варианты иконок, включая отдельную сезонную группу.
 pip install --quiet pillow >/dev/null 2>&1 || true
 python3 - <<'PY'
 import os, re, sys
@@ -22,9 +22,12 @@ ICONS = [
     ("bright", "icons/bright.jpg", "TelegyouBrightIcon", "Яркая"),
     ("neon", "icons/neon.jpg", "TelegyouNeonIcon", "Неон"),
     ("drop", "icons/drop.jpg", "TelegyouDropIcon", "Капля"),
-    ("spring", "icons/spring.jpg", "TelegyouSpringIcon", "Весна"),
     ("gloss", "icons/gloss.jpg", "TelegyouGlossIcon", "Глянец"),
     ("midnight", "icons/midnight.jpg", "TelegyouMidnightIcon", "Полночь"),
+    ("summer", "icons/summer.jpg", "TelegyouSpringIcon", "Лето"),
+    ("autumn", "icons/autumn.jpg", "TelegyouAutumnIcon", "Осень"),
+    ("spring", "icons/spring.jpg", "TelegyouSpringSeasonIcon", "Весна"),
+    ("winter", "icons/winter.jpg", "TelegyouWinterSeasonIcon", "Зима"),
     ("soft", "mod/soft.jpg", "TelegyouSoftIcon", "Объёмная"),
 ]
 for d in ("mipmap-xxxhdpi", "mipmap-anydpi-v26", "drawable-nodpi"):
@@ -103,6 +106,10 @@ else:
         if key == "classic" or ("org.telegram.messenger." + alias + '"') in s:
             continue
         b = block.replace('android:enabled="true"', 'android:enabled="false"', 1)
+        # The default adaptive icon now declares icon/roundIcon itself. The new
+        # alias gets its own pair below, so remove inherited attributes first.
+        b = re.sub(r'(?m)^\s*android:icon="[^"]+"\s*\n', '', b)
+        b = re.sub(r'(?m)^\s*android:roundIcon="[^"]+"\s*\n', '', b)
         b = b.replace("org.telegram.messenger.DefaultIcon",
                       'org.telegram.messenger.%s"\n            android:icon="@mipmap/tgy_ic_%s"\n            android:roundIcon="@mipmap/tgy_ic_%s_round' % (alias, key, key), 1)
         new += "\n\n        " + b
@@ -117,8 +124,10 @@ for key, alias, name, c1, c2 in done:
     rows.append('        {"%s", "%s", "%s", "#%02X%02X%02X", "#%02X%02X%02X"},' % ((key, alias, name) + c1 + c2))
 java = '''package org.telegram.messenger;
 
-/** Telegyou: список иконок приложения. Создаётся скриптом mod/zz-zzzzzzzzzzzzzz-j-icons.sh. */
+/** Telegyou: список иконок приложения. Создаётся скриптом mod/052-launcher-icon-aliases.sh. */
 public class TelegyouIcons {
+    /** Начало группы сезонных иконок: Лето, Осень, Весна, Зима. */
+    public static final int SEASON_START = 9;
     /** ключ, alias, название, цвет 1, цвет 2 */
     public static final String[][] LIST = {
 %s

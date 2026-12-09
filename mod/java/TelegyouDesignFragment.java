@@ -6,6 +6,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
+import android.widget.TextView;
 
 import org.telegram.messenger.TelegyouDesignSwitch;
 import org.telegram.messenger.TelegyouExpressive;
@@ -107,9 +109,159 @@ public class TelegyouDesignFragment extends TelegyouPage {
             list.addView(swCard, sp);
         }
 
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Тема телефона")));
+        LinearLayout phoneThemeCard = TelegyouUi.card(c);
+        phoneThemeCard.addView(new TelegyouUi.SwitchRow(c,
+                TelegyouLang.t("Следовать теме телефона"),
+                TelegyouLang.t("Автоматически переключать светлую и тёмную тему вместе с системой"),
+                Theme.selectedAutoNightType == Theme.AUTO_NIGHT_TYPE_SYSTEM,
+                new TelegyouUi.OnBool() {
+                    @Override public void on(boolean enabled) {
+                        Theme.selectedAutoNightType = enabled ? Theme.AUTO_NIGHT_TYPE_SYSTEM : Theme.AUTO_NIGHT_TYPE_NONE;
+                        Theme.saveAutoNightThemeConfig();
+                        Theme.checkAutoNightThemeConditions(true);
+                        rebuild();
+                    }
+                }));
+        list.addView(phoneThemeCard);
+        LinearLayout phoneColorCard = TelegyouUi.card(c);
+        phoneColorCard.addView(new TelegyouUi.SwitchRow(c,
+                TelegyouLang.t("Цвета как в Android"),
+                TelegyouLang.t("Использовать динамическую палитру телефона (Material You)"),
+                TelegyouTheme.accentAuto(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean enabled) {
+                        TelegyouTheme.setAccentAuto(enabled);
+                        Theme.refreshThemeColors();
+                        rebuild();
+                    }
+                }));
+        list.addView(phoneColorCard);
+        LinearLayout themeButton = TelegyouUi.card(c);
+        themeButton.setOrientation(LinearLayout.HORIZONTAL);
+        themeButton.setGravity(Gravity.CENTER_VERTICAL);
+        themeButton.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(16), TelegyouUi.dp(18), TelegyouUi.dp(16));
+        themeButton.addView(TelegyouUi.iconBox(c, TelegyouUi.STAR, 38));
+        LinearLayout themeText = new LinearLayout(c);
+        themeText.setOrientation(LinearLayout.VERTICAL);
+        TextView themeTitle = TelegyouUi.text(c, TelegyouLang.t("Открыть настройки темы"), 16, Color.WHITE, true);
+        TextView themeSub = TelegyouUi.text(c, TelegyouLang.t("Выбрать тему и режим по системе"), 12, 0x99FFFFFF, false);
+        themeText.addView(themeTitle);
+        themeText.addView(themeSub);
+        LinearLayout.LayoutParams themeTextLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        themeTextLp.leftMargin = TelegyouUi.dp(12);
+        themeButton.addView(themeText, themeTextLp);
+        themeButton.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                TelegyouUi.tick(v);
+                presentFragment(new ThemeActivity(0));
+            }
+        });
+        list.addView(themeButton, TelegyouUi.matchWrap());
+
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Гирлянда")));
+        LinearLayout garlandCard = TelegyouUi.card(c);
+        garlandCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Показывать гирлянду"),
+                TelegyouLang.t("Тонкий провод с подвесными огоньками над панелью и на страницах мода"),
+                TelegyouGarland.isOn(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean enabled) { TelegyouGarland.setOn(enabled); }
+                }));
+        list.addView(garlandCard);
+
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Нижняя панель")));
+        final LinearLayout tabsCard = TelegyouUi.card(c);
+        final int tabStyle = TelegyouExpressive.tabsStyle();
+        tabsCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Стеклянная капсула"), TelegyouLang.t("Плавающая панель с мягким выделением вкладки"), tabStyle == 0,
+                new TelegyouUi.OnBool() { @Override public void on(boolean v) { if (v) { TelegyouExpressive.setTabsStyle(0); refreshTabs(); } } }));
+        tabsCard.addView(TelegyouUi.divider(c));
+        tabsCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Стеклянные карточки"), TelegyouLang.t("Более компактные прямоугольные вкладки"), tabStyle == 1,
+                new TelegyouUi.OnBool() { @Override public void on(boolean v) { if (v) { TelegyouExpressive.setTabsStyle(1); refreshTabs(); } } }));
+        tabsCard.addView(TelegyouUi.divider(c));
+        tabsCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Стандартная панель Telegram"), TelegyouLang.t("Вернуть оформление Telegram"), tabStyle == 2,
+                new TelegyouUi.OnBool() { @Override public void on(boolean v) { if (v) { TelegyouExpressive.setTabsStyle(2); refreshTabs(); } } }));
+        list.addView(tabsCard);
+
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Снег")));
+        LinearLayout snowCard = TelegyouUi.card(c);
+        snowCard.addView(new TelegyouUi.SwitchRow(c,
+                TelegyouLang.t("Показывать снег"),
+                TelegyouLang.t("Включить или выключить снежинки и сугроб у поля ввода"),
+                org.telegram.ui.TelegyouSnow.isOn(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean enabled) {
+                        org.telegram.ui.TelegyouSnow.setOn(enabled);
+                        rebuild();
+                    }
+                }));
+        snowCard.addView(TelegyouUi.divider(c));
+        LinearLayout snowBox = new LinearLayout(c);
+        snowBox.setOrientation(LinearLayout.VERTICAL);
+        snowBox.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(12));
+        final TextView snowLabel = TelegyouUi.text(c, TelegyouLang.t("Скорость накопления снега") + ": " + String.format(java.util.Locale.getDefault(), "%.1f×", org.telegram.ui.TelegyouSnow.snowSpeed()), 14, Color.WHITE, true);
+        snowBox.addView(snowLabel);
+        SeekBar snowSpeed = new SeekBar(c);
+        snowSpeed.setMax(100);
+        snowSpeed.setProgress(Math.round((org.telegram.ui.TelegyouSnow.snowSpeed() - 0.25f) / 2.25f * 100));
+        snowSpeed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                float v = 0.25f + progress * 2.25f / 100f;
+                org.telegram.ui.TelegyouSnow.setSnowSpeed(v);
+                snowLabel.setText(TelegyouLang.t("Скорость накопления снега") + ": " + String.format(java.util.Locale.getDefault(), "%.1f×", v));
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) { }
+            @Override public void onStopTrackingTouch(SeekBar bar) { }
+        });
+        snowBox.addView(snowSpeed, TelegyouUi.matchWrap());
+        snowCard.addView(snowBox);
+        list.addView(snowCard);
+
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Размытие при движении")));
+        final LinearLayout blurCard = TelegyouUi.card(c);
+        blurCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Включить размытие"),
+                TelegyouLang.t("Лёгкий эффект только при быстрой прокрутке. По умолчанию выключен."),
+                org.telegram.messenger.TelegyouMotionBlur.enabled(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean v) {
+                        org.telegram.messenger.TelegyouMotionBlur.setEnabled(v);
+                        rebuild();
+                    }
+                }));
+        blurCard.addView(TelegyouUi.divider(c));
+        blurCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Список чатов"), "",
+                (org.telegram.messenger.TelegyouMotionBlur.scopes() & org.telegram.messenger.TelegyouMotionBlur.LIST) != 0,
+                new TelegyouUi.OnBool() { @Override public void on(boolean v) { org.telegram.messenger.TelegyouMotionBlur.setScope(org.telegram.messenger.TelegyouMotionBlur.LIST, v); } }));
+        blurCard.addView(TelegyouUi.divider(c));
+        blurCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Внутри чатов"), "",
+                (org.telegram.messenger.TelegyouMotionBlur.scopes() & org.telegram.messenger.TelegyouMotionBlur.CHATS) != 0,
+                new TelegyouUi.OnBool() { @Override public void on(boolean v) { org.telegram.messenger.TelegyouMotionBlur.setScope(org.telegram.messenger.TelegyouMotionBlur.CHATS, v); } }));
+        LinearLayout strengthBox = new LinearLayout(c);
+        strengthBox.setOrientation(LinearLayout.VERTICAL);
+        strengthBox.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(12));
+        final TextView strengthLabel = TelegyouUi.text(c, TelegyouLang.t("Сила размытия") + ": " + org.telegram.messenger.TelegyouMotionBlur.strength(), 14, Color.WHITE, true);
+        strengthBox.addView(strengthLabel);
+        SeekBar strength = new SeekBar(c);
+        strength.setMax(9);
+        strength.setProgress(org.telegram.messenger.TelegyouMotionBlur.strength() - 1);
+        strength.setContentDescription(TelegyouLang.t("Сила размытия"));
+        strength.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int value = progress + 1;
+                org.telegram.messenger.TelegyouMotionBlur.setStrength(value);
+                strengthLabel.setText(TelegyouLang.t("Сила размытия") + ": " + value);
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) { }
+            @Override public void onStopTrackingTouch(SeekBar seekBar) { }
+        });
+        strengthBox.addView(strength, TelegyouUi.matchWrap());
+        blurCard.addView(strengthBox);
+        list.addView(blurCard, TelegyouUi.matchWrap());
+        list.addView(TelegyouUi.note(c, TelegyouLang.t("На Android 12 и новее эффект работает только для видимых элементов списка; более ранние версии его пропускают, чтобы не нагружать устройство.")));
+
         LinearLayout.LayoutParams np = TelegyouUi.matchWrap();
         np.topMargin = TelegyouUi.dp(14);
         list.addView(TelegyouUi.note(c, TelegyouLang.t("Выбранный стиль действует в чатах, списке и вкладках. Экраны мода и плагины всегда в стиле Telegyou.")), np);
+    }
+
+    private void refreshTabs() {
+        if (getParentLayout() != null) getParentLayout().rebuildAllFragmentViews(false, false);
+        rebuild();
     }
 
     /** Страница «Расшифровка»: спрашивать / Telegram / Telegyou. */
