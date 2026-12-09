@@ -53,7 +53,7 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertIn("imageFile(e.getKey())", source)
         self.assertIn("svgFile(e.getKey())", source)
         renderer = (ROOT / "mod" / "043-svg-renderer.sh").read_text(encoding="utf-8")
-        self.assertIn("TelegyouSvg.render(svg, 192)", renderer)
+        self.assertIn("TelegyouSvg.render(svgFile(name), 192)", renderer)
         self.assertIn("BitmapFactory.decodeFile(f.getPath())", renderer)
         admin = (JAVA / "TelegyouBadgeAdmin.java").read_text(encoding="utf-8")
         self.assertIn('badgeDefs.has("developer")', admin)
