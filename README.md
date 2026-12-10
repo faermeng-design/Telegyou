@@ -37,7 +37,7 @@
 ## 👨‍💻 Команда разработки
 
 * **[faermeng-design](https://github.com/faermeng-design)** — основатель и главный разработчик
-* **[Ник_напарника](https://github.com/daniilaivazyanwww-jpg)** — соавтор и разработчик
+* **[daniilaivazyanwww-jpg](https://github.com/daniilaivazyanwww-jpg)** — соавтор и разработчик
 
 ---
 
