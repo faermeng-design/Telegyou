@@ -100,20 +100,20 @@ public class TelegyouSettingsFragment extends TelegyouPage {
 
         list.addView(hero, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // ---- группа: Защита
-        View g1 = tile(c, TelegyouUi.GHOST, "Защита", "Призрак, удалённые, изменённые", new TelegyouUi.OnClick() {
-            @Override
-            public void run() {
-                presentFragment(new TelegyouSecurityFragment());
-            }
-        });
-        View g2 = tile(c, TelegyouUi.TRASH, "Архив", "Удалённые и изменения", new TelegyouUi.OnClick() {
-            @Override
-            public void run() {
+        // Главный пункт сразу открывает архив удалённых и изменённых сообщений.
+        View archive = tile(c, TelegyouUi.ARCHIVE, "Архив удалённых", "Удалённые и изменённые сообщения", new TelegyouUi.OnClick() {
+            @Override public void run() {
                 presentFragment(new TelegyouArchiveFragment());
             }
         });
-        list.addView(row2(c, g1, g2));
+        list.addView(archive, TelegyouUi.matchWrap());
+
+        View security = tile(c, TelegyouUi.GHOST, "Защита", "Призрак и параметры сохранения", new TelegyouUi.OnClick() {
+            @Override public void run() {
+                presentFragment(new TelegyouSecurityFragment());
+            }
+        });
+        list.addView(security, TelegyouUi.matchWrap());
 
         // ---- группа: Внешний вид
         View g3 = tile(c, TelegyouUi.PALETTE, "Внешний вид", TelegyouTheme.ACCENT_NAMES[TelegyouTheme.accentIndex()], new TelegyouUi.OnClick() {

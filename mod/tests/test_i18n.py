@@ -138,11 +138,38 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertIn("builtLangVersion != TelegyouTranslate.version", foundation)
         self.assertIn("AndroidUtilities.runOnUIThread(this, 900)", foundation)
 
-    def test_archive_always_identifies_the_account_that_saved_the_message(self):
+    def test_archive_notifications_are_opt_in_and_account_identity_is_visible(self):
         archive = (JAVA / "TelegyouArchiveFragment.java").read_text(encoding="utf-8")
-        self.assertIn('String savedAccount = o.optString("acc_name")', archive)
-        self.assertIn('sub += "  ·  " + savedAccount', archive)
-        self.assertIn('"Аккаунт " + (o.optInt("acc", 0) + 1)', archive)
+        storage = (JAVA / "TelegyouDeletedArchive.java").read_text(encoding="utf-8")
+        self.assertIn('getBoolean("archive_event_notifications", false)', storage)
+        self.assertIn("TelegyouDeletedArchive.notificationsEnabled()", archive)
+        self.assertIn("setNotificationsEnabled(enabled)", archive)
+        self.assertIn('o.put("acc_name", accountDisplayName(account))', storage)
+        self.assertIn('TelegyouLang.t("Сохранено с аккаунта")', archive)
+        self.assertIn("PhoneFormat.getInstance().format", storage)
+
+    def test_archive_is_primary_settings_tile_and_streak_icon_is_sized(self):
+        settings = (JAVA / "TelegyouSettingsFragment.java").read_text(encoding="utf-8")
+        streak = (ROOT / "mod" / "087-request-12-integration.sh").read_text(encoding="utf-8")
+        archive_position = settings.index('"Архив удалённых"')
+        security_position = settings.index('"Защита"')
+        self.assertLess(archive_position, security_position)
+        self.assertIn("R.drawable.send_plane_24", streak)
+        self.assertNotIn("R.drawable.icon_plane,", streak)
+
+    def test_proxy_form_text_is_centered_and_push_connection_keeps_native_default(self):
+        proxy = (ROOT / "mod" / "038-proxy-ui.sh").read_text(encoding="utf-8")
+        pet = (JAVA / "NotificationsService.java").read_text(encoding="utf-8")
+        pet_ui = (JAVA / "TelegyouPetFragment.java").read_text(encoding="utf-8")
+        push = (ROOT / "mod" / "032-push-service.sh").read_text(encoding="utf-8")
+        pet_patch = (ROOT / "mod" / "030-pet-notifications.sh").read_text(encoding="utf-8")
+        self.assertIn("input.setGravity(Gravity.CENTER_VERTICAL | Gravity.START)", proxy)
+        self.assertIn("row.setGravity(Gravity.CENTER_VERTICAL)", proxy)
+        self.assertNotIn("resumeNetworkMaybe()", pet)
+        self.assertIn('getBoolean("keepAliveService", false)', pet)
+        self.assertIn('getBoolean("keepAliveService", false)', pet_ui)
+        self.assertNotIn(r"r'\1true'", push)
+        self.assertNotIn(r"r'\1true'", pet_patch)
 
     def test_read_receipt_times_are_shown_where_telegram_exposes_them(self):
         seen = (ROOT / "TMessagesProj" / "src" / "main" / "java" / "org" / "telegram" / "ui" / "MessageSeenView.java").read_text(encoding="utf-8")

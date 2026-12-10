@@ -51,6 +51,37 @@ public class TelegyouDeletedArchive {
         return new File(dir(), "archive.jsonl");
     }
 
+    private static android.content.SharedPreferences archiveSettings() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("telegyou_archive", Context.MODE_PRIVATE);
+    }
+
+    /** Push alerts for archive events are opt-in; keep them quiet until the user enables them. */
+    public static boolean notificationsEnabled() {
+        return archiveSettings().getBoolean("archive_event_notifications", false);
+    }
+
+    public static void setNotificationsEnabled(boolean enabled) {
+        archiveSettings().edit().putBoolean("archive_event_notifications", enabled).apply();
+    }
+
+    /** Human-readable account label, distinguishing accounts by both profile name and phone. */
+    public static String accountDisplayName(int account) {
+        try {
+            UserConfig config = UserConfig.getInstance(account);
+            TLRPC.User me = config.getCurrentUser();
+            String name = me == null ? "" : UserObject.getUserName(me);
+            String phone = config.getClientPhone();
+            if (phone != null && phone.length() > 0) {
+                String formatted = org.telegram.PhoneFormat.PhoneFormat.getInstance().format("+" + phone);
+                return name.length() > 0 ? name + " · " + formatted : formatted;
+            }
+            if (name.length() > 0) return name;
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+        return "Аккаунт " + (account + 1);
+    }
+
     private static String mediaKind(TLRPC.Message m) {
         try {
             if (m.media == null || m.media instanceof TLRPC.TL_messageMediaEmpty) {
@@ -148,6 +179,7 @@ public class TelegyouDeletedArchive {
                         o.put("from", from);
                         o.put("from_name", nameOf(account, from));
                         o.put("chat_name", nameOf(account, dialog));
+                        o.put("acc_name", accountDisplayName(account));
                         o.put("date", m.date);
                         o.put("deleted_at", System.currentTimeMillis() / 1000L);
                         o.put("event", "deleted");
@@ -196,8 +228,7 @@ public class TelegyouDeletedArchive {
             o.put("from", 0);
             o.put("from_name", nameOf(account, dialogId));
             o.put("chat_name", nameOf(account, dialogId));
-            TLRPC.User me = MessagesController.getInstance(account).getUser(UserConfig.getInstance(account).clientUserId);
-            o.put("acc_name", me == null ? String.valueOf(account + 1) : UserObject.getUserName(me));
+            o.put("acc_name", accountDisplayName(account));
             o.put("date", changedAt);
             o.put("deleted_at", System.currentTimeMillis() / 1000L);
             o.put("event", "edited");
@@ -270,6 +301,7 @@ public class TelegyouDeletedArchive {
     }
 
     private static void notifyArchived(JSONObject item) {
+        if (!notificationsEnabled()) return;
         try {
             Context context = ApplicationLoader.applicationContext;
             NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
