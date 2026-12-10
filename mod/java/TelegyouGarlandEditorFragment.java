@@ -87,7 +87,7 @@ public class TelegyouGarlandEditorFragment extends TelegyouPage {
         selectionInfo.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(10), TelegyouUi.dp(18), TelegyouUi.dp(16));
         list.addView(selectionInfo);
         updateInfo();
-        list.addView(TelegyouUi.button(context, TelegyouLang.t("Готово"), false, this::finishFragment));
+        list.addView(TelegyouKit.button(context, TelegyouLang.t("Готово"), false, this::finishFragment));
     }
 
     private void updateInfo() {

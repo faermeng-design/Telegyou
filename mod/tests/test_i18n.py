@@ -238,6 +238,8 @@ class ModLocalizationTest(unittest.TestCase):
         editor = (JAVA / "TelegyouGarlandEditorFragment.java").read_text(encoding="utf-8")
         self.assertIn("addCustomWire()", editor)
         self.assertIn("anchorCustomWireToLastChat", editor)
+        self.assertIn("TelegyouKit.button(context", editor)
+        self.assertNotIn("TelegyouUi.button(context", editor)
         self.assertIn("TelegyouTimeFormat.secondsEnabled()", design)
         links = (JAVA / "TelegyouSettingsLinks.java").read_text(encoding="utf-8")
         foundation = (ROOT / "mod" / "035-native-ui-foundation.sh").read_text(encoding="utf-8")
