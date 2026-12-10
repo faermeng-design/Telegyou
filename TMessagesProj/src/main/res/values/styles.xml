@@ -25,6 +25,13 @@
         <item name="android:listChoiceBackgroundIndicator">@drawable/list_selector_ex</item>
         <item name="android:actionBarItemBackground">@drawable/bar_selector_style</item>
         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
+
+        <item name="android:colorAccent">#FF9B5CFF</item>
+        <item name="colorAccent">#FF9B5CFF</item>
+        <item name="android:colorControlActivated">#FF9B5CFF</item>
+        <item name="colorControlActivated">#FF9B5CFF</item>
+        <item name="android:colorControlHighlight">#559B5CFF</item>
+        <item name="colorControlHighlight">#559B5CFF</item>
     </style>
 
     <style name="Theme.TMessages.Dark" parent="Theme.AppCompat.DayNight">
@@ -39,6 +46,13 @@
         <item name="android:listChoiceBackgroundIndicator">@drawable/list_selector_ex</item>
         <item name="android:actionBarItemBackground">@drawable/bar_selector_style</item>
         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
+
+        <item name="android:colorAccent">#FF9B5CFF</item>
+        <item name="colorAccent">#FF9B5CFF</item>
+        <item name="android:colorControlActivated">#FF9B5CFF</item>
+        <item name="colorControlActivated">#FF9B5CFF</item>
+        <item name="android:colorControlHighlight">#559B5CFF</item>
+        <item name="colorControlHighlight">#559B5CFF</item>
     </style>
 
     <style name="Theme.TMessages.PopupNotification" parent="Theme.TMessages">
@@ -154,6 +168,13 @@
         <item name="android:listChoiceBackgroundIndicator">@drawable/list_selector_ex</item>
         <item name="android:actionBarItemBackground">@drawable/bar_selector_style</item>
         <item name="android:textViewStyle">@style/MyTextViewStyle</item>
+
+        <item name="android:colorAccent">#FF9B5CFF</item>
+        <item name="colorAccent">#FF9B5CFF</item>
+        <item name="android:colorControlActivated">#FF9B5CFF</item>
+        <item name="colorControlActivated">#FF9B5CFF</item>
+        <item name="android:colorControlHighlight">#559B5CFF</item>
+        <item name="colorControlHighlight">#559B5CFF</item>
     </style>
 
     <style name="TransparentDialogNoAnimation" parent="@android:style/Theme.Dialog">

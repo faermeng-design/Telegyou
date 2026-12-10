@@ -90,6 +90,13 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertIn("Дизайн, снег и размытие", foundation)
         self.assertIn("TelegyouTranslate.ensureTelegramLanguage(currentAccount)", foundation)
 
+    def test_remote_profile_banners_refresh_quickly_after_publish(self):
+        remote = (JAVA / "TelegyouBannerNet.java").read_text(encoding="utf-8")
+        self.assertIn("BANNER_CACHE_TTL_MS = 30 * 1000L", remote)
+        self.assertIn("MISSING_BANNER_TTL_MS = 15 * 1000L", remote)
+        self.assertIn('"?v=" + System.currentTimeMillis()', remote)
+        self.assertIn('c.setRequestProperty("Cache-Control", "no-cache, no-store")', remote)
+
     def test_banner_video_keeps_animation_running_after_fade(self):
         profile = (JAVA / "TelegyouProfileBanner.java").read_text(encoding="utf-8")
         remote = (JAVA / "TelegyouBannerNet.java").read_text(encoding="utf-8")
@@ -97,6 +104,11 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertIn("if (view != null) {", profile)
         self.assertIn("if (view != null) {", remote)
         self.assertIn("MediaMetadataRetriever.OPTION_CLOSEST)", decoder)
+        self.assertIn("new LruCache<Long, Anim>(24 * 1024)", decoder)
+        self.assertIn("protected int sizeOf(Long key, Anim value)", decoder)
+        self.assertIn("FRAME_MAX_EDGE", decoder)
+        self.assertIn("private static Bitmap getForDraw(final View view)", profile)
+        self.assertIn("Utilities.globalQueue.postRunnable", profile)
 
     def test_developer_version_and_community_link(self):
         foundation = (ROOT / "mod" / "035-native-ui-foundation.sh").read_text(encoding="utf-8")
@@ -136,7 +148,9 @@ class ModLocalizationTest(unittest.TestCase):
         foundation = (ROOT / "mod" / "035-native-ui-foundation.sh").read_text(encoding="utf-8")
         self.assertIn("telegyouVersionWatch", foundation)
         self.assertIn("builtLangVersion != TelegyouTranslate.version", foundation)
-        self.assertIn("AndroidUtilities.runOnUIThread(this, 900)", foundation)
+        self.assertIn("AndroidUtilities.runOnUIThread(this, 2500)", foundation)
+        translator = (JAVA / "TelegyouTranslate.java").read_text(encoding="utf-8")
+        self.assertNotIn("e.apply();\\n                version++;", translator)
 
     def test_archive_notifications_are_opt_in_and_account_identity_is_visible(self):
         archive = (JAVA / "TelegyouArchiveFragment.java").read_text(encoding="utf-8")
@@ -169,8 +183,16 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertIn('getBoolean("keepAliveService", true)', pet)
         self.assertIn('getBoolean("keepAliveService", true)', pet_ui)
         reliability = (ROOT / "mod" / "089-reliability-fixes.sh").read_text(encoding="utf-8")
-        self.assertIn('putBoolean("pushService", true)', reliability)
+        self.assertIn('if (!preferences.contains("pushService"))', reliability)
+        self.assertIn('MessagesController.getNotificationsSettings(account)', reliability)
+        self.assertIn('if (!accountSettings.contains("keepAliveService"))', reliability)
+        notifications_ui = (ROOT / "TMessagesProj" / "src" / "main" / "java" / "org" / "telegram" / "ui" / "NotificationsSettingsActivity.java").read_text(encoding="utf-8")
+        self.assertIn('SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();', notifications_ui)
+        self.assertIn('MessagesController.getGlobalNotificationsSettings().getBoolean("pushService"', notifications_ui)
+        self.assertIn('putBoolean("pushService", legacyChoiceFound ? legacyChoice : true)', reliability)
         self.assertIn('putBoolean("keepAliveService", true)', reliability)
+        self.assertIn('applicationContext.startForegroundService(serviceIntent)', reliability)
+        self.assertIn('startForegroundService(tgySvc)', (ROOT / "mod" / "042-pet-background-service.sh").read_text(encoding="utf-8"))
         self.assertIn(r"r'\1true'", push)
         self.assertIn(r"r'\1true'", pet_patch)
 
@@ -195,6 +217,38 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertIn("notifyArchived", archive)
         self.assertIn("TelegyouDeletedArchive.saveEdit", edits)
         self.assertIn("selectedObject.messageOwner.edit_date != 0", edits)
+
+    def test_intro_uses_telegyou_customization_message(self):
+        for path in (ROOT / "TMessagesProj/src/main/res/values/strings.xml",
+                     ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml",
+                     ROOT / "TMessagesProj/src/main/res/values-uk/strings.xml"):
+            self.assertIn("Telegyou", path.read_text(encoding="utf-8"))
+        self.assertIn("большими возможностями кастомизации", (ROOT / "TMessagesProj/src/main/res/values-ru/strings.xml").read_text(encoding="utf-8"))
+
+    def test_snow_controls_chat_caps_colors_seconds_and_share_links_exist(self):
+        snow = (JAVA / "TelegyouSnow.java").read_text(encoding="utf-8")
+        design = (JAVA / "TelegyouDesignFragment.java").read_text(encoding="utf-8")
+        garland = (JAVA / "TelegyouGarland.java").read_text(encoding="utf-8")
+        time_format = (JAVA / "TelegyouTimeFormat.java").read_text(encoding="utf-8")
+        reliability = (ROOT / "mod" / "089-reliability-fixes.sh").read_text(encoding="utf-8")
+        self.assertIn("setSnowSize", snow)
+        self.assertIn("setSnowIntensity", snow)
+        self.assertIn("drawChatListSnow", snow)
+        self.assertIn("setBulbColor", garland)
+        editor = (JAVA / "TelegyouGarlandEditorFragment.java").read_text(encoding="utf-8")
+        self.assertIn("addCustomWire()", editor)
+        self.assertIn("anchorCustomWireToLastChat", editor)
+        self.assertIn("TelegyouTimeFormat.secondsEnabled()", design)
+        links = (JAVA / "TelegyouSettingsLinks.java").read_text(encoding="utf-8")
+        foundation = (ROOT / "mod" / "035-native-ui-foundation.sh").read_text(encoding="utf-8")
+        self.assertIn("attachLinks(list, getClass().getName())", foundation)
+        self.assertIn("appendQueryParameter(\"item\", label)", links)
+        self.assertIn("COPY_HOLD_MS = 5000L", links)
+        self.assertIn("handler.postDelayed(task, COPY_HOLD_MS)", links)
+        self.assertIn('android:scheme="telegyou"', reliability)
+        self.assertIn("drawChatListSnow(canvas, this)", reliability)
+        self.assertIn("setActiveChat(dialog_id)", reliability)
+        self.assertIn("DateFormat.getBestDateTimePattern", time_format)
 
     def test_reliability_fixes_for_snow_pages_banners_and_audio(self):
         reliability = (ROOT / "mod" / "089-reliability-fixes.sh").read_text(encoding="utf-8")

@@ -2222,13 +2222,13 @@ public class LocaleController {
             int dateYear = rightNow.get(Calendar.YEAR);
 
             if (dateDay == day && year == dateYear) {
-                return LocaleController.formatString(R.string.TodayAtFormattedWithToday, getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.TodayAtFormattedWithToday, TelegyouTimeFormat.format(date));
             } else if (dateDay + 1 == day && year == dateYear) {
-                return LocaleController.formatString(R.string.YesterdayAtFormatted, getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.YesterdayAtFormatted, TelegyouTimeFormat.format(date));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterDayMonth().format(new Date(date)), TelegyouTimeFormat.format(date));
             } else {
-                return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.formatDateAtTime, getInstance().getFormatterYear().format(new Date(date)), TelegyouTimeFormat.format(date));
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -2247,13 +2247,13 @@ public class LocaleController {
             int dateYear = rightNow.get(Calendar.YEAR);
 
             if (dateDay == day && year == dateYear) {
-                return LocaleController.formatString(R.string.PmReadTodayAt, getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmReadTodayAt, TelegyouTimeFormat.format(date));
             } else if (dateDay + 1 == day && year == dateYear) {
-                return LocaleController.formatString(R.string.PmReadYesterdayAt, getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmReadYesterdayAt, TelegyouTimeFormat.format(date));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                return LocaleController.formatString(R.string.PmReadDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmReadDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), TelegyouTimeFormat.format(date));
             } else {
-                return LocaleController.formatString(R.string.PmReadDateTimeAt, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmReadDateTimeAt, getInstance().getFormatterYear().format(new Date(date)), TelegyouTimeFormat.format(date));
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -2272,13 +2272,13 @@ public class LocaleController {
             int dateYear = rightNow.get(Calendar.YEAR);
 
             if (dateDay == day && year == dateYear) {
-                return LocaleController.formatString(R.string.TodoCompletedTodayAt, getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.TodoCompletedTodayAt, TelegyouTimeFormat.format(date));
             } else if (dateDay + 1 == day && year == dateYear) {
-                return LocaleController.formatString(R.string.TodoCompletedYesterdayAt, getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.TodoCompletedYesterdayAt, TelegyouTimeFormat.format(date));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                return LocaleController.formatString(R.string.TodoCompletedDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.TodoCompletedDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), TelegyouTimeFormat.format(date));
             } else {
-                return LocaleController.formatString(R.string.TodoCompletedDateTimeAt, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.TodoCompletedDateTimeAt, getInstance().getFormatterYear().format(new Date(date)), TelegyouTimeFormat.format(date));
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -2298,13 +2298,13 @@ public class LocaleController {
             int dateYear = rightNow.get(Calendar.YEAR);
 
             if (dateDay == day && year == dateYear) {
-                return LocaleController.formatString(R.string.PmSentTodayAt, getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmSentTodayAt, TelegyouTimeFormat.format(date));
             } else if (dateDay + 1 == day && year == dateYear) {
-                return LocaleController.formatString(R.string.PmSentYesterdayAt, getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmSentYesterdayAt, TelegyouTimeFormat.format(date));
             } else if (Math.abs(System.currentTimeMillis() - date) < 31536000000L) {
-                return LocaleController.formatString(R.string.PmSentDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmSentDateTimeAt, getInstance().getFormatterDayMonth().format(new Date(date)), TelegyouTimeFormat.format(date));
             } else {
-                return LocaleController.formatString(R.string.PmSentDateTimeAt, getInstance().getFormatterYear().format(new Date(date)), getInstance().getFormatterDay().format(new Date(date)));
+                return LocaleController.formatString(R.string.PmSentDateTimeAt, getInstance().getFormatterYear().format(new Date(date)), TelegyouTimeFormat.format(date));
             }
         } catch (Exception e) {
             FileLog.e(e);
@@ -2955,6 +2955,22 @@ public class LocaleController {
     }
 
     public static String formatUserStatus(int currentAccount, TLRPC.User user, boolean[] isOnline, boolean[] madeShorter) {
+        boolean telegyouSelf = false;
+        try {
+            telegyouSelf = user != null && GhostMode.get("no_online")
+                    && user.id == UserConfig.getInstance(currentAccount).getClientUserId();
+        } catch (Throwable ignored) {
+        }
+        if (telegyouSelf) {
+            if (isOnline != null) {
+                isOnline[0] = false;
+            }
+            return "\u041e\u043d\u043b\u0430\u0439\u043d?";
+        }
+        return formatUserStatusTelegyou(currentAccount, user, isOnline, madeShorter);
+    }
+
+    private static String formatUserStatusTelegyou(int currentAccount, TLRPC.User user, boolean[] isOnline, boolean[] madeShorter) {
         if (user != null && user.status != null && user.status.expires == 0) {
             if (user.status instanceof TLRPC.TL_userStatusRecently) {
                 user.status.expires = user.status.by_me ? -1000 : -100;
@@ -4781,6 +4797,10 @@ public class LocaleController {
 
     @Nullable
     private String getStringV2(String key, @StringRes int stringRes, String fallback) {
+        return TelegyouBrand.fix(getStringV2Telegyou(key, stringRes, fallback));
+    }
+
+    private String getStringV2Telegyou(String key, @StringRes int stringRes, String fallback) {
         final Context context = ApplicationLoader.applicationContext;
         String value;
 

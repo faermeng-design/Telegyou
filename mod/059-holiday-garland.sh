@@ -31,7 +31,7 @@ patch("ui/Stories/DialogStoriesCell.java",
       "гирлянда вокруг названия")
 patch("ui/MainTabsActivity.java",
       "        org.telegram.messenger.TelegyouExpressive.styleTabs(tabsView, tabsViewBackground, DialogsActivity.MAIN_TABS_MARGIN);\n",
-      "        TelegyouGarland.strip(tabsView, TelegyouGarland.EDGE_TOP, AndroidUtilities.dp(2), 5, 0.8f); // telegyou:newyear\n",
+      "        TelegyouGarland.strip(tabsView.getRootView(), TelegyouGarland.EDGE_BOTTOM, AndroidUtilities.navigationBarHeight + AndroidUtilities.dp(48), 5, 0.8f); // telegyou:newyear\n",
       "гирлянда над нижней панелью")
 patch("ui/TelegyouPage.java",
       "        root.addView(back, bl);\n",

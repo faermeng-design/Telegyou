@@ -16,7 +16,10 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
+import java.util.ArrayList;
 import java.util.Random;
 import java.util.WeakHashMap;
 
@@ -34,6 +37,20 @@ public class TelegyouGarland extends View {
     /** 0 бегущие огни, 1 мерцание, 2 дыхание, 3 по очереди, 4 волна цвета, 5 вспышки. */
     public static final int MODE = new Random().nextInt(6);
     private static final WeakHashMap<View, Strip> STRIPS = new WeakHashMap<>();
+    private static final ArrayList<CustomWire> CUSTOM_WIRES = new ArrayList<>();
+    private static boolean customLoaded;
+    private static final Path CUSTOM_PATH = new Path();
+    private static final Paint CUSTOM_WIRE_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Paint CUSTOM_BULB_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final class CustomWire {
+        float x1, y1, x2, y2;
+        int colorSlot;
+        long anchorDialogId;
+        CustomWire(float x1, float y1, float x2, float y2, int colorSlot, long anchorDialogId) {
+            this.x1 = x1; this.y1 = y1; this.x2 = x2; this.y2 = y2;
+            this.colorSlot = Math.floorMod(colorSlot, 3); this.anchorDialogId = anchorDialogId;
+        }
+    }
     private static final int[] COLORS = {0xFFFF3B3B, 0xFF33E06A, 0xFF3D7BFF};
     private static final float[] RND = new float[97];
     private static final long FRAME = 33;
@@ -49,6 +66,9 @@ public class TelegyouGarland extends View {
     public static final int EDGE_BOTTOM = 1;
 
     private static volatile Boolean enabled;
+    private static volatile int[] customColors;
+    private static volatile long activeChatDialogId;
+    private static volatile long lastChatDialogId;
 
     private static SharedPreferences prefs() {
         return org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("telegyou_newyear", Context.MODE_PRIVATE);
@@ -74,6 +94,13 @@ public class TelegyouGarland extends View {
         } catch (Throwable ignored) {
         }
     }
+
+    public static void setActiveChat(long dialogId) {
+        activeChatDialogId = dialogId;
+        if (dialogId != 0) lastChatDialogId = dialogId;
+    }
+
+    public static long lastChatDialogId() { return lastChatDialogId; }
 
     // ---------- общий рисовальщик ----------
 
@@ -160,12 +187,178 @@ public class TelegyouGarland extends View {
         }
     }
 
+    private static int[] colors() {
+        int[] cached = customColors;
+        if (cached == null) {
+            synchronized (TelegyouGarland.class) {
+                cached = customColors;
+                if (cached == null) {
+                    cached = new int[3];
+                    try {
+                        SharedPreferences p = prefs();
+                        for (int i = 0; i < 3; i++) cached[i] = p.getInt("bulb_color_" + i, COLORS[i]);
+                    } catch (Throwable ignored) {
+                        System.arraycopy(COLORS, 0, cached, 0, 3);
+                    }
+                    customColors = cached;
+                }
+            }
+        }
+        return cached;
+    }
+
+    public static int bulbColor(int slot) {
+        return colors()[Math.floorMod(slot, 3)];
+    }
+
+    public static void setBulbColor(int slot, int color) {
+        int index = Math.floorMod(slot, 3);
+        colors()[index] = color;
+        try { prefs().edit().putInt("bulb_color_" + index, color).apply(); } catch (Throwable ignored) { }
+        synchronized (STRIPS) {
+            for (View host : STRIPS.keySet()) if (host != null) host.invalidate();
+        }
+    }
+
+    private static void loadCustomWires() {
+        if (customLoaded) return;
+        synchronized (CUSTOM_WIRES) {
+            if (customLoaded) return;
+            try {
+                JSONArray array = new JSONArray(prefs().getString("custom_garlands_v1", "[]"));
+                for (int i = 0; i < Math.min(8, array.length()); i++) {
+                    JSONObject o = array.optJSONObject(i);
+                    if (o == null) continue;
+                    long anchor = o.has("anchor") ? o.optLong("anchor", 0) : (o.optBoolean("pinned", true) ? 0 : lastChatDialogId);
+                    CUSTOM_WIRES.add(new CustomWire((float) o.optDouble("x1", 0.15), (float) o.optDouble("y1", 0.25),
+                            (float) o.optDouble("x2", 0.75), (float) o.optDouble("y2", 0.25), o.optInt("slot", 0), anchor));
+                }
+            } catch (Throwable ignored) { }
+            customLoaded = true;
+        }
+    }
+
+    private static void saveCustomWires() {
+        loadCustomWires();
+        JSONArray array = new JSONArray();
+        synchronized (CUSTOM_WIRES) {
+            for (CustomWire wire : CUSTOM_WIRES) {
+                JSONObject o = new JSONObject();
+                try {
+                    o.put("x1", wire.x1); o.put("y1", wire.y1); o.put("x2", wire.x2); o.put("y2", wire.y2);
+                    o.put("slot", wire.colorSlot); o.put("pinned", wire.anchorDialogId == 0); o.put("anchor", wire.anchorDialogId);
+                    array.put(o);
+                } catch (Throwable ignored) { }
+            }
+        }
+        try { prefs().edit().putString("custom_garlands_v1", array.toString()).apply(); } catch (Throwable ignored) { }
+    }
+
+    public static int customWireCount() {
+        loadCustomWires();
+        synchronized (CUSTOM_WIRES) { return CUSTOM_WIRES.size(); }
+    }
+
+    public static float[] customWire(int index) {
+        loadCustomWires();
+        synchronized (CUSTOM_WIRES) {
+            if (index < 0 || index >= CUSTOM_WIRES.size()) return null;
+            CustomWire w = CUSTOM_WIRES.get(index);
+            return new float[]{w.x1, w.y1, w.x2, w.y2, w.colorSlot, w.anchorDialogId == 0 ? 1f : 0f};
+        }
+    }
+
+    public static long customWireDialogId(int index) {
+        loadCustomWires();
+        synchronized (CUSTOM_WIRES) { return index >= 0 && index < CUSTOM_WIRES.size() ? CUSTOM_WIRES.get(index).anchorDialogId : 0; }
+    }
+
+    public static int addCustomWire() {
+        loadCustomWires();
+        synchronized (CUSTOM_WIRES) {
+            if (CUSTOM_WIRES.size() >= 8) return -1;
+            CUSTOM_WIRES.add(new CustomWire(0.18f, 0.28f + CUSTOM_WIRES.size() * 0.06f, 0.82f, 0.28f + CUSTOM_WIRES.size() * 0.06f, 0, 0));
+        }
+        saveCustomWires();
+        return customWireCount() - 1;
+    }
+
+    public static void updateCustomWire(int index, float x1, float y1, float x2, float y2, int slot, boolean pinned, boolean save) {
+        updateCustomWireAnchored(index, x1, y1, x2, y2, slot, pinned ? 0 : lastChatDialogId, save);
+    }
+
+    public static void updateCustomWireAnchored(int index, float x1, float y1, float x2, float y2, int slot, long anchorDialogId, boolean save) {
+        loadCustomWires();
+        synchronized (CUSTOM_WIRES) {
+            if (index < 0 || index >= CUSTOM_WIRES.size()) return;
+            CustomWire w = CUSTOM_WIRES.get(index);
+            w.x1 = clamp01(x1); w.y1 = clamp01(y1); w.x2 = clamp01(x2); w.y2 = clamp01(y2);
+            w.colorSlot = Math.floorMod(slot, 3); w.anchorDialogId = anchorDialogId;
+        }
+        if (save) saveCustomWires();
+    }
+
+    public static boolean anchorCustomWireToLastChat(int index) {
+        long id = lastChatDialogId;
+        if (id == 0) return false;
+        float[] wire = customWire(index);
+        if (wire == null) return false;
+        updateCustomWireAnchored(index, wire[0], wire[1], wire[2], wire[3], (int) wire[4], id, true);
+        return true;
+    }
+
+    public static void anchorCustomWireToScreen(int index) {
+        float[] wire = customWire(index);
+        if (wire != null) updateCustomWireAnchored(index, wire[0], wire[1], wire[2], wire[3], (int) wire[4], 0, true);
+    }
+
+    public static void removeCustomWire(int index) {
+        loadCustomWires();
+        synchronized (CUSTOM_WIRES) { if (index >= 0 && index < CUSTOM_WIRES.size()) CUSTOM_WIRES.remove(index); }
+        saveCustomWires();
+    }
+
+    private static float clamp01(float value) { return Math.max(0f, Math.min(1f, value)); }
+
+    /** Draw user-placed screen-pinned wires using normalized positions; a small bounded count keeps it cheap. */
+    public static void drawCustomWires(Canvas canvas, int width, int height, boolean preview) {
+        if (canvas == null || width <= 0 || height <= 0 || !isOn()) return;
+        loadCustomWires();
+        synchronized (CUSTOM_WIRES) {
+            CUSTOM_WIRE_PAINT.setStyle(Paint.Style.STROKE);
+            CUSTOM_WIRE_PAINT.setStrokeWidth(dp(preview ? 1.6f : 1.1f));
+            CUSTOM_WIRE_PAINT.setStrokeCap(Paint.Cap.ROUND);
+            CUSTOM_WIRE_PAINT.setColor(0xFF40513A);
+            for (int i = 0; i < CUSTOM_WIRES.size(); i++) {
+                CustomWire wire = CUSTOM_WIRES.get(i);
+                if (!preview && wire.anchorDialogId != 0 && wire.anchorDialogId != activeChatDialogId) continue;
+                float x1 = wire.x1 * width, y1 = wire.y1 * height;
+                float x2 = wire.x2 * width, y2 = wire.y2 * height;
+                float sag = Math.max(dp(8), Math.abs(x2 - x1) * 0.08f);
+                CUSTOM_PATH.reset();
+                CUSTOM_PATH.moveTo(x1, y1);
+                CUSTOM_PATH.quadTo((x1 + x2) * 0.5f, (y1 + y2) * 0.5f + sag, x2, y2);
+                canvas.drawPath(CUSTOM_PATH, CUSTOM_WIRE_PAINT);
+                int bulbs = Math.max(3, Math.min(12, Math.round(Math.abs(x2 - x1) / Math.max(dp(26), 1))));
+                CUSTOM_BULB_PAINT.setStyle(Paint.Style.FILL);
+                CUSTOM_BULB_PAINT.setColor(bulbColor(wire.colorSlot));
+                for (int b = 0; b <= bulbs; b++) {
+                    float u = b / (float) bulbs;
+                    float x = x1 + (x2 - x1) * u;
+                    float y = (1-u)*(1-u)*y1 + 2*(1-u)*u*((y1+y2)*0.5f+sag) + u*u*y2;
+                    float radius = dp(preview ? 3.2f : 2f);
+                    canvas.drawCircle(x, y + radius, radius, CUSTOM_BULB_PAINT);
+                }
+            }
+        }
+    }
+
     static int color(int i, float t) {
         if (MODE == 4) {
             int k = (int) Math.floor(t * 1.5f + i * 0.34f);
-            return COLORS[((k % 3) + 3) % 3];
+            return bulbColor((k % 3 + 3) % 3);
         }
-        return COLORS[i % 3];
+        return bulbColor(i % 3);
     }
 
     // ---------- 1. вокруг названия ----------

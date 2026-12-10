@@ -19,8 +19,12 @@ public class ProxyRotationController implements NotificationCenter.NotificationC
     );
 
     private boolean isCurrentlyChecking;
+    private int pendingChecks;
+    private int proxySettingsGeneration;
     private Runnable checkProxyAndSwitchRunnable = () -> {
         isCurrentlyChecking = true;
+        pendingChecks = 0;
+        final int checkGeneration = proxySettingsGeneration;
 
         int currentAccount = UserConfig.selectedAccount;
         boolean startedCheck = false;
@@ -30,6 +34,7 @@ public class ProxyRotationController implements NotificationCenter.NotificationC
                 continue;
             }
             startedCheck = true;
+            pendingChecks++;
             proxyInfo.checking = true;
             ConnectionsManager.getInstance(currentAccount).checkProxy(proxyInfo.settings, time -> AndroidUtilities.runOnUIThread(() -> {
                 proxyInfo.availableCheckTime = SystemClock.elapsedRealtime();
@@ -41,7 +46,11 @@ public class ProxyRotationController implements NotificationCenter.NotificationC
                     proxyInfo.ping = time;
                     proxyInfo.available = true;
                 }
+                pendingChecks = Math.max(0, pendingChecks - 1);
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxyCheckDone, proxyInfo);
+                if (pendingChecks == 0 && checkGeneration == proxySettingsGeneration) {
+                    switchToAvailable();
+                }
             }));
         }
 
@@ -98,8 +107,9 @@ public class ProxyRotationController implements NotificationCenter.NotificationC
                 return;
             }
 
-            switchToAvailable();
         } else if (id == NotificationCenter.proxySettingsChanged) {
+            proxySettingsGeneration++;
+            isCurrentlyChecking = false;
             AndroidUtilities.cancelRunOnUIThread(checkProxyAndSwitchRunnable);
         } else if (id == NotificationCenter.didUpdateConnectionState && account == UserConfig.selectedAccount) {
             if (!SharedConfig.isProxyEnabled() && !SharedConfig.proxyRotationEnabled || SharedConfig.proxyList.size() <= 1) {

@@ -21,7 +21,7 @@ public class TelegyouTranslate {
     private static volatile String autoCode = "";
     private static volatile int run;
 
-    /** Растёт при смене языка и по мере прихода перевода — страницы мода перестраиваются. */
+    /** Меняется при выборе языка и завершении фонового перевода; не перестраиваем экран на каждый ключ. */
     public static volatile int version = 0;
 
     public interface Progress {
@@ -173,7 +173,7 @@ public class TelegyouTranslate {
                                           final ArrayList<String> list, final int index,
                                           final int id, final int account, final Progress cb) {
         if (id != run) { translator.close(); return; }
-        if (index >= list.size()) { translator.close(); cb.finish(true); return; }
+        if (index >= list.size()) { translator.close(); version++; cb.finish(true); return; }
         final String key = list.get(index);
         translator.translate(key.trim()).addOnSuccessListener(value -> {
             if (id != run) { translator.close(); return; }
@@ -182,7 +182,6 @@ public class TelegyouTranslate {
                 int head = key.indexOf(trimmed);
                 String translated = key.substring(0, head) + value.trim() + key.substring(head + trimmed.length());
                 prefs("telegyou_tr_" + code).edit().putString(key, translated).apply();
-                version++;
             }
             if ((index + 1) % 10 == 0 || index + 1 == list.size()) cb.step(index + 1, list.size());
             translateLocalOne(translator, code, list, index + 1, id, account, cb);
@@ -198,6 +197,7 @@ public class TelegyouTranslate {
             return;
         }
         if (from >= list.size()) {
+            version++;
             cb.finish(true);
             return;
         }
@@ -229,7 +229,6 @@ public class TelegyouTranslate {
                     e.putString(key, head + v.trim() + tail);
                 }
                 e.apply();
-                version++;
                 cb.step(to, list.size());
                 AndroidUtilities.runOnUIThread(() -> next(account, c, list, to, id, 0, cb), 600);
                 return;

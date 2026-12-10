@@ -19,15 +19,31 @@ import org.telegram.messenger.TelegyouTheme;
 /** Telegyou: общие детали новых страниц. */
 public class TelegyouKit {
 
+    private static volatile android.graphics.Bitmap cachedAvatar;
+
+    private static android.graphics.Bitmap avatarBitmap(Context context) {
+        android.graphics.Bitmap bitmap = cachedAvatar;
+        if (bitmap != null && !bitmap.isRecycled()) return bitmap;
+        synchronized (TelegyouKit.class) {
+            bitmap = cachedAvatar;
+            if (bitmap == null || bitmap.isRecycled()) {
+                try (java.io.InputStream in = context.getAssets().open("telegyou/avatar.jpg")) {
+                    bitmap = android.graphics.BitmapFactory.decodeStream(in);
+                    cachedAvatar = bitmap;
+                } catch (Throwable error) {
+                    FileLog.e(error);
+                }
+            }
+        }
+        return bitmap;
+    }
+
     /** Круглая аватарка Telegyou; нажатие — поворот. */
     public static View avatar(Context c) {
         final android.widget.ImageView v = new android.widget.ImageView(c);
         v.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-        try (java.io.InputStream in = c.getAssets().open("telegyou/avatar.jpg")) {
-            v.setImageBitmap(android.graphics.BitmapFactory.decodeStream(in));
-        } catch (Throwable t) {
-            FileLog.e(t);
-        }
+        android.graphics.Bitmap avatar = avatarBitmap(c);
+        if (avatar != null) v.setImageBitmap(avatar);
         v.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override
             public void getOutline(View view, android.graphics.Outline outline) {

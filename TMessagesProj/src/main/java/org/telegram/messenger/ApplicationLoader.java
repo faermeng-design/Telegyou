@@ -296,6 +296,7 @@ public class ApplicationLoader extends Application {
         }
 
         super.onCreate();
+        IconGuard.ensureAsync(this);
 
         // The widget engine's isolated process has no files, network or accounts: none of the client starts there.
         if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {
@@ -349,6 +350,7 @@ public class ApplicationLoader extends Application {
                 super.onActivityStarted(activity);
                 if (wasInBackground) {
                     ensureCurrentNetworkGet(true);
+                    ApplicationLoader.startPushService();
                 }
             }
         };
@@ -380,28 +382,51 @@ public class ApplicationLoader extends Application {
         SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();
         // telegyou:background-default-migration-v1
         if (!preferences.getBoolean("telegyou_background_migrated_v1", false)) {
-            preferences.edit().putBoolean("pushService", true).apply();
+            // Only seed defaults for installs that have never made an explicit choice.
+            // In particular, do not re-enable a service a user intentionally disabled.
+            if (!preferences.contains("pushService")) {
+                boolean legacyChoiceFound = false;
+                boolean legacyChoice = true;
+                for (int offset = 0; offset < UserConfig.MAX_ACCOUNT_COUNT; offset++) {
+                    int account = (UserConfig.selectedAccount + offset) % UserConfig.MAX_ACCOUNT_COUNT;
+                    if (!UserConfig.isClientActivated(account)) continue;
+                    SharedPreferences accountNotifications = MessagesController.getNotificationsSettings(account);
+                    if (accountNotifications.contains("pushService")) {
+                        legacyChoice = accountNotifications.getBoolean("pushService", true);
+                        legacyChoiceFound = true;
+                        break;
+                    }
+                }
+                preferences.edit().putBoolean("pushService", legacyChoiceFound ? legacyChoice : true).apply();
+            }
+            boolean migrationComplete = true;
             for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
                 if (!UserConfig.isClientActivated(account)) continue;
                 try {
-                    MessagesController.getMainSettings(account).edit().putBoolean("keepAliveService", true).apply();
-                    ConnectionsManager.getInstance(account).setPushConnectionEnabled(true);
+                    SharedPreferences accountSettings = MessagesController.getMainSettings(account);
+                    if (!accountSettings.contains("keepAliveService")) {
+                        accountSettings.edit().putBoolean("keepAliveService", true).apply();
+                    }
                 } catch (Throwable t) {
+                    migrationComplete = false;
                     FileLog.e(t);
                 }
             }
-            preferences.edit().putBoolean("telegyou_background_migrated_v1", true).apply();
+            if (migrationComplete) {
+                preferences.edit().putBoolean("telegyou_background_migrated_v1", true).apply();
+            }
         }
         boolean enabled;
         if (preferences.contains("pushService")) {
             enabled = preferences.getBoolean("pushService", true);
         } else {
-            enabled = MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", false);
+            enabled = true;
         }
         if (enabled) {
             try {
                 Intent serviceIntent = new Intent(applicationContext, NotificationsService.class);
                 if (Build.VERSION.SDK_INT >= 26) {
+                    // mod/042 installs a real foreground service that calls startForeground promptly.
                     applicationContext.startForegroundService(serviceIntent);
                 } else {
                     applicationContext.startService(serviceIntent);

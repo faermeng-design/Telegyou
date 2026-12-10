@@ -24,7 +24,8 @@ public class TelegyouBannerVideo {
 
     private static final int TARGET_FPS = 6;
     private static final int FRAME_INTERVAL_MS = 1000 / TARGET_FPS;
-    private static final int FRAME_MAX_WIDTH = 360;
+    // Bound the longest edge (not only width), especially for portrait clips.
+    private static final int FRAME_MAX_EDGE = 360;
     private static final int MAX_FRAMES = (int) (MAX_DURATION_MS / FRAME_INTERVAL_MS);
 
     /** Отдельный ключ для баннера собственного профиля (реальные id пользователей Telegram > 0). */
@@ -67,8 +68,20 @@ public class TelegyouBannerVideo {
         }
     }
 
-    // храним кадры максимум для нескольких одновременно видимых баннеров — это уже прилично памяти
-    private static final LruCache<Long, Anim> CACHE = new LruCache<Long, Anim>(2) {
+    // Cache by actual pixel memory, not entry count: portrait clips can otherwise retain
+    // tens of megabytes per profile. 24 MiB keeps a couple of small animations without
+    // letting a video cache silently grow to dozens of megabytes.
+    private static final LruCache<Long, Anim> CACHE = new LruCache<Long, Anim>(24 * 1024) {
+        @Override
+        protected int sizeOf(Long key, Anim value) {
+            if (value == null || value.frames == null) return 1;
+            long bytes = 0;
+            for (Bitmap frame : value.frames) {
+                if (frame != null && !frame.isRecycled()) bytes += frame.getByteCount();
+            }
+            return (int) Math.max(1, Math.min(Integer.MAX_VALUE, (bytes + 1023) / 1024));
+        }
+
         @Override
         protected void entryRemoved(boolean evicted, Long key, Anim oldValue, Anim newValue) {
             if (oldValue != null && oldValue != newValue) {
@@ -194,11 +207,13 @@ public class TelegyouBannerVideo {
     }
 
     private static Bitmap downscale(Bitmap full) {
-        if (full.getWidth() <= FRAME_MAX_WIDTH) {
+        int longest = Math.max(full.getWidth(), full.getHeight());
+        if (longest <= FRAME_MAX_EDGE) {
             return full;
         }
-        int w = FRAME_MAX_WIDTH;
-        int h = Math.max(1, Math.round(full.getHeight() * (w / (float) full.getWidth())));
+        float scale = FRAME_MAX_EDGE / (float) longest;
+        int w = Math.max(1, Math.round(full.getWidth() * scale));
+        int h = Math.max(1, Math.round(full.getHeight() * scale));
         Bitmap small = Bitmap.createScaledBitmap(full, w, h, true);
         if (small != full) {
             full.recycle();

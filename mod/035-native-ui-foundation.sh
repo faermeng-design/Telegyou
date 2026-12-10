@@ -1014,7 +1014,7 @@ public abstract class TelegyouPage extends BaseFragment {
         @Override public void run() {
             if (fragmentView == null) return;
             if (builtVersion != TelegyouTheme.version || builtLangVersion != TelegyouTranslate.version) rebuild();
-            AndroidUtilities.runOnUIThread(this, 900);
+            AndroidUtilities.runOnUIThread(this, 2500);
         }
     };
 
@@ -1089,6 +1089,8 @@ public abstract class TelegyouPage extends BaseFragment {
             bg.refresh();
         }
         build(ctx, list);
+        TelegyouSettingsLinks.attachLinks(list, getClass().getName());
+        TelegyouSettingsLinks.scrollToPending(list, scroll, getClass().getName());
     }
 
     @Override

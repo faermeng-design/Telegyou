@@ -19,6 +19,7 @@ public class TelegyouProfileBanner {
     private static boolean loaded;
     private static Boolean hasVideoCache;
     private static volatile boolean decodingSelfVideo;
+    private static boolean decodingImage;
     private static final Paint PAINT = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private static final Paint SHADE = new Paint();
     private static final Rect SRC = new Rect();
@@ -104,6 +105,36 @@ public class TelegyouProfileBanner {
         return cache;
     }
 
+    /** Avoid a cold disk decode on the profile header's UI draw path. */
+    private static Bitmap getForDraw(final View view) {
+        synchronized (TelegyouProfileBanner.class) {
+            if (loaded) return cache;
+            if (!decodingImage) {
+                decodingImage = true;
+                Utilities.globalQueue.postRunnable(() -> {
+                    Bitmap decoded = null;
+                    try {
+                        File image = file();
+                        if (image.exists()) decoded = BitmapFactory.decodeFile(image.getAbsolutePath());
+                    } catch (Throwable t) {
+                        FileLog.e(t);
+                    }
+                    synchronized (TelegyouProfileBanner.class) {
+                        if (!loaded) {
+                            cache = decoded;
+                            loaded = true;
+                        } else if (decoded != null && decoded != cache && !decoded.isRecycled()) {
+                            decoded.recycle();
+                        }
+                        decodingImage = false;
+                    }
+                    if (view != null) view.postInvalidate();
+                });
+            }
+            return null;
+        }
+    }
+
     public static synchronized boolean save(Bitmap b) {
         if (b == null) {
             return false;
@@ -155,7 +186,7 @@ public class TelegyouProfileBanner {
             }
             // пока кадры ролика декодируются в фоне — показываем обложку (первый кадр), не пустоту
         }
-        drawBitmap(canvas, get(), width, height, fade);
+        drawBitmap(canvas, getForDraw(view), width, height, fade);
     }
 
     private static void requestSelfDecode() {

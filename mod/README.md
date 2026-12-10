@@ -94,6 +94,8 @@ without updating references. `late/` runs afterward, in its own lexical order.
 - `085-settings-layout.sh`)
 - `086-web-settings-features.sh`)
 - `087-request-12-integration.sh`)
+- `088-message-summary.sh`)
+- `089-reliability-fixes.sh`)
 
 ## Late modules
 
