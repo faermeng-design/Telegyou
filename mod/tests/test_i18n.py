@@ -186,6 +186,8 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertIn('if (!preferences.contains("pushService"))', reliability)
         self.assertIn('MessagesController.getNotificationsSettings(account)', reliability)
         self.assertIn('if (!accountSettings.contains("keepAliveService"))', reliability)
+        self.assertIn('UserConfig.getInstance(account).isClientActivated()', reliability)
+        self.assertNotIn('UserConfig.isClientActivated(account)', reliability)
         notifications_ui = (ROOT / "TMessagesProj" / "src" / "main" / "java" / "org" / "telegram" / "ui" / "NotificationsSettingsActivity.java").read_text(encoding="utf-8")
         self.assertIn('SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();', notifications_ui)
         self.assertIn('MessagesController.getGlobalNotificationsSettings().getBoolean("pushService"', notifications_ui)

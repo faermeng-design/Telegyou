@@ -389,7 +389,7 @@ public class ApplicationLoader extends Application {
                 boolean legacyChoice = true;
                 for (int offset = 0; offset < UserConfig.MAX_ACCOUNT_COUNT; offset++) {
                     int account = (UserConfig.selectedAccount + offset) % UserConfig.MAX_ACCOUNT_COUNT;
-                    if (!UserConfig.isClientActivated(account)) continue;
+                    if (!UserConfig.getInstance(account).isClientActivated()) continue;
                     SharedPreferences accountNotifications = MessagesController.getNotificationsSettings(account);
                     if (accountNotifications.contains("pushService")) {
                         legacyChoice = accountNotifications.getBoolean("pushService", true);
@@ -401,7 +401,7 @@ public class ApplicationLoader extends Application {
             }
             boolean migrationComplete = true;
             for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
-                if (!UserConfig.isClientActivated(account)) continue;
+                if (!UserConfig.getInstance(account).isClientActivated()) continue;
                 try {
                     SharedPreferences accountSettings = MessagesController.getMainSettings(account);
                     if (!accountSettings.contains("keepAliveService")) {
