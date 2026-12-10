@@ -380,8 +380,7 @@ public class ApplicationLoader extends Application {
         SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();
         // telegyou:background-default-migration-v1
         if (!preferences.getBoolean("telegyou_background_migrated_v1", false)) {
-            preferences.edit().putBoolean("pushService", true)
-                    .putBoolean("telegyou_background_migrated_v1", true).apply();
+            preferences.edit().putBoolean("pushService", true).apply();
             for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
                 if (!UserConfig.isClientActivated(account)) continue;
                 try {
@@ -391,6 +390,7 @@ public class ApplicationLoader extends Application {
                     FileLog.e(t);
                 }
             }
+            preferences.edit().putBoolean("telegyou_background_migrated_v1", true).apply();
         }
         boolean enabled;
         if (preferences.contains("pushService")) {
