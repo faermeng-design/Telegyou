@@ -21,7 +21,7 @@ public final class TelegyouMotionBlur {
     private static final String PREFS = "telegyou_motion_blur";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final Map<RecyclerView, BlurState> STATES = new WeakHashMap<>();
-    private static final long FRAME_MS = 16L;
+    private static final long FRAME_MS = 40L;
     private static final long QUIET_MS = 64L;
     private TelegyouMotionBlur() {}
 
@@ -54,7 +54,7 @@ public final class TelegyouMotionBlur {
         // the configured maximum. dy is a per-frame delta from RecyclerView.
         state.target = Math.min(1f, Math.abs((float) dy) / 34f);
         state.lastScroll = SystemClock.uptimeMillis();
-        state.maxRadius = 0.45f + strength() * 0.62f;
+        state.maxRadius = 0.35f + strength() * 0.42f;
         if (!state.running) {
             state.running = true;
             state.lastFrame = state.lastScroll;

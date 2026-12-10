@@ -378,6 +378,20 @@ public class ApplicationLoader extends Application {
 
     public static void startPushService() {
         SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();
+        // telegyou:background-default-migration-v1
+        if (!preferences.getBoolean("telegyou_background_migrated_v1", false)) {
+            preferences.edit().putBoolean("pushService", true)
+                    .putBoolean("telegyou_background_migrated_v1", true).apply();
+            for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                if (!UserConfig.isClientActivated(account)) continue;
+                try {
+                    MessagesController.getMainSettings(account).edit().putBoolean("keepAliveService", true).apply();
+                    ConnectionsManager.getInstance(account).setPushConnectionEnabled(true);
+                } catch (Throwable t) {
+                    FileLog.e(t);
+                }
+            }
+        }
         boolean enabled;
         if (preferences.contains("pushService")) {
             enabled = preferences.getBoolean("pushService", true);
@@ -386,7 +400,12 @@ public class ApplicationLoader extends Application {
         }
         if (enabled) {
             try {
-                applicationContext.startService(new Intent(applicationContext, NotificationsService.class));
+                Intent serviceIntent = new Intent(applicationContext, NotificationsService.class);
+                if (Build.VERSION.SDK_INT >= 26) {
+                    applicationContext.startForegroundService(serviceIntent);
+                } else {
+                    applicationContext.startService(serviceIntent);
+                }
             } catch (Throwable ignore) {
 
             }

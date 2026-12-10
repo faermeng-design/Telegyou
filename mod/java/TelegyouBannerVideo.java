@@ -22,9 +22,9 @@ public class TelegyouBannerVideo {
     /** Сырой файл ролика (как есть, без перекодирования) — ограничение на вес загрузки. */
     public static final int MAX_VIDEO_BYTES = 4 * 1024 * 1024;
 
-    private static final int TARGET_FPS = 8;
+    private static final int TARGET_FPS = 6;
     private static final int FRAME_INTERVAL_MS = 1000 / TARGET_FPS;
-    private static final int FRAME_MAX_WIDTH = 480;
+    private static final int FRAME_MAX_WIDTH = 360;
     private static final int MAX_FRAMES = (int) (MAX_DURATION_MS / FRAME_INTERVAL_MS);
 
     /** Отдельный ключ для баннера собственного профиля (реальные id пользователей Telegram > 0). */
@@ -68,7 +68,7 @@ public class TelegyouBannerVideo {
     }
 
     // храним кадры максимум для нескольких одновременно видимых баннеров — это уже прилично памяти
-    private static final LruCache<Long, Anim> CACHE = new LruCache<Long, Anim>(3) {
+    private static final LruCache<Long, Anim> CACHE = new LruCache<Long, Anim>(2) {
         @Override
         protected void entryRemoved(boolean evicted, Long key, Anim oldValue, Anim newValue) {
             if (oldValue != null && oldValue != newValue) {

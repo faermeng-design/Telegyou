@@ -1651,8 +1651,10 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 audioFocus = AUDIO_NO_FOCUS_CAN_DUCK;
             } else if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
                 audioFocus = AUDIO_NO_FOCUS_NO_DUCK;
-                if (isPlayingMessage(getPlayingMessageObject()) && !isMessagePaused()) {
-                    pauseMessage(playingMessageObject);
+                MessageObject focusedMessage = getPlayingMessageObject();
+                boolean voiceNote = focusedMessage != null && focusedMessage.isVoice() && !focusedMessage.isRoundVideo();
+                if (!voiceNote && isPlayingMessage(focusedMessage) && !isMessagePaused()) {
+                    pauseMessage(focusedMessage);
                     resumeAudioOnFocusGain = true;
                 }
             }

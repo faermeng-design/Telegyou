@@ -24,8 +24,8 @@ import java.util.Random;
  */
 public class TelegyouSnow extends View {
 
-    private static final int COUNT = 55;
-    private static final long FRAME = 33;
+    private static final int COUNT = 40;
+    private static final long FRAME = 48;
     private static final int TAG_INPUT_SNOW = 0x7e1e7701;
 
     private static volatile Boolean enabled;
@@ -119,7 +119,7 @@ public class TelegyouSnow extends View {
         if (w <= 0 || h <= 0) {
             return;
         }
-        if (!isOn() || isPowerSave(getContext())) {
+        if (!isOn()) {
             last = 0;
             postInvalidateDelayed(1000);
             return;
@@ -152,7 +152,14 @@ public class TelegyouSnow extends View {
             paint.setAlpha(i % 3 == 0 ? 200 : 125);
             canvas.drawCircle(x[i], y[i], r[i], paint);
         }
-        postInvalidateDelayed(FRAME);
+        postInvalidateDelayed(isPowerSave(getContext()) ? 120 : FRAME);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        last = 0;
+        postInvalidateOnAnimation();
     }
 
     @Override
@@ -321,7 +328,7 @@ public class TelegyouSnow extends View {
         if (canvas == null || host == null || island == null || island.isEmpty()) {
             return;
         }
-        if (!isOn() || isPowerSave(host.getContext())) {
+        if (!isOn()) {
             InputSnowState st = stateOf(host, false);
             if (st != null) {
                 java.util.Arrays.fill(st.h, 0f);
@@ -593,7 +600,7 @@ public class TelegyouSnow extends View {
         if (host == null || island == null || island.isEmpty()) {
             return;
         }
-        if (!isOn() || isPowerSave(host.getContext())) {
+        if (!isOn()) {
             return;
         }
         InputSnowState st = stateOf(host, false);

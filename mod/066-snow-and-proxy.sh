@@ -38,7 +38,7 @@ patch("ui/Components/chat/ChatInputViewsContainer.java",
 
         super.dispatchDraw(canvas);""",
       """
-        if (drawInputBackground && blurredBackgroundDrawable != null) {
+        if (blurredBackgroundDrawable != null) {
             org.telegram.ui.TelegyouSnow.drawInputSnow(canvas, this, blurredBackgroundDrawable.getPaddedBounds()); // telegyou:inputsnow
         }""",
       "сугроб на поле ввода (draw)", "telegyou:inputsnow")

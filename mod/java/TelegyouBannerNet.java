@@ -33,9 +33,9 @@ public class TelegyouBannerNet {
         long until;
     }
 
-    private static final LruCache<Long, Entry> CACHE = new LruCache<>(24);
-    private static final HashSet<Long> LOADING = new HashSet<>();
-    private static final HashSet<Long> VIDEO_LOADING = new HashSet<>();
+    private static final LruCache<Long, Entry> CACHE = new LruCache<>(8);
+    private static final java.util.Set<Long> LOADING = java.util.Collections.synchronizedSet(new HashSet<Long>());
+    private static final java.util.Set<Long> VIDEO_LOADING = java.util.Collections.synchronizedSet(new HashSet<Long>());
     private static final ExecutorService NET = Executors.newFixedThreadPool(2);
 
     private static android.content.SharedPreferences prefs() {
@@ -127,7 +127,7 @@ public class TelegyouBannerNet {
             AndroidUtilities.runOnUIThread(() -> {
                 CACHE.put(userId, e);
                 LOADING.remove(userId);
-                view.invalidate();
+                if (view != null) view.invalidate();
             });
         });
     }
@@ -168,7 +168,7 @@ public class TelegyouBannerNet {
                 TelegyouBannerVideo.put(userId, anim);
                 AndroidUtilities.runOnUIThread(() -> {
                     VIDEO_LOADING.remove(userId);
-                    view.invalidate();
+                    if (view != null) view.invalidate();
                 });
             } else {
                 AndroidUtilities.runOnUIThread(() -> VIDEO_LOADING.remove(userId));
@@ -184,7 +184,7 @@ public class TelegyouBannerNet {
             return null;
         }
         int sample = 1;
-        while (o.outWidth / sample > 1600 || o.outHeight / sample > 1600) {
+        while (o.outWidth / sample > 1080 || o.outHeight / sample > 1080) {
             sample *= 2;
         }
         o.inJustDecodeBounds = false;

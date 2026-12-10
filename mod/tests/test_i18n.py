@@ -141,7 +141,7 @@ class ModLocalizationTest(unittest.TestCase):
     def test_archive_notifications_are_opt_in_and_account_identity_is_visible(self):
         archive = (JAVA / "TelegyouArchiveFragment.java").read_text(encoding="utf-8")
         storage = (JAVA / "TelegyouDeletedArchive.java").read_text(encoding="utf-8")
-        self.assertIn('getBoolean("archive_event_notifications", false)', storage)
+        self.assertIn('getBoolean("archive_event_notifications", true)', storage)
         self.assertIn("TelegyouDeletedArchive.notificationsEnabled()", archive)
         self.assertIn("setNotificationsEnabled(enabled)", archive)
         self.assertIn('o.put("acc_name", accountDisplayName(account))', storage)
@@ -166,10 +166,13 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertIn("input.setGravity(Gravity.CENTER_VERTICAL | Gravity.START)", proxy)
         self.assertIn("row.setGravity(Gravity.CENTER_VERTICAL)", proxy)
         self.assertNotIn("resumeNetworkMaybe()", pet)
-        self.assertIn('getBoolean("keepAliveService", false)', pet)
-        self.assertIn('getBoolean("keepAliveService", false)', pet_ui)
-        self.assertNotIn(r"r'\1true'", push)
-        self.assertNotIn(r"r'\1true'", pet_patch)
+        self.assertIn('getBoolean("keepAliveService", true)', pet)
+        self.assertIn('getBoolean("keepAliveService", true)', pet_ui)
+        reliability = (ROOT / "mod" / "089-reliability-fixes.sh").read_text(encoding="utf-8")
+        self.assertIn('putBoolean("pushService", true)', reliability)
+        self.assertIn('putBoolean("keepAliveService", true)', reliability)
+        self.assertIn(r"r'\1true'", push)
+        self.assertIn(r"r'\1true'", pet_patch)
 
     def test_read_receipt_times_are_shown_where_telegram_exposes_them(self):
         seen = (ROOT / "TMessagesProj" / "src" / "main" / "java" / "org" / "telegram" / "ui" / "MessageSeenView.java").read_text(encoding="utf-8")
@@ -191,6 +194,26 @@ class ModLocalizationTest(unittest.TestCase):
         self.assertIn("saveEdit", archive)
         self.assertIn("notifyArchived", archive)
         self.assertIn("TelegyouDeletedArchive.saveEdit", edits)
+        self.assertIn("selectedObject.messageOwner.edit_date != 0", edits)
+
+    def test_reliability_fixes_for_snow_pages_banners_and_audio(self):
+        reliability = (ROOT / "mod" / "089-reliability-fixes.sh").read_text(encoding="utf-8")
+        snow = (JAVA / "TelegyouSnow.java").read_text(encoding="utf-8")
+        banner = (JAVA / "TelegyouBannerNet.java").read_text(encoding="utf-8")
+        video = (JAVA / "TelegyouBannerVideo.java").read_text(encoding="utf-8")
+        icons = (JAVA / "TelegyouIconFragment.java").read_text(encoding="utf-8")
+        page = (ROOT / "mod" / "035-native-ui-foundation.sh").read_text(encoding="utf-8")
+        web_settings = (ROOT / "mod" / "068-mod-settings-page.sh").read_text(encoding="utf-8")
+        self.assertIn("telegyou-banners.worcoutapptmwww.workers.dev", banner)
+        self.assertIn("LruCache<>(8)", banner)
+        self.assertIn("TARGET_FPS = 6", video)
+        self.assertIn("isPowerSave(getContext()) ? 120 : FRAME", snow)
+        self.assertIn("onAttachedToWindow()", snow)
+        self.assertIn("setMaxLines(2)", icons)
+        self.assertIn("TelegyouUi.dp(112)", page)
+        self.assertNotIn('onclick="toggleSnow()"', web_settings)
+        self.assertNotIn('onclick="toggleGarland()"', web_settings)
+        self.assertIn("voiceNote", reliability)
 
 if __name__ == "__main__":
     unittest.main()

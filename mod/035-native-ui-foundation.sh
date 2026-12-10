@@ -1035,6 +1035,8 @@ public abstract class TelegyouPage extends BaseFragment {
         scroll = new ScrollView(context);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.setClipToPadding(false);
+        scroll.setFillViewport(false);
         list = new LinearLayout(context);
         list.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(list, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -1073,7 +1075,7 @@ public abstract class TelegyouPage extends BaseFragment {
         builtLangVersion = TelegyouTranslate.version;
         list.removeAllViews();
         int top = AndroidUtilities.statusBarHeight + TelegyouUi.dp(66);
-        list.setPadding(0, top, 0, TelegyouUi.dp(56));
+        list.setPadding(0, top, 0, TelegyouUi.dp(112));
         String title = pageTitle();
         if (title != null) {
             TextView t = TelegyouUi.text(ctx, title, 34, Color.WHITE, true);

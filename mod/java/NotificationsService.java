@@ -53,7 +53,7 @@ public class NotificationsService extends Service {
             if (prefs.contains("pushService")) {
                 return prefs.getBoolean("pushService", true);
             }
-            return MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", false);
+            return MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", true);
         } catch (Throwable t) {
             return false;
         }

@@ -5,10 +5,10 @@ import re
 # 1) ApplicationLoader: служба соединения включена по умолчанию
 p = "TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java"
 s = open(p, encoding="utf-8").read()
-s2, n = re.subn(r'(enabled\s*=\s*)[^;]*getBoolean\("keepAliveService",\s*false\)', r'\1false', s, count=1)
+s2, n = re.subn(r'(enabled\s*=\s*)[^;]*getBoolean\("keepAliveService",\s*false\)', r'\1true', s, count=1)
 if n:
     open(p, "w", encoding="utf-8").write(s2)
-    print("zz-zzzzpush: сохранён штатный off-default службы соединения (ApplicationLoader)")
+    print("zz-zzzzpush: keepAliveService включён по умолчанию (ApplicationLoader)")
 elif 'enabled = true;' in s and 'keepAliveService' not in s:
     print("zz-zzzzpush: ApplicationLoader уже исправлен")
 else:
@@ -18,12 +18,12 @@ else:
 p = "TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java"
 s = open(p, encoding="utf-8").read()
 old = 'keepAliveService = mainPreferences.getBoolean("keepAliveService", false);'
-new = 'keepAliveService = mainPreferences.getBoolean("keepAliveService", false);'
+new = 'keepAliveService = mainPreferences.getBoolean("keepAliveService", true);'
 if new in s:
     print("zz-zzzzpush: MessagesController уже исправлен")
 elif old in s:
     open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
-    print("zz-zzzzpush: штатное значение keepAliveService по умолчанию — false")
+    print("zz-zzzzpush: значение keepAliveService по умолчанию — true")
 else:
     # Telegram 13.3+: настройка переехала в AppGlobalConfig
     p = p.replace("MessagesController.java", "AppGlobalConfig.java")
@@ -32,12 +32,12 @@ else:
     except OSError:
         s = ""
     a = '.storageKey("keepAliveService").build(registry)'
-    b = '.storageKey("keepAliveService").defaultValue(false).build(registry)'
+    b = '.storageKey("keepAliveService").defaultValue(true).build(registry)'
     if b in s:
         print("zz-zzzzpush: AppGlobalConfig уже исправлен")
     elif a in s:
         open(p, "w", encoding="utf-8").write(s.replace(a, b, 1))
-        print("zz-zzzzpush: AppGlobalConfig keepAliveService default=false")
+        print("zz-zzzzpush: AppGlobalConfig keepAliveService default=true")
     else:
         print("WARNING zz-zzzzpush: место в MessagesController/AppGlobalConfig не найдено")
 PY

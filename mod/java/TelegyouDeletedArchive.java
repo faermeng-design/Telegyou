@@ -36,7 +36,11 @@ public class TelegyouDeletedArchive {
     private static String keyOf(JSONObject o) {
         String event = o.optString("event", "deleted");
         if (event.length() == 0) event = "deleted";
-        return o.optInt("acc") + "_" + o.optLong("dialog") + "_" + o.optInt("mid") + "_" + event;
+        String key = o.optInt("acc") + "_" + o.optLong("dialog") + "_" + o.optInt("mid") + "_" + event;
+        if ("edited".equals(event)) {
+            key += "_" + o.optInt("date") + "_" + Integer.toHexString(o.optString("new_text").hashCode());
+        }
+        return key;
     }
 
     public static File dir() {
@@ -55,9 +59,9 @@ public class TelegyouDeletedArchive {
         return ApplicationLoader.applicationContext.getSharedPreferences("telegyou_archive", Context.MODE_PRIVATE);
     }
 
-    /** Push alerts for archive events are opt-in; keep them quiet until the user enables them. */
+    /** Archive event alerts are on by default; users can turn them off in the archive page. */
     public static boolean notificationsEnabled() {
-        return archiveSettings().getBoolean("archive_event_notifications", false);
+        return archiveSettings().getBoolean("archive_event_notifications", true);
     }
 
     public static void setNotificationsEnabled(boolean enabled) {
