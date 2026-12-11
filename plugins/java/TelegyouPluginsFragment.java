@@ -110,7 +110,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                     return;
                 }
                 if (!TelegyouPlugins.masterOn()) {
-                    TelegyouPlugins.setMasterOn(true);
+                    TelegyouPlugins.setMaster(true);
                 }
                 toast("Скачиваю…");
                 TelegyouPlugins.installFromUrl(getParentActivity(), u, new Runnable() {
@@ -138,7 +138,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
             return;
         }
         if (!TelegyouPlugins.masterOn()) {
-            TelegyouPlugins.setMasterOn(true);
+            TelegyouPlugins.setMaster(true);
         }
         toast("Установлен и включён: " + name);
         reload();
@@ -223,7 +223,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                             @Override
                             public void run() {
                                 if (!TelegyouPlugins.masterOn()) {
-                                    TelegyouPlugins.setMasterOn(true);
+                                    TelegyouPlugins.setMaster(true);
                                 }
                                 toast("Скачиваю…");
                                 TelegyouPlugins.installFromUrl(getParentActivity(), clipUrl, new Runnable() {

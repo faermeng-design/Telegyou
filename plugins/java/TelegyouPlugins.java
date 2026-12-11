@@ -587,7 +587,7 @@ public class TelegyouPlugins {
                 String r = install(a, null, f, TelegyouLang.t("Из чата Telegram"), name);
                 if (r != null) {
                     if (!masterOn()) {
-                        setMasterOn(true);
+                        setMaster(true);
                     }
                     reloadAsync(null);
                     android.widget.Toast.makeText(a, TelegyouLang.t("Установлен и включён: ") + r, android.widget.Toast.LENGTH_LONG).show();
