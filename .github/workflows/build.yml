@@ -72,25 +72,13 @@ jobs:
 
       - name: Build APK
         run: |
-          sed -i "s/debuggable true/debuggable false/" TMessagesProj_App/build.gradle || true
-          sed -i "s/jniDebuggable true/jniDebuggable false/" TMessagesProj_App/build.gradle || true
-          sed -i "s/ndk.debugSymbolLevel = 'FULL'/ndk.debugSymbolLevel = 'NONE'/" TMessagesProj_App/build.gradle || true
-          sed -i 's/abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"/abiFilters "arm64-v8a"/' TMessagesProj_App/build.gradle || true
           chmod +x gradlew
           ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug
 
-      - name: Package arm64 APK
-        run: |
-          set -e
-          APK=$(ls TMessagesProj_App/build/outputs/apk/afat/debug/*.apk | head -1)
-          mkdir -p out
-          cp "$APK" out/Telegyou-arm64.apk
-          ls -lh out/
-
       - uses: actions/upload-artifact@v4
         with:
-          name: Telegyou-arm64-apk
-          path: out/Telegyou-arm64.apk
+          name: Telegyou-apk
+          path: TMessagesProj_App/build/outputs/apk/**/*.apk
 
   plugins:
     # Second build in parallel: Telegyou + plugins (feature of exteraGram, exteraSquad)

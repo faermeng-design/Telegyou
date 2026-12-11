@@ -17,18 +17,18 @@ if "TelegyouExpressive.stylePopup" not in s and a in s:
 # 2) AlertDialog: скругление 28dp и тональный контейнер M3 Expressive
 p = B + "ActionBar/AlertDialog.java"
 s = open(p, encoding="utf-8").read()
-a = "        setContentView(containerView);\n"
+a = "        final boolean hasButtons = positiveButtonText != null"
 if "TelegyouExpressive.styleDialog" not in s and a in s:
-    s = s.replace(a, a + "        org.telegram.messenger.TelegyouExpressive.styleDialog(containerView); // telegyou:m3e\n", 1)
+    s = s.replace(a, "        if (containerView != null) org.telegram.messenger.TelegyouExpressive.styleDialog(containerView); // telegyou:m3e\n" + a, 1)
     open(p, "w", encoding="utf-8").write(s)
     print("m3e: AlertDialog стилизован")
 
 # 3) DialogsActivity: squircle FAB (20dp, primaryContainer)
 p = B + "DialogsActivity.java"
 s = open(p, encoding="utf-8").read()
-a = "        floatingButton.setImageResource(R.drawable.floating_pencil);\n"
+a = "        contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());\n"
 if "TelegyouExpressive.styleFab" not in s and a in s:
-    s = s.replace(a, a + "        org.telegram.messenger.TelegyouExpressive.styleFab(floatingButton); // telegyou:m3e\n", 1)
+    s = s.replace(a, a + "        org.telegram.messenger.TelegyouExpressive.styleFab(floatingButton3); // telegyou:m3e\n        org.telegram.messenger.TelegyouExpressive.styleFab(floatingButtonStories); // telegyou:m3e\n", 1)
     open(p, "w", encoding="utf-8").write(s)
     print("m3e: DialogsActivity FAB стилизован")
 
@@ -44,7 +44,7 @@ if "TelegyouExpressive.colorForKey" not in s and s.count(a) == 1:
 # 5) RecyclerListView: сегментированные карточки M3 Expressive во всех настройках и меню
 p = B + "Components/RecyclerListView.java"
 s = open(p, encoding="utf-8").read()
-a = "        ThemeBind.listSelectorColor(this, Theme.key_listSelector, resourcesProvider);\n"
+a = "        ThemeBind.listGlowColor(this, Theme.key_actionBarDefault, resourcesProvider);\n"
 if "TelegyouExpressive.attachUniversalList" not in s and s.count(a) == 1:
     s = s.replace(a, a + "        org.telegram.messenger.TelegyouExpressive.attachUniversalList(this); // telegyou:m3e\n", 1)
     open(p, "w", encoding="utf-8").write(s)
