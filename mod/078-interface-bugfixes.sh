@@ -45,8 +45,8 @@ edit("ui/Cells/DialogCell.java",
 
 # 3. гирлянда не залезает на чаты и кнопки
 edit("ui/MainTabsActivity.java",
-     "TelegyouGarland.strip(tabsView, TelegyouGarland.EDGE_TOP, AndroidUtilities.dp(2), 5, 0.8f); // telegyou:newyear\n",
-     """TelegyouGarland.strip(tabsView, TelegyouGarland.EDGE_TOP, AndroidUtilities.dp(DialogsActivity.MAIN_TABS_MARGIN - 3), 2, 0.55f); // telegyou:newyear
+     "        TelegyouGarland.strip(contentView, TelegyouGarland.EDGE_BOTTOM, AndroidUtilities.navigationBarHeight + AndroidUtilities.dp(58), 5, 0.85f); // telegyou:newyear\n",
+     """        TelegyouGarland.strip(contentView, TelegyouGarland.EDGE_BOTTOM, AndroidUtilities.navigationBarHeight + AndroidUtilities.dp(58), 5, 0.85f); // telegyou:newyear
         AndroidUtilities.runOnUIThread(() -> { // telegyou:bugfix обновить старую тему Black
             if (org.telegram.messenger.TelegyouDesignSwitch.refreshBlack() && getParentLayout() != null) {
                 getParentLayout().rebuildAllFragmentViews(false, false);
@@ -82,9 +82,9 @@ edit("ui/TelegyouLookFragment.java",
 
 # 5. свои цвета
 edit("ui/TelegyouLookFragment.java",
-     """        bgs.addView(grid(c, 4, TelegyouTheme.BGS.length, true));
+     """        bgs.addView(grid(c, bgCols, TelegyouTheme.BGS.length, true));
         list.addView(bgs);
-""", """        bgs.addView(grid(c, 4, TelegyouTheme.BGS.length, true));
+""", """        bgs.addView(grid(c, bgCols, TelegyouTheme.BGS.length, true));
         list.addView(bgs);
         TelegyouColorsUi.add(c, list, new Runnable() {
             @Override

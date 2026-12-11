@@ -23,10 +23,10 @@ if "telegyou tabglass" not in s:
     body = """BlurredBackgroundProvider mainTabs(Theme.ResourcesProvider resourcesProvider) {
         // telegyou tabglass
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
-            .setBackgroundColor((r, isDark) -> isDark ? 0xCC101014 : 0xEBFFFFFF)
-            .setStrokeColorTop(0x55FFFFFF, 0x24000000)
-            .setStrokeColorBottom(0x28FFFFFF, 0x18000000)
-            .setShadowColor(0x38000000, 0x1E000000)
+            .setBackgroundColor((r, isDark) -> isDark ? 0xB3000000 : 0xD9E4E6EA)
+            .setStrokeColorTop(0x80FFFFFF, 0x66FFFFFF)
+            .setStrokeColorBottom(0x40FFFFFF, 0x2EFFFFFF)
+            .setShadowColor(0x30000000, 0x30000000)
             .setShadowLayer(dpf2(2.667f), 0, dpf2(0.85f))
             .setStrokeWidth(dpf2(1f), dpf2(0.8f))
             """
@@ -90,6 +90,16 @@ if "telegyouDrag" not in s:
         final float l = x - w / 2f - grow, r = x + w / 2f + grow;
         final float t = (getHeight() - h) / 2f, b = (getHeight() + h) / 2f;
         final boolean dark = Theme.isCurrentThemeDark();
+        if (org.telegram.messenger.TelegyouExpressive.design()) {
+            final int acc = org.telegram.messenger.TelegyouExpressive.m3Accent(dark);
+            selectorPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(acc, drawCustomSelector ? 112 : 76));
+            canvas.drawRoundRect(l, t, r, b, h / 2f, h / 2f, selectorPaint);
+            telegyouStroke.setStyle(Paint.Style.STROKE);
+            telegyouStroke.setStrokeWidth(AndroidUtilities.dp(1));
+            telegyouStroke.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(acc, 145));
+            canvas.drawRoundRect(l, t, r, b, h / 2f, h / 2f, telegyouStroke);
+            return;
+        }
         selectorPaint.setColor(dark ? (drawCustomSelector ? 0x70E9EBEF : 0x50E9EBEF) : (drawCustomSelector ? 0x38000000 : 0x22000000));
         canvas.drawRoundRect(l, t, r, b, h / 2f, h / 2f, selectorPaint);
         telegyouStroke.setStyle(Paint.Style.STROKE);

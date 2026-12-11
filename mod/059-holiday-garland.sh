@@ -30,8 +30,8 @@ patch("ui/Stories/DialogStoriesCell.java",
       "        org.telegram.ui.TelegyouGarland.title(this, telegramLogoView, 0); // telegyou:newyear\n",
       "гирлянда вокруг названия")
 patch("ui/MainTabsActivity.java",
-      "        org.telegram.messenger.TelegyouExpressive.styleTabs(tabsView, tabsViewBackground, DialogsActivity.MAIN_TABS_MARGIN);\n",
-      "        TelegyouGarland.strip((android.view.ViewGroup) tabsView.getParent(), TelegyouGarland.EDGE_BOTTOM, AndroidUtilities.navigationBarHeight + AndroidUtilities.dp(58), 5, 0.85f); // telegyou:newyear\n",
+      "        contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));\n",
+      "        TelegyouGarland.strip(contentView, TelegyouGarland.EDGE_BOTTOM, AndroidUtilities.navigationBarHeight + AndroidUtilities.dp(58), 5, 0.85f); // telegyou:newyear\n",
       "гирлянда над нижней панелью от края до края")
 patch("ui/LaunchActivity.java",
       "        frameLayout.addView(drawerLayoutContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));\n",

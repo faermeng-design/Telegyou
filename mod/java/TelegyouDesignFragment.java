@@ -63,10 +63,6 @@ public class TelegyouDesignFragment extends TelegyouPage {
                 if (getParentLayout() != null) {
                     getParentLayout().rebuildAllFragmentViews(false, false);
                 }
-                if (TelegyouDesignSwitch.LOOK.equals(mode)) {
-                    org.telegram.messenger.TelegyouTheme.setAccentAuto(false);
-                    TelegyouExpressive.setDesign(false);
-                }
                 rebuild();
             }
         });

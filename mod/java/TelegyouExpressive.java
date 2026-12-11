@@ -30,7 +30,11 @@ public class TelegyouExpressive {
 
     /** Тумблер «Дизайн в окнах Telegram» (без учёта режима Glassmorphism). */
     public static boolean designRaw() {
-        return prefs().getBoolean("design_on", true);
+        try {
+            return prefs().getBoolean("design_on", true);
+        } catch (Throwable t) {
+            return true;
+        }
     }
 
     /** Общий переключатель «Дизайн Telegyou» (активен в режиме M3 Expressive). */
@@ -38,35 +42,60 @@ public class TelegyouExpressive {
     // и пересчитывается только после смены дизайна (TelegyouDesignSwitch.version).
     private static volatile int designVer = Integer.MIN_VALUE;
     private static volatile boolean designOn;
+    private static volatile boolean migrated;
 
     public static boolean design() {
+        if (ApplicationLoader.applicationContext == null) {
+            return false;
+        }
         int v = TelegyouDesignSwitch.version;
         if (designVer != v) {
-            boolean on;
             try {
-                on = TelegyouTheme.accentAuto() && TelegyouDesignSwitch.expressive() && prefs().getBoolean("design_on", true);
+                SharedPreferences p = prefs();
+                if (!migrated) {
+                    migrated = true;
+                    if (!p.getBoolean("m3e_fix_v2", false)) {
+                        SharedPreferences.Editor ed = p.edit().putBoolean("m3e_fix_v2", true);
+                        if (TelegyouDesignSwitch.EXPRESSIVE.equals(p.getString("design_mode", TelegyouDesignSwitch.EXPRESSIVE))) {
+                            ed.putBoolean("design_on", true);
+                        }
+                        ed.apply();
+                    }
+                }
+                boolean on = TelegyouDesignSwitch.expressive() && p.getBoolean("design_on", true);
+                designOn = on;
+                designVer = v;
             } catch (Throwable t) {
-                on = false;
+                return false;
             }
-            designOn = on;
-            designVer = v;
         }
         return designOn;
     }
 
     public static void setDesign(boolean on) {
-        prefs().edit().putBoolean("design_on", on).apply();
+        try {
+            prefs().edit().putBoolean("design_on", on).apply();
+        } catch (Throwable ignored) {
+        }
         TelegyouDesignSwitch.version++;
         changed();
     }
 
     /** Карточки Material 3 Expressive в списке чатов. */
     public static boolean cards() {
-        return design() && prefs().getBoolean("m3_cards", true);
+        try {
+            return design() && prefs().getBoolean("m3_cards", true);
+        } catch (Throwable t) {
+            return design();
+        }
     }
 
     public static void setCards(boolean on) {
-        prefs().edit().putBoolean("m3_cards", on).apply();
+        try {
+            prefs().edit().putBoolean("m3_cards", on).apply();
+        } catch (Throwable ignored) {
+        }
+        TelegyouDesignSwitch.version++;
         changed();
     }
 
@@ -192,27 +221,47 @@ public class TelegyouExpressive {
         return Math.max(AndroidUtilities.dp(22), sizeDp * 0.5f);
     }
 
-    // ---- цвета ролей Material 3 для чатов ----
+    // ---- цвета ролей Material 3 для всего приложения и чатов ----
+
+    public static int m3Accent(boolean isDark) {
+        int acc = TelegyouTheme.accent();
+        if (!isDark && ColorUtils.calculateLuminance(acc) > 0.82) {
+            return 0xFF6750A4;
+        }
+        return acc;
+    }
+
+    public static int onM3Accent(boolean isDark) {
+        return ColorUtils.calculateLuminance(m3Accent(isDark)) > 0.45 ? 0xFF111111 : 0xFFFFFFFF;
+    }
 
     private static int primaryReadable(boolean isDark) {
-        int acc = TelegyouTheme.accent();
+        int acc = m3Accent(isDark);
         return isDark
                 ? ColorUtils.blendARGB(acc, 0xFFFFFFFF, 0.24f)
-                : ColorUtils.blendARGB(acc, 0xFF000000, 0.14f);
+                : ColorUtils.blendARGB(acc, 0xFF000000, 0.16f);
     }
 
     private static int onContainer(int container) {
         return ColorUtils.calculateLuminance(container) > 0.42 ? 0xFF1B1826 : 0xFFF4F1FA;
     }
 
-    public static int chatSurface(boolean isDark) {
-        int acc = TelegyouTheme.accent();
-        return isDark
-                ? ColorUtils.blendARGB(0xFF0E0E13, acc, 0.04f)
-                : ColorUtils.blendARGB(0xFFFAF9FD, acc, 0.03f);
+    public static int onSurface(boolean isDark) {
+        return isDark ? 0xFFF2EFF7 : 0xFF1D1B20;
     }
 
-    /** Переопределение ролей цветов Telegram для чата M3 (если пользователь не задал свой цвет в TelegyouColors). */
+    public static int onSurfaceVariant(boolean isDark) {
+        return isDark ? 0xFFC7C2D0 : 0xFF49454F;
+    }
+
+    public static int chatSurface(boolean isDark) {
+        int acc = m3Accent(isDark);
+        return isDark
+                ? ColorUtils.blendARGB(0xFF0E0E13, acc, 0.05f)
+                : ColorUtils.blendARGB(0xFFF6F3FC, acc, 0.05f);
+    }
+
+    /** Переопределение ролей цветов Telegram для M3 Expressive (если пользователь не задал свой цвет в TelegyouColors). */
     private static volatile android.util.SparseBooleanArray overrideKeySet;
 
     /** Ключи, которые меняет overrideThemeColor (остальные отсекаются сразу, без расчётов). */
@@ -231,6 +280,38 @@ public class TelegyouExpressive {
     /** Список строится лениво (не в static-поле), чтобы не зависеть от порядка инициализации класса Theme. */
     private static int[] overrideKeys() {
         return new int[]{
+            // Глобальные поверхности и шапка M3 Expressive
+            Theme.key_windowBackgroundWhite, Theme.key_windowBackgroundGray, Theme.key_windowBackgroundGrayShadow,
+            Theme.key_graySection, Theme.key_graySectionText,
+            Theme.key_actionBarDefault, Theme.key_actionBarDefaultTitle, Theme.key_actionBarDefaultSubtitle,
+            Theme.key_actionBarDefaultIcon, Theme.key_actionBarDefaultSearch, Theme.key_actionBarDefaultSearchPlaceholder,
+            Theme.key_actionBarDefaultSubmenuBackground, Theme.key_actionBarDefaultSubmenuItem,
+            Theme.key_actionBarDefaultSubmenuItemIcon, Theme.key_actionBarDefaultSubmenuSeparator,
+            Theme.key_actionBarActionModeDefault, Theme.key_actionBarActionModeDefaultTop, Theme.key_actionBarActionModeDefaultIcon,
+            Theme.key_actionBarTabActiveText, Theme.key_actionBarTabUnactiveText, Theme.key_actionBarTabLine, Theme.key_actionBarTabSelector,
+            // Диалоги, листы и тексты интерфейса
+            Theme.key_dialogBackground, Theme.key_dialogBackgroundGray, Theme.key_dialogTextBlack, Theme.key_dialogTextGray2,
+            Theme.key_dialogTextBlue, Theme.key_dialogTextBlue2, Theme.key_dialogButton, Theme.key_dialogIcon,
+            Theme.key_windowBackgroundWhiteBlackText, Theme.key_windowBackgroundWhiteGrayText, Theme.key_windowBackgroundWhiteGrayText2,
+            Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteValueText,
+            Theme.key_windowBackgroundWhiteBlueText, Theme.key_windowBackgroundWhiteBlueText4, Theme.key_windowBackgroundWhiteBlueHeader,
+            // Список чатов, боковое меню, вкладки и FAB
+            Theme.key_chats_name, Theme.key_chats_nameArchived, Theme.key_chats_message, Theme.key_chats_message_threeLines,
+            Theme.key_chats_messageArchived, Theme.key_chats_date, Theme.key_chats_sentCheck, Theme.key_chats_sentReadCheck,
+            Theme.key_chats_unreadCounter, Theme.key_chats_unreadCounterText, Theme.key_chats_unreadCounterMuted,
+            Theme.key_chats_tabUnreadActiveBackground, Theme.key_chats_tabUnreadUnactiveBackground,
+            Theme.key_chats_actionBackground, Theme.key_chats_actionPressedBackground, Theme.key_chats_actionIcon,
+            Theme.key_chats_menuBackground, Theme.key_chats_menuItemText, Theme.key_chats_menuItemIcon,
+            Theme.key_featuredStickers_addButton, Theme.key_featuredStickers_addButtonPressed, Theme.key_featuredStickers_buttonText,
+            Theme.key_telegram_color, Theme.key_glass_tabSelected, Theme.key_glass_tabSelectedText, Theme.key_glass_tabUnselected,
+            // Переключатели, чекбоксы, радио и разделители
+            Theme.key_switchTrackChecked, Theme.key_switch2TrackChecked,
+            Theme.key_checkbox, Theme.key_checkboxCheck,
+            Theme.key_checkboxSquareBackground, Theme.key_checkboxSquareCheck,
+            Theme.key_dialogCheckboxSquareBackground, Theme.key_dialogCheckboxSquareCheck,
+            Theme.key_radioBackgroundChecked, Theme.key_dialogRadioBackgroundChecked,
+            Theme.key_divider, Theme.key_listSelector, Theme.key_settings_listSelector,
+            // Чаты и пузыри сообщений
             Theme.key_chat_outBubble, Theme.key_chat_outBubbleSelected,
             Theme.key_chat_outBubbleGradient1, Theme.key_chat_outBubbleGradient2, Theme.key_chat_outBubbleGradient3,
             Theme.key_chat_outBubbleShadow, Theme.key_chat_inBubbleShadow,
@@ -249,18 +330,93 @@ public class TelegyouExpressive {
 
     /**
      * ВАЖНО: вызывается изнутри Theme.getColor (через TelegyouColors.override).
-     * Здесь нельзя вызывать Theme.getColor / dark() / outBubble() / inBubble() — это бесконечная рекурсия
-     * (именно она вешала приложение на заставке). Тёмность темы приходит параметром isDark.
+     * Здесь нельзя вызывать Theme.getColor / dark() / outBubble() / inBubble() — это бесконечная рекурсия.
+     * Тёмность темы приходит параметром isDark.
      */
     public static Integer overrideThemeColor(int key, boolean isDark) {
         if (!isOverrideKey(key) || !design()) {
             return null;
         }
-        int acc = TelegyouTheme.accent();
+        int acc = m3Accent(isDark);
+        int onAcc = onM3Accent(isDark);
+        int pri = primaryReadable(isDark);
+        int onSurf = onSurface(isDark);
+        int onVar = onSurfaceVariant(isDark);
+
+        // Поверхности и шапка приложения
+        if (key == Theme.key_windowBackgroundWhite) return surface(isDark);
+        if (key == Theme.key_windowBackgroundGray || key == Theme.key_graySection) return surfaceContainerLow(isDark);
+        if (key == Theme.key_windowBackgroundGrayShadow) return 0;
+        if (key == Theme.key_graySectionText) return pri;
+        if (key == Theme.key_actionBarDefault) return surface(isDark);
+        if (key == Theme.key_actionBarDefaultTitle || key == Theme.key_actionBarDefaultIcon
+                || key == Theme.key_actionBarDefaultSearch || key == Theme.key_actionBarActionModeDefaultIcon) {
+            return onSurf;
+        }
+        if (key == Theme.key_actionBarDefaultSubtitle || key == Theme.key_actionBarDefaultSearchPlaceholder) return onVar;
+        if (key == Theme.key_actionBarDefaultSubmenuBackground || key == Theme.key_dialogBackground
+                || key == Theme.key_actionBarActionModeDefault || key == Theme.key_actionBarActionModeDefaultTop
+                || key == Theme.key_chats_menuBackground) {
+            return surfaceContainerHigh(isDark);
+        }
+        if (key == Theme.key_actionBarDefaultSubmenuItem || key == Theme.key_chats_menuItemText) return onSurf;
+        if (key == Theme.key_actionBarDefaultSubmenuItemIcon || key == Theme.key_chats_menuItemIcon || key == Theme.key_dialogIcon
+                || key == Theme.key_windowBackgroundWhiteGrayIcon) {
+            return onVar;
+        }
+        if (key == Theme.key_actionBarDefaultSubmenuSeparator || key == Theme.key_divider) return outlineVariant(isDark);
+        if (key == Theme.key_dialogBackgroundGray) return surfaceContainer(isDark);
+
+        // Тексты интерфейса, диалоги и вкладки
+        if (key == Theme.key_windowBackgroundWhiteBlackText || key == Theme.key_dialogTextBlack
+                || key == Theme.key_chats_name || key == Theme.key_chats_nameArchived) {
+            return onSurf;
+        }
+        if (key == Theme.key_windowBackgroundWhiteGrayText || key == Theme.key_windowBackgroundWhiteGrayText2
+                || key == Theme.key_dialogTextGray2 || key == Theme.key_chats_message
+                || key == Theme.key_chats_message_threeLines || key == Theme.key_chats_messageArchived
+                || key == Theme.key_chats_date || key == Theme.key_actionBarTabUnactiveText
+                || key == Theme.key_glass_tabUnselected) {
+            return onVar;
+        }
+        if (key == Theme.key_windowBackgroundWhiteValueText || key == Theme.key_windowBackgroundWhiteBlueText
+                || key == Theme.key_windowBackgroundWhiteBlueText4 || key == Theme.key_windowBackgroundWhiteBlueHeader
+                || key == Theme.key_dialogTextBlue || key == Theme.key_dialogTextBlue2 || key == Theme.key_dialogButton
+                || key == Theme.key_actionBarTabActiveText || key == Theme.key_glass_tabSelected
+                || key == Theme.key_glass_tabSelectedText || key == Theme.key_chats_sentCheck
+                || key == Theme.key_chats_sentReadCheck) {
+            return pri;
+        }
+        if (key == Theme.key_actionBarTabLine || key == Theme.key_telegram_color) return acc;
+        if (key == Theme.key_actionBarTabSelector || key == Theme.key_listSelector || key == Theme.key_settings_listSelector) {
+            return ColorUtils.setAlphaComponent(acc, isDark ? 36 : 26);
+        }
+
+        // Счётчики, кнопки, FAB и элементы управления
+        if (key == Theme.key_chats_unreadCounter || key == Theme.key_chats_tabUnreadActiveBackground
+                || key == Theme.key_chats_actionBackground || key == Theme.key_featuredStickers_addButton
+                || key == Theme.key_switchTrackChecked || key == Theme.key_switch2TrackChecked
+                || key == Theme.key_checkbox || key == Theme.key_checkboxSquareBackground
+                || key == Theme.key_dialogCheckboxSquareBackground || key == Theme.key_radioBackgroundChecked
+                || key == Theme.key_dialogRadioBackgroundChecked) {
+            return acc;
+        }
+        if (key == Theme.key_chats_actionPressedBackground || key == Theme.key_featuredStickers_addButtonPressed) {
+            return ColorUtils.blendARGB(acc, isDark ? Color.WHITE : Color.BLACK, 0.16f);
+        }
+        if (key == Theme.key_chats_unreadCounterText || key == Theme.key_chats_actionIcon
+                || key == Theme.key_featuredStickers_buttonText || key == Theme.key_checkboxCheck
+                || key == Theme.key_checkboxSquareCheck || key == Theme.key_dialogCheckboxSquareCheck) {
+            return onAcc;
+        }
+        if (key == Theme.key_chats_unreadCounterMuted || key == Theme.key_chats_tabUnreadUnactiveBackground) {
+            return ColorUtils.setAlphaComponent(onVar, isDark ? 82 : 62);
+        }
+
+        // Чаты: пузыри, поле ввода, верхняя плашка, обои
         int outBg = m3OutBubble(isDark);
         int onOut = onContainer(outBg);
-        int onIn = isDark ? 0xFFEBE9F2 : 0xFF1C1B22;
-        int pri = primaryReadable(isDark);
+        int onIn = onSurf;
 
         if (key == Theme.key_chat_outBubble) return outBg;
         if (key == Theme.key_chat_outBubbleSelected) return ColorUtils.blendARGB(outBg, acc, 0.18f);
@@ -287,7 +443,7 @@ public class TelegyouExpressive {
         if (key == Theme.key_chat_messagePanelHint) return ColorUtils.setAlphaComponent(onIn, 140);
         if (key == Theme.key_chat_messagePanelIcons) return ColorUtils.setAlphaComponent(onIn, 185);
         if (key == Theme.key_chat_messagePanelSend || key == Theme.key_chat_messagePanelVoiceBackground) return acc;
-        if (key == Theme.key_chat_messagePanelVoicePressed) return TelegyouTheme.onAccent();
+        if (key == Theme.key_chat_messagePanelVoicePressed) return onAcc;
 
         if (key == Theme.key_chat_topPanelBackground) return topPanelBg(isDark);
         if (key == Theme.key_chat_topPanelTitle) return onIn;
@@ -414,15 +570,18 @@ public class TelegyouExpressive {
     }
 
     public static int cardColor() {
-        return surfaceContainer();
+        boolean d = dark();
+        return ColorUtils.blendARGB(surface(d), m3Accent(d), d ? 0.13f : 0.11f);
     }
 
     public static int unreadColor() {
-        return ColorUtils.blendARGB(surfaceContainer(), TelegyouTheme.accent(), dark() ? 0.22f : 0.14f);
+        boolean d = dark();
+        return ColorUtils.blendARGB(surface(d), m3Accent(d), d ? 0.27f : 0.23f);
     }
 
     public static int pinnedColor() {
-        return ColorUtils.blendARGB(surfaceContainer(), TelegyouTheme.accent(), dark() ? 0.12f : 0.08f);
+        boolean d = dark();
+        return ColorUtils.blendARGB(surface(d), m3Accent(d), d ? 0.19f : 0.16f);
     }
 
     // ---- нижняя панель (вкладки) ----
@@ -626,17 +785,29 @@ public class TelegyouExpressive {
                 }
                 return;
             }
+            View[] views = new View[n];
+            for (int i = 0; i < n; i++) {
+                views[i] = parent.getChildAt(i);
+            }
+            java.util.Arrays.sort(views, new java.util.Comparator<View>() {
+                @Override
+                public int compare(View a, View b) {
+                    return Float.compare(a.getTop() + a.getTranslationY(), b.getTop() + b.getTranslationY());
+                }
+            });
             int g = AndroidUtilities.dp(GAP);
             float R = AndroidUtilities.dp(RADIUS), r = AndroidUtilities.dp(INNER);
-            int slop = AndroidUtilities.dp(3);
+            int slop = AndroidUtilities.dp(4);
+            boolean d = dark();
+            int strokeCol = outlineVariant(d);
             for (int i = 0; i < n; i++) {
-                View v = parent.getChildAt(i);
+                View v = views[i];
                 if (!card(v)) {
                     continue;
                 }
                 float ty = v.getTranslationY();
-                boolean prev = i > 0 && card(parent.getChildAt(i - 1)) && Math.abs(parent.getChildAt(i - 1).getBottom() + parent.getChildAt(i - 1).getTranslationY() - (v.getTop() + ty)) < slop;
-                boolean next = i < n - 1 && card(parent.getChildAt(i + 1)) && Math.abs(parent.getChildAt(i + 1).getTop() + parent.getChildAt(i + 1).getTranslationY() - (v.getBottom() + ty)) < slop;
+                boolean prev = i > 0 && card(views[i - 1]) && Math.abs(views[i - 1].getBottom() + views[i - 1].getTranslationY() - (v.getTop() + ty)) < slop;
+                boolean next = i < n - 1 && card(views[i + 1]) && Math.abs(views[i + 1].getTop() + views[i + 1].getTranslationY() - (v.getBottom() + ty)) < slop;
                 int pos = prev && next ? POS_MID : prev ? POS_BOTTOM : next ? POS_TOP : POS_SINGLE;
                 setClip(v, pos);
                 float top = prev ? r : R, bot = next ? r : R;
@@ -647,11 +818,18 @@ public class TelegyouExpressive {
                 path.addRoundRect(rect, radii, android.graphics.Path.Direction.CW);
                 DialogCell dc = (DialogCell) v;
                 boolean unread = dc.getHasUnread() && !dc.getIsMuted();
+                paint.setStyle(Paint.Style.FILL);
                 paint.setColor(unread ? unreadColor() : dc.getIsPinned() ? pinnedColor() : cardColor());
                 paint.setAlpha((int) (255 * v.getAlpha()));
                 c.drawPath(path, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1f, AndroidUtilities.dp(0.8f)));
+                paint.setColor(strokeCol);
+                paint.setAlpha((int) (Color.alpha(strokeCol) * v.getAlpha()));
+                c.drawPath(path, paint);
+                paint.setStyle(Paint.Style.FILL);
                 if (unread) {
-                    bar.setColor(TelegyouTheme.accent());
+                    bar.setColor(m3Accent(d));
                     bar.setAlpha((int) (255 * v.getAlpha()));
                     float cy = rect.centerY();
                     float bh = AndroidUtilities.dp(18);
@@ -663,99 +841,124 @@ public class TelegyouExpressive {
 
     // ---- Material 3 Expressive: роли цветов и компоненты для всего приложения ----
 
-    public static int surface() {
-        int acc = TelegyouTheme.accent();
-        if (dark()) {
-            return ColorUtils.blendARGB(TelegyouTheme.bgColor(), acc, 0.08f);
+    public static int surface(boolean isDark) {
+        int acc = m3Accent(isDark);
+        if (isDark) {
+            return ColorUtils.blendARGB(TelegyouTheme.bgColor(), acc, 0.07f);
         }
-        return ColorUtils.blendARGB(0xFFF4EFFA, acc, 0.06f);
+        return ColorUtils.blendARGB(0xFFF5F2FA, acc, 0.06f);
+    }
+
+    public static int surface() {
+        return surface(dark());
+    }
+
+    public static int surfaceContainerLow(boolean isDark) {
+        int acc = m3Accent(isDark);
+        if (isDark) {
+            return ColorUtils.blendARGB(TelegyouTheme.bgColor(), acc, 0.03f);
+        }
+        return ColorUtils.blendARGB(0xFFE9E4F3, acc, 0.13f);
     }
 
     public static int surfaceContainerLow() {
-        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), dark() ? 0.12f : 0.11f);
+        return surfaceContainerLow(dark());
+    }
+
+    public static int surfaceContainer(boolean isDark) {
+        int acc = m3Accent(isDark);
+        if (!isDark) {
+            return ColorUtils.blendARGB(surface(false), acc, 0.10f);
+        }
+        return ColorUtils.blendARGB(surface(true), acc, 0.14f);
     }
 
     public static int surfaceContainer() {
-        if (!dark()) {
-            return ColorUtils.blendARGB(0xFFFFFFFF, TelegyouTheme.accent(), 0.03f);
+        return surfaceContainer(dark());
+    }
+
+    public static int surfaceContainerHigh(boolean isDark) {
+        int acc = m3Accent(isDark);
+        if (!isDark) {
+            return ColorUtils.blendARGB(0xFFF8F5FD, acc, 0.11f);
         }
-        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), 0.18f);
+        return ColorUtils.blendARGB(surface(true), acc, 0.21f);
     }
 
     public static int surfaceContainerHigh() {
-        if (!dark()) {
-            return ColorUtils.blendARGB(0xFFFFFFFF, TelegyouTheme.accent(), 0.08f);
-        }
-        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), 0.24f);
+        return surfaceContainerHigh(dark());
+    }
+
+    public static int primaryContainer(boolean isDark) {
+        return ColorUtils.blendARGB(surface(isDark), m3Accent(isDark), isDark ? 0.36f : 0.24f);
     }
 
     public static int primaryContainer() {
-        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), dark() ? 0.36f : 0.24f);
+        return primaryContainer(dark());
+    }
+
+    public static int secondaryContainer(boolean isDark) {
+        return ColorUtils.blendARGB(surface(isDark), m3Accent(isDark), isDark ? 0.26f : 0.17f);
     }
 
     public static int secondaryContainer() {
-        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), dark() ? 0.26f : 0.17f);
+        return secondaryContainer(dark());
+    }
+
+    public static int outlineVariant(boolean isDark) {
+        return ColorUtils.setAlphaComponent(m3Accent(isDark), isDark ? 72 : 54);
     }
 
     public static int outlineVariant() {
-        return ColorUtils.setAlphaComponent(TelegyouTheme.accent(), dark() ? 65 : 50);
+        return outlineVariant(dark());
     }
 
-    /** Глобальная подмена ключевых цветов Telegram под Material You / M3 Expressive (без рекурсии). */
+    /** Совместимость: все переопределения идут через TelegyouColors.override / applyThemeColors. */
     public static int colorForKey(int key, int base) {
-        if (!design()) {
-            return base;
-        }
-        if (key == Theme.key_windowBackgroundWhite || key == Theme.key_actionBarDefault) {
-            return surface();
-        }
-        if (key == Theme.key_windowBackgroundGray || key == Theme.key_windowBackgroundGrayShadow) {
-            return surfaceContainerLow();
-        }
-        if (key == Theme.key_actionBarDefaultSubmenuBackground || key == Theme.key_dialogBackground) {
-            return surfaceContainerHigh();
-        }
-        if (key == Theme.key_dialogBackgroundGray) {
-            return surfaceContainer();
-        }
-        if (key == Theme.key_chats_actionBackground
-                || key == Theme.key_featuredStickers_addButton
-                || key == Theme.key_switchTrackChecked
-                || key == Theme.key_checkboxCheck
-                || key == Theme.key_radioBackgroundChecked
-                || key == Theme.key_windowBackgroundWhiteBlueText4
-                || key == Theme.key_windowBackgroundWhiteBlueHeader
-                || key == Theme.key_actionBarTabActiveText
-                || key == Theme.key_actionBarTabLine
-                || key == Theme.key_chats_unreadCounter
-                || key == Theme.key_dialogTextBlue2) {
-            return TelegyouTheme.accent();
-        }
-        if (key == Theme.key_chats_actionIcon || key == Theme.key_featuredStickers_buttonText) {
-            return TelegyouTheme.onAccent();
-        }
-        if (key == Theme.key_divider) {
-            return outlineVariant();
-        }
         return base;
     }
 
+    private static final Paint POPUP_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final RectF POPUP_RECT = new RectF();
+    private static final Paint SECTION_STROKE_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final android.graphics.Path SECTION_PATH = new android.graphics.Path();
+    private static final float[] SECTION_RADII = new float[8];
+
+    public static boolean drawPopupBackground(Canvas canvas, Rect bounds, Rect paddings) {
+        if (canvas == null || bounds == null || !design()) {
+            return false;
+        }
+        int l = bounds.left + (paddings != null ? paddings.left : 0);
+        int t = bounds.top + (paddings != null ? paddings.top : 0);
+        int r = bounds.right - (paddings != null ? paddings.right : 0);
+        int b = bounds.bottom - (paddings != null ? paddings.bottom : 0);
+        if (r <= l || b <= t) {
+            return true;
+        }
+        POPUP_RECT.set(l, t, r, b);
+        float rad = AndroidUtilities.dp(22);
+        POPUP_PAINT.setStyle(Paint.Style.FILL);
+        POPUP_PAINT.setColor(surfaceContainerHigh());
+        POPUP_PAINT.setShadowLayer(AndroidUtilities.dp(6), 0, AndroidUtilities.dp(2), 0x36000000);
+        canvas.drawRoundRect(POPUP_RECT, rad, rad, POPUP_PAINT);
+        POPUP_PAINT.clearShadowLayer();
+        POPUP_PAINT.setStyle(Paint.Style.STROKE);
+        POPUP_PAINT.setStrokeWidth(Math.max(1f, AndroidUtilities.dp(1)));
+        POPUP_PAINT.setColor(outlineVariant());
+        canvas.drawRoundRect(POPUP_RECT, rad, rad, POPUP_PAINT);
+        POPUP_PAINT.setStyle(Paint.Style.FILL);
+        return true;
+    }
+
     public static void stylePopup(View popupLayout) {
-        if (popupLayout == null || !design()) {
-            return;
-        }
-        try {
-            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
-            gd.setColor(surfaceContainerHigh());
-            gd.setCornerRadius(AndroidUtilities.dp(24));
-            gd.setStroke(AndroidUtilities.dp(1), outlineVariant());
-            popupLayout.setBackground(gd);
-            popupLayout.setElevation(AndroidUtilities.dp(8));
-        } catch (Throwable ignored) {
-        }
+        // Отрисовка выполняется в drawPopupBackground с учётом анимации масштаба и bgPaddings.
     }
 
     public static void styleDialog(View dialogRoot) {
+        styleDialog(dialogRoot, AndroidUtilities.dp(8));
+    }
+
+    public static void styleDialog(View dialogRoot, int insetPx) {
         if (dialogRoot == null || !design()) {
             return;
         }
@@ -763,13 +966,19 @@ public class TelegyouExpressive {
             android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
             gd.setColor(surfaceContainerHigh());
             gd.setCornerRadius(AndroidUtilities.dp(28));
-            gd.setStroke(AndroidUtilities.dp(1), outlineVariant());
-            dialogRoot.setBackground(gd);
+            gd.setStroke(Math.max(1, AndroidUtilities.dp(1)), outlineVariant());
+            dialogRoot.setBackground(insetPx > 0
+                    ? new android.graphics.drawable.InsetDrawable(gd, insetPx, insetPx, insetPx, insetPx)
+                    : gd);
         } catch (Throwable ignored) {
         }
     }
 
     public static void styleSheet(View sheetRoot) {
+        styleSheet(sheetRoot, 0, 0);
+    }
+
+    public static void styleSheet(View sheetRoot, int padLeft, int padTop) {
         if (sheetRoot == null || !design()) {
             return;
         }
@@ -778,9 +987,33 @@ public class TelegyouExpressive {
             android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
             gd.setColor(surfaceContainerHigh());
             gd.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-            sheetRoot.setBackground(gd);
+            gd.setStroke(Math.max(1, AndroidUtilities.dp(1)), outlineVariant());
+            sheetRoot.setBackground((padLeft > 0 || padTop > 0)
+                    ? new android.graphics.drawable.InsetDrawable(gd, padLeft, padTop, padLeft, 0)
+                    : gd);
         } catch (Throwable ignored) {
         }
+    }
+
+    public static android.graphics.drawable.Drawable createFabBackground(View fab, int sizePx, int color, int pressedColor) {
+        if (!design()) {
+            if (fab != null) {
+                fab.setOutlineProvider(org.telegram.messenger.utils.ViewOutlineProviderImpl.BOUNDS_OVAL);
+            }
+            return Theme.createSimpleSelectorCircleDrawable(sizePx, color, pressedColor);
+        }
+        final int rad = AndroidUtilities.dp(16);
+        if (fab != null) {
+            fab.setClipToOutline(true);
+            fab.setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), rad);
+                }
+            });
+            fab.setElevation(AndroidUtilities.dp(6));
+        }
+        return Theme.createSimpleSelectorRoundRectDrawable(rad, color, pressedColor);
     }
 
     public static void styleFab(View fab) {
@@ -788,14 +1021,18 @@ public class TelegyouExpressive {
             return;
         }
         try {
+            final int rad = AndroidUtilities.dp(16);
             fab.setClipToOutline(true);
             fab.setOutlineProvider(new ViewOutlineProvider() {
                 @Override
                 public void getOutline(View view, Outline outline) {
-                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), AndroidUtilities.dp(20));
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), rad);
                 }
             });
             fab.setElevation(AndroidUtilities.dp(6));
+            if (fab instanceof org.telegram.ui.Components.FragmentFloatingButton) {
+                ((org.telegram.ui.Components.FragmentFloatingButton) fab).updateColors();
+            }
         } catch (Throwable ignored) {
         }
     }
@@ -805,8 +1042,9 @@ public class TelegyouExpressive {
             return;
         }
         try {
+            boolean d = dark();
             android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
-            gd.setColor(filled ? TelegyouTheme.accent() : secondaryContainer());
+            gd.setColor(filled ? m3Accent(d) : secondaryContainer(d));
             gd.setCornerRadius(AndroidUtilities.dp(999));
             btn.setBackground(gd);
         } catch (Throwable ignored) {
@@ -818,13 +1056,36 @@ public class TelegyouExpressive {
             return;
         }
         try {
+            boolean d = dark();
             if (bg != null) {
-                bg.setColor(TelegyouTheme.accent());
+                bg.setColor(m3Accent(d));
+                bg.setCornerRadius(AndroidUtilities.dp(999));
             }
             if (btn != null) {
-                btn.setTextColor(TelegyouTheme.onAccent());
+                btn.setTextColor(onM3Accent(d));
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    public static void drawSectionStroke(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
+        if (!design() || canvas == null || rect == null) {
+            return;
+        }
+        int col = outlineVariant();
+        SECTION_STROKE_PAINT.setStyle(Paint.Style.STROKE);
+        SECTION_STROKE_PAINT.setStrokeWidth(Math.max(1f, AndroidUtilities.dp(0.85f)));
+        SECTION_STROKE_PAINT.setColor(ColorUtils.setAlphaComponent(col, Math.min(255, Math.round(Color.alpha(col) * alpha))));
+        if (topRadius <= 0 && bottomRadius <= 0) {
+            canvas.drawRect(rect, SECTION_STROKE_PAINT);
+        } else if (topRadius == bottomRadius) {
+            canvas.drawRoundRect(rect, topRadius, topRadius, SECTION_STROKE_PAINT);
+        } else {
+            SECTION_PATH.rewind();
+            SECTION_RADII[0] = SECTION_RADII[1] = SECTION_RADII[2] = SECTION_RADII[3] = topRadius;
+            SECTION_RADII[4] = SECTION_RADII[5] = SECTION_RADII[6] = SECTION_RADII[7] = bottomRadius;
+            SECTION_PATH.addRoundRect(rect, SECTION_RADII, android.graphics.Path.Direction.CW);
+            canvas.drawPath(SECTION_PATH, SECTION_STROKE_PAINT);
         }
     }
 
@@ -845,6 +1106,18 @@ public class TelegyouExpressive {
         private final android.graphics.Path path = new android.graphics.Path();
         private final float[] radii = new float[8];
 
+        private static boolean shouldDecorate(RecyclerView parent) {
+            if (!design() || parent == null) {
+                return false;
+            }
+            if (parent instanceof org.telegram.ui.Components.RecyclerListView
+                    && ((org.telegram.ui.Components.RecyclerListView) parent).hasSections()) {
+                return false;
+            }
+            return parent.getLayoutManager() instanceof androidx.recyclerview.widget.LinearLayoutManager
+                    && ((androidx.recyclerview.widget.LinearLayoutManager) parent.getLayoutManager()).getOrientation() == RecyclerView.VERTICAL;
+        }
+
         private static boolean isCardCell(View v) {
             if (v == null || v.getVisibility() != View.VISIBLE) {
                 return false;
@@ -858,8 +1131,7 @@ public class TelegyouExpressive {
 
         @Override
         public void getItemOffsets(Rect out, View view, RecyclerView parent, RecyclerView.State state) {
-            if (design() && isCardCell(view) && parent.getLayoutManager() instanceof androidx.recyclerview.widget.LinearLayoutManager
-                    && ((androidx.recyclerview.widget.LinearLayoutManager) parent.getLayoutManager()).getOrientation() == RecyclerView.VERTICAL) {
+            if (shouldDecorate(parent) && isCardCell(view)) {
                 int s = AndroidUtilities.dp(12);
                 out.set(s, 0, s, 0);
             } else {
@@ -869,35 +1141,52 @@ public class TelegyouExpressive {
 
         @Override
         public void onDraw(Canvas c, RecyclerView parent, RecyclerView.State state) {
-            if (!design()) {
-                return;
-            }
-            if (!(parent.getLayoutManager() instanceof androidx.recyclerview.widget.LinearLayoutManager)
-                    || ((androidx.recyclerview.widget.LinearLayoutManager) parent.getLayoutManager()).getOrientation() != RecyclerView.VERTICAL) {
+            if (!shouldDecorate(parent)) {
                 return;
             }
             int n = parent.getChildCount();
-            int g = AndroidUtilities.dp(2.5f);
-            float R = AndroidUtilities.dp(18), r = AndroidUtilities.dp(6);
-            int slop = AndroidUtilities.dp(4);
-            paint.setColor(surfaceContainer());
+            if (n == 0) {
+                return;
+            }
+            View[] views = new View[n];
             for (int i = 0; i < n; i++) {
-                View v = parent.getChildAt(i);
+                views[i] = parent.getChildAt(i);
+            }
+            java.util.Arrays.sort(views, new java.util.Comparator<View>() {
+                @Override
+                public int compare(View a, View b) {
+                    return Float.compare(a.getTop() + a.getTranslationY(), b.getTop() + b.getTranslationY());
+                }
+            });
+            int g = AndroidUtilities.dp(2f);
+            float R = AndroidUtilities.dp(20), r = AndroidUtilities.dp(6);
+            int slop = AndroidUtilities.dp(4);
+            int fillCol = surfaceContainer();
+            int strokeCol = outlineVariant();
+            for (int i = 0; i < n; i++) {
+                View v = views[i];
                 if (!isCardCell(v)) {
                     continue;
                 }
                 float ty = v.getTranslationY();
-                boolean prev = i > 0 && isCardCell(parent.getChildAt(i - 1))
-                        && Math.abs(parent.getChildAt(i - 1).getBottom() + parent.getChildAt(i - 1).getTranslationY() - (v.getTop() + ty)) < slop;
-                boolean next = i < n - 1 && isCardCell(parent.getChildAt(i + 1))
-                        && Math.abs(parent.getChildAt(i + 1).getTop() + parent.getChildAt(i + 1).getTranslationY() - (v.getBottom() + ty)) < slop;
+                boolean prev = i > 0 && isCardCell(views[i - 1])
+                        && Math.abs(views[i - 1].getBottom() + views[i - 1].getTranslationY() - (v.getTop() + ty)) < slop;
+                boolean next = i < n - 1 && isCardCell(views[i + 1])
+                        && Math.abs(views[i + 1].getTop() + views[i + 1].getTranslationY() - (v.getBottom() + ty)) < slop;
                 float top = prev ? r : R, bot = next ? r : R;
                 radii[0] = radii[1] = radii[2] = radii[3] = top;
                 radii[4] = radii[5] = radii[6] = radii[7] = bot;
                 rect.set(v.getLeft(), v.getTop() + ty + g, v.getRight(), v.getBottom() + ty - g);
                 path.reset();
                 path.addRoundRect(rect, radii, android.graphics.Path.Direction.CW);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(fillCol);
                 paint.setAlpha((int) (255 * v.getAlpha()));
+                c.drawPath(path, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1f, AndroidUtilities.dp(0.8f)));
+                paint.setColor(strokeCol);
+                paint.setAlpha((int) (Color.alpha(strokeCol) * v.getAlpha()));
                 c.drawPath(path, paint);
             }
         }

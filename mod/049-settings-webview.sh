@@ -1543,11 +1543,23 @@ public class TelegyouWebFragment extends BaseFragment {
         @JavascriptInterface
         public void setAccent(int v) {
             TelegyouTheme.setAccentIndex(v);
+            AndroidUtilities.runOnUIThread(() -> {
+                org.telegram.ui.ActionBar.Theme.refreshThemeColors();
+                if (getParentLayout() != null) {
+                    getParentLayout().rebuildAllFragmentViews(false, false);
+                }
+            });
         }
 
         @JavascriptInterface
         public void setBg(int v) {
             TelegyouTheme.setBgIndex(v);
+            AndroidUtilities.runOnUIThread(() -> {
+                org.telegram.ui.ActionBar.Theme.refreshThemeColors();
+                if (getParentLayout() != null) {
+                    getParentLayout().rebuildAllFragmentViews(false, false);
+                }
+            });
         }
 
         @JavascriptInterface

@@ -86,10 +86,11 @@ public class TelegyouTheme {
 
     public static void setAccentIndex(int i) {
         try {
-            prefs().edit().putInt("accent", clamp(i, ACCENTS.length)).apply();
+            prefs().edit().putInt("accent", clamp(i, ACCENTS.length)).putBoolean("accent_auto", false).apply();
         } catch (Throwable ignored) {
         }
         version++;
+        TelegyouDesignSwitch.version++;
     }
 
     public static int accent() {
@@ -123,6 +124,7 @@ public class TelegyouTheme {
         } catch (Throwable ignored) {
         }
         version++;
+        TelegyouDesignSwitch.version++;
     }
 
     public static int bgColor() {
@@ -1719,6 +1721,10 @@ public class TelegyouLookFragment extends TelegyouPage {
 
     private void apply() {
         final int y = scroll != null ? scroll.getScrollY() : 0;
+        org.telegram.ui.ActionBar.Theme.refreshThemeColors();
+        if (getParentLayout() != null) {
+            getParentLayout().rebuildAllFragmentViews(false, false);
+        }
         rebuild();
         if (scroll != null) {
             scroll.post(new Runnable() {
@@ -1739,7 +1745,7 @@ public class TelegyouLookFragment extends TelegyouPage {
                 new int[]{TelegyouTheme.ACCENTS[index], TelegyouUi.mix(TelegyouTheme.ACCENTS[index], Color.BLACK, 0.35f)});
         g.setCornerRadius(TelegyouUi.dp(20));
         sw.setBackground(g);
-        boolean sel = index == TelegyouTheme.accentIndex();
+        boolean sel = !TelegyouTheme.accentAuto() && index == TelegyouTheme.accentIndex();
         if (sel) {
             g.setStroke(TelegyouUi.dp(3), Color.WHITE);
             TelegyouUi.Icon ck = new TelegyouUi.Icon(c, TelegyouUi.CHECK,
