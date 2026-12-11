@@ -72,25 +72,20 @@ jobs:
 
       - name: Build APK
         run: |
+          sed -i "s/debuggable true/debuggable false/" TMessagesProj_App/build.gradle || true
+          sed -i "s/jniDebuggable true/jniDebuggable false/" TMessagesProj_App/build.gradle || true
           sed -i "s/ndk.debugSymbolLevel = 'FULL'/ndk.debugSymbolLevel = 'NONE'/" TMessagesProj_App/build.gradle || true
+          sed -i 's/abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"/abiFilters "arm64-v8a"/' TMessagesProj_App/build.gradle || true
           chmod +x gradlew
           ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug
 
-      - name: Make arm64 APK (smaller, for almost all phones)
+      - name: Package arm64 APK
         run: |
           set -e
           APK=$(ls TMessagesProj_App/build/outputs/apk/afat/debug/*.apk | head -1)
           mkdir -p out
-          cp "$APK" out/tmp.apk
-          zip -q -d out/tmp.apk 'lib/armeabi-v7a/*' 'lib/x86/*' 'lib/x86_64/*' || true
-          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          $BT/zipalign -p -f 4 out/tmp.apk out/Telegyou-arm64.apk
-          rm out/tmp.apk
-          prop() { grep "^$1=" gradle.properties | head -1 | cut -d= -f2- | tr -d '[:space:]'; }
-          $BT/apksigner sign --ks TMessagesProj/config/release.keystore \
-            --ks-pass pass:"$(prop RELEASE_STORE_PASSWORD)" --ks-key-alias "$(prop RELEASE_KEY_ALIAS)" \
-            --key-pass pass:"$(prop RELEASE_KEY_PASSWORD)" out/Telegyou-arm64.apk
-          ls -lh "$APK" out/
+          cp "$APK" out/Telegyou-arm64.apk
+          ls -lh out/
 
       - uses: actions/upload-artifact@v4
         with:
