@@ -628,7 +628,7 @@ public class TelegyouGarland extends View {
         android.widget.LinearLayout bar = new android.widget.LinearLayout(a);
         bar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
         bar.setGravity(android.view.Gravity.CENTER);
-        bar.setPadding(dp(12), dp(10), dp(12), dp(10));
+        bar.setPadding((int) dp(12), (int) dp(10), (int) dp(12), (int) dp(10));
         android.graphics.drawable.GradientDrawable barBg = new android.graphics.drawable.GradientDrawable();
         barBg.setColor(0xEE1A1724);
         barBg.setCornerRadius(dp(28));
@@ -642,7 +642,7 @@ public class TelegyouGarland extends View {
             btn.setTextSize(19);
             btn.setTextColor(0xFFFFFFFF);
             btn.setGravity(android.view.Gravity.CENTER);
-            btn.setPadding(dp(14), dp(8), dp(14), dp(8));
+            btn.setPadding((int) dp(14), (int) dp(8), (int) dp(14), (int) dp(8));
             btn.setOnClickListener(v -> {
                 if (act == 0) {
                     CustomItem it = new CustomItem();
@@ -682,7 +682,7 @@ public class TelegyouGarland extends View {
         android.widget.FrameLayout.LayoutParams blp = new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
-        blp.bottomMargin = dp(24) + AndroidUtilities.navigationBarHeight;
+        blp.bottomMargin = (int) dp(24) + AndroidUtilities.navigationBarHeight;
         editor.addView(bar, blp);
         decor.addView(editor, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }

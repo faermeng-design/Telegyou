@@ -6,7 +6,10 @@ V = "17.2.0"
 # 1) root build.gradle: classpath плагина Chaquopy (Maven Central)
 p = "build.gradle"
 s = open(p, encoding="utf-8").read()
+if "chaquo.com/maven" not in s:
+    s = s.replace("        mavenCentral()\n", "        maven { url 'https://chaquo.com/maven' }\n        mavenCentral()\n", 1)
 if "com.chaquo.python:gradle" in s:
+    open(p, "w", encoding="utf-8").write(s)
     print("plugins-gradle: classpath уже есть")
 else:
     a = "classpath 'com.android.tools.build:gradle:"

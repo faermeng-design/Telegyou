@@ -63,6 +63,16 @@ public class TelegyouSnow extends View {
         try { prefs().edit().putBoolean("snow", on).apply(); } catch (Throwable ignored) { }
     }
 
+    private static boolean isPowerSave(Context c) {
+        if (c == null) return false;
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isPowerSaveMode();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     public static boolean snowAccumulate() {
         Boolean e = accumEnabled;
         if (e == null) {
