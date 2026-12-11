@@ -72,16 +72,11 @@ jobs:
 
       - name: Build APK
         run: |
+          sed -i "s/ndk.debugSymbolLevel = 'FULL'/ndk.debugSymbolLevel = 'NONE'/" TMessagesProj_App/build.gradle || true
           chmod +x gradlew
           ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Telegyou-apk
-          path: TMessagesProj_App/build/outputs/apk/**/*.apk
-
       - name: Make arm64 APK (smaller, for almost all phones)
-        continue-on-error: true
         run: |
           set -e
           APK=$(ls TMessagesProj_App/build/outputs/apk/afat/debug/*.apk | head -1)
@@ -95,10 +90,9 @@ jobs:
           $BT/apksigner sign --ks TMessagesProj/config/release.keystore \
             --ks-pass pass:"$(prop RELEASE_STORE_PASSWORD)" --ks-key-alias "$(prop RELEASE_KEY_ALIAS)" \
             --key-pass pass:"$(prop RELEASE_KEY_PASSWORD)" out/Telegyou-arm64.apk
-          ls -la "$APK" out/
+          ls -lh "$APK" out/
 
       - uses: actions/upload-artifact@v4
-        continue-on-error: true
         with:
           name: Telegyou-arm64-apk
           path: out/Telegyou-arm64.apk
