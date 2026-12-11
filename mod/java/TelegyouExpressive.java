@@ -395,7 +395,11 @@ public class TelegyouExpressive {
     }
 
     private static boolean dark() {
-        return ColorUtils.calculateLuminance(Theme.getColor(Theme.key_windowBackgroundWhite)) < 0.35;
+        try {
+            return Theme.isCurrentThemeDark();
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     public static int rowColor(org.telegram.ui.Cells.DialogCell cell, int fallback) {
@@ -410,18 +414,15 @@ public class TelegyouExpressive {
     }
 
     public static int cardColor() {
-        int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
-        return ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark() ? 0.11f : 0.07f);
+        return surfaceContainer();
     }
 
     public static int unreadColor() {
-        int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
-        return ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark() ? 0.24f : 0.17f);
+        return ColorUtils.blendARGB(surfaceContainer(), TelegyouTheme.accent(), dark() ? 0.22f : 0.14f);
     }
 
     public static int pinnedColor() {
-        int bg = Theme.getColor(Theme.key_windowBackgroundWhite);
-        return ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark() ? 0.16f : 0.11f);
+        return ColorUtils.blendARGB(surfaceContainer(), TelegyouTheme.accent(), dark() ? 0.12f : 0.08f);
     }
 
     // ---- нижняя панель (вкладки) ----
@@ -663,20 +664,29 @@ public class TelegyouExpressive {
     // ---- Material 3 Expressive: роли цветов и компоненты для всего приложения ----
 
     public static int surface() {
-        int bg = dark() ? TelegyouTheme.bgColor() : 0xFFFCF8FF;
-        return ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark() ? 0.06f : 0.04f);
+        int acc = TelegyouTheme.accent();
+        if (dark()) {
+            return ColorUtils.blendARGB(TelegyouTheme.bgColor(), acc, 0.08f);
+        }
+        return ColorUtils.blendARGB(0xFFF4EFFA, acc, 0.06f);
     }
 
     public static int surfaceContainerLow() {
-        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), dark() ? 0.09f : 0.06f);
+        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), dark() ? 0.12f : 0.11f);
     }
 
     public static int surfaceContainer() {
-        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), dark() ? 0.14f : 0.09f);
+        if (!dark()) {
+            return ColorUtils.blendARGB(0xFFFFFFFF, TelegyouTheme.accent(), 0.03f);
+        }
+        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), 0.18f);
     }
 
     public static int surfaceContainerHigh() {
-        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), dark() ? 0.20f : 0.13f);
+        if (!dark()) {
+            return ColorUtils.blendARGB(0xFFFFFFFF, TelegyouTheme.accent(), 0.08f);
+        }
+        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), 0.24f);
     }
 
     public static int primaryContainer() {
@@ -778,11 +788,13 @@ public class TelegyouExpressive {
             return;
         }
         try {
-            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
-            gd.setColor(primaryContainer());
-            gd.setCornerRadius(AndroidUtilities.dp(20));
-            gd.setStroke(AndroidUtilities.dp(1), outlineVariant());
-            fab.setBackground(gd);
+            fab.setClipToOutline(true);
+            fab.setOutlineProvider(new ViewOutlineProvider() {
+                @Override
+                public void getOutline(View view, Outline outline) {
+                    outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), AndroidUtilities.dp(20));
+                }
+            });
             fab.setElevation(AndroidUtilities.dp(6));
         } catch (Throwable ignored) {
         }
