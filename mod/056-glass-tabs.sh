@@ -91,13 +91,10 @@ if "telegyouDrag" not in s:
         final float t = (getHeight() - h) / 2f, b = (getHeight() + h) / 2f;
         final boolean dark = Theme.isCurrentThemeDark();
         if (org.telegram.messenger.TelegyouExpressive.design()) {
-            final int acc = org.telegram.messenger.TelegyouExpressive.m3Accent(dark);
-            selectorPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(acc, drawCustomSelector ? 112 : 76));
+            selectorPaint.setColor(drawCustomSelector
+                    ? org.telegram.messenger.TelegyouExpressive.primaryContainer(dark)
+                    : org.telegram.messenger.TelegyouExpressive.secondaryContainer(dark));
             canvas.drawRoundRect(l, t, r, b, h / 2f, h / 2f, selectorPaint);
-            telegyouStroke.setStyle(Paint.Style.STROKE);
-            telegyouStroke.setStrokeWidth(AndroidUtilities.dp(1));
-            telegyouStroke.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(acc, 145));
-            canvas.drawRoundRect(l, t, r, b, h / 2f, h / 2f, telegyouStroke);
             return;
         }
         selectorPaint.setColor(dark ? (drawCustomSelector ? 0x70E9EBEF : 0x50E9EBEF) : (drawCustomSelector ? 0x38000000 : 0x22000000));

@@ -221,7 +221,29 @@ public class TelegyouDeletedArchive {
         });
     }
 
+    public static boolean notifyEnabled() {
+        try {
+            return ApplicationLoader.applicationContext
+                    .getSharedPreferences("telegyou_theme", android.content.Context.MODE_PRIVATE)
+                    .getBoolean("archive_notify", false);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static void setNotifyEnabled(boolean on) {
+        try {
+            ApplicationLoader.applicationContext
+                    .getSharedPreferences("telegyou_theme", android.content.Context.MODE_PRIVATE)
+                    .edit().putBoolean("archive_notify", on).apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static void notifyEvent(JSONObject o) {
+        if (!notifyEnabled()) {
+            return;
+        }
         try {
             android.content.Context ctx = ApplicationLoader.applicationContext;
             if (ctx == null) {

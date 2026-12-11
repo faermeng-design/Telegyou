@@ -107,7 +107,7 @@ public class TelegyouTheme {
 
     /** Цвет текста/значка поверх акцентной заливки. */
     public static int onAccent() {
-        return Color.red(accent()) * 0.299 + Color.green(accent()) * 0.587 + Color.blue(accent()) * 0.114 > 175 ? 0xFF111111 : 0xFFFFFFFF;
+        return Color.red(accent()) * 0.299 + Color.green(accent()) * 0.587 + Color.blue(accent()) * 0.114 > 175 ? 0xFF111111 : 0xFFFEFEFF;
     }
 
     public static int bgIndex() {
@@ -600,11 +600,13 @@ public class TelegyouUi {
     /** Стеклянная (или Material 3 Expressive) карточка. */
     public static GradientDrawable glass(float radiusDp) {
         if (org.telegram.messenger.TelegyouExpressive.design()) {
-            int surf = mix(TelegyouTheme.bgColor(), TelegyouTheme.accent(), 0.16f);
-            int surf2 = mix(TelegyouTheme.bgColor(), TelegyouTheme.accent(), 0.11f);
-            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{surf, surf2});
+            boolean d = org.telegram.ui.ActionBar.Theme.isCurrentThemeDark();
+            int surf = d
+                    ? org.telegram.messenger.TelegyouExpressive.cardColor()
+                    : org.telegram.messenger.TelegyouExpressive.surface(false);
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(surf);
             g.setCornerRadius(dp(radiusDp));
-            g.setStroke(Math.max(1, dp(1)), withAlpha(TelegyouTheme.accent(), 52));
             return g;
         }
         boolean gl = TelegyouTheme.glass();
@@ -616,10 +618,30 @@ public class TelegyouUi {
     }
 
     public static GradientDrawable accentGrad(float radiusDp) {
+        if (org.telegram.messenger.TelegyouExpressive.design()) {
+            boolean d = org.telegram.ui.ActionBar.Theme.isCurrentThemeDark();
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(org.telegram.messenger.TelegyouExpressive.m3Accent(d));
+            g.setCornerRadius(dp(radiusDp));
+            return g;
+        }
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{TelegyouTheme.accent(), TelegyouTheme.accent2()});
         g.setCornerRadius(dp(radiusDp));
         return g;
+    }
+
+    public static int adaptColor(int color) {
+        if (org.telegram.messenger.TelegyouExpressive.design()
+                && !org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()) {
+            if ((color & 0x00FFFFFF) == 0x00FFFFFF) {
+                int a = (color >>> 24) & 0xFF;
+                return a >= 0xCC
+                        ? org.telegram.messenger.TelegyouExpressive.onSurface(false)
+                        : org.telegram.messenger.TelegyouExpressive.onSurfaceVariant(false);
+            }
+        }
+        return color;
     }
 
     public static GradientDrawable round(int color, float radiusDp) {
@@ -659,7 +681,7 @@ public class TelegyouUi {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(sp);
-        t.setTextColor(color);
+        t.setTextColor(adaptColor(color));
         t.setIncludeFontPadding(false);
         t.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         t.setGravity(Gravity.START);
@@ -686,7 +708,7 @@ public class TelegyouUi {
         public Icon(Context c, String data, int color) {
             super(c);
             setPath(data);
-            p.setColor(color);
+            p.setColor(adaptColor(color));
         }
 
         public void setPath(String data) {
@@ -700,7 +722,7 @@ public class TelegyouUi {
         }
 
         public void setTint(int color) {
-            p.setColor(color);
+            p.setColor(adaptColor(color));
             invalidate();
         }
 
@@ -718,9 +740,18 @@ public class TelegyouUi {
         }
     }
 
-    /** Квадратик с градиентом акцента и значком внутри. */
+    /** Квадратик с градиентом акцента (или M3 primaryContainer) и значком внутри. */
     public static View iconBox(Context c, String path, int sizeDp) {
         FrameLayout f = new FrameLayout(c);
+        if (org.telegram.messenger.TelegyouExpressive.design()) {
+            boolean d = org.telegram.ui.ActionBar.Theme.isCurrentThemeDark();
+            f.setBackground(round(org.telegram.messenger.TelegyouExpressive.primaryContainer(d), sizeDp * 0.36f));
+            Icon ic = new Icon(c, path, org.telegram.messenger.TelegyouExpressive.m3Accent(d));
+            int in = (int) (sizeDp * 0.54f);
+            f.addView(ic, new FrameLayout.LayoutParams(dp(in), dp(in), Gravity.CENTER));
+            f.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
+            return f;
+        }
         f.setBackground(accentGrad(sizeDp * 0.3f));
         Icon ic = new Icon(c, path, TelegyouTheme.onAccent());
         int in = (int) (sizeDp * 0.54f);
@@ -777,11 +808,14 @@ public class TelegyouUi {
 
         @Override
         protected void onMeasure(int w, int h) {
-            setMeasuredDimension(dp(54), dp(32));
+            setMeasuredDimension(dp(52), dp(32));
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
+            if (org.telegram.messenger.TelegyouExpressive.drawM3Switch(this, canvas, getWidth(), getHeight(), prog, org.telegram.ui.ActionBar.Theme.isCurrentThemeDark())) {
+                return;
+            }
             float k = Math.max(0f, Math.min(1f, prog));
             r.set(0, 0, getWidth(), getHeight());
             p.setStyle(Paint.Style.FILL);
@@ -901,18 +935,26 @@ public class TelegyouUi {
 
     public static View divider(Context c) {
         View v = new View(c);
-        v.setBackgroundColor(0x14FFFFFF);
+        if (org.telegram.messenger.TelegyouExpressive.design()) {
+            v.setBackgroundColor(org.telegram.messenger.TelegyouExpressive.outlineVariant());
+        } else {
+            v.setBackgroundColor(0x14FFFFFF);
+        }
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(0.5f)));
         p.leftMargin = dp(20);
+        p.rightMargin = dp(20);
         v.setLayoutParams(p);
         return v;
     }
 
     public static TextView section(Context c, String s) {
-        TextView t = text(c, s, 15, 0x99FFFFFF, true);
+        int col = org.telegram.messenger.TelegyouExpressive.design()
+                ? org.telegram.messenger.TelegyouExpressive.m3Accent(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark())
+                : 0x99FFFFFF;
+        TextView t = text(c, s, 14.5f, col, true);
         LinearLayout.LayoutParams p = matchWrap();
         p.leftMargin = dp(24);
-        p.topMargin = dp(26);
+        p.topMargin = dp(24);
         p.bottomMargin = dp(10);
         t.setLayoutParams(p);
         return t;
@@ -981,6 +1023,10 @@ public class TelegyouUi {
 
         @Override
         protected void onDraw(Canvas canvas) {
+            if (org.telegram.messenger.TelegyouExpressive.design()) {
+                canvas.drawColor(org.telegram.messenger.TelegyouExpressive.surfaceContainerLow());
+                return;
+            }
             int w = getWidth();
             int h = getHeight();
             base.setColor(TelegyouTheme.bgColor());
@@ -1037,11 +1083,13 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.TelegyouDesignSwitch;
 import org.telegram.messenger.TelegyouTheme;
 import org.telegram.messenger.TelegyouTranslate;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
 
-/** Основа всех страниц мода: живой фон, своя шапка со стрелкой, стеклянные карточки. */
+/** Основа всех страниц мода: живой фон (или M3 Expressive), своя шапка со стрелкой, карточки. */
 public abstract class TelegyouPage extends BaseFragment {
 
     protected FrameLayout root;
@@ -1049,8 +1097,12 @@ public abstract class TelegyouPage extends BaseFragment {
     protected TelegyouUi.Bg bg;
     protected ScrollView scroll;
     protected Context ctx;
+    private FrameLayout backBtn;
+    private TelegyouUi.Icon backArrow;
     private int builtVersion = -1;
+    private int builtDesignVersion = -1;
     private int builtLangVersion = -1;
+    private boolean builtDark;
 
     /** Заголовок страницы или null, если страница рисует шапку сама. */
     protected abstract String pageTitle();
@@ -1082,10 +1134,12 @@ public abstract class TelegyouPage extends BaseFragment {
         // Auto-download gaps in the mod's translation for Telegram's active language.
         TelegyouTranslate.ensureTelegramLanguage(currentAccount);
 
-        // кнопка «назад» — стеклянный кружок
+        // кнопка «назад» — стеклянный (или M3) кружок
         FrameLayout back = new FrameLayout(context);
+        backBtn = back;
         back.setBackground(TelegyouUi.glass(22));
         TelegyouUi.Icon arrow = new TelegyouUi.Icon(context, TelegyouUi.BACK, Color.WHITE);
+        backArrow = arrow;
         back.addView(arrow, new FrameLayout.LayoutParams(TelegyouUi.dp(22), TelegyouUi.dp(22), Gravity.CENTER));
         FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(TelegyouUi.dp(44), TelegyouUi.dp(44), Gravity.TOP | Gravity.LEFT);
         bl.leftMargin = TelegyouUi.dp(14);
@@ -1109,7 +1163,15 @@ public abstract class TelegyouPage extends BaseFragment {
             return;
         }
         builtVersion = TelegyouTheme.version;
+        builtDesignVersion = TelegyouDesignSwitch.version;
         builtLangVersion = TelegyouTranslate.version;
+        builtDark = Theme.isCurrentThemeDark();
+        if (backBtn != null) {
+            backBtn.setBackground(TelegyouUi.glass(22));
+        }
+        if (backArrow != null) {
+            backArrow.setTint(Color.WHITE);
+        }
         list.removeAllViews();
         list.setPadding(0, TelegyouUi.dp(8), 0, TelegyouUi.dp(28));
         String title = pageTitle();
@@ -1130,14 +1192,17 @@ public abstract class TelegyouPage extends BaseFragment {
     @Override
     public void onResume() {
         super.onResume();
-        if (builtVersion != TelegyouTheme.version || builtLangVersion != TelegyouTranslate.version) {
+        if (builtVersion != TelegyouTheme.version
+                || builtDesignVersion != TelegyouDesignSwitch.version
+                || builtLangVersion != TelegyouTranslate.version
+                || builtDark != Theme.isCurrentThemeDark()) {
             rebuild();
         }
     }
 
     @Override
     public boolean isLightStatusBar() {
-        return false;
+        return org.telegram.messenger.TelegyouExpressive.design() && !Theme.isCurrentThemeDark();
     }
 
     @Override

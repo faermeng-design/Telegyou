@@ -117,8 +117,20 @@ public class TelegyouArchiveFragment extends TelegyouPage {
 
     @Override
     protected void build(final Context c, LinearLayout list) {
+        LinearLayout notifyCard = TelegyouUi.card(c);
+        notifyCard.addView(new TelegyouUi.SwitchRow(c,
+                org.telegram.messenger.TelegyouLang.t("Сообщения об удалённых и изменённых"),
+                org.telegram.messenger.TelegyouLang.t("Уведомлять, когда собеседник удаляет или изменяет сообщение"),
+                TelegyouDeletedArchive.notifyEnabled(), new TelegyouUi.OnBool() {
+                    @Override
+                    public void on(boolean v) {
+                        TelegyouDeletedArchive.setNotifyEnabled(v);
+                    }
+                }));
+        add(list, notifyCard, 0);
+
         if (items == null) {
-            add(list, TelegyouUi.note(c, "Загрузка..."), 4);
+            add(list, TelegyouUi.note(c, "Загрузка..."), 8);
             return;
         }
         // сводка
@@ -138,7 +150,7 @@ public class TelegyouArchiveFragment extends TelegyouPage {
         stats.addView(stat(c, items.size() - edited, "Удалённые"), third);
         stats.addView(stat(c, edited, "Изменённые"), new LinearLayout.LayoutParams(third));
         stats.addView(stat(c, media, "С файлами"), new LinearLayout.LayoutParams(third));
-        add(list, stats, 0);
+        add(list, stats, 12);
 
         if (!items.isEmpty()) {
             add(list, deleteAllButton(c), 12);
@@ -204,9 +216,9 @@ public class TelegyouArchiveFragment extends TelegyouPage {
             cp.leftMargin = TelegyouUi.dp(12);
             head.addView(col, cp);
             boolean isEdit = o.optInt("edited", 0) != 0;
-            TextView tag = TelegyouUi.text(c, isEdit ? "Изменено" : "Удалено", 11.5f, Color.WHITE, true);
-            tag.setPadding(TelegyouUi.dp(10), TelegyouUi.dp(6), TelegyouUi.dp(10), TelegyouUi.dp(6));
-            tag.setBackground(TelegyouUi.round(isEdit ? 0x663D8BFF : 0x66E53935, 12));
+            TextView tag = TelegyouUi.text(c, isEdit ? "Изменено" : "Удалено", 11.5f, 0xFFFEFEFF, true);
+            tag.setPadding(TelegyouUi.dp(11), TelegyouUi.dp(6), TelegyouUi.dp(11), TelegyouUi.dp(6));
+            tag.setBackground(TelegyouUi.round(isEdit ? 0xFF3B82F6 : 0xFFDC2626, 999));
             LinearLayout.LayoutParams gp = TelegyouKit.wrap();
             gp.leftMargin = TelegyouUi.dp(8);
             head.addView(tag, gp);

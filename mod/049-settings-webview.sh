@@ -164,20 +164,106 @@ cat > "$M/assets/telegyou/index.html" <<'TGYHTML'
     padding: 18px;
     margin-bottom: 12px;
   }
+  body.m3e-mode {
+    --bg: color-mix(in srgb, var(--accent) 5%, #110F17);
+    --card: color-mix(in srgb, var(--accent) 14%, #171420);
+    --card-border: transparent;
+    --text: #F2EFF7;
+    --text-muted: #C7C2D0;
+    --dock-bg: color-mix(in srgb, var(--accent) 20%, #191624);
+  }
+  body.m3e-mode.m3e-light {
+    --bg: color-mix(in srgb, var(--accent) 13%, #ECE6F7);
+    --card: #FCFBFF;
+    --card-border: transparent;
+    --text: #1D1B20;
+    --text-muted: #565064;
+    --dock-bg: color-mix(in srgb, var(--accent) 14%, #F3EEFC);
+  }
   body.m3e-mode .card,
-  body.m3e-mode .tile-card {
-    background: rgba(var(--accent-rgb), 0.11);
-    border-color: rgba(var(--accent-rgb), 0.24);
+  body.m3e-mode .tile-card,
+  body.m3e-mode .swipe-fg,
+  body.m3e-mode .row-card,
+  body.m3e-mode .mark-row {
+    background: var(--card);
+    border-color: transparent;
     border-radius: 24px;
+    box-shadow: none;
+  }
+  body.m3e-mode .hero-card {
+    background: color-mix(in srgb, var(--accent) 22%, var(--card));
+  }
+  body.m3e-mode .icon-badge {
+    background: color-mix(in srgb, var(--accent) 20%, var(--card));
+    border-color: transparent;
+    border-radius: 16px;
+    color: var(--accent);
+  }
+  body.m3e-mode .dev-input {
+    background: var(--card);
+    color: var(--text);
+    border: none;
+    border-radius: 999px;
+    padding: 14px 18px;
+  }
+  body.m3e-mode .swatch-btn {
+    background: var(--card);
+    color: var(--text);
+    border-color: transparent;
+    border-radius: 999px;
+  }
+  body.m3e-mode .swatch-btn.active {
+    background: color-mix(in srgb, var(--accent) 24%, var(--card));
+    color: var(--text);
+    font-weight: 700;
   }
   body.m3e-mode .go-btn,
   body.m3e-mode .update-btn {
     border-radius: 999px;
+    background: var(--accent);
+    color: #FFFFFF;
+    border: none;
   }
   body.m3e-mode #nav-glass-pill {
-    background: rgba(var(--accent-rgb), 0.26);
-    border-color: rgba(var(--accent-rgb), 0.40);
+    background: color-mix(in srgb, var(--accent) 24%, var(--card));
+    border-color: transparent;
+    box-shadow: none;
     transition: transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  body.m3e-mode .switch {
+    width: 52px;
+    height: 32px;
+    background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+    border: 2px solid #79747E;
+  }
+  body.m3e-mode .switch.on {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  body.m3e-mode .switch::after {
+    content: "";
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 900;
+    top: 6px;
+    left: 6px;
+    width: 16px;
+    height: 16px;
+    background: #79747E;
+    color: transparent;
+    transition: all 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+  body.m3e-mode .switch.on::after {
+    content: "✓";
+    top: 2px;
+    left: 2px;
+    width: 24px;
+    height: 24px;
+    transform: translateX(20px);
+    background: #FFFFFF;
+    color: var(--accent);
   }
 
   .hero-card {
@@ -823,14 +909,26 @@ function syncFromNative() {
     blockedTotal = s.blocked;
     state.archiveItems = s.archive;
     state.m3e = Boolean(s.m3e);
+    state.m3eDark = Boolean(s.m3e_dark);
+    state.m3eAccent = s.m3e_accent || '';
+    state.m3eAccentRgb = s.m3e_accent_rgb || '';
     state.show_seconds = Boolean(s.show_seconds);
+    state.archive_notify = Boolean(s.archive_notify);
     document.body.classList.toggle('m3e-mode', !!state.m3e);
+    document.body.classList.toggle('m3e-light', !!state.m3e && !state.m3eDark);
   } catch (_) {}
 }
 
 function toggleSeconds() {
   state.show_seconds = !state.show_seconds;
   if (NATIVE && NATIVE.setShowSeconds) NATIVE.setShowSeconds(state.show_seconds);
+  saveState();
+  render();
+}
+
+function toggleArchiveNotify() {
+  state.archive_notify = !state.archive_notify;
+  if (NATIVE && NATIVE.setArchiveNotify) NATIVE.setArchiveNotify(state.archive_notify);
   saveState();
   render();
 }
@@ -887,6 +985,15 @@ function renderAvatarSVG(avId, size = 104) {
 function applyTheme() {
   const col = COLORS.find(c => c.id === state.color) || COLORS[0];
   const bgObj = BACKGROUNDS.find(b => b.id === state.bg) || BACKGROUNDS[0];
+  document.body.classList.toggle('m3e-mode', !!state.m3e);
+  document.body.classList.toggle('m3e-light', !!state.m3e && !state.m3eDark);
+  if (state.m3e) {
+    document.body.classList.remove('light-mode');
+    document.documentElement.style.setProperty('--accent', state.m3eAccent || col.hex);
+    document.documentElement.style.setProperty('--accent-rgb', state.m3eAccentRgb || col.rgb);
+    document.documentElement.style.removeProperty('--bg');
+    return;
+  }
   const isLight = Boolean(col.light || bgObj.light);
 
   document.body.classList.toggle('light-mode', isLight);
@@ -894,6 +1001,8 @@ function applyTheme() {
   document.documentElement.style.setProperty('--accent-rgb', col.rgb);
   if (!isLight) {
     document.documentElement.style.setProperty('--bg', bgObj.bg);
+  } else {
+    document.documentElement.style.removeProperty('--bg');
   }
 }
 
@@ -1318,6 +1427,14 @@ function render() {
         </div>
       </div>
 
+      <div class="card switch-row" onclick="toggleArchiveNotify()">
+        <div>
+          <div class="tile-title" style="font-size:16px;">${T('Сообщения об удалённых и изменённых')}</div>
+          <p class="subtext">${T('Уведомлять, когда собеседник удаляет или изменяет сообщение')}</p>
+        </div>
+        <div class="switch ${state.archive_notify ? 'on' : ''}"></div>
+      </div>
+
       <input class="dev-input" style="margin:0 0 12px;" placeholder="🔍 ${T('Поиск в архиве...')}" value="${esc(state.archiveQuery)}"
              onchange="state.archiveQuery=this.value;render();" />
 
@@ -1393,6 +1510,7 @@ import org.telegram.messenger.TelegyouTheme;
 import org.telegram.messenger.TelegyouTranslate;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -1407,13 +1525,19 @@ public class TelegyouWebFragment extends BaseFragment {
     private WebView web;
     private boolean loaded;
 
+    private static int hostBgColor() {
+        return org.telegram.messenger.TelegyouExpressive.design()
+                ? org.telegram.messenger.TelegyouExpressive.surfaceContainerLow()
+                : 0xFF09070E;
+    }
+
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     public View createView(Context context) {
         TelegyouTranslate.ensureTelegramLanguage(currentAccount);
         actionBar.setAddToContainer(false);
         FrameLayout root = new FrameLayout(context);
-        root.setBackgroundColor(0xFF09070E);
+        root.setBackgroundColor(hostBgColor());
         fragmentView = root;
         web = new WebView(context);
         web.setBackgroundColor(Color.TRANSPARENT);
@@ -1442,9 +1566,17 @@ public class TelegyouWebFragment extends BaseFragment {
     @Override
     public void onResume() {
         super.onResume();
+        if (fragmentView != null) {
+            fragmentView.setBackgroundColor(hostBgColor());
+        }
         if (web != null && loaded) {
             web.evaluateJavascript("refreshFromNative()", null);
         }
+    }
+
+    @Override
+    public boolean isLightStatusBar() {
+        return org.telegram.messenger.TelegyouExpressive.design() && !Theme.isCurrentThemeDark();
     }
 
     @Override
@@ -1483,8 +1615,14 @@ public class TelegyouWebFragment extends BaseFragment {
                 o.put("accent", TelegyouTheme.accentIndex());
                 o.put("bg", TelegyouTheme.bgIndex());
                 o.put("blocked", GhostMode.blocked());
+                boolean dark = Theme.isCurrentThemeDark();
+                int m3Acc = org.telegram.messenger.TelegyouExpressive.m3Accent(dark);
                 o.put("m3e", org.telegram.messenger.TelegyouExpressive.design());
+                o.put("m3e_dark", dark);
+                o.put("m3e_accent", String.format(Locale.US, "#%06X", 0xFFFFFF & m3Acc));
+                o.put("m3e_accent_rgb", Color.red(m3Acc) + ", " + Color.green(m3Acc) + ", " + Color.blue(m3Acc));
                 o.put("show_seconds", TelegyouTheme.showSeconds());
+                o.put("archive_notify", TelegyouDeletedArchive.notifyEnabled());
                 JSONArray arr = new JSONArray();
                 SimpleDateFormat f = new SimpleDateFormat(TelegyouTheme.showSeconds() ? "dd.MM HH:mm:ss" : "dd.MM HH:mm", Locale.getDefault());
                 for (JSONObject r : TelegyouDeletedArchive.latest(100)) {
@@ -1565,6 +1703,11 @@ public class TelegyouWebFragment extends BaseFragment {
         @JavascriptInterface
         public void setShowSeconds(boolean v) {
             TelegyouTheme.setShowSeconds(v);
+        }
+
+        @JavascriptInterface
+        public void setArchiveNotify(boolean v) {
+            TelegyouDeletedArchive.setNotifyEnabled(v);
         }
 
         @JavascriptInterface

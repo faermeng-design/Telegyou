@@ -82,6 +82,23 @@ public class TelegyouSecurityFragment extends TelegyouPage {
                 GhostMode.set("keep_burn", v);
             }
         }));
+        d.addView(TelegyouUi.divider(c));
+        d.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Сообщения об удалённых и изменённых"),
+                TelegyouLang.t("Уведомлять, когда собеседник удаляет или изменяет сообщение"),
+                org.telegram.messenger.TelegyouDeletedArchive.notifyEnabled(), new TelegyouUi.OnBool() {
+            @Override
+            public void on(boolean v) {
+                org.telegram.messenger.TelegyouDeletedArchive.setNotifyEnabled(v);
+            }
+        }));
+        d.addView(TelegyouUi.divider(c));
+        d.addView(TelegyouUi.arrowRow(c, TelegyouLang.t("Архив удалённых и изменений"), "",
+                new TelegyouUi.OnClick() {
+            @Override
+            public void run() {
+                presentFragment(new TelegyouArchiveFragment());
+            }
+        }));
         list.addView(d);
 
         // ---- изменённые

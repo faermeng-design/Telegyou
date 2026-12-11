@@ -82,10 +82,10 @@ public class TelegyouKit {
 
     /** Кнопка во всю ширину с боковыми отступами. */
     public static TextView button(Context c, String label, boolean danger, final TelegyouUi.OnClick click) {
-        TextView t = TelegyouUi.text(c, label, 17, danger ? Color.WHITE : TelegyouTheme.onAccent(), true);
+        TextView t = TelegyouUi.text(c, label, 17, danger ? 0xFFFEFEFF : TelegyouTheme.onAccent(), true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(TelegyouUi.dp(16), TelegyouUi.dp(16), TelegyouUi.dp(16), TelegyouUi.dp(16));
-        t.setBackground(danger ? TelegyouUi.round(0xFFD32F2F, 22) : TelegyouUi.accentGrad(22));
+        t.setBackground(danger ? TelegyouUi.round(0xFFD32F2F, 999) : TelegyouUi.accentGrad(999));
         t.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Telegyou: полный Material 3 Expressive по всему приложению
-# (настройки Telegram, списки, меню, диалоги, bottom sheets, приветственный экран, регистрация, FAB).
+# (тумблеры с галочкой, split-track слайдеры, чипы папок, капсула поиска, PIN-клавиатура,
+# настройки Telegram, списки, меню, диалоги, bottom sheets, приветственный экран, вход, 56dp squircle FAB).
 set -e
 python3 - <<'PY'
 B = "TMessagesProj/src/main/java/org/telegram/ui/"
@@ -19,7 +20,7 @@ def patch_once(rel, marker, old, new, label):
     print("m3e: " + label)
 
 
-# 1) ActionBarPopupWindowLayout: скругление 22dp и тональная поверхность M3 с учётом анимации масштаба и bgPaddings
+# 1) ActionBarPopupWindowLayout: скругление 24dp и чистая тональная поверхность M3 без жёсткой рамки
 patch_once(
     "ActionBar/ActionBarPopupWindow.java",
     "TelegyouExpressive.drawPopupBackground",
@@ -42,7 +43,7 @@ patch_once(
     "AlertDialog стилизован",
 )
 
-# 3) FragmentFloatingButton: настоящий squircle FAB (16dp) во всех экранах приложения (список чатов, контакты, вход)
+# 3) FragmentFloatingButton: настоящий 56dp squircle FAB (17dp) во всех экранах приложения
 patch_once(
     "Components/FragmentFloatingButton.java",
     "TelegyouExpressive.createFabBackground",
@@ -61,8 +62,18 @@ patch_once(
     "            }\n",
     "            themedBackgroundColor = color;\n"
     "            themedBackgroundPressedColor = pressedColor;\n"
-    "            setBackground(themedBackground = org.telegram.messenger.TelegyouExpressive.createFabBackground(this, dp(48), color, pressedColor)); // telegyou:m3e\n",
+    "            setBackground(themedBackground = org.telegram.messenger.TelegyouExpressive.createFabBackground(this, dp(org.telegram.messenger.TelegyouExpressive.fabSizeDp()), color, pressedColor)); // telegyou:m3e\n",
     "FragmentFloatingButton squircle подключён",
+)
+patch_once(
+    "Components/FragmentFloatingButton.java",
+    "TelegyouExpressive.fabSizeDp()",
+    "    public static FrameLayout.LayoutParams createDefaultLayoutParams() {\n"
+    "        return LayoutHelper.createFrame(48, 48,\n",
+    "    public static FrameLayout.LayoutParams createDefaultLayoutParams() {\n"
+    "        int s = org.telegram.messenger.TelegyouExpressive.fabSizeDp();\n"
+    "        return LayoutHelper.createFrame(s, s,\n",
+    "FragmentFloatingButton размер 56dp",
 )
 
 # 4) DialogsActivity: squircle FAB
@@ -75,7 +86,7 @@ patch_once(
     "DialogsActivity FAB стилизован",
 )
 
-# 5) RecyclerListView: секции 22dp с контуром M3 + сегментированные карточки для обычных списков
+# 5) RecyclerListView: секции 24dp + сегментированные карточки (24dp внешние / 5dp внутренние)
 patch_once(
     "Components/RecyclerListView.java",
     "TelegyouExpressive.attachUniversalList",
@@ -86,25 +97,11 @@ patch_once(
 )
 patch_once(
     "Components/RecyclerListView.java",
-    "roundRadius = Math.max(roundRadius, dp(22))",
+    "roundRadius = Math.max(roundRadius, dp(24))",
     "        this.sectionRadius = roundRadius;\n",
-    "        if (org.telegram.messenger.TelegyouExpressive.design()) { roundRadius = Math.max(roundRadius, dp(22)); } // telegyou:m3e\n"
+    "        if (org.telegram.messenger.TelegyouExpressive.design()) { roundRadius = Math.max(roundRadius, dp(24)); } // telegyou:m3e\n"
     "        this.sectionRadius = roundRadius;\n",
-    "RecyclerListView радиус секций 22dp",
-)
-patch_once(
-    "Components/RecyclerListView.java",
-    "TelegyouExpressive.drawSectionStroke",
-    "            sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);\n"
-    "            canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);\n"
-    "        }\n"
-    "    }\n",
-    "            sectionBackgroundPath.addRoundRect(rect, radii, Path.Direction.CW);\n"
-    "            canvas.drawPath(sectionBackgroundPath, sectionBackgroundPaint);\n"
-    "        }\n"
-    "        org.telegram.messenger.TelegyouExpressive.drawSectionStroke(canvas, rect, topRadius, bottomRadius, alpha); // telegyou:m3e\n"
-    "    }\n",
-    "RecyclerListView контур секций M3",
+    "RecyclerListView радиус секций 24dp",
 )
 
 # 6) BottomSheet: тональный контейнер с верхним скруглением 28dp и точным отступом тени
@@ -135,5 +132,89 @@ patch_once(
     "        floatingButton = new FragmentFloatingButton(context, resourceProvider);\n"
     "        org.telegram.messenger.TelegyouExpressive.styleFab(floatingButton); // telegyou:m3e\n",
     "LoginActivity стилизован",
+)
+
+# 9) Switch: переключатели Material 3 с расширяющимся кружком и галочкой внутри
+patch_once(
+    "Components/Switch.java",
+    "TelegyouExpressive.drawM3Switch",
+    "    protected void onDraw(Canvas canvas) {\n"
+    "        if (getVisibility() != VISIBLE) {\n"
+    "            return;\n"
+    "        }\n",
+    "    protected void onDraw(Canvas canvas) {\n"
+    "        if (getVisibility() != VISIBLE) {\n"
+    "            return;\n"
+    "        }\n"
+    "        if (iconDrawable == null && overrideColorProgress == 0 && org.telegram.messenger.TelegyouExpressive.drawM3Switch(this, canvas, getMeasuredWidth(), getMeasuredHeight(), progress, resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark())) { return; } // telegyou:m3e\n",
+    "Switch M3 с галочкой подключён",
+)
+
+# 10) SeekBarView: split-track слайдер M3 Expressive с вертикальной ручкой в зазоре
+patch_once(
+    "Components/SeekBarView.java",
+    "TelegyouExpressive.drawM3Slider",
+    "        float centerY = getMeasuredHeight() / 2f;\n"
+    "        float left = selectorWidth / 2f, right = getMeasuredWidth() - selectorWidth / 2;\n",
+    "        float centerY = getMeasuredHeight() / 2f;\n"
+    "        float left = selectorWidth / 2f, right = getMeasuredWidth() - selectorWidth / 2;\n"
+    "        if (!twoSided && bufferedProgress <= 0 && minProgress < 0 && org.telegram.messenger.TelegyouExpressive.drawM3Slider(canvas, left, right, centerY, left + thumbX, pressed)) { return; } // telegyou:m3e\n",
+    "SeekBarView M3 split-track подключён",
+)
+
+# 11) FilterTabsView: индивидуальные таблетки-чипы M3 Expressive для папок чатов
+patch_once(
+    "Components/FilterTabsView.java",
+    "TelegyouExpressive.drawFolderChips",
+    "            final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);\n"
+    "            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));\n"
+    "            selectorDrawable.setAlpha(31);\n"
+    "            selectorDrawable.draw(canvas);\n",
+    "            if (!org.telegram.messenger.TelegyouExpressive.drawFolderChips(canvas, listView, indicatorX, indicatorWidth, add, dp(TAB_INTERNAL_PADDING))) {\n"
+    "                final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);\n"
+    "                selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));\n"
+    "                selectorDrawable.setAlpha(31);\n"
+    "                selectorDrawable.draw(canvas);\n"
+    "            } // telegyou:m3e\n",
+    "FilterTabsView M3 чипы папок подключены",
+)
+
+# 12) FragmentSearchField: капсула поиска M3 Expressive (Hinted search bar)
+patch_once(
+    "Components/FragmentSearchField.java",
+    "TelegyouExpressive.createSearchBackground",
+    "        searchIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);\n"
+    "        closeIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);\n",
+    "        searchIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);\n"
+    "        closeIcon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlackText, 0.6f), PorterDuff.Mode.MULTIPLY);\n"
+    "        android.graphics.drawable.Drawable m3SearchBg = org.telegram.messenger.TelegyouExpressive.createSearchBackground(isDark, searchIcon, closeIcon); // telegyou:m3e\n"
+    "        if (m3SearchBg != null) { bg = m3SearchBg; if (blurredBackgroundDrawable != null) blurredBackgroundDrawable.setRadius(dp(26)); }\n",
+    "FragmentSearchField M3 капсула поиска подключена",
+)
+
+# 13) PasscodeView: клавиатура PIN-кода в стиле M3 Expressive (крупные тональные кружки и акцентные кнопки действий)
+patch_once(
+    "Components/PasscodeView.java",
+    "TelegyouExpressive.surfaceContainerLow()",
+    "            private void drawBackground(Canvas canvas) {\n",
+    "            private void drawBackground(Canvas canvas) {\n"
+    "                if (org.telegram.messenger.TelegyouExpressive.design()) { canvas.drawColor(org.telegram.messenger.TelegyouExpressive.surfaceContainerLow()); return; } // telegyou:m3e\n",
+    "PasscodeView фон M3 подключён",
+)
+patch_once(
+    "Components/PasscodeView.java",
+    "TelegyouExpressive.stylePasscodeView",
+    "        numbersTitleContainer.addView(subtitleView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 23, 0, 0));\n",
+    "        numbersTitleContainer.addView(subtitleView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 23, 0, 0));\n"
+    "        org.telegram.messenger.TelegyouExpressive.stylePasscodeView(null, titleView, subtitleView); // telegyou:m3e\n",
+    "PasscodeView заголовки M3 подключены",
+)
+patch_once(
+    "Components/PasscodeView.java",
+    "TelegyouExpressive.stylePasscodeButton",
+    "            frameLayout.setId(ids[a]);\n",
+    "            frameLayout.setId(ids[a]);\n"
+    "            org.telegram.messenger.TelegyouExpressive.stylePasscodeButton(frameLayout, a); // telegyou:m3e\n",
+    "PasscodeView кнопки M3 подключены",
 )
 PY
