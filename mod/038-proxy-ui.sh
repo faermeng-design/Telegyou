@@ -409,6 +409,7 @@ public class TelegyouProxyFragment extends TelegyouPage {
     private void addRow2(LinearLayout list, View a, View b, int topDp) {
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams pa = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
         pa.rightMargin = TelegyouUi.dp(6);
         LinearLayout.LayoutParams pb = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -460,6 +461,7 @@ public class TelegyouProxyFragment extends TelegyouPage {
         input.setTextColor(Color.WHITE);
         input.setTextSize(15);
         input.setMinHeight(TelegyouUi.dp(56));
+        input.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         input.setMaxLines(4);
         input.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(14));
         input.setBackground(TelegyouUi.glass(20));

@@ -11190,6 +11190,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             (
                 UserConfig.getInstance(currentAccount).isPremium()
                 ||
+                org.telegram.messenger.TelegyouTranscribe.showButton(currentMessageObject) // telegyou:asr
+                ||
                 TranscribeButton.isFreeTranscribeInChat(currentMessageObject)
                 ||
                 TranscribeButton.useLocal(currentMessageObject) // [DICTATION]
@@ -11393,6 +11395,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (name.length() == 0) {
                 name = getString("AttachDocument", R.string.AttachDocument);
             }
+            final boolean tgPlugin = org.telegram.messenger.TelegyouPluginOpen.isPlugin(name); // telegyou:pluginlabel
             docTitleLayout = StaticLayoutEx.createStaticLayout(name, Theme.chat_docNamePaint, maxWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false, TextUtils.TruncateAt.MIDDLE, maxWidth, 2, false);
             docTitleOffsetX = Integer.MIN_VALUE;
             int width;
@@ -11410,7 +11413,13 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
             String str = AndroidUtilities.formatFileSize(documentAttach.size) + " " + FileLoader.getDocumentExtension(documentAttach);
             infoWidth = Math.min(maxWidth - dp(30), (int) Math.ceil(Theme.chat_infoPaint.measureText("000.0 mm / " + AndroidUtilities.formatFileSize(documentAttach.size))));
-            CharSequence str2 = TextUtils.ellipsize(str, Theme.chat_infoPaint, infoWidth, TextUtils.TruncateAt.END);
+            CharSequence str2;
+            if (tgPlugin) { // telegyou:pluginlabel2
+                CharSequence lab = org.telegram.messenger.TelegyouPluginOpen.label(AndroidUtilities.formatFileSize(documentAttach.size), Theme.chat_infoPaint.getFontMetricsInt());
+                infoWidth = Math.max(infoWidth, Math.min(maxWidth - dp(30), (int) Math.ceil(Theme.chat_infoPaint.measureText(lab, 0, lab.length())) + dp(4)));
+                str2 = TextUtils.ellipsize(lab, Theme.chat_infoPaint, infoWidth, TextUtils.TruncateAt.END);
+            } else
+            str2 = TextUtils.ellipsize(str, Theme.chat_infoPaint, infoWidth, TextUtils.TruncateAt.END);
             try {
                 if (infoWidth < 0) {
                     infoWidth = dp(10);
@@ -12221,6 +12230,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         return additionalPaddingHeight;
     }
 
+
+    public boolean telegyouShownDeleted;
 
     public void forceResetMessageObject() {
         MessageObject messageObject = messageObjectToSet != null ? messageObjectToSet : currentMessageObject;
@@ -15624,7 +15635,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
             return LocaleController.formatSeenDate(date);
         }
-        return LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
+        return org.telegram.messenger.TelegyouTimeFormat.format((long) message.messageOwner.date * 1000);
     }
 
     void measureTime(MessageObject messageObject) {
@@ -15736,6 +15747,24 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             } else {
                 currentTimeString = TextUtils.concat(formatString(R.string.MessageScheduledRepeatSeconds, period), ", ", currentTimeString);
             }
+        }
+        try {
+            boolean telegyouDeleted = currentMessageObject != null && org.telegram.messenger.GhostMode.isDeleted(currentMessageObject.getChannelId(), currentMessageObject.getId());
+            telegyouShownDeleted = telegyouDeleted;
+            if (telegyouDeleted) {
+                String telegyouLabel = org.telegram.messenger.TelegyouStyle.label();
+                if (telegyouLabel.length() > 0) {
+                    currentTimeString = TextUtils.concat(telegyouLabel + "  ", currentTimeString == null ? "" : currentTimeString);
+                }
+                float telegyouDim = org.telegram.messenger.TelegyouStyle.dim();
+                if (telegyouDim < 1f) {
+                    org.telegram.messenger.TelegyouStyle.dimUsed = true;
+                }
+                setAlpha(telegyouDim);
+            } else if (org.telegram.messenger.TelegyouStyle.dimUsed) {
+                setAlpha(1f);
+            }
+        } catch (Throwable ignored) {
         }
         timeTextWidth = timeWidth = (int) Math.ceil(Theme.chat_timePaint.measureText(currentTimeString, 0, currentTimeString == null ? 0 : currentTimeString.length()));
         if (currentMessageObject.scheduled && currentMessageObject.messageOwner.date == 0x7FFFFFFE || currentMessageObject.notime) {

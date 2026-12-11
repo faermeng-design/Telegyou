@@ -12,6 +12,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.TelegyouLang;
+import org.telegram.messenger.TelegyouTheme;
 
 /** Telegyou: кто печатал тебе. */
 public class TelegyouTypingFragment extends TelegyouPage {
@@ -27,6 +28,14 @@ public class TelegyouTypingFragment extends TelegyouPage {
         rebuild();
     }
 
+    private View positionChoice(Context c, final int position, String label) {
+        TextView v = TelegyouUi.text(c, label, 14, TelegyouTyping.position() == position ? TelegyouTheme.onAccent() : Color.WHITE, true);
+        v.setGravity(Gravity.CENTER);
+        v.setBackground(TelegyouTyping.position() == position ? TelegyouUi.accentGrad(18) : TelegyouUi.glass(18));
+        v.setOnClickListener(view -> { TelegyouTyping.setPosition(position); rebuild(); });
+        return v;
+    }
+
     @Override
     protected void build(final Context c, LinearLayout list) {
         LinearLayout top = TelegyouUi.card(c);
@@ -39,6 +48,15 @@ public class TelegyouTypingFragment extends TelegyouPage {
             }
         }));
         list.addView(top);
+        LinearLayout placement = TelegyouUi.card(c);
+        placement.setOrientation(LinearLayout.VERTICAL);
+        placement.addView(TelegyouUi.section(c, "Расположение уведомления"));
+        LinearLayout choices = new LinearLayout(c);
+        choices.setOrientation(LinearLayout.HORIZONTAL);
+        choices.addView(positionChoice(c, 0, "Сверху"), new LinearLayout.LayoutParams(0, TelegyouUi.dp(46), 1f));
+        choices.addView(positionChoice(c, 1, "Снизу"), new LinearLayout.LayoutParams(0, TelegyouUi.dp(46), 1f));
+        placement.addView(choices);
+        TelegyouKit.add(list, placement, 10);
         TelegyouKit.add(list, TelegyouUi.note(c, "Видно только то, что человек печатает или записывает. Сам текст до отправки увидеть нельзя: Telegram его не передаёт."), 10);
 
         JSONArray log = TelegyouTyping.history();
@@ -63,7 +81,7 @@ public class TelegyouTypingFragment extends TelegyouPage {
             n.setSingleLine(true);
             n.setEllipsize(android.text.TextUtils.TruncateAt.END);
             col.addView(n);
-            TextView s = TelegyouUi.text(c, TelegyouLang.t(o.optString("k")) + " · " + LocaleController.formatDateTime(o.optLong("d") / 1000, true), 13, 0x99FFFFFF, false);
+            TextView s = TelegyouUi.text(c, TelegyouTyping.label(o.optString("k")) + " · " + LocaleController.formatDateTime(o.optLong("d") / 1000, true), 13, 0x99FFFFFF, false);
             s.setPadding(0, TelegyouUi.dp(5), 0, 0);
             col.addView(s);
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);

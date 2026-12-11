@@ -42,10 +42,6 @@ public class NotificationsService extends Service {
                 return;
             }
             goForeground();
-            try {
-                org.telegram.tgnet.ConnectionsManager.getInstance(UserConfig.selectedAccount).resumeNetworkMaybe();
-            } catch (Throwable ignore) {
-            }
             try { if (TelegyouStreak.popupsEnabled()) { Utilities.globalQueue.postRunnable(TelegyouStreak::tickAll); } } catch (Throwable ignore) { } // telegyou:streaktick
             tickHandler.postDelayed(this, 15 * 60 * 1000L);
         }
@@ -59,7 +55,7 @@ public class NotificationsService extends Service {
             }
             return MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", true);
         } catch (Throwable t) {
-            return true;
+            return false;
         }
     }
 

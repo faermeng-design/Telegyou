@@ -24,11 +24,15 @@ import java.util.Random;
  */
 public class TelegyouSnow extends View {
 
-    private static final int COUNT = 55;
-    private static final long FRAME = 33;
+    private static final int COUNT = 84;
+    private static final long FRAME = 48;
     private static final int TAG_INPUT_SNOW = 0x7e1e7701;
 
     private static volatile Boolean enabled;
+    private static volatile float cachedSpeed;
+    private static volatile float cachedSize;
+    private static volatile float cachedIntensity;
+    private static volatile Boolean chatListEnabled;
     private static volatile long globalPowerChecked;
     private static volatile boolean globalPowerSave;
 
@@ -65,13 +69,95 @@ public class TelegyouSnow extends View {
     }
 
     public static float snowSpeed() {
-        try { return Math.max(0.25f, Math.min(2.5f, prefs().getFloat("snow_speed", 1f))); }
-        catch (Throwable ignored) { return 1f; }
+        float value = cachedSpeed;
+        if (value == 0f) {
+            try { value = Math.max(0.25f, Math.min(2.5f, prefs().getFloat("snow_speed", 1f))); }
+            catch (Throwable ignored) { value = 1f; }
+            cachedSpeed = value;
+        }
+        return value;
     }
 
     public static void setSnowSpeed(float speed) {
-        try { prefs().edit().putFloat("snow_speed", Math.max(0.25f, Math.min(2.5f, speed))).apply(); }
-        catch (Throwable ignored) { }
+        cachedSpeed = Math.max(0.25f, Math.min(2.5f, speed));
+        try { prefs().edit().putFloat("snow_speed", cachedSpeed).apply(); } catch (Throwable ignored) { }
+    }
+
+    public static float snowSize() {
+        float value = cachedSize;
+        if (value == 0f) {
+            try { value = Math.max(0.5f, Math.min(2.5f, prefs().getFloat("snow_size", 1f))); }
+            catch (Throwable ignored) { value = 1f; }
+            cachedSize = value;
+        }
+        return value;
+    }
+
+    public static void setSnowSize(float size) {
+        cachedSize = Math.max(0.5f, Math.min(2.5f, size));
+        try { prefs().edit().putFloat("snow_size", cachedSize).apply(); } catch (Throwable ignored) { }
+    }
+
+    public static float snowIntensity() {
+        float value = cachedIntensity;
+        if (value == 0f) {
+            try { value = Math.max(0.15f, Math.min(1f, prefs().getFloat("snow_intensity", 0.45f))); }
+            catch (Throwable ignored) { value = 0.45f; }
+            cachedIntensity = value;
+        }
+        return value;
+    }
+
+    public static void setSnowIntensity(float intensity) {
+        cachedIntensity = Math.max(0.15f, Math.min(1f, intensity));
+        try { prefs().edit().putFloat("snow_intensity", cachedIntensity).apply(); } catch (Throwable ignored) { }
+    }
+
+    public static boolean chatListSnowEnabled() {
+        Boolean value = chatListEnabled;
+        if (value == null) {
+            try { value = prefs().getBoolean("snow_chat_list", true); } catch (Throwable ignored) { value = true; }
+            chatListEnabled = value;
+        }
+        return value;
+    }
+
+    public static void setChatListSnowEnabled(boolean enabled) {
+        chatListEnabled = enabled;
+        try { prefs().edit().putBoolean("snow_chat_list", enabled).apply(); } catch (Throwable ignored) { }
+    }
+
+    private static final Paint CHAT_SNOW_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Path CHAT_SNOW_PATH = new Path();
+
+    /** Small settled caps on visible chat rows; the animated overlay supplies the falling flakes. */
+    public static void drawChatListSnow(Canvas canvas, ViewGroup list) {
+        if (canvas == null || list == null || !isOn() || !chatListSnowEnabled()) return;
+        float scale = snowSize();
+        int color = Theme.isCurrentThemeDark() ? 0xE6F6FAFF : 0xE6E9F3FF;
+        CHAT_SNOW_PAINT.setColor(color);
+        int count = list.getChildCount();
+        for (int i = 0; i < count; i++) {
+            View row = list.getChildAt(i);
+            if (row == null || row.getVisibility() != VISIBLE || row.getAlpha() < 0.2f || row.getWidth() < AndroidUtilities.dp(120)
+                    || row.getBottom() <= 0 || row.getTop() >= list.getHeight()) continue;
+            float left = row.getLeft() + AndroidUtilities.dp(6);
+            float right = row.getRight() - AndroidUtilities.dp(6);
+            float y = row.getTop() + AndroidUtilities.dp(1);
+            float depth = AndroidUtilities.dp(1.1f + 0.8f * snowIntensity()) * Math.min(1.5f, scale);
+            CHAT_SNOW_PATH.reset();
+            CHAT_SNOW_PATH.moveTo(left, y + depth);
+            int bumps = Math.max(4, Math.min(12, Math.round((right - left) / AndroidUtilities.dp(48))));
+            for (int b = 0; b < bumps; b++) {
+                float x0 = left + (right - left) * b / bumps;
+                float x1 = left + (right - left) * (b + 1) / bumps;
+                CHAT_SNOW_PATH.quadTo((x0 + x1) * 0.5f, y - depth * (0.25f + ((i + b) % 3) * 0.1f), x1, y + depth * 0.2f);
+            }
+            CHAT_SNOW_PATH.lineTo(right, y + depth * 2f);
+            CHAT_SNOW_PATH.lineTo(left, y + depth * 2f);
+            CHAT_SNOW_PATH.close();
+            canvas.drawPath(CHAT_SNOW_PATH, CHAT_SNOW_PAINT);
+        }
     }
 
     private static boolean isPowerSave(Context ctx) {
@@ -119,8 +205,9 @@ public class TelegyouSnow extends View {
         if (w <= 0 || h <= 0) {
             return;
         }
-        if (!isOn() || isPowerSave(getContext())) {
+        if (!isOn()) {
             last = 0;
+            TelegyouGarland.drawCustomWires(canvas, w, h, false);
             postInvalidateDelayed(1000);
             return;
         }
@@ -137,22 +224,34 @@ public class TelegyouSnow extends View {
         }
         paint.setColor(dark ? 0xFFFFFFFF : 0xFF8FB8F0);
         float t = (now % 100000L) / 1000f;
-        for (int i = 0; i < COUNT; i++) {
-            y[i] += v[i] * dt;
-            x[i] += (float) Math.sin(t * 0.9f + ph[i]) * AndroidUtilities.density * 10f * dt;
-            if (y[i] - r[i] > h) {
-                y[i] = -r[i];
+        int activeCount = Math.max(8, Math.round(COUNT * snowIntensity()));
+        float sizeScale = snowSize();
+        float speedScale = snowSpeed();
+        for (int i = 0; i < activeCount; i++) {
+            y[i] += v[i] * dt * speedScale;
+            x[i] += (float) Math.sin(t * 0.9f + ph[i]) * AndroidUtilities.density * 10f * dt * speedScale;
+            float radius = r[i] * sizeScale;
+            if (y[i] - radius > h) {
+                y[i] = -radius;
                 x[i] = random.nextFloat() * w;
             }
-            if (x[i] < -r[i]) {
-                x[i] = w + r[i];
-            } else if (x[i] > w + r[i]) {
-                x[i] = -r[i];
+            if (x[i] < -radius) {
+                x[i] = w + radius;
+            } else if (x[i] > w + radius) {
+                x[i] = -radius;
             }
             paint.setAlpha(i % 3 == 0 ? 200 : 125);
-            canvas.drawCircle(x[i], y[i], r[i], paint);
+            canvas.drawCircle(x[i], y[i], radius, paint);
         }
-        postInvalidateDelayed(FRAME);
+        TelegyouGarland.drawCustomWires(canvas, w, h, false);
+        postInvalidateDelayed(isPowerSave(getContext()) ? 120 : FRAME);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        last = 0;
+        postInvalidateOnAnimation();
     }
 
     @Override
@@ -321,7 +420,7 @@ public class TelegyouSnow extends View {
         if (canvas == null || host == null || island == null || island.isEmpty()) {
             return;
         }
-        if (!isOn() || isPowerSave(host.getContext())) {
+        if (!isOn()) {
             InputSnowState st = stateOf(host, false);
             if (st != null) {
                 java.util.Arrays.fill(st.h, 0f);
@@ -398,15 +497,16 @@ public class TelegyouSnow extends View {
             float full = st.fullness();
             if (now >= st.nextSpawn) {
                 float speed = snowSpeed();
+                float intensity = snowIntensity();
                 long baseDelay = full < 0.98f ? 320 + st.rng.nextInt(460) : 2200 + st.rng.nextInt(2600);
-                st.nextSpawn = now + Math.max(140L, (long) (baseDelay / speed));
+                st.nextSpawn = now + Math.max(140L, (long) (baseDelay / (speed * intensity)));
                 for (int i = 0; i < InputSnowState.LAND; i++) {
                     if (!st.lOn[i]) {
                         st.lOn[i] = true;
                         st.lx[i] = left + span * (0.04f + 0.92f * st.rng.nextFloat());
                         st.ly[i] = baseY - maxH - d * (8f + st.rng.nextFloat() * 10f);
                         st.lvy[i] = d * (18f + st.rng.nextFloat() * 16f);
-                        st.lr[i] = d * (1.1f + st.rng.nextFloat() * 1.3f);
+                        st.lr[i] = d * (1.1f + st.rng.nextFloat() * 1.3f) * snowSize();
                         st.lph[i] = st.rng.nextFloat() * 6.28f;
                         break;
                     }
@@ -593,7 +693,7 @@ public class TelegyouSnow extends View {
         if (host == null || island == null || island.isEmpty()) {
             return;
         }
-        if (!isOn() || isPowerSave(host.getContext())) {
+        if (!isOn()) {
             return;
         }
         InputSnowState st = stateOf(host, false);

@@ -102,7 +102,8 @@ public class TelegyouLang {
 
     /** Есть ли готовый ручной перевод. */
     public static boolean builtIn(String code, String ru) {
-        return ("en".equals(code) || "uk".equals(code)) && MAP.containsKey(ru);
+        String base = code == null ? "" : code.toLowerCase(Locale.ROOT).replace('_', '-').split("-")[0];
+        return ("en".equals(base) || "uk".equals(base)) && MAP.containsKey(ru);
     }
 
     public static String t(String ru) {

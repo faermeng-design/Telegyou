@@ -78,6 +78,15 @@ class Plugin(BasePlugin): pass
             self.assertEqual(1, sum(bool(x["error"]) for x in result))
             self.assertIn("duplicate plugin id", " ".join(x["error"] for x in result))
 
+    def test_legacy_plugin_system_exit_is_isolated(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "legacy.plugin")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('raise SystemExit("old plugin startup")\n')
+            result = json.loads(telegyou_plugins.load_all(folder))
+            self.assertFalse(result[0]["enabled"])
+            self.assertIn("SystemExit", result[0]["error"])
+
     def test_import_error_is_reported_without_enabled_state(self):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "broken.py")

@@ -75,6 +75,20 @@ public class TelegyouExpressive {
 
     // ---- поле ввода и кнопки ----
 
+    public static int readCheckDarkness() {
+        return Math.max(0, Math.min(100, prefs().getInt("read_check_darkness", 75)));
+    }
+
+    public static float readCheckBlend() {
+        return 0.72f - readCheckDarkness() * 0.0064f;
+    }
+
+    public static void setReadCheckDarkness(int value) {
+        prefs().edit().putInt("read_check_darkness", Math.max(0, Math.min(100, value))).apply();
+        changed();
+        Theme.refreshThemeColors();
+    }
+
     public static int inputAccent() {
         int custom = TelegyouColors.get(TelegyouColors.SEND);
         if (custom != 0) {
@@ -267,8 +281,12 @@ public class TelegyouExpressive {
         if (key == Theme.key_chat_outBubbleGradient1 || key == Theme.key_chat_outBubbleGradient2 || key == Theme.key_chat_outBubbleGradient3) return 0;
         if (key == Theme.key_chat_outBubbleShadow || key == Theme.key_chat_inBubbleShadow) return 0;
         if (key == Theme.key_chat_messageTextOut) return onOut;
-        if (key == Theme.key_chat_outTimeText || key == Theme.key_chat_outSentCheck || key == Theme.key_chat_outSentCheckRead) {
-            return ColorUtils.setAlphaComponent(onOut, 200);
+        if (key == Theme.key_chat_outTimeText || key == Theme.key_chat_outSentCheck) {
+            return ColorUtils.setAlphaComponent(onOut, 170);
+        }
+        if (key == Theme.key_chat_outSentCheckRead) {
+            // Read receipt is visually denser than the single sent check; adjustable from appearance settings.
+            return ColorUtils.blendARGB(onOut, outBg, readCheckBlend());
         }
         if (key == Theme.key_chat_outReplyLine || key == Theme.key_chat_outReplyNameText || key == Theme.key_chat_messageLinkOut) {
             return ColorUtils.calculateLuminance(outBg) > 0.42 ? ColorUtils.blendARGB(acc, 0xFF000000, 0.22f) : ColorUtils.blendARGB(acc, 0xFFFFFFFF, 0.40f);
@@ -432,10 +450,22 @@ public class TelegyouExpressive {
         prefs().edit().putInt("tabs_style", Math.max(0, Math.min(2, style))).apply();
     }
 
+    private static volatile android.view.ViewGroup tabsHost;
+
     public static void styleTabs(final android.view.ViewGroup tabs, android.graphics.drawable.Drawable original, int marginDp) {
         if (tabs == null) return;
+        tabsHost = tabs;
         if (!design() || tabsStyle() == 2) { tabs.setBackground(original); return; }
         tabs.setBackground(new TabsBg(tabs, AndroidUtilities.dp(marginDp), tabsStyle()));
+    }
+
+    /** Repaint the persistent bottom-tab container after the user changes the Telegyou accent. */
+    public static void refreshTabs() {
+        android.view.ViewGroup host = tabsHost;
+        if (host == null) return;
+        android.graphics.drawable.Drawable background = host.getBackground();
+        if (background != null) background.invalidateSelf();
+        host.invalidate();
     }
 
     private static class TabsBg extends android.graphics.drawable.Drawable {

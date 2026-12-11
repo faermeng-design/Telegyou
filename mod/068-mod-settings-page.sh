@@ -268,17 +268,7 @@ rep('''      <div class="card row-card" onclick="nativeOpen('more')">''', '''   
 
       <div class="card row-card" onclick="nativeOpen('more')">''', "прокси")
 
-# выключатели снега и гирлянды
-rep('''      <div class="section-label">ЦВЕТ</div>''', '''      <div class="section-label">НОВЫЙ ГОД</div>
-      <div class="card switch-row" onclick="toggleSnow()">
-        <div><div class="tile-title" style="font-size:16px;">Падающий снег</div><p class="subtext">Снежинки поверх всего приложения</p></div>
-        <div class="switch ${state.snow ? 'on' : ''}"></div>
-      </div>
-      <div class="card switch-row" onclick="toggleGarland()">
-        <div><div class="tile-title" style="font-size:16px;">Гирлянда</div><p class="subtext">Новогодние огоньки поверх приложения</p></div>
-        <div class="switch ${state.garland ? 'on' : ''}"></div>
-      </div>
-      <div class="section-label">ЦВЕТ</div>''', "снег")
+# Snow and garland are controlled only from the native Appearance page.
 
 # кнопка назад на остальных вкладках
 rep('''    screen.innerHTML = `

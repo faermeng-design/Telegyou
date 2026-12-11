@@ -369,7 +369,8 @@ def load_all(folder, disabled_json="[]"):
             else:
                 _load(path, meta)
                 info["enabled"] = True
-        except Exception as e:
+        except BaseException as e:
+            # Legacy plugins may raise SystemExit during import; never let them terminate Telegram.
             info["error"] = "%s: %s" % (type(e).__name__, e)
             android_utils.log(traceback.format_exc())
         result.append(info)
@@ -395,7 +396,8 @@ def load_all(folder, disabled_json="[]"):
                 if not (all_off or info["id"] in disabled):
                     _load_elyx(root, refmap, meta, entry)
                     info["enabled"] = True
-            except Exception as e:
+            except BaseException as e:
+                # Isolate failures from Elyx/legacy plugin startup as well.
                 info["error"] = "%s: %s" % (type(e).__name__, e)
                 android_utils.log(traceback.format_exc())
             result.append(info)

@@ -5,6 +5,11 @@ import android.content.SharedPreferences;
 
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import com.google.mlkit.common.model.DownloadConditions;
+import com.google.mlkit.nl.translate.TranslateLanguage;
+import com.google.mlkit.nl.translate.Translation;
+import com.google.mlkit.nl.translate.Translator;
+import com.google.mlkit.nl.translate.TranslatorOptions;
 
 import java.util.ArrayList;
 
@@ -16,7 +21,7 @@ public class TelegyouTranslate {
     private static volatile String autoCode = "";
     private static volatile int run;
 
-    /** Растёт при смене языка и по мере прихода перевода — страницы мода перестраиваются. */
+    /** Меняется при выборе языка и завершении фонового перевода; не перестраиваем экран на каждый ключ. */
     public static volatile int version = 0;
 
     public interface Progress {
@@ -126,7 +131,65 @@ public class TelegyouTranslate {
             return;
         }
         final ArrayList<String> list = missing(c);
-        next(account, c, list, 0, ++run, 0, cb);
+        final int id = ++run;
+        String base = c.toLowerCase(java.util.Locale.ROOT).replace('_', '-').split("-")[0];
+        // Telegram translateText is account/Premium-gated on many clients. Use
+        // on-device ML Kit for non-RU/EN/UK locales so the mod has a dependable
+        // language path independent of Telegram account eligibility.
+        if (!"en".equals(base) && !"uk".equals(base)) {
+            translateLocally(c, list, 0, id, account, cb);
+        } else {
+            next(account, c, list, 0, id, 0, cb);
+        }
+    }
+
+    private static String mlKitLanguage(String code) {
+        String base = code == null ? "" : code.toLowerCase(java.util.Locale.ROOT).replace('_', '-').split("-")[0];
+        if ("zh".equals(base)) return TranslateLanguage.CHINESE;
+        if ("no".equals(base)) return TranslateLanguage.NORWEGIAN;
+        return TranslateLanguage.fromLanguageTag(base);
+    }
+
+    private static void translateLocally(final String code, final ArrayList<String> list, final int index,
+                                         final int id, final int account, final Progress cb) {
+        if (id != run) return;
+        if (index >= list.size()) { cb.finish(true); return; }
+        final String target = mlKitLanguage(code);
+        if (target == null) { next(account, code, list, index, id, 0, cb); return; }
+        final Translator translator = Translation.getClient(new TranslatorOptions.Builder()
+                .setSourceLanguage(TranslateLanguage.RUSSIAN).setTargetLanguage(target).build());
+        DownloadConditions conditions = new DownloadConditions.Builder().build();
+        translator.downloadModelIfNeeded(conditions).addOnSuccessListener(v -> {
+            if (id == run) translateLocalOne(translator, code, list, index, id, account, cb);
+            else translator.close();
+        }).addOnFailureListener(error -> {
+            translator.close();
+            FileLog.e(error);
+            if (id == run) next(account, code, list, 0, id, 0, cb);
+        });
+    }
+
+    private static void translateLocalOne(final Translator translator, final String code,
+                                          final ArrayList<String> list, final int index,
+                                          final int id, final int account, final Progress cb) {
+        if (id != run) { translator.close(); return; }
+        if (index >= list.size()) { translator.close(); version++; cb.finish(true); return; }
+        final String key = list.get(index);
+        translator.translate(key.trim()).addOnSuccessListener(value -> {
+            if (id != run) { translator.close(); return; }
+            if (value != null && value.trim().length() > 0) {
+                String trimmed = key.trim();
+                int head = key.indexOf(trimmed);
+                String translated = key.substring(0, head) + value.trim() + key.substring(head + trimmed.length());
+                prefs("telegyou_tr_" + code).edit().putString(key, translated).apply();
+            }
+            if ((index + 1) % 10 == 0 || index + 1 == list.size()) cb.step(index + 1, list.size());
+            translateLocalOne(translator, code, list, index + 1, id, account, cb);
+        }).addOnFailureListener(error -> {
+            FileLog.e(error);
+            // Keep going: one unsupported phrase must not stop the rest of the UI.
+            translateLocalOne(translator, code, list, index + 1, id, account, cb);
+        });
     }
 
     private static void next(final int account, final String c, final ArrayList<String> list, final int from, final int id, final int fails, final Progress cb) {
@@ -134,6 +197,7 @@ public class TelegyouTranslate {
             return;
         }
         if (from >= list.size()) {
+            version++;
             cb.finish(true);
             return;
         }
@@ -165,7 +229,6 @@ public class TelegyouTranslate {
                     e.putString(key, head + v.trim() + tail);
                 }
                 e.apply();
-                version++;
                 cb.step(to, list.size());
                 AndroidUtilities.runOnUIThread(() -> next(account, c, list, to, id, 0, cb), 600);
                 return;

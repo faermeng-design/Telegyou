@@ -32,7 +32,11 @@ public class TelegyouPetFragment extends TelegyouPage {
     }
 
     private static boolean serviceOn() {
-        return MessagesController.getGlobalNotificationsSettings().getBoolean("pushService", true);
+        android.content.SharedPreferences global = MessagesController.getGlobalNotificationsSettings();
+        if (global.contains("pushService")) {
+            return global.getBoolean("pushService", true);
+        }
+        return MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("keepAliveService", true);
     }
 
     private static void setServiceOn(boolean on) {

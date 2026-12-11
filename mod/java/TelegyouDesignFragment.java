@@ -18,6 +18,56 @@ import org.telegram.ui.ActionBar.Theme;
 /** Telegyou: «Стиль и чаты» — выбор Material 3 Expressive / Glassmorphism или отключение дизайна. */
 public class TelegyouDesignFragment extends TelegyouPage {
 
+    private String initialSection;
+
+    public TelegyouDesignFragment() { }
+
+    public TelegyouDesignFragment(String section) { initialSection = section; }
+
+    private interface SnowValue { void set(float value); }
+
+    private void addSnowSlider(Context c, LinearLayout card, String title, float min, float max, float initial, String suffix, SnowValue setter) {
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(12), TelegyouUi.dp(18), TelegyouUi.dp(10));
+        TextView label = TelegyouUi.text(c, title + ": " + String.format(java.util.Locale.getDefault(), "%.1f", initial) + suffix, 14, Color.WHITE, true);
+        box.addView(label);
+        SeekBar seek = new SeekBar(c);
+        seek.setMax(100);
+        seek.setProgress(Math.round((initial - min) * 100f / (max - min)));
+        seek.setContentDescription(title);
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                float value = min + (max - min) * progress / 100f;
+                setter.set(value);
+                label.setText(title + ": " + String.format(java.util.Locale.getDefault(), "%.1f", value) + suffix);
+            }
+            @Override public void onStartTrackingTouch(SeekBar bar) { }
+            @Override public void onStopTrackingTouch(SeekBar bar) { }
+        });
+        box.addView(seek, TelegyouUi.matchWrap());
+        card.addView(box);
+    }
+
+    private void chooseGarlandColor(final int slot) {
+        final int[] colors = {0xFFFF3B3B, 0xFF33E06A, 0xFF3D7BFF, 0xFFFFD54F, 0xFFBA68C8, 0xFFFFFFFF};
+        CharSequence[] labels = {"Красный", "Зелёный", "Синий", "Жёлтый", "Фиолетовый", "Белый"};
+        try {
+            org.telegram.ui.ActionBar.AlertDialog.Builder dialog = new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity());
+            dialog.setTitle(TelegyouLang.t("Цвет лампочек"));
+            dialog.setItems(labels, (d, which) -> {
+                org.telegram.ui.TelegyouGarland.setBulbColor(slot, colors[which]);
+                rebuild();
+            });
+            showDialog(dialog.create());
+        } catch (Throwable ignored) { }
+    }
+
+    private String garlandColorLabel(int slot) {
+        return String.format(java.util.Locale.ROOT, "#%06X", org.telegram.ui.TelegyouGarland.bulbColor(slot) & 0xFFFFFF);
+    }
+
     @Override
     protected String pageTitle() {
         return TelegyouLang.t("Стиль и чаты");
@@ -160,11 +210,31 @@ public class TelegyouDesignFragment extends TelegyouPage {
 
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Гирлянда")));
         LinearLayout garlandCard = TelegyouUi.card(c);
+        garlandCard.setTag("garland");
         garlandCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Показывать гирлянду"),
                 TelegyouLang.t("Тонкий провод с подвесными огоньками над панелью и на страницах мода"),
                 TelegyouGarland.isOn(), new TelegyouUi.OnBool() {
                     @Override public void on(boolean enabled) { TelegyouGarland.setOn(enabled); }
                 }));
+        garlandCard.addView(TelegyouUi.divider(c));
+        garlandCard.addView(TelegyouUi.arrowRow(c, TelegyouLang.t("Разместить гирлянду"), TelegyouLang.t("Добавить и переместить свою"), new TelegyouUi.OnClick() {
+            @Override public void run() { presentFragment(new TelegyouGarlandEditorFragment()); }
+        }));
+        garlandCard.addView(TelegyouUi.divider(c));
+        View garlandOne = TelegyouUi.arrowRow(c, TelegyouLang.t("Цвет гирлянды 1"), garlandColorLabel(0), new TelegyouUi.OnClick() {
+            @Override public void run() { chooseGarlandColor(0); }
+        });
+        garlandCard.addView(garlandOne);
+        garlandCard.addView(TelegyouUi.divider(c));
+        View garlandTwo = TelegyouUi.arrowRow(c, TelegyouLang.t("Цвет гирлянды 2"), garlandColorLabel(1), new TelegyouUi.OnClick() {
+            @Override public void run() { chooseGarlandColor(1); }
+        });
+        garlandCard.addView(garlandTwo);
+        garlandCard.addView(TelegyouUi.divider(c));
+        View garlandThree = TelegyouUi.arrowRow(c, TelegyouLang.t("Цвет гирлянды 3"), garlandColorLabel(2), new TelegyouUi.OnClick() {
+            @Override public void run() { chooseGarlandColor(2); }
+        });
+        garlandCard.addView(garlandThree);
         list.addView(garlandCard);
 
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Нижняя панель")));
@@ -180,8 +250,32 @@ public class TelegyouDesignFragment extends TelegyouPage {
                 new TelegyouUi.OnBool() { @Override public void on(boolean v) { if (v) { TelegyouExpressive.setTabsStyle(2); refreshTabs(); } } }));
         list.addView(tabsCard);
 
+        LinearLayout checkCard = TelegyouUi.card(c);
+        LinearLayout checkBox = new LinearLayout(c);
+        checkBox.setOrientation(LinearLayout.VERTICAL);
+        checkBox.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(10));
+        final TextView checkLabel = TelegyouUi.text(c, TelegyouLang.t("Контраст прочитанных галочек") + ": " + Math.round(TelegyouExpressive.readCheckDarkness()) + "%", 14, Color.WHITE, true);
+        checkBox.addView(checkLabel);
+        SeekBar checkSeek = new SeekBar(c);
+        checkSeek.setMax(100);
+        checkSeek.setProgress(Math.round(TelegyouExpressive.readCheckDarkness()));
+        checkSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser) {
+                    TelegyouExpressive.setReadCheckDarkness(progress);
+                    checkLabel.setText(TelegyouLang.t("Контраст прочитанных галочек") + ": " + progress + "%");
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) { }
+            @Override public void onStopTrackingTouch(SeekBar seekBar) { }
+        });
+        checkBox.addView(checkSeek, TelegyouUi.matchWrap());
+        checkCard.addView(checkBox);
+        list.addView(checkCard);
+
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Снег")));
         LinearLayout snowCard = TelegyouUi.card(c);
+        snowCard.setTag("snow");
         snowCard.addView(new TelegyouUi.SwitchRow(c,
                 TelegyouLang.t("Показывать снег"),
                 TelegyouLang.t("Включить или выключить снежинки и сугроб у поля ввода"),
@@ -192,26 +286,34 @@ public class TelegyouDesignFragment extends TelegyouPage {
                     }
                 }));
         snowCard.addView(TelegyouUi.divider(c));
-        LinearLayout snowBox = new LinearLayout(c);
-        snowBox.setOrientation(LinearLayout.VERTICAL);
-        snowBox.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(12));
-        final TextView snowLabel = TelegyouUi.text(c, TelegyouLang.t("Скорость накопления снега") + ": " + String.format(java.util.Locale.getDefault(), "%.1f×", org.telegram.ui.TelegyouSnow.snowSpeed()), 14, Color.WHITE, true);
-        snowBox.addView(snowLabel);
-        SeekBar snowSpeed = new SeekBar(c);
-        snowSpeed.setMax(100);
-        snowSpeed.setProgress(Math.round((org.telegram.ui.TelegyouSnow.snowSpeed() - 0.25f) / 2.25f * 100));
-        snowSpeed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                float v = 0.25f + progress * 2.25f / 100f;
-                org.telegram.ui.TelegyouSnow.setSnowSpeed(v);
-                snowLabel.setText(TelegyouLang.t("Скорость накопления снега") + ": " + String.format(java.util.Locale.getDefault(), "%.1f×", v));
-            }
-            @Override public void onStartTrackingTouch(SeekBar bar) { }
-            @Override public void onStopTrackingTouch(SeekBar bar) { }
-        });
-        snowBox.addView(snowSpeed, TelegyouUi.matchWrap());
-        snowCard.addView(snowBox);
+        View chatSnowRow = new TelegyouUi.SwitchRow(c, TelegyouLang.t("Снег на списке чатов"),
+                TelegyouLang.t("Тонкий слой по верхнему краю строк; по умолчанию включён и не перехватывает касания"),
+                org.telegram.ui.TelegyouSnow.chatListSnowEnabled(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean enabled) { org.telegram.ui.TelegyouSnow.setChatListSnowEnabled(enabled); }
+                });
+        snowCard.addView(chatSnowRow);
+        snowCard.addView(TelegyouUi.divider(c));
+        addSnowSlider(c, snowCard, TelegyouLang.t("Скорость снега"), 0.25f, 2.5f,
+                org.telegram.ui.TelegyouSnow.snowSpeed(), "×", org.telegram.ui.TelegyouSnow::setSnowSpeed);
+        snowCard.addView(TelegyouUi.divider(c));
+        addSnowSlider(c, snowCard, TelegyouLang.t("Размер снежинок"), 0.5f, 2.5f,
+                org.telegram.ui.TelegyouSnow.snowSize(), "×", org.telegram.ui.TelegyouSnow::setSnowSize);
+        snowCard.addView(TelegyouUi.divider(c));
+        addSnowSlider(c, snowCard, TelegyouLang.t("Интенсивность снегопада"), 0.15f, 1f,
+                org.telegram.ui.TelegyouSnow.snowIntensity(), "×", org.telegram.ui.TelegyouSnow::setSnowIntensity);
         list.addView(snowCard);
+
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Время сообщений")));
+        LinearLayout timeCard = TelegyouUi.card(c);
+        timeCard.setTag("time");
+        View secondsRow = new TelegyouUi.SwitchRow(c, TelegyouLang.t("Показывать секунды"),
+                TelegyouLang.t("Время отправки и отметки прочтения, где Telegram показывает время"),
+                org.telegram.messenger.TelegyouTimeFormat.secondsEnabled(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean enabled) { org.telegram.messenger.TelegyouTimeFormat.setSecondsEnabled(enabled); }
+                });
+        timeCard.addView(secondsRow);
+        list.addView(timeCard);
+        list.addView(TelegyouUi.note(c, TelegyouLang.t("Зажмите любую строку настройки или заголовок ползунка на 5 секунд, чтобы скопировать ссылку на этот пункт. Отправьте её человеку; нажатие откроет экран в Telegyou.")));
 
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Размытие при движении")));
         final LinearLayout blurCard = TelegyouUi.card(c);
@@ -254,9 +356,26 @@ public class TelegyouDesignFragment extends TelegyouPage {
         list.addView(blurCard, TelegyouUi.matchWrap());
         list.addView(TelegyouUi.note(c, TelegyouLang.t("На Android 12 и новее эффект работает только для видимых элементов списка; более ранние версии его пропускают, чтобы не нагружать устройство.")));
 
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Уведомление о наборе")));
+        LinearLayout typingPosition = TelegyouUi.card(c);
+        typingPosition.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Показывать сверху"), "", TelegyouTyping.position() == 0,
+                new TelegyouUi.OnBool() { @Override public void on(boolean v) { if (v) { TelegyouTyping.setPosition(0); rebuild(); } } }));
+        typingPosition.addView(TelegyouUi.divider(c));
+        typingPosition.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Показывать снизу"), "", TelegyouTyping.position() == 1,
+                new TelegyouUi.OnBool() { @Override public void on(boolean v) { if (v) { TelegyouTyping.setPosition(1); rebuild(); } } }));
+        list.addView(typingPosition);
+
         LinearLayout.LayoutParams np = TelegyouUi.matchWrap();
         np.topMargin = TelegyouUi.dp(14);
         list.addView(TelegyouUi.note(c, TelegyouLang.t("Выбранный стиль действует в чатах, списке и вкладках. Экраны мода и плагины всегда в стиле Telegyou.")), np);
+        if (initialSection != null) {
+            final String section = initialSection;
+            initialSection = null;
+            list.post(() -> {
+                View target = list.findViewWithTag(section);
+                if (target != null && scroll != null) scroll.smoothScrollTo(0, target.getTop());
+            });
+        }
     }
 
     private void refreshTabs() {

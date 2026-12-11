@@ -269,8 +269,10 @@ public class TelegyouIconFragment extends TelegyouPage {
         v.addView(ring, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView t = TelegyouUi.text(c, name(i), 13, 0xCCFFFFFF, false);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(0, TelegyouUi.dp(6), 0, 0);
-        v.addView(t);
+        t.setMaxLines(2);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setPadding(TelegyouUi.dp(2), TelegyouUi.dp(6), TelegyouUi.dp(2), 0);
+        v.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         v.setTag(ring);
         v.setOnClickListener(new View.OnClickListener() {
             @Override

@@ -1,6 +1,11 @@
 package org.telegram.messenger;
 
 import org.json.JSONObject;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.os.Build;
+import android.content.Context;
 import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
@@ -29,7 +34,13 @@ public class TelegyouDeletedArchive {
     private static java.util.HashSet<String> keys;
 
     private static String keyOf(JSONObject o) {
-        return o.optInt("acc") + "_" + o.optLong("dialog") + "_" + o.optInt("mid");
+        String event = o.optString("event", "deleted");
+        if (event.length() == 0) event = "deleted";
+        String key = o.optInt("acc") + "_" + o.optLong("dialog") + "_" + o.optInt("mid") + "_" + event;
+        if ("edited".equals(event)) {
+            key += "_" + o.optInt("date") + "_" + Integer.toHexString(o.optString("new_text").hashCode());
+        }
+        return key;
     }
 
     public static File dir() {
@@ -42,6 +53,37 @@ public class TelegyouDeletedArchive {
 
     private static File file() {
         return new File(dir(), "archive.jsonl");
+    }
+
+    private static android.content.SharedPreferences archiveSettings() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("telegyou_archive", Context.MODE_PRIVATE);
+    }
+
+    /** Archive event alerts are on by default; users can turn them off in the archive page. */
+    public static boolean notificationsEnabled() {
+        return archiveSettings().getBoolean("archive_event_notifications", true);
+    }
+
+    public static void setNotificationsEnabled(boolean enabled) {
+        archiveSettings().edit().putBoolean("archive_event_notifications", enabled).apply();
+    }
+
+    /** Human-readable account label, distinguishing accounts by both profile name and phone. */
+    public static String accountDisplayName(int account) {
+        try {
+            UserConfig config = UserConfig.getInstance(account);
+            TLRPC.User me = config.getCurrentUser();
+            String name = me == null ? "" : UserObject.getUserName(me);
+            String phone = config.getClientPhone();
+            if (phone != null && phone.length() > 0) {
+                String formatted = org.telegram.PhoneFormat.PhoneFormat.getInstance().format("+" + phone);
+                return name.length() > 0 ? name + " · " + formatted : formatted;
+            }
+            if (name.length() > 0) return name;
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+        return "Аккаунт " + (account + 1);
     }
 
     private static String mediaKind(TLRPC.Message m) {
@@ -141,8 +183,11 @@ public class TelegyouDeletedArchive {
                         o.put("from", from);
                         o.put("from_name", nameOf(account, from));
                         o.put("chat_name", nameOf(account, dialog));
+                        o.put("acc_name", accountDisplayName(account));
                         o.put("date", m.date);
                         o.put("deleted_at", System.currentTimeMillis() / 1000L);
+                        o.put("event", "deleted");
+                        o.put("edited", 0);
                         o.put("text", m.message == null ? "" : m.message);
                         o.put("media", mediaKind(m));
                         File src = null;
@@ -177,6 +222,32 @@ public class TelegyouDeletedArchive {
         });
     }
 
+    /** Save the previous version when MessagesController detects an edit. */
+    public static void saveEdit(int account, long dialogId, int messageId, String oldText, String newText, int changedAt) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("acc", account);
+            o.put("dialog", dialogId);
+            o.put("mid", messageId);
+            o.put("from", 0);
+            o.put("from_name", nameOf(account, dialogId));
+            o.put("chat_name", nameOf(account, dialogId));
+            o.put("acc_name", accountDisplayName(account));
+            o.put("date", changedAt);
+            o.put("deleted_at", System.currentTimeMillis() / 1000L);
+            o.put("event", "edited");
+            o.put("edited", 1);
+            o.put("text", oldText == null ? "" : oldText);
+            o.put("new_text", newText == null ? "" : newText);
+            ArrayList<JSONObject> rows = new ArrayList<>();
+            ArrayList<File> files = new ArrayList<>();
+            rows.add(o); files.add(null);
+            Utilities.globalQueue.postRunnable(() -> write(rows, files));
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+    }
+
     private static long folderSize(File d) {
         long s = 0;
         File[] fs = d.listFiles();
@@ -204,6 +275,7 @@ public class TelegyouDeletedArchive {
                     }
                 }
                 StringBuilder sb = new StringBuilder();
+                ArrayList<JSONObject> newlyArchived = new ArrayList<>();
                 for (int i = 0; i < rows.size(); i++) {
                     JSONObject o = rows.get(i);
                     if (!keys.add(keyOf(o))) {
@@ -219,14 +291,40 @@ public class TelegyouDeletedArchive {
                         }
                     }
                     sb.append(o.toString()).append('\n');
+                    newlyArchived.add(o);
                 }
                 FileWriter w = new FileWriter(file(), true);
                 w.write(sb.toString());
                 w.close();
                 trim();
+                for (JSONObject archived : newlyArchived) notifyArchived(archived);
             } catch (Throwable t) {
                 FileLog.e(t);
             }
+        }
+    }
+
+    private static void notifyArchived(JSONObject item) {
+        if (!notificationsEnabled()) return;
+        try {
+            Context context = ApplicationLoader.applicationContext;
+            NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (manager == null) return;
+            String channel = "telegyou_archive_events";
+            if (Build.VERSION.SDK_INT >= 26) {
+                manager.createNotificationChannel(new NotificationChannel(channel, "Telegyou · архив", NotificationManager.IMPORTANCE_DEFAULT));
+            }
+            boolean edited = "edited".equals(item.optString("event"));
+            String title = edited ? "Сообщение изменено" : "Сообщение удалено";
+            String chat = item.optString("chat_name");
+            String body = chat.length() > 0 ? chat + " · добавлено в архив" : "Копия сохранена в архиве Telegyou";
+            Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                    ? new Notification.Builder(context, channel) : new Notification.Builder(context);
+            builder.setSmallIcon(R.drawable.notification).setContentTitle(TelegyouLang.t(title))
+                    .setContentText(TelegyouLang.t(body)).setAutoCancel(true).setWhen(System.currentTimeMillis());
+            manager.notify((int) (System.currentTimeMillis() & 0x7fffffff), builder.build());
+        } catch (Throwable t) {
+            FileLog.e(t);
         }
     }
 

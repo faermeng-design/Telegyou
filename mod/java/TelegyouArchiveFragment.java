@@ -144,6 +144,17 @@ public class TelegyouArchiveFragment extends TelegyouPage {
             add(list, deleteAllButton(c), 12);
         }
 
+        LinearLayout notificationCard = TelegyouUi.card(c);
+        notificationCard.addView(new TelegyouUi.SwitchRow(c,
+                org.telegram.messenger.TelegyouLang.t("Уведомлять об удалениях и изменениях"),
+                org.telegram.messenger.TelegyouLang.t("Показывать системное уведомление, когда запись добавлена в архив"),
+                TelegyouDeletedArchive.notificationsEnabled(), new TelegyouUi.OnBool() {
+            @Override public void on(boolean enabled) {
+                TelegyouDeletedArchive.setNotificationsEnabled(enabled);
+            }
+        }));
+        add(list, notificationCard, 12);
+
         // фильтры
         LinearLayout chips = TelegyouUi.card(c);
         chips.setOrientation(LinearLayout.HORIZONTAL);
@@ -165,7 +176,6 @@ public class TelegyouArchiveFragment extends TelegyouPage {
         } else {
             add(list, TelegyouUi.note(c, "Нажми на запись, чтобы открыть чат. Смахни влево, чтобы удалить."), 12);
         }
-        boolean multi = activeAccounts() > 1;
         for (int i = 0; i < shown.size(); i++) {
             final JSONObject o = shown.get(i);
             LinearLayout row = TelegyouUi.card(c);
@@ -192,14 +202,22 @@ public class TelegyouArchiveFragment extends TelegyouPage {
             if (chat.length() > 0 && !chat.equals(name)) {
                 sub = chat + "  ·  " + sub;
             }
-            if (multi && o.optString("acc_name").length() > 0) {
-                sub += "  ·  " + o.optString("acc_name");
-            }
             TextView d = TelegyouUi.text(c, sub, 12, 0x88FFFFFF, false);
             d.setSingleLine(true);
             d.setEllipsize(android.text.TextUtils.TruncateAt.END);
             d.setPadding(0, TelegyouUi.dp(5), 0, 0);
             col.addView(d);
+            String savedAccount = o.optString("acc_name");
+            if (savedAccount.length() == 0) {
+                savedAccount = TelegyouDeletedArchive.accountDisplayName(o.optInt("acc", 0));
+            }
+            TextView accountView = TelegyouUi.text(c,
+                    org.telegram.messenger.TelegyouLang.t("Сохранено с аккаунта") + ": " + savedAccount,
+                    11.5f, 0xAFFFFFFF, false);
+            accountView.setMaxLines(2);
+            accountView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            accountView.setPadding(0, TelegyouUi.dp(4), 0, 0);
+            col.addView(accountView);
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             cp.leftMargin = TelegyouUi.dp(12);
             head.addView(col, cp);
@@ -226,6 +244,13 @@ public class TelegyouArchiveFragment extends TelegyouPage {
                 t.setLineSpacing(0, 1.12f);
                 t.setPadding(TelegyouUi.dp(2), TelegyouUi.dp(12), 0, 0);
                 row.addView(t, TelegyouUi.matchWrap());
+            }
+            if (isEdit && o.has("new_text")) {
+                TextView newer = TelegyouUi.text(c, "Новая версия: " + o.optString("new_text"), 13.5f, 0xBFFFFFFF, false);
+                newer.setMaxLines(4);
+                newer.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                newer.setPadding(TelegyouUi.dp(2), TelegyouUi.dp(8), 0, 0);
+                row.addView(newer, TelegyouUi.matchWrap());
             }
             row.setOnClickListener(new View.OnClickListener() {
                 @Override

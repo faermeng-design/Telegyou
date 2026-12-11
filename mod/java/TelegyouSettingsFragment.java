@@ -17,6 +17,7 @@ import org.telegram.messenger.browser.Browser;
 public class TelegyouSettingsFragment extends TelegyouPage {
 
     private static final String CHANNEL = "https://t.me/telegyoumod";
+    private static final String CHAT = "https://t.me/+VvfmgwAyxYM4Njcy";
     private static final String[] GHOST_KEYS = {"no_online", "no_typing", "no_stories", "no_read"};
 
     @Override
@@ -99,20 +100,20 @@ public class TelegyouSettingsFragment extends TelegyouPage {
 
         list.addView(hero, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // ---- группа: Защита
-        View g1 = tile(c, TelegyouUi.GHOST, "Защита", "Призрак, удалённые, изменённые", new TelegyouUi.OnClick() {
-            @Override
-            public void run() {
-                presentFragment(new TelegyouSecurityFragment());
-            }
-        });
-        View g2 = tile(c, TelegyouUi.TRASH, "Архив", "Удалённые и изменения", new TelegyouUi.OnClick() {
-            @Override
-            public void run() {
+        // Главный пункт сразу открывает архив удалённых и изменённых сообщений.
+        View archive = tile(c, TelegyouUi.ARCHIVE, "Архив удалённых", "Удалённые и изменённые сообщения", new TelegyouUi.OnClick() {
+            @Override public void run() {
                 presentFragment(new TelegyouArchiveFragment());
             }
         });
-        list.addView(row2(c, g1, g2));
+        list.addView(archive, TelegyouUi.matchWrap());
+
+        View security = tile(c, TelegyouUi.GHOST, "Защита", "Призрак и параметры сохранения", new TelegyouUi.OnClick() {
+            @Override public void run() {
+                presentFragment(new TelegyouSecurityFragment());
+            }
+        });
+        list.addView(security, TelegyouUi.matchWrap());
 
         // ---- группа: Внешний вид
         View g3 = tile(c, TelegyouUi.PALETTE, "Внешний вид", TelegyouTheme.ACCENT_NAMES[TelegyouTheme.accentIndex()], new TelegyouUi.OnClick() {
@@ -151,6 +152,14 @@ public class TelegyouSettingsFragment extends TelegyouPage {
             }
         });
         list.addView(row2(c, gt, g6));
+
+        View gChat = tile(c, TelegyouUi.SEND, "Чат Telegyou", "Общение с сообществом", new TelegyouUi.OnClick() {
+            @Override
+            public void run() {
+                Browser.openUrl(getParentActivity(), CHAT);
+            }
+        });
+        list.addView(gChat, TelegyouUi.matchWrap());
 
         // ---- Расшифровка
         View g7 = tile(c, TelegyouUi.DASH, "Расшифровка", "Голос в текст: Telegyou", new TelegyouUi.OnClick() {

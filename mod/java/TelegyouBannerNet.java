@@ -26,6 +26,10 @@ public class TelegyouBannerNet {
     private static final String SERVER = "https://telegyou-banners.worcoutapptmwww.workers.dev";
     private static final int MAX_UPLOAD = 380 * 1024;
     private static final int MAX_DOWNLOAD = 600 * 1024;
+    // Profiles can be published/updated while someone else is viewing them. Keep both
+    // positive and negative results brief so stale/missing banners do not linger for 10 min.
+    private static final long BANNER_CACHE_TTL_MS = 30 * 1000L;
+    private static final long MISSING_BANNER_TTL_MS = 15 * 1000L;
 
     private static class Entry {
         Bitmap bitmap;
@@ -33,9 +37,9 @@ public class TelegyouBannerNet {
         long until;
     }
 
-    private static final LruCache<Long, Entry> CACHE = new LruCache<>(24);
-    private static final HashSet<Long> LOADING = new HashSet<>();
-    private static final HashSet<Long> VIDEO_LOADING = new HashSet<>();
+    private static final LruCache<Long, Entry> CACHE = new LruCache<>(8);
+    private static final java.util.Set<Long> LOADING = java.util.Collections.synchronizedSet(new HashSet<Long>());
+    private static final java.util.Set<Long> VIDEO_LOADING = java.util.Collections.synchronizedSet(new HashSet<Long>());
     private static final ExecutorService NET = Executors.newFixedThreadPool(2);
 
     private static android.content.SharedPreferences prefs() {
@@ -76,7 +80,8 @@ public class TelegyouBannerNet {
                 Bitmap frame = anim.frameFor(System.currentTimeMillis());
                 if (frame != null) {
                     TelegyouProfileBanner.drawBitmap(canvas, frame, width, height, fade);
-                    if (fade < 1f) {
+                    if (view != null) {
+                        // Video must keep invalidating at its frame cadence after fade settles.
                         view.postInvalidateDelayed(anim.frameDelayMs);
                     }
                     return;
@@ -95,18 +100,19 @@ public class TelegyouBannerNet {
         final Entry old = CACHE.get(userId);
         NET.execute(() -> {
             final Entry e = new Entry();
-            long ttl = 60 * 1000L;
+            long ttl = BANNER_CACHE_TTL_MS;
             HttpURLConnection c = null;
             try {
-                c = open("/b/" + userId, "GET");
+                // Bypass intermediary caches as well as the in-process cache when a profile changes.
+                c = open("/b/" + userId + "?v=" + System.currentTimeMillis(), "GET");
                 int code = c.getResponseCode();
                 if (code == 200) {
                     byte[] data = read(c.getInputStream(), MAX_DOWNLOAD);
                     e.bitmap = decode(data);
                     e.hasVideo = "1".equals(c.getHeaderField("X-Telegyou-Has-Video"));
-                    ttl = 10 * 60 * 1000L;
+                    ttl = BANNER_CACHE_TTL_MS;
                 } else if (code == 404) {
-                    ttl = 10 * 60 * 1000L;
+                    ttl = MISSING_BANNER_TTL_MS;
                 } else if (old != null) {
                     e.bitmap = old.bitmap;
                     e.hasVideo = old.hasVideo;
@@ -126,7 +132,7 @@ public class TelegyouBannerNet {
             AndroidUtilities.runOnUIThread(() -> {
                 CACHE.put(userId, e);
                 LOADING.remove(userId);
-                view.invalidate();
+                if (view != null) view.invalidate();
             });
         });
     }
@@ -167,7 +173,7 @@ public class TelegyouBannerNet {
                 TelegyouBannerVideo.put(userId, anim);
                 AndroidUtilities.runOnUIThread(() -> {
                     VIDEO_LOADING.remove(userId);
-                    view.invalidate();
+                    if (view != null) view.invalidate();
                 });
             } else {
                 AndroidUtilities.runOnUIThread(() -> VIDEO_LOADING.remove(userId));
@@ -183,7 +189,7 @@ public class TelegyouBannerNet {
             return null;
         }
         int sample = 1;
-        while (o.outWidth / sample > 1600 || o.outHeight / sample > 1600) {
+        while (o.outWidth / sample > 1080 || o.outHeight / sample > 1080) {
             sample *= 2;
         }
         o.inJustDecodeBounds = false;
@@ -194,6 +200,11 @@ public class TelegyouBannerNet {
     private static HttpURLConnection open(String path, String method) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(SERVER + path).openConnection();
         c.setRequestMethod(method);
+        if ("GET".equals(method)) {
+            c.setUseCaches(false);
+            c.setRequestProperty("Cache-Control", "no-cache, no-store");
+            c.setRequestProperty("Pragma", "no-cache");
+        }
         c.setConnectTimeout(10000);
         c.setReadTimeout(20000);
         return c;

@@ -8,7 +8,7 @@ s = open(p, encoding="utf-8").read()
 s2, n = re.subn(r'(enabled\s*=\s*)[^;]*getBoolean\("keepAliveService",\s*false\)', r'\1true', s, count=1)
 if n:
     open(p, "w", encoding="utf-8").write(s2)
-    print("zz-zzzzpush: служба соединения включена по умолчанию (ApplicationLoader)")
+    print("zz-zzzzpush: keepAliveService включён по умолчанию (ApplicationLoader)")
 elif 'enabled = true;' in s and 'keepAliveService' not in s:
     print("zz-zzzzpush: ApplicationLoader уже исправлен")
 else:
@@ -23,7 +23,7 @@ if new in s:
     print("zz-zzzzpush: MessagesController уже исправлен")
 elif old in s:
     open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
-    print("zz-zzzzpush: переключатель в настройках по умолчанию включён")
+    print("zz-zzzzpush: значение keepAliveService по умолчанию — true")
 else:
     # Telegram 13.3+: настройка переехала в AppGlobalConfig
     p = p.replace("MessagesController.java", "AppGlobalConfig.java")
@@ -37,7 +37,7 @@ else:
         print("zz-zzzzpush: AppGlobalConfig уже исправлен")
     elif a in s:
         open(p, "w", encoding="utf-8").write(s.replace(a, b, 1))
-        print("zz-zzzzpush: переключатель в настройках по умолчанию включён (AppGlobalConfig)")
+        print("zz-zzzzpush: AppGlobalConfig keepAliveService default=true")
     else:
         print("WARNING zz-zzzzpush: место в MessagesController/AppGlobalConfig не найдено")
 PY

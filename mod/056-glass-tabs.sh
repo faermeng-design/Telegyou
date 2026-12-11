@@ -86,15 +86,16 @@ if "telegyouDrag" not in s:
         }
         // пока тянут, пузырь чуть крупнее и ярче
         final float grow = drawCustomSelector ? AndroidUtilities.dp(3) : 0;
-        final float h = getHeight() - getPaddingTop() - getPaddingBottom() + grow * 2;
+        final float availableH = getHeight() - getPaddingTop() - getPaddingBottom();
+        final float h = Math.min(availableH, AndroidUtilities.dp(drawCustomSelector ? 48 : 44)) + grow * 2;
         final float l = x - w / 2f - grow, r = x + w / 2f + grow;
         final float t = (getHeight() - h) / 2f, b = (getHeight() + h) / 2f;
         final boolean dark = Theme.isCurrentThemeDark();
-        selectorPaint.setColor(dark ? (drawCustomSelector ? 0x70E9EBEF : 0x50E9EBEF) : (drawCustomSelector ? 0x38000000 : 0x22000000));
+        selectorPaint.setColor(dark ? (drawCustomSelector ? 0x60FFFFFF : 0x42FFFFFF) : (drawCustomSelector ? 0x26000000 : 0x16000000));
         canvas.drawRoundRect(l, t, r, b, h / 2f, h / 2f, selectorPaint);
         telegyouStroke.setStyle(Paint.Style.STROKE);
         telegyouStroke.setStrokeWidth(AndroidUtilities.dp(1));
-        telegyouStroke.setColor(dark ? 0x99FFFFFF : 0x55000000);
+        telegyouStroke.setColor(dark ? 0x70FFFFFF : 0x44000000);
         canvas.drawRoundRect(l, t, r, b, h / 2f, h / 2f, telegyouStroke);
     }
 
