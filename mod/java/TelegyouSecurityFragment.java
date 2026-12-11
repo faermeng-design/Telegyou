@@ -113,7 +113,7 @@ public class TelegyouSecurityFragment extends TelegyouPage {
             }
         }));
         list.addView(e);
-        list.addView(TelegyouUi.note(c, TelegyouLang.t("Правки собеседника запоминаются автоматически. В меню сообщения появится «Посмотреть изменения».")));
+        list.addView(TelegyouUi.note(c, TelegyouLang.t("Правки собеседника запоминаются автоматически. В меню сообщения появится «История изменений».")));
 
         // ---- вид удалённых
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Вид удалённых")));

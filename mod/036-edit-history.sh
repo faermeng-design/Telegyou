@@ -188,6 +188,14 @@ public class EditHistory {
         try {
             JSONArray arr = new JSONArray(prefs().getString(key(dialogId, msgId), "[]"));
             int n = arr.length();
+            if (n < 2) {
+                AlertDialog.Builder nb = new AlertDialog.Builder(context);
+                nb.setTitle("История изменений");
+                nb.setMessage("Прежние версии этого сообщения не сохранены: оно было изменено до того, как Telegyou его увидел.");
+                nb.setPositiveButton("Закрыть", null);
+                nb.show();
+                return;
+            }
             SimpleDateFormat f = new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault());
             LinearLayout box = new LinearLayout(context);
             box.setOrientation(LinearLayout.VERTICAL);
@@ -271,7 +279,7 @@ else:
     if len(menu_re.findall(s)) >= 1 and len(case_re.findall(s)) == 1:
         add = r'''
                 if (selectedObject != null && !options.contains(9001) && (org.telegram.messenger.EditHistory.has(selectedObject.getDialogId(), selectedObject.getId()) || (selectedObject.messageOwner != null && (selectedObject.messageOwner.flags & org.telegram.tgnet.TLRPC.MESSAGE_FLAG_EDITED) != 0))) {
-                    items.add("Посмотреть изменения");
+                    items.add("История изменений");
                     options.add(9001);
                     icons.add(R.drawable.msg_edit);
                 }'''

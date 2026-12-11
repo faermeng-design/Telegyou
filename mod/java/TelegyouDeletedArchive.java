@@ -192,6 +192,7 @@ public class TelegyouDeletedArchive {
             try {
                 long dialog = MessageObject.getDialogId(m);
                 long from = MessageObject.getFromChatId(m);
+                EditHistory.record(dialog, m.id, prevText, m.date, newText, m.edit_date != 0 ? m.edit_date : (int) (System.currentTimeMillis() / 1000L));
                 JSONObject o = new JSONObject();
                 o.put("acc", account);
                 o.put("dialog", dialog);
