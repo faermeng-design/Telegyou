@@ -29,6 +29,33 @@ public class NotificationsService extends Service {
     private static final String ACT_REPOST = "telegyou.REPOST";
     public static final String DEFAULT_NAME = "Пипа";
 
+    private static void resumeAllAccounts() {
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            try {
+                if (UserConfig.getInstance(a).isClientActivated()) {
+                    org.telegram.tgnet.ConnectionsManager.getInstance(a).setPushConnectionEnabled(true);
+                    org.telegram.tgnet.ConnectionsManager.getInstance(a).resumeNetworkMaybe();
+                }
+            } catch (Throwable ignore) {
+            }
+        }
+    }
+
+    public static void ensurePetEnabled(Context c) {
+        if (c == null) {
+            return;
+        }
+        try {
+            SharedPreferences sp = prefs(c);
+            if (!sp.getBoolean("pet_auto_v2", false)) {
+                MessagesController.getGlobalNotificationsSettings().edit().putBoolean("pushService", true).apply();
+                MessagesController.getMainSettings(UserConfig.selectedAccount).edit().putBoolean("keepAliveService", true).apply();
+                sp.edit().putBoolean("pet_auto_v2", true).apply();
+            }
+        } catch (Throwable ignore) {
+        }
+    }
+
     private final Handler tickHandler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override
@@ -42,17 +69,15 @@ public class NotificationsService extends Service {
                 return;
             }
             goForeground();
-            try {
-                org.telegram.tgnet.ConnectionsManager.getInstance(UserConfig.selectedAccount).resumeNetworkMaybe();
-            } catch (Throwable ignore) {
-            }
+            resumeAllAccounts();
             try { if (TelegyouStreak.popupsEnabled()) { Utilities.globalQueue.postRunnable(TelegyouStreak::tickAll); } } catch (Throwable ignore) { } // telegyou:streaktick
-            tickHandler.postDelayed(this, 15 * 60 * 1000L);
+            tickHandler.postDelayed(this, 45 * 1000L);
         }
     };
 
-    private static boolean isEnabled() {
+    public static boolean isEnabled() {
         try {
+            ensurePetEnabled(ApplicationLoader.applicationContext);
             SharedPreferences prefs = MessagesController.getGlobalNotificationsSettings();
             if (prefs.contains("pushService")) {
                 return prefs.getBoolean("pushService", true);
@@ -105,11 +130,12 @@ public class NotificationsService extends Service {
         if (sp.getLong("born", 0) == 0) {
             sp.edit().putLong("born", System.currentTimeMillis()).putLong("last_feed", System.currentTimeMillis()).apply();
         }
-        tickHandler.postDelayed(tick, 15 * 60 * 1000L);
+        tickHandler.postDelayed(tick, 45 * 1000L);
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        ensurePetEnabled(this);
         if (!isEnabled()) {
             // Службу запустили через startForegroundService: Android требует startForeground(),
             // иначе приложение падает (ForegroundServiceDidNotStartInTimeException). Показываем и сразу убираем.
@@ -129,6 +155,7 @@ public class NotificationsService extends Service {
             FileLog.e(t);
         }
         goForeground();
+        resumeAllAccounts();
         return START_STICKY;
     }
 

@@ -141,7 +141,7 @@ public class TelegyouProfileBanner {
         if (hasVideo()) {
             TelegyouBannerVideo.Anim anim = TelegyouBannerVideo.get(TelegyouBannerVideo.SELF_KEY);
             if (anim == null) {
-                requestSelfDecode();
+                requestSelfDecode(view);
             } else {
                 Bitmap frame = anim.frameFor(System.currentTimeMillis());
                 if (frame != null) {
@@ -157,7 +157,7 @@ public class TelegyouProfileBanner {
         drawBitmap(canvas, get(), width, height, fade);
     }
 
-    private static void requestSelfDecode() {
+    private static void requestSelfDecode(final View view) {
         if (decodingSelfVideo) {
             return;
         }
@@ -168,6 +168,9 @@ public class TelegyouProfileBanner {
             decodingSelfVideo = false;
             if (a != null) {
                 TelegyouBannerVideo.put(TelegyouBannerVideo.SELF_KEY, a);
+                if (view != null) {
+                    AndroidUtilities.runOnUIThread(view::invalidate);
+                }
             }
         });
     }

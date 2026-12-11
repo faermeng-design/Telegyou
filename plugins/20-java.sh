@@ -65,4 +65,32 @@ else:
     else:
         open(f, "w", encoding="utf-8").write(s)
         print("plugins-java: пункт «Плагины» добавлен в настройки Telegram")
+
+# хук отправки сообщений в SendMessagesHelper
+f = M + "messenger/SendMessagesHelper.java"
+s = open(f, encoding="utf-8").read()
+if "TelegyouPlugins.onSendMessage" in s:
+    print("plugins-java: SendMessagesHelper уже пропатчен")
+else:
+    anchor = "    public void sendMessage(SendMessageParams sendMessageParams) {"
+    if anchor in s:
+        s = s.replace(anchor, anchor + "\n        if (TelegyouPlugins.onSendMessage(currentAccount, sendMessageParams)) {\n            return;\n        }", 1)
+        open(f, "w", encoding="utf-8").write(s)
+        print("plugins-java: SendMessagesHelper.sendMessage подключён")
+    else:
+        print("WARNING plugins-java: SendMessagesHelper.sendMessage anchor not found")
+
+# пункты меню плагинов в контекстном меню сообщения ChatActivity
+f = M + "ui/ChatActivity.java"
+s = open(f, encoding="utf-8").read()
+if "TelegyouPlugins.addChatMenuItems" in s:
+    print("plugins-java: ChatActivity уже пропатчен")
+else:
+    anchor = "            ReactionsContainerLayout finalReactionsLayout1 = reactionsLayout;"
+    if anchor in s:
+        s = s.replace(anchor, "            org.telegram.messenger.TelegyouPlugins.addChatMenuItems(getParentActivity(), popupLayout, themeDelegate, selectedObject, () -> closeMenu(false));\n" + anchor, 1)
+        open(f, "w", encoding="utf-8").write(s)
+        print("plugins-java: ChatActivity меню плагинов подключено")
+    else:
+        print("WARNING plugins-java: ChatActivity popup anchor not found")
 PY

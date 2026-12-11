@@ -79,7 +79,13 @@ public class TelegyouTranslate {
         }
         download(account, target, new Progress() {
             @Override public void step(int done, int total) { }
-            @Override public void finish(boolean ok) { }
+            @Override public void finish(boolean ok) {
+                if (!ok) {
+                    synchronized (TelegyouTranslate.class) {
+                        if (target.equals(autoCode)) autoCode = "";
+                    }
+                }
+            }
         });
     }
 
@@ -174,12 +180,92 @@ public class TelegyouTranslate {
             if (err != null && err.text != null && err.text.startsWith("FLOOD_WAIT_")) {
                 wait = Utilities.parseInt(err.text);
             }
-            if (fails < 3 && wait <= 60) {
-                AndroidUtilities.runOnUIThread(() -> next(account, c, list, from, id, fails + 1, cb), (Math.max(2, wait) + 1) * 1000L);
+            if (wait > 0 && fails < 2 && wait <= 30) {
+                AndroidUtilities.runOnUIThread(() -> next(account, c, list, from, id, fails + 1, cb), (wait + 1) * 1000L);
             } else {
                 FileLog.e("telegyou translate: " + (err == null ? "?" : err.text));
-                cb.finish(false);
+                fallbackHttpBatch(account, c, list, from, to, id, cb);
             }
         }));
+    }
+
+    private static void fallbackHttpBatch(final int account, final String c, final ArrayList<String> list, final int from, final int to, final int id, final Progress cb) {
+        Utilities.globalQueue.postRunnable(() -> {
+            SharedPreferences.Editor e = prefs("telegyou_tr_" + c).edit();
+            int okCount = 0;
+            String lang = c.replace('_', '-');
+            for (int i = from; i < to; i++) {
+                if (id != run) {
+                    return;
+                }
+                String key = list.get(i);
+                String trimmed = key.trim();
+                if (trimmed.length() == 0) {
+                    continue;
+                }
+                String tr = httpTranslate(trimmed, lang);
+                if (tr != null && tr.length() > 0) {
+                    String head = key.substring(0, key.indexOf(trimmed));
+                    String tail = key.substring(head.length() + trimmed.length());
+                    e.putString(key, head + tr.trim() + tail);
+                    okCount++;
+                }
+            }
+            if (okCount > 0) {
+                e.apply();
+                version++;
+            }
+            final boolean any = okCount > 0;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (id != run) {
+                    return;
+                }
+                if (any) {
+                    cb.step(to, list.size());
+                    AndroidUtilities.runOnUIThread(() -> next(account, c, list, to, id, 0, cb), 200);
+                } else {
+                    cb.finish(false);
+                }
+            });
+        });
+    }
+
+    private static String httpTranslate(String text, String toLang) {
+        java.net.HttpURLConnection conn = null;
+        try {
+            String url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=ru&tl="
+                    + java.net.URLEncoder.encode(toLang, "UTF-8")
+                    + "&dt=t&q=" + java.net.URLEncoder.encode(text, "UTF-8");
+            conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            conn.setConnectTimeout(4000);
+            conn.setReadTimeout(5000);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+            if (conn.getResponseCode() != 200) {
+                return null;
+            }
+            java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(conn.getInputStream(), "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) {
+                sb.append(line);
+            }
+            br.close();
+            org.json.JSONArray root = new org.json.JSONArray(sb.toString());
+            org.json.JSONArray segs = root.getJSONArray(0);
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < segs.length(); i++) {
+                org.json.JSONArray seg = segs.getJSONArray(i);
+                if (!seg.isNull(0)) {
+                    out.append(seg.getString(0));
+                }
+            }
+            return out.toString();
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
     }
 }

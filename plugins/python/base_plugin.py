@@ -5,7 +5,7 @@
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import android_utils
 
@@ -96,6 +96,9 @@ class BasePlugin:
     def __init__(self):
         self._settings = {}
         self._cleanups: List[Callable] = []
+        self._registered_hooks: List[Dict[str, Any]] = []
+        self._send_message_hooks: List[int] = []
+        self._menu_items: Dict[str, MenuItemData] = {}
 
     # --- жизненный цикл
     def on_plugin_load(self):
@@ -114,7 +117,7 @@ class BasePlugin:
         self._cleanups.append(cleanup)
         return cleanup
 
-    # --- хуки (этап 2)
+    # --- хуки
     def pre_request_hook(self, request_name, account, request) -> HookResult:
         return HookResult()
 
@@ -131,28 +134,67 @@ class BasePlugin:
         return HookResult()
 
     def add_hook(self, name, match_substring=False, priority=0):
-        return _not_yet("add_hook")
+        entry = {
+            "name": str(name or ""),
+            "match_substring": bool(match_substring),
+            "priority": int(priority or 0),
+        }
+        self._registered_hooks.append(entry)
+
+        def _unhook():
+            try:
+                self._registered_hooks.remove(entry)
+            except ValueError:
+                pass
+
+        return _unhook
 
     def add_on_send_message_hook(self, priority=0):
-        return _not_yet("add_on_send_message_hook")
+        prio = int(priority or 0)
+        self._send_message_hooks.append(prio)
+
+        def _unhook():
+            try:
+                self._send_message_hooks.remove(prio)
+            except ValueError:
+                pass
+
+        return _unhook
 
     def hook_method(self, method, hook, priority=10):
-        return _not_yet("hook_method")
+        android_utils.log("[%s] hook_method: ART Xposed runtime unavailable, safe no-op" % (self.id or self.__class__.__name__))
+        return lambda: None
 
     def hook_all_methods(self, clazz, name, hook, priority=10):
-        return _not_yet("hook_all_methods")
+        android_utils.log("[%s] hook_all_methods(%s): ART Xposed runtime unavailable, safe no-op" % (self.id or self.__class__.__name__, name))
+        return []
 
     def hook_all_constructors(self, clazz, hook, priority=10):
-        return _not_yet("hook_all_constructors")
+        android_utils.log("[%s] hook_all_constructors: ART Xposed runtime unavailable, safe no-op" % (self.id or self.__class__.__name__))
+        return []
 
     def unhook_method(self, unhook):
-        return _not_yet("unhook_method")
+        if callable(unhook):
+            try:
+                unhook()
+            except Exception:
+                pass
+        return None
 
     def add_menu_item(self, data: MenuItemData):
-        return _not_yet("add_menu_item")
+        if data is None:
+            return None
+        item_id = getattr(data, "item_id", None)
+        if not item_id:
+            item_id = "item_%d" % (len(self._menu_items) + 1)
+            data.item_id = item_id
+        self._menu_items[str(item_id)] = data
+        return item_id
 
     def remove_menu_item(self, item_id):
-        return _not_yet("remove_menu_item")
+        if item_id is None:
+            return None
+        return self._menu_items.pop(str(item_id), None)
 
     # --- настройки
     def _settings_path(self):

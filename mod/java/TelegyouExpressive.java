@@ -44,7 +44,7 @@ public class TelegyouExpressive {
         if (designVer != v) {
             boolean on;
             try {
-                on = TelegyouDesignSwitch.expressive() && prefs().getBoolean("design_on", true);
+                on = TelegyouTheme.accentAuto() && TelegyouDesignSwitch.expressive() && prefs().getBoolean("design_on", true);
             } catch (Throwable t) {
                 on = false;
             }
@@ -615,12 +615,7 @@ public class TelegyouExpressive {
         public void onDraw(Canvas c, final RecyclerView parent, RecyclerView.State state) {
             boolean on = cards();
             if (lastOn != null && lastOn != on) {
-                parent.post(new Runnable() {
-                    @Override
-                    public void run() {
-                        parent.invalidateItemDecorations();
-                    }
-                });
+                parent.post(() -> parent.invalidateItemDecorations());
             }
             lastOn = on;
             int n = parent.getChildCount();
@@ -630,27 +625,17 @@ public class TelegyouExpressive {
                 }
                 return;
             }
-            View[] views = new View[n];
-            for (int i = 0; i < n; i++) {
-                views[i] = parent.getChildAt(i);
-            }
-            java.util.Arrays.sort(views, new java.util.Comparator<View>() {
-                @Override
-                public int compare(View a, View b) {
-                    return Float.compare(a.getTop() + a.getTranslationY(), b.getTop() + b.getTranslationY());
-                }
-            });
             int g = AndroidUtilities.dp(GAP);
             float R = AndroidUtilities.dp(RADIUS), r = AndroidUtilities.dp(INNER);
             int slop = AndroidUtilities.dp(3);
             for (int i = 0; i < n; i++) {
-                View v = views[i];
+                View v = parent.getChildAt(i);
                 if (!card(v)) {
                     continue;
                 }
                 float ty = v.getTranslationY();
-                boolean prev = i > 0 && card(views[i - 1]) && Math.abs(views[i - 1].getBottom() + views[i - 1].getTranslationY() - (v.getTop() + ty)) < slop;
-                boolean next = i < n - 1 && card(views[i + 1]) && Math.abs(views[i + 1].getTop() + views[i + 1].getTranslationY() - (v.getBottom() + ty)) < slop;
+                boolean prev = i > 0 && card(parent.getChildAt(i - 1)) && Math.abs(parent.getChildAt(i - 1).getBottom() + parent.getChildAt(i - 1).getTranslationY() - (v.getTop() + ty)) < slop;
+                boolean next = i < n - 1 && card(parent.getChildAt(i + 1)) && Math.abs(parent.getChildAt(i + 1).getTop() + parent.getChildAt(i + 1).getTranslationY() - (v.getBottom() + ty)) < slop;
                 int pos = prev && next ? POS_MID : prev ? POS_BOTTOM : next ? POS_TOP : POS_SINGLE;
                 setClip(v, pos);
                 float top = prev ? r : R, bot = next ? r : R;
@@ -671,6 +656,237 @@ public class TelegyouExpressive {
                     float bh = AndroidUtilities.dp(18);
                     c.drawRoundRect(rect.left + AndroidUtilities.dp(3), cy - bh, rect.left + AndroidUtilities.dp(6.5f), cy + bh, AndroidUtilities.dp(2), AndroidUtilities.dp(2), bar);
                 }
+            }
+        }
+    }
+
+    // ---- Material 3 Expressive: роли цветов и компоненты для всего приложения ----
+
+    public static int surface() {
+        int bg = dark() ? TelegyouTheme.bgColor() : 0xFFFCF8FF;
+        return ColorUtils.blendARGB(bg, TelegyouTheme.accent(), dark() ? 0.06f : 0.04f);
+    }
+
+    public static int surfaceContainerLow() {
+        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), dark() ? 0.09f : 0.06f);
+    }
+
+    public static int surfaceContainer() {
+        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), dark() ? 0.14f : 0.09f);
+    }
+
+    public static int surfaceContainerHigh() {
+        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), dark() ? 0.20f : 0.13f);
+    }
+
+    public static int primaryContainer() {
+        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), dark() ? 0.36f : 0.24f);
+    }
+
+    public static int secondaryContainer() {
+        return ColorUtils.blendARGB(surface(), TelegyouTheme.accent(), dark() ? 0.26f : 0.17f);
+    }
+
+    public static int outlineVariant() {
+        return ColorUtils.setAlphaComponent(TelegyouTheme.accent(), dark() ? 65 : 50);
+    }
+
+    /** Глобальная подмена ключевых цветов Telegram под Material You / M3 Expressive (без рекурсии). */
+    public static int colorForKey(int key, int base) {
+        if (!design()) {
+            return base;
+        }
+        if (key == Theme.key_windowBackgroundWhite || key == Theme.key_actionBarDefault) {
+            return surface();
+        }
+        if (key == Theme.key_windowBackgroundGray || key == Theme.key_windowBackgroundGrayShadow) {
+            return surfaceContainerLow();
+        }
+        if (key == Theme.key_actionBarDefaultSubmenuBackground || key == Theme.key_dialogBackground) {
+            return surfaceContainerHigh();
+        }
+        if (key == Theme.key_dialogBackgroundGray) {
+            return surfaceContainer();
+        }
+        if (key == Theme.key_chats_actionBackground
+                || key == Theme.key_featuredStickers_addButton
+                || key == Theme.key_switchTrackChecked
+                || key == Theme.key_checkboxCheck
+                || key == Theme.key_radioBackgroundChecked
+                || key == Theme.key_windowBackgroundWhiteBlueText4
+                || key == Theme.key_windowBackgroundWhiteBlueHeader
+                || key == Theme.key_actionBarTabActiveText
+                || key == Theme.key_actionBarTabLine
+                || key == Theme.key_chats_unreadCounter
+                || key == Theme.key_dialogTextBlue2) {
+            return TelegyouTheme.accent();
+        }
+        if (key == Theme.key_chats_actionIcon || key == Theme.key_featuredStickers_buttonText) {
+            return TelegyouTheme.onAccent();
+        }
+        if (key == Theme.key_divider) {
+            return outlineVariant();
+        }
+        return base;
+    }
+
+    public static void stylePopup(View popupLayout) {
+        if (popupLayout == null || !design()) {
+            return;
+        }
+        try {
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+            gd.setColor(surfaceContainerHigh());
+            gd.setCornerRadius(AndroidUtilities.dp(24));
+            gd.setStroke(AndroidUtilities.dp(1), outlineVariant());
+            popupLayout.setBackground(gd);
+            popupLayout.setElevation(AndroidUtilities.dp(8));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void styleDialog(View dialogRoot) {
+        if (dialogRoot == null || !design()) {
+            return;
+        }
+        try {
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+            gd.setColor(surfaceContainerHigh());
+            gd.setCornerRadius(AndroidUtilities.dp(28));
+            gd.setStroke(AndroidUtilities.dp(1), outlineVariant());
+            dialogRoot.setBackground(gd);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void styleSheet(View sheetRoot) {
+        if (sheetRoot == null || !design()) {
+            return;
+        }
+        try {
+            float r = AndroidUtilities.dp(28);
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+            gd.setColor(surfaceContainerHigh());
+            gd.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+            sheetRoot.setBackground(gd);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void styleFab(View fab) {
+        if (fab == null || !design()) {
+            return;
+        }
+        try {
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+            gd.setColor(primaryContainer());
+            gd.setCornerRadius(AndroidUtilities.dp(20));
+            gd.setStroke(AndroidUtilities.dp(1), outlineVariant());
+            fab.setBackground(gd);
+            fab.setElevation(AndroidUtilities.dp(6));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void styleButton(View btn, boolean filled) {
+        if (btn == null || !design()) {
+            return;
+        }
+        try {
+            android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
+            gd.setColor(filled ? TelegyouTheme.accent() : secondaryContainer());
+            gd.setCornerRadius(AndroidUtilities.dp(999));
+            btn.setBackground(gd);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void styleIntroButton(android.graphics.drawable.GradientDrawable bg, android.widget.TextView btn) {
+        if (!design()) {
+            return;
+        }
+        try {
+            if (bg != null) {
+                bg.setColor(TelegyouTheme.accent());
+            }
+            if (btn != null) {
+                btn.setTextColor(TelegyouTheme.onAccent());
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void attachUniversalList(final RecyclerView rlv) {
+        if (rlv == null) {
+            return;
+        }
+        String cls = rlv.getClass().getSimpleName();
+        if ("DialogsRecyclerView".equals(cls)) {
+            return;
+        }
+        rlv.addItemDecoration(new UniversalCards());
+    }
+
+    private static final class UniversalCards extends RecyclerView.ItemDecoration {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rect = new RectF();
+        private final android.graphics.Path path = new android.graphics.Path();
+        private final float[] radii = new float[8];
+
+        private static boolean isCardCell(View v) {
+            if (v == null || v.getVisibility() != View.VISIBLE) {
+                return false;
+            }
+            String n = v.getClass().getSimpleName();
+            return n.contains("SettingsCell") || n.contains("CheckCell") || n.contains("TextCell")
+                    || n.contains("SettingCell") || n.contains("NotificationsCheckCell")
+                    || n.contains("DrawerActionCell") || n.contains("UserCell")
+                    || n.contains("AccountSelectCell");
+        }
+
+        @Override
+        public void getItemOffsets(Rect out, View view, RecyclerView parent, RecyclerView.State state) {
+            if (design() && isCardCell(view) && parent.getLayoutManager() instanceof androidx.recyclerview.widget.LinearLayoutManager
+                    && ((androidx.recyclerview.widget.LinearLayoutManager) parent.getLayoutManager()).getOrientation() == RecyclerView.VERTICAL) {
+                int s = AndroidUtilities.dp(12);
+                out.set(s, 0, s, 0);
+            } else {
+                out.set(0, 0, 0, 0);
+            }
+        }
+
+        @Override
+        public void onDraw(Canvas c, RecyclerView parent, RecyclerView.State state) {
+            if (!design()) {
+                return;
+            }
+            if (!(parent.getLayoutManager() instanceof androidx.recyclerview.widget.LinearLayoutManager)
+                    || ((androidx.recyclerview.widget.LinearLayoutManager) parent.getLayoutManager()).getOrientation() != RecyclerView.VERTICAL) {
+                return;
+            }
+            int n = parent.getChildCount();
+            int g = AndroidUtilities.dp(2.5f);
+            float R = AndroidUtilities.dp(18), r = AndroidUtilities.dp(6);
+            int slop = AndroidUtilities.dp(4);
+            paint.setColor(surfaceContainer());
+            for (int i = 0; i < n; i++) {
+                View v = parent.getChildAt(i);
+                if (!isCardCell(v)) {
+                    continue;
+                }
+                float ty = v.getTranslationY();
+                boolean prev = i > 0 && isCardCell(parent.getChildAt(i - 1))
+                        && Math.abs(parent.getChildAt(i - 1).getBottom() + parent.getChildAt(i - 1).getTranslationY() - (v.getTop() + ty)) < slop;
+                boolean next = i < n - 1 && isCardCell(parent.getChildAt(i + 1))
+                        && Math.abs(parent.getChildAt(i + 1).getTop() + parent.getChildAt(i + 1).getTranslationY() - (v.getBottom() + ty)) < slop;
+                float top = prev ? r : R, bot = next ? r : R;
+                radii[0] = radii[1] = radii[2] = radii[3] = top;
+                radii[4] = radii[5] = radii[6] = radii[7] = bot;
+                rect.set(v.getLeft(), v.getTop() + ty + g, v.getRight(), v.getBottom() + ty - g);
+                path.reset();
+                path.addRoundRect(rect, radii, android.graphics.Path.Direction.CW);
+                paint.setAlpha((int) (255 * v.getAlpha()));
+                c.drawPath(path, paint);
             }
         }
     }

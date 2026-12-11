@@ -148,7 +148,7 @@ public class TelegyouArchiveFragment extends TelegyouPage {
         LinearLayout chips = TelegyouUi.card(c);
         chips.setOrientation(LinearLayout.HORIZONTAL);
         chips.setPadding(TelegyouUi.dp(5), TelegyouUi.dp(5), TelegyouUi.dp(5), TelegyouUi.dp(5));
-        for (String[] ch : new String[][]{{"all", "Все"}, {"photo", "Фото"}, {"text", "Текст"}, {"edited", "Правки"}}) {
+        for (String[] ch : new String[][]{{"all", "Все"}, {"photo", "Фото"}, {"text", "Текст"}, {"edited", "Изменённые"}}) {
             chips.addView(chip(c, ch[0], ch[1], filter.equals(ch[0])), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
         add(list, chips, 12);
@@ -165,7 +165,6 @@ public class TelegyouArchiveFragment extends TelegyouPage {
         } else {
             add(list, TelegyouUi.note(c, "Нажми на запись, чтобы открыть чат. Смахни влево, чтобы удалить."), 12);
         }
-        boolean multi = activeAccounts() > 1;
         for (int i = 0; i < shown.size(); i++) {
             final JSONObject o = shown.get(i);
             LinearLayout row = TelegyouUi.card(c);
@@ -192,8 +191,9 @@ public class TelegyouArchiveFragment extends TelegyouPage {
             if (chat.length() > 0 && !chat.equals(name)) {
                 sub = chat + "  ·  " + sub;
             }
-            if (multi && o.optString("acc_name").length() > 0) {
-                sub += "  ·  " + o.optString("acc_name");
+            String accName = o.optString("acc_name");
+            if (accName.length() > 0) {
+                sub += "  ·  " + org.telegram.messenger.TelegyouLang.t("Аккаунт") + ": " + accName;
             }
             TextView d = TelegyouUi.text(c, sub, 12, 0x88FFFFFF, false);
             d.setSingleLine(true);

@@ -13,7 +13,7 @@ import java.util.TimeZone;
 /** Telegyou: цвета, фон, стрик и счётчики мода. */
 public class TelegyouTheme {
 
-    public static final String VERSION = "Telegyou 1.0";
+    public static final String VERSION = "Telegyou 1.0.0 beta";
 
     public static final String[] ACCENT_NAMES = {
             "Ультрафиолет", "Мята", "Океан", "Закат", "Лайм", "Роза",
@@ -51,9 +51,9 @@ public class TelegyouTheme {
 
     public static boolean accentAuto() {
         try {
-            return prefs().getBoolean("accent_auto", false);
+            return prefs().getBoolean("accent_auto", true);
         } catch (Throwable t) {
-            return false;
+            return true;
         }
     }
 
@@ -63,6 +63,7 @@ public class TelegyouTheme {
         } catch (Throwable ignored) {
         }
         version++;
+        TelegyouDesignSwitch.version++;
     }
 
     /** Акцент, подходящий текущей теме (тёмная/светлая). */
@@ -139,6 +140,38 @@ public class TelegyouTheme {
     public static void setGlass(boolean v) {
         try {
             prefs().edit().putBoolean("glass", v).apply();
+        } catch (Throwable ignored) {
+        }
+        version++;
+    }
+
+    public static boolean notifTop() {
+        try {
+            return prefs().getBoolean("notif_top", false);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static void setNotifTop(boolean top) {
+        try {
+            prefs().edit().putBoolean("notif_top", top).apply();
+        } catch (Throwable ignored) {
+        }
+        version++;
+    }
+
+    public static boolean showSeconds() {
+        try {
+            return prefs().getBoolean("show_seconds", false);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static void setShowSeconds(boolean on) {
+        try {
+            prefs().edit().putBoolean("show_seconds", on).apply();
         } catch (Throwable ignored) {
         }
         version++;
@@ -562,8 +595,16 @@ public class TelegyouUi {
         return Color.rgb(r, g, bl);
     }
 
-    /** Стеклянная (или тёмная) карточка. */
+    /** Стеклянная (или Material 3 Expressive) карточка. */
     public static GradientDrawable glass(float radiusDp) {
+        if (org.telegram.messenger.TelegyouExpressive.design()) {
+            int surf = mix(TelegyouTheme.bgColor(), TelegyouTheme.accent(), 0.16f);
+            int surf2 = mix(TelegyouTheme.bgColor(), TelegyouTheme.accent(), 0.11f);
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{surf, surf2});
+            g.setCornerRadius(dp(radiusDp));
+            g.setStroke(Math.max(1, dp(1)), withAlpha(TelegyouTheme.accent(), 52));
+            return g;
+        }
         boolean gl = TelegyouTheme.glass();
         int[] cols = gl ? new int[]{0x30FFFFFF, 0x0CFFFFFF} : new int[]{0xFF222226, 0xFF18181B};
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, cols);
@@ -1026,10 +1067,15 @@ public abstract class TelegyouPage extends BaseFragment {
         scroll = new ScrollView(context);
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.setFillViewport(true);
+        scroll.setNestedScrollingEnabled(true);
         list = new LinearLayout(context);
         list.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(list, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        root.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        slp.topMargin = AndroidUtilities.statusBarHeight + TelegyouUi.dp(60);
+        slp.bottomMargin = AndroidUtilities.navigationBarHeight;
+        root.addView(scroll, slp);
 
         // Auto-download gaps in the mod's translation for Telegram's active language.
         TelegyouTranslate.ensureTelegramLanguage(currentAccount);
@@ -1063,8 +1109,7 @@ public abstract class TelegyouPage extends BaseFragment {
         builtVersion = TelegyouTheme.version;
         builtLangVersion = TelegyouTranslate.version;
         list.removeAllViews();
-        int top = AndroidUtilities.statusBarHeight + TelegyouUi.dp(66);
-        list.setPadding(0, top, 0, TelegyouUi.dp(56));
+        list.setPadding(0, TelegyouUi.dp(8), 0, TelegyouUi.dp(28));
         String title = pageTitle();
         if (title != null) {
             TextView t = TelegyouUi.text(ctx, title, 34, Color.WHITE, true);
@@ -1650,6 +1695,7 @@ cat > "$UI/TelegyouLookFragment.java" <<'JAVAEOF'
 package org.telegram.ui;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -1657,6 +1703,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import org.telegram.messenger.TelegyouTheme;
@@ -1703,6 +1750,8 @@ public class TelegyouLookFragment extends TelegyouPage {
         if (showName) {
             TextView n = TelegyouUi.text(c, TelegyouTheme.ACCENT_NAMES[index], 13, sel ? Color.WHITE : 0x99FFFFFF, sel);
             n.setGravity(Gravity.CENTER);
+            n.setSingleLine(true);
+            n.setEllipsize(android.text.TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams np = TelegyouUi.matchWrap();
             np.topMargin = TelegyouUi.dp(7);
             box.addView(n, np);
@@ -1859,9 +1908,136 @@ public class TelegyouLookFragment extends TelegyouPage {
 
         list.addView(TelegyouUi.section(c, "Цвет фона"));
         LinearLayout bgs = TelegyouUi.card(c);
-        bgs.addView(grid(c, 4, TelegyouTheme.BGS.length, true));
+        int bgCols = c.getResources().getDisplayMetrics().widthPixels < TelegyouUi.dp(380) ? 3 : 4;
+        bgs.addView(grid(c, bgCols, TelegyouTheme.BGS.length, true));
         list.addView(bgs);
         list.addView(TelegyouUi.note(c, "«Стекло» делает карточки полупрозрачными, а фон живым: цветные пятна медленно плывут и переливаются."));
+
+        // ---- расположение уведомлений (печатает / достижения)
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Расположение уведомлений")));
+        LinearLayout notifCard = TelegyouUi.card(c);
+        LinearLayout notifRow = new LinearLayout(c);
+        notifRow.setOrientation(LinearLayout.HORIZONTAL);
+        notifRow.setPadding(TelegyouUi.dp(8), TelegyouUi.dp(8), TelegyouUi.dp(8), TelegyouUi.dp(8));
+        boolean top = TelegyouTheme.notifTop();
+        notifRow.addView(segNotif(c, TelegyouLang.t("Снизу"), !top, false), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        notifRow.addView(segNotif(c, TelegyouLang.t("Сверху"), top, true), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        notifCard.addView(notifRow);
+        list.addView(notifCard);
+        list.addView(TelegyouUi.note(c, TelegyouLang.t("Где показывать уведомления о печатании и достижениях.")));
+
+        // ---- снег (только во Внешнем виде)
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Снег")));
+        LinearLayout snowCard = TelegyouUi.card(c);
+        snowCard.addView(new TelegyouUi.SwitchRow(c,
+                TelegyouLang.t("Показывать снег"),
+                TelegyouLang.t("Снежинки по экрану и сугроб у поля ввода"),
+                TelegyouSnow.isOn(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean v) { TelegyouSnow.setOn(v); apply(); }
+                }));
+        snowCard.addView(TelegyouUi.divider(c));
+        snowCard.addView(new TelegyouUi.SwitchRow(c,
+                TelegyouLang.t("Снег на чатах"),
+                TelegyouLang.t("Насыпается на чаты и осыпается при пролистывании и входе"),
+                TelegyouSnow.snowAccumulate(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean v) { TelegyouSnow.setSnowAccumulate(v); }
+                }));
+        snowCard.addView(TelegyouUi.divider(c));
+        snowCard.addView(sliderRow(c, TelegyouLang.t("Скорость снега"),
+                Math.round((TelegyouSnow.snowSpeed() - 0.25f) / 2.25f * 100),
+                p -> { float v = 0.25f + p * 2.25f / 100f; TelegyouSnow.setSnowSpeed(v); return String.format(java.util.Locale.getDefault(), "%.1f×", v); }));
+        snowCard.addView(TelegyouUi.divider(c));
+        snowCard.addView(sliderRow(c, TelegyouLang.t("Размер снежинок"),
+                Math.round((TelegyouSnow.snowSize() - 0.5f) / 1.7f * 100),
+                p -> { float v = 0.5f + p * 1.7f / 100f; TelegyouSnow.setSnowSize(v); return String.format(java.util.Locale.getDefault(), "%.1f×", v); }));
+        snowCard.addView(TelegyouUi.divider(c));
+        snowCard.addView(sliderRow(c, TelegyouLang.t("Интенсивность снега"),
+                Math.round((TelegyouSnow.snowIntensity() - 15f) / 105f * 100),
+                p -> { int v = Math.round(15 + p * 105f / 100f); TelegyouSnow.setSnowIntensity(v); return String.valueOf(v); }));
+        list.addView(snowCard);
+
+        // ---- гирлянда (только во Внешнем виде)
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Гирлянда")));
+        LinearLayout garCard = TelegyouUi.card(c);
+        garCard.addView(new TelegyouUi.SwitchRow(c,
+                TelegyouLang.t("Показывать гирлянду"),
+                TelegyouLang.t("Огоньки над нижней панелью, в шапке и в списке чатов"),
+                TelegyouGarland.isOn(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean v) { TelegyouGarland.setOn(v); }
+                }));
+        garCard.addView(TelegyouUi.divider(c));
+        garCard.addView(TelegyouUi.arrowRow(c,
+                TelegyouLang.t("Цвета лампочек"),
+                TelegyouLang.t(TelegyouGarland.PALETTE_NAMES[TelegyouGarland.paletteIndex()]),
+                new TelegyouUi.OnClick() {
+                    @Override public void run() {
+                        TelegyouGarland.setPaletteIndex((TelegyouGarland.paletteIndex() + 1) % TelegyouGarland.PALETTE_NAMES.length);
+                        apply();
+                    }
+                }));
+        garCard.addView(TelegyouUi.divider(c));
+        garCard.addView(TelegyouUi.arrowRow(c,
+                TelegyouLang.t("Повесить гирлянду"),
+                TelegyouLang.t("Добавить, растянуть и закрепить свои гирлянды"),
+                new TelegyouUi.OnClick() {
+                    @Override public void run() {
+                        TelegyouGarland.openHangEditor(TelegyouLookFragment.this);
+                    }
+                }));
+        list.addView(garCard);
+
+        // ---- секунды везде
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Время")));
+        LinearLayout secCard = TelegyouUi.card(c);
+        secCard.addView(new TelegyouUi.SwitchRow(c,
+                TelegyouLang.t("Секунды везде"),
+                TelegyouLang.t("Показывать секунды во времени отправки и прочтения сообщений"),
+                TelegyouTheme.showSeconds(), new TelegyouUi.OnBool() {
+                    @Override public void on(boolean v) { TelegyouTheme.setShowSeconds(v); }
+                }));
+        list.addView(secCard);
+    }
+
+    private interface SliderVal { String on(int progress); }
+
+    private LinearLayout sliderRow(Context c, final String title, int initProgress, final SliderVal cb) {
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(12));
+        final TextView lbl = TelegyouUi.text(c, title + ": " + cb.on(initProgress), 14.5f, Color.WHITE, true);
+        box.addView(lbl);
+        SeekBar sb = new SeekBar(c);
+        sb.setMax(100);
+        sb.setProgress(Math.max(0, Math.min(100, initProgress)));
+        sb.setProgressTintList(ColorStateList.valueOf(TelegyouTheme.accent()));
+        sb.setThumbTintList(ColorStateList.valueOf(TelegyouTheme.accent()));
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+                if (user) {
+                    lbl.setText(title + ": " + cb.on(p));
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) { }
+            @Override public void onStopTrackingTouch(SeekBar s) { }
+        });
+        box.addView(sb, TelegyouUi.matchWrap());
+        return box;
+    }
+
+    private TextView segNotif(Context c, String label, boolean on, final boolean top) {
+        TextView t = TelegyouUi.text(c, label, 17, on ? TelegyouTheme.onAccent() : Color.WHITE, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, TelegyouUi.dp(14), 0, TelegyouUi.dp(14));
+        t.setBackground(on ? TelegyouUi.accentGrad(20) : TelegyouUi.round(0x00000000, 20));
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                TelegyouUi.tick(v);
+                TelegyouTheme.setNotifTop(top);
+                apply();
+            }
+        });
+        return t;
     }
 }
 

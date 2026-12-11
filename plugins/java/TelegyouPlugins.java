@@ -86,12 +86,17 @@ public class TelegyouPlugins {
         prefs().edit().putBoolean("design_warned", true).apply();
     }
 
-    /** Запуск при старте приложения: только если есть хотя бы один плагин. */
+    /** Запуск при старте приложения: с небольшой задержкой и защитой от цикла крашей. */
     public static void startAsync() {
         if (!masterOn()) {
             return;
         }
         try {
+            if (prefs().getBoolean("loading_crash_guard", false)) {
+                prefs().edit().putBoolean("loading_crash_guard", false).apply();
+                lastError = "Плагины пропущены после сбоя при прошлом запуске";
+                return;
+            }
             String[] files = folder().list();
             if (files == null || files.length == 0) {
                 return;
@@ -99,7 +104,7 @@ public class TelegyouPlugins {
         } catch (Throwable t) {
             return;
         }
-        reloadAsync(null);
+        AndroidUtilities.runOnUIThread(() -> reloadAsync(null), 1500);
     }
 
     public static void reloadAsync(final Runnable done) {
@@ -122,6 +127,7 @@ public class TelegyouPlugins {
     private static void reloadNow() {
         ArrayList<Info> out = new ArrayList<>();
         try {
+            prefs().edit().putBoolean("loading_crash_guard", true).commit();
             Context c = ApplicationLoader.applicationContext;
             engine = (String) bridge("engineInfo", Context.class).invoke(null, c);
             String disabled = masterOn() ? prefs().getString("disabled", "[]") : "[\"*\"]";
@@ -146,6 +152,11 @@ public class TelegyouPlugins {
             Throwable r = t.getCause() != null ? t.getCause() : t;
             lastError = r.getClass().getSimpleName() + ": " + r.getMessage();
             FileLog.e(t);
+        } finally {
+            try {
+                prefs().edit().putBoolean("loading_crash_guard", false).apply();
+            } catch (Throwable ignored) {
+            }
         }
         synchronized (TelegyouPlugins.class) {
             list.clear();
@@ -570,13 +581,18 @@ public class TelegyouPlugins {
         org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(a);
         b.setTitle(TelegyouLang.t("Установить плагин?"));
         b.setMessage(name + "\n" + String.format(java.util.Locale.US, "%.1f KB", f.length() / 1024f) + "\n\n" + meta + "\n" + TelegyouLang.t("Плагины — разработка команды exteraGram. Ставьте только плагины от тех, кому доверяете."));
-        b.setPositiveButton(TelegyouLang.t("Установить"), new org.telegram.ui.ActionBar.AlertDialog.OnButtonClickListener() {
+        b.setPositiveButton(TelegyouLang.t(masterOn() ? "Установить" : "Установить и включить"), new org.telegram.ui.ActionBar.AlertDialog.OnButtonClickListener() {
             @Override
             public void onClick(org.telegram.ui.ActionBar.AlertDialog d, int w) {
                 String r = install(a, null, f, TelegyouLang.t("Из чата Telegram"), name);
-                android.widget.Toast.makeText(a, r != null ? TelegyouLang.t("Установлен: ") + r + (masterOn() ? "" : "\n" + TelegyouLang.t("Включите плагины: Настройки → Плагины")) : TelegyouLang.t("Не удалось установить"), android.widget.Toast.LENGTH_LONG).show();
-                if (r != null && masterOn()) {
+                if (r != null) {
+                    if (!masterOn()) {
+                        setMasterOn(true);
+                    }
                     reloadAsync(null);
+                    android.widget.Toast.makeText(a, TelegyouLang.t("Установлен и включён: ") + r, android.widget.Toast.LENGTH_LONG).show();
+                } else {
+                    android.widget.Toast.makeText(a, TelegyouLang.t("Не удалось установить"), android.widget.Toast.LENGTH_LONG).show();
                 }
             }
         });
@@ -679,6 +695,157 @@ public class TelegyouPlugins {
             return (String) bridge("logs", Context.class).invoke(null, ApplicationLoader.applicationContext);
         } catch (Throwable t) {
             return "";
+        }
+    }
+
+    public static class MenuItem {
+        public String pluginId;
+        public String itemId;
+        public String text;
+        public String subtext;
+        public String menuType;
+        public int priority;
+    }
+
+    /** Перехват отправки сообщения для плагинов. Возвращает true, если отправка отменена плагином. */
+    public static boolean onSendMessage(int account, SendMessagesHelper.SendMessageParams params) {
+        if (!masterOn() || params == null) {
+            return false;
+        }
+        try {
+            org.json.JSONObject jo = new org.json.JSONObject();
+            jo.put("message", params.message != null ? params.message : "");
+            jo.put("peer", params.peer);
+            jo.put("reply_to_msg_id", params.replyToMsg != null ? params.replyToMsg.getId() : 0);
+            String resStr = (String) bridge("dispatchSendMessage", Context.class, int.class, String.class)
+                    .invoke(null, ApplicationLoader.applicationContext, account, jo.toString());
+            if (resStr == null || resStr.length() == 0) {
+                return false;
+            }
+            org.json.JSONObject res = new org.json.JSONObject(resStr);
+            if (res.optBoolean("cancel", false)) {
+                return true;
+            }
+            if (res.optBoolean("modify", false)) {
+                org.json.JSONObject p = res.optJSONObject("params");
+                if (p != null && p.has("message")) {
+                    params.message = p.optString("message", params.message);
+                }
+            }
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+        return false;
+    }
+
+    public static boolean dispatchHook(String kind, String name, int account, String payloadJson) {
+        if (!masterOn()) {
+            return false;
+        }
+        try {
+            String resStr = (String) bridge("dispatchHook", Context.class, String.class, String.class, int.class, String.class)
+                    .invoke(null, ApplicationLoader.applicationContext, kind, name, account, payloadJson != null ? payloadJson : "{}");
+            if (resStr != null && resStr.length() > 0) {
+                org.json.JSONObject res = new org.json.JSONObject(resStr);
+                return res.optBoolean("cancel", false);
+            }
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+        return false;
+    }
+
+    public static ArrayList<MenuItem> getMenuItems(String menuType) {
+        ArrayList<MenuItem> out = new ArrayList<>();
+        if (!masterOn()) {
+            return out;
+        }
+        try {
+            String raw = (String) bridge("getMenuItems", Context.class, String.class)
+                    .invoke(null, ApplicationLoader.applicationContext, menuType != null ? menuType : "");
+            JSONArray arr = new JSONArray(raw != null ? raw : "[]");
+            for (int i = 0; i < arr.length(); i++) {
+                org.json.JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                MenuItem item = new MenuItem();
+                item.pluginId = o.optString("plugin_id", "");
+                item.itemId = o.optString("item_id", "");
+                item.text = o.optString("text", "");
+                item.subtext = o.optString("subtext", "");
+                item.menuType = o.optString("menu_type", "");
+                item.priority = o.optInt("priority", 0);
+                if (item.text.length() > 0) {
+                    out.add(item);
+                }
+            }
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+        return out;
+    }
+
+    public static String invokeMenuItem(String pluginId, String itemId, String contextJson) {
+        try {
+            String raw = (String) bridge("invokeMenuItem", Context.class, String.class, String.class, String.class)
+                    .invoke(null, ApplicationLoader.applicationContext, pluginId, itemId, contextJson != null ? contextJson : "{}");
+            if (raw != null && raw.length() > 0) {
+                org.json.JSONObject o = new org.json.JSONObject(raw);
+                if (!o.optBoolean("ok", true)) {
+                    return o.optString("error", "error");
+                }
+            }
+            return null;
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return t.getMessage();
+        }
+    }
+
+    /** Добавить пункты меню плагинов (MESSAGE_CONTEXT_MENU) в контекстное меню сообщения. */
+    public static void addChatMenuItems(
+            final Context c,
+            final org.telegram.ui.ActionBar.ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout,
+            final org.telegram.ui.ActionBar.Theme.ResourcesProvider resourceProvider,
+            final MessageObject selectedObject,
+            final Runnable closeMenu) {
+        if (!masterOn() || c == null || popupLayout == null || selectedObject == null) {
+            return;
+        }
+        try {
+            ArrayList<MenuItem> items = getMenuItems("MESSAGE_CONTEXT_MENU");
+            if (items.isEmpty()) {
+                return;
+            }
+            final org.json.JSONObject ctx = new org.json.JSONObject();
+            ctx.put("message_id", selectedObject.getId());
+            ctx.put("dialog_id", selectedObject.getDialogId());
+            ctx.put("text", selectedObject.messageText != null ? selectedObject.messageText.toString() : "");
+            if (selectedObject.messageOwner != null && selectedObject.messageOwner.from_id != null) {
+                ctx.put("sender_id", MessageObject.getPeerId(selectedObject.messageOwner.from_id));
+            }
+            for (int i = 0; i < items.size(); i++) {
+                final MenuItem item = items.get(i);
+                org.telegram.ui.ActionBar.ActionBarMenuSubItem cell = new org.telegram.ui.ActionBar.ActionBarMenuSubItem(c, i == 0, i == items.size() - 1, resourceProvider);
+                cell.setTextAndIcon(item.text, R.drawable.settings_plugins);
+                if (item.subtext != null && item.subtext.length() > 0) {
+                    cell.setSubtext(item.subtext);
+                }
+                cell.setOnClickListener(new android.view.View.OnClickListener() {
+                    @Override
+                    public void onClick(android.view.View v) {
+                        if (closeMenu != null) {
+                            closeMenu.run();
+                        }
+                        final String err = invokeMenuItem(item.pluginId, item.itemId, ctx.toString());
+                        if (err != null && err.length() > 0) {
+                            android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
+                popupLayout.addView(cell, org.telegram.ui.Components.LayoutHelper.createLinear(org.telegram.ui.Components.LayoutHelper.MATCH_PARENT, 48));
+            }
+        } catch (Throwable t) {
+            FileLog.e(t);
         }
     }
 }

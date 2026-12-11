@@ -60,10 +60,69 @@ class Plugin(BasePlugin):
             telegyou_plugins.load_all(folder, '["fixture"]')
             self.assertNotIn("plugin_fixture_helper", sys.modules)
 
-    def test_unsupported_hook_fails_loudly(self):
-        from base_plugin import BasePlugin, UnsupportedPluginFeature
-        with self.assertRaises(UnsupportedPluginFeature):
-            BasePlugin().add_hook("messages.send")
+    def test_hooks_and_menu_items_dispatch_and_cleanup(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "hooks.plugin")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('''__id__ = "hooks.id"
+__name__ = "Hooks"
+from base_plugin import BasePlugin, HookResult, HookStrategy, MenuItemData, MenuItemType
+
+INVOKED = []
+
+class Plugin(BasePlugin):
+    def on_plugin_load(self):
+        self.add_hook("messages.", match_substring=True, priority=5)
+        self.add_on_send_message_hook(priority=10)
+        self.add_menu_item(MenuItemData(
+            menu_type=MenuItemType.MESSAGE_CONTEXT_MENU,
+            text="Plugin Action",
+            on_click=lambda ctx: INVOKED.append(ctx.get("message_id")),
+            item_id="act1",
+        ))
+
+    def pre_request_hook(self, request_name, account, request):
+        if request_name == "messages.cancelMe":
+            return HookResult(strategy=HookStrategy.CANCEL)
+        return HookResult()
+
+    def on_send_message_hook(self, account, params):
+        if getattr(params, "message", "") == "/block":
+            return HookResult(strategy=HookStrategy.CANCEL)
+        if getattr(params, "message", "") == "hi":
+            params.message = "hello!"
+            return HookResult(strategy=HookStrategy.MODIFY, params=params)
+        return HookResult()
+''')
+            result = json.loads(telegyou_plugins.load_all(folder))
+            self.assertTrue(result[0]["enabled"], result[0]["error"])
+
+            # Test send_message MODIFY
+            res_mod = json.loads(telegyou_plugins.dispatch_send_message(0, json.dumps({"message": "hi"})))
+            self.assertFalse(res_mod["cancel"])
+            self.assertTrue(res_mod["modify"])
+            self.assertEqual("hello!", res_mod["params"]["message"])
+
+            # Test send_message CANCEL
+            res_cancel = json.loads(telegyou_plugins.dispatch_send_message(0, json.dumps({"message": "/block"})))
+            self.assertTrue(res_cancel["cancel"])
+
+            # Test pre_request hook substring match
+            req_res = json.loads(telegyou_plugins.dispatch_hook("pre_request", "messages.cancelMe", 0, "{}"))
+            self.assertTrue(req_res["cancel"])
+
+            # Test menu items registration & invocation
+            items = json.loads(telegyou_plugins.get_menu_items("MESSAGE_CONTEXT_MENU"))
+            self.assertEqual(1, len(items))
+            self.assertEqual("Plugin Action", items[0]["text"])
+            inv = json.loads(telegyou_plugins.invoke_menu_item("hooks.id", "act1", json.dumps({"message_id": 123})))
+            self.assertTrue(inv["ok"])
+            self.assertEqual([123], telegyou_plugins._loaded["hooks.id"][0].INVOKED)
+
+            # Test cleanup on unload
+            telegyou_plugins._unload("hooks.id")
+            self.assertEqual([], json.loads(telegyou_plugins.get_menu_items("MESSAGE_CONTEXT_MENU")))
+
 
     def test_duplicate_ids_are_reported(self):
         with tempfile.TemporaryDirectory() as folder:

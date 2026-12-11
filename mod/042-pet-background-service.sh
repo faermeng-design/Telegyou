@@ -33,7 +33,7 @@ if svc_old in ms:
     print("pet: NotificationsService foregroundServiceType=remoteMessaging|dataSync")
 open(M, "w", encoding="utf-8").write(ms)
 
-# 2. ApplicationLoader: startForegroundService на Android 8+ вместо startService
+# 2. ApplicationLoader: startForegroundService на Android 8+ вместо startService + автоактивация питомца при обновлении
 A = B + "messenger/ApplicationLoader.java"
 asrc = open(A, encoding="utf-8").read()
 old_start = "                applicationContext.startService(new Intent(applicationContext, NotificationsService.class));"
@@ -43,14 +43,26 @@ new_start = """                Intent tgySvc = new Intent(applicationContext, No
                 } else {
                     applicationContext.startService(tgySvc);
                 }"""
+if "NotificationsService.ensurePetEnabled" not in asrc:
+    asrc = asrc.replace("    public static void startPushService() {\n", "    public static void startPushService() {\n        NotificationsService.ensurePetEnabled(applicationContext);\n", 1)
 if "startForegroundService(tgySvc)" in asrc:
     print("pet: ApplicationLoader.startPushService уже обновлён")
 elif asrc.count(old_start) == 1:
     asrc = asrc.replace(old_start, new_start, 1)
-    open(A, "w", encoding="utf-8").write(asrc)
     print("pet: ApplicationLoader.startPushService переведён на startForegroundService")
 else:
     print("WARNING pet: startService в ApplicationLoader не найден")
+open(A, "w", encoding="utf-8").write(asrc)
+
+# 2b. ConnectionsManager: не усыплять сеть в фоне, пока активен питомец (NotificationsService)
+CM = B + "tgnet/ConnectionsManager.java"
+cmsrc = open(CM, encoding="utf-8").read()
+old_pause = "            native_pauseNetwork(currentAccount);"
+new_pause = "            if (!org.telegram.messenger.NotificationsService.isEnabled()) { native_pauseNetwork(currentAccount); } else { setPushConnectionEnabled(true); }"
+if "NotificationsService.isEnabled()" not in cmsrc and cmsrc.count(old_pause) == 1:
+    cmsrc = cmsrc.replace(old_pause, new_pause, 1)
+    open(CM, "w", encoding="utf-8").write(cmsrc)
+    print("pet: ConnectionsManager не усыпляет сеть при активном питомце")
 
 # 3. AppStartReceiver: обрабатывать и BOOT_COMPLETED, и org.telegram.start (перезапуск после убийства)
 R = B + "messenger/AppStartReceiver.java"

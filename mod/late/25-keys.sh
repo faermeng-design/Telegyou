@@ -1,7 +1,7 @@
 #!/bin/bash
 # Список всех русских строк мода: по нему переводчик переключает мод на любой язык.
 python3 - <<'PY'
-import glob, json, re, sys
+import glob, json, os, re, sys
 sys.path.insert(0, "mod")
 from _ascii import to_ascii
 ROOT = "TMessagesProj/src/main/java/org/telegram/"
@@ -34,6 +34,13 @@ for path in sorted(glob.glob(ROOT + "ui/Telegyou*.java") + glob.glob(ROOT + "mes
                 keys[s] = 1
 for k in json.load(open("mod/i18n.json", encoding="utf-8")):
     keys[k] = 1
+html_path = "TMessagesProj/src/main/assets/telegyou/index.html"
+if os.path.exists(html_path):
+    html = open(html_path, encoding="utf-8").read()
+    for m in re.finditer(r"T\('([^'\\]+)'\)", html):
+        s = m.group(1)
+        if s and 1 < len(s) <= 600 and CYR.search(s):
+            keys[s] = 1
 for k in ("Как в Telegram", "Авто"):
     keys[k] = 1
 keys = list(keys)

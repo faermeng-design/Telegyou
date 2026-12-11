@@ -82,6 +82,12 @@ def _unload(pid):
             c()
         except BaseException:
             android_utils.log(traceback.format_exc())
+    try:
+        inst._registered_hooks.clear()
+        inst._send_message_hooks.clear()
+        inst._menu_items.clear()
+    except Exception:
+        pass
     sys.modules.pop(getattr(module, "__name__", ""), None)
     for imported in reversed(getattr(module, "__telegyou_imports__", [])):
         sys.modules.pop(imported, None)
@@ -491,3 +497,158 @@ def click_setting(pid, index):
                     cb()
             except Exception:
                 android_utils.log(traceback.format_exc())
+
+
+# ---------- диспетчер хуков и пунктов меню ----------
+
+class _HookParams:
+    def __init__(self, data=None):
+        if isinstance(data, dict):
+            for k, v in data.items():
+                setattr(self, k, v)
+
+    def get(self, key, default=None):
+        return getattr(self, key, default)
+
+    def to_dict(self):
+        return {k: v for k, v in self.__dict__.items() if not k.startswith("_")}
+
+
+def dispatch_send_message(account, params_json="{}"):
+    try:
+        raw = json.loads(params_json) if params_json else {}
+    except Exception:
+        raw = {}
+    params = _HookParams(raw)
+    candidates = []
+    for pid, (_, inst) in list(_loaded.items()):
+        hooks = getattr(inst, "_send_message_hooks", None)
+        if hooks:
+            prio = max(hooks)
+            candidates.append((prio, pid, inst))
+        elif type(inst).on_send_message_hook is not base_plugin.BasePlugin.on_send_message_hook:
+            candidates.append((0, pid, inst))
+    candidates.sort(key=lambda x: (-x[0], x[1]))
+
+    modified = False
+    for _, pid, inst in candidates:
+        try:
+            res = inst.on_send_message_hook(account, params)
+            if not isinstance(res, base_plugin.HookResult):
+                continue
+            strategy = res.strategy
+            if strategy == base_plugin.HookStrategy.CANCEL:
+                return json.dumps({"cancel": True, "modify": False}, ensure_ascii=False)
+            if strategy in (base_plugin.HookStrategy.MODIFY, base_plugin.HookStrategy.MODIFY_FINAL):
+                if res.params is not None:
+                    if isinstance(res.params, _HookParams):
+                        params = res.params
+                    elif isinstance(res.params, dict):
+                        for k, v in res.params.items():
+                            setattr(params, k, v)
+                    else:
+                        params = res.params
+                modified = True
+                if strategy == base_plugin.HookStrategy.MODIFY_FINAL:
+                    break
+        except Exception:
+            android_utils.log("[%s] on_send_message_hook error:\n%s" % (pid, traceback.format_exc()))
+
+    out = {"cancel": False, "modify": modified}
+    if modified:
+        if isinstance(params, _HookParams):
+            out["params"] = params.to_dict()
+        elif isinstance(params, dict):
+            out["params"] = params
+        else:
+            out["params"] = {"message": getattr(params, "message", "")}
+    return json.dumps(out, ensure_ascii=False)
+
+
+def dispatch_hook(kind, name, account, payload_json="{}"):
+    try:
+        raw = json.loads(payload_json) if payload_json else {}
+    except Exception:
+        raw = {}
+    obj = _HookParams(raw)
+    matched = []
+    for pid, (_, inst) in list(_loaded.items()):
+        for h in getattr(inst, "_registered_hooks", []):
+            hname = h.get("name", "")
+            if not hname:
+                continue
+            if (h.get("match_substring") and hname in name) or (hname == name):
+                matched.append((h.get("priority", 0), pid, inst))
+                break
+    matched.sort(key=lambda x: (-x[0], x[1]))
+
+    modified = False
+    for _, pid, inst in matched:
+        try:
+            if kind == "pre_request":
+                res = inst.pre_request_hook(name, account, obj)
+            elif kind == "post_request":
+                res = inst.post_request_hook(name, account, obj, getattr(obj, "error", None))
+            elif kind == "on_update":
+                res = inst.on_update_hook(name, account, obj)
+            elif kind == "on_updates":
+                res = inst.on_updates_hook(name, account, obj)
+            else:
+                res = None
+            if isinstance(res, base_plugin.HookResult):
+                if res.strategy == base_plugin.HookStrategy.CANCEL:
+                    return json.dumps({"cancel": True, "modify": False}, ensure_ascii=False)
+                if res.strategy in (base_plugin.HookStrategy.MODIFY, base_plugin.HookStrategy.MODIFY_FINAL):
+                    modified = True
+                    if res.strategy == base_plugin.HookStrategy.MODIFY_FINAL:
+                        break
+        except Exception:
+            android_utils.log("[%s] %s error:\n%s" % (pid, kind, traceback.format_exc()))
+
+    return json.dumps({"cancel": False, "modify": modified}, ensure_ascii=False)
+
+
+def get_menu_items(menu_type=""):
+    out = []
+    target = str(menu_type or "").lower()
+    for pid, (_, inst) in list(_loaded.items()):
+        for item_id, data in list(getattr(inst, "_menu_items", {}).items()):
+            mt = getattr(data, "menu_type", None)
+            mt_val = mt.value if hasattr(mt, "value") else str(mt or "")
+            mt_low = mt_val.lower()
+            if target and mt_low != target and mt_low != (target + "_menu"):
+                continue
+            out.append({
+                "plugin_id": pid,
+                "item_id": str(item_id),
+                "text": str(getattr(data, "text", "") or ""),
+                "subtext": str(getattr(data, "subtext", "") or ""),
+                "icon": getattr(data, "icon", None),
+                "menu_type": mt_val,
+                "priority": int(getattr(data, "priority", 0) or 0),
+            })
+    out.sort(key=lambda x: (-x["priority"], x["plugin_id"], x["item_id"]))
+    return json.dumps(out, ensure_ascii=False)
+
+
+def invoke_menu_item(plugin_id, item_id, context_json="{}"):
+    item = _loaded.get(plugin_id)
+    if not item:
+        return json.dumps({"ok": False, "error": "plugin not loaded"})
+    inst = item[1]
+    data = getattr(inst, "_menu_items", {}).get(str(item_id))
+    if not data or not getattr(data, "on_click", None):
+        return json.dumps({"ok": False, "error": "menu item not found"})
+    try:
+        ctx = json.loads(context_json) if context_json else {}
+    except Exception:
+        ctx = {}
+    try:
+        try:
+            data.on_click(ctx)
+        except TypeError:
+            data.on_click()
+        return json.dumps({"ok": True})
+    except Exception as e:
+        android_utils.log("[%s] menu item %s error:\n%s" % (plugin_id, item_id, traceback.format_exc()))
+        return json.dumps({"ok": False, "error": "%s: %s" % (type(e).__name__, e)})

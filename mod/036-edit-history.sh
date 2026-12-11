@@ -270,7 +270,7 @@ else:
     case_re = re.compile(r"case OPTION_COPY\s*:")
     if len(menu_re.findall(s)) >= 1 and len(case_re.findall(s)) == 1:
         add = r'''
-                if (selectedObject != null && !options.contains(9001) && org.telegram.messenger.EditHistory.has(selectedObject.getDialogId(), selectedObject.getId())) {
+                if (selectedObject != null && !options.contains(9001) && (org.telegram.messenger.EditHistory.has(selectedObject.getDialogId(), selectedObject.getId()) || (selectedObject.messageOwner != null && (selectedObject.messageOwner.flags & org.telegram.tgnet.TLRPC.MESSAGE_FLAG_EDITED) != 0))) {
                     items.add("Посмотреть изменения");
                     options.add(9001);
                     icons.add(R.drawable.msg_edit);

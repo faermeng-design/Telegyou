@@ -29,7 +29,8 @@ public class TelegyouDeletedArchive {
     private static java.util.HashSet<String> keys;
 
     private static String keyOf(JSONObject o) {
-        return o.optInt("acc") + "_" + o.optLong("dialog") + "_" + o.optInt("mid");
+        String base = o.optInt("acc") + "_" + o.optLong("dialog") + "_" + o.optInt("mid");
+        return o.optInt("edited", 0) != 0 ? base + "_e_" + o.optLong("deleted_at") : base;
     }
 
     public static File dir() {
@@ -177,6 +178,100 @@ public class TelegyouDeletedArchive {
         });
     }
 
+    /** Вызывается при изменении сообщения (в том числе в фоне). */
+    public static void saveEdited(final int account, final TLRPC.Message m, final String oldText) {
+        if (m == null || m.out) {
+            return;
+        }
+        final String newText = m.message == null ? "" : m.message;
+        final String prevText = oldText == null ? "" : oldText;
+        if (newText.equals(prevText)) {
+            return;
+        }
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                long dialog = MessageObject.getDialogId(m);
+                long from = MessageObject.getFromChatId(m);
+                JSONObject o = new JSONObject();
+                o.put("acc", account);
+                o.put("dialog", dialog);
+                o.put("mid", m.id);
+                o.put("from", from);
+                o.put("from_name", nameOf(account, from));
+                try {
+                    TLRPC.User me = MessagesController.getInstance(account).getUser(UserConfig.getInstance(account).clientUserId);
+                    o.put("acc_name", me == null ? String.valueOf(account) : UserObject.getUserName(me));
+                } catch (Throwable e2) {
+                    o.put("acc_name", String.valueOf(account));
+                }
+                o.put("chat_name", nameOf(account, dialog));
+                o.put("date", m.date);
+                o.put("deleted_at", m.edit_date != 0 ? m.edit_date : System.currentTimeMillis() / 1000L);
+                o.put("edited", 1);
+                o.put("text", TelegyouLang.t("Было") + ": " + prevText + "\n" + TelegyouLang.t("Стало") + ": " + newText);
+                o.put("media", mediaKind(m));
+                ArrayList<JSONObject> rows = new ArrayList<>(1);
+                rows.add(o);
+                ArrayList<File> sources = new ArrayList<>(1);
+                sources.add(null);
+                write(rows, sources);
+            } catch (Throwable t) {
+                FileLog.e(t);
+            }
+        });
+    }
+
+    private static void notifyEvent(JSONObject o) {
+        try {
+            android.content.Context ctx = ApplicationLoader.applicationContext;
+            if (ctx == null) {
+                return;
+            }
+            android.app.NotificationManager nm = (android.app.NotificationManager) ctx.getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+            if (nm == null) {
+                return;
+            }
+            String chId = "telegyou_archive";
+            if (android.os.Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(chId) == null) {
+                android.app.NotificationChannel ch = new android.app.NotificationChannel(
+                        chId, TelegyouLang.t("Архив удалённых и изменений"), android.app.NotificationManager.IMPORTANCE_HIGH);
+                nm.createNotificationChannel(ch);
+            }
+            boolean isEdit = o.optInt("edited", 0) != 0;
+            String who = o.optString("from_name");
+            if (who.isEmpty()) {
+                who = o.optString("chat_name");
+            }
+            String acc = o.optString("acc_name");
+            String title = TelegyouLang.t(isEdit ? "Сообщение изменено" : "Сообщение удалено")
+                    + (who.isEmpty() ? "" : " · " + who);
+            String body = o.optString("text");
+            if (body.isEmpty()) {
+                String media = o.optString("media");
+                body = media.isEmpty() ? "..." : "[" + media + "]";
+            }
+            if (!acc.isEmpty()) {
+                body = body + "\n" + TelegyouLang.t("Аккаунт") + ": " + acc;
+            }
+            android.content.Intent intent = new android.content.Intent(ctx, org.telegram.ui.LaunchActivity.class);
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            int flags = android.os.Build.VERSION.SDK_INT >= 23
+                    ? android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE
+                    : android.app.PendingIntent.FLAG_UPDATE_CURRENT;
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(ctx, 0, intent, flags);
+            androidx.core.app.NotificationCompat.Builder b = new androidx.core.app.NotificationCompat.Builder(ctx, chId)
+                    .setSmallIcon(R.drawable.notification)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setStyle(new androidx.core.app.NotificationCompat.BigTextStyle().bigText(body))
+                    .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
+                    .setAutoCancel(true)
+                    .setContentIntent(pi);
+            nm.notify((int) (System.currentTimeMillis() & 0x7FFFFFFF), b.build());
+        } catch (Throwable ignored) {
+        }
+    }
+
     private static long folderSize(File d) {
         long s = 0;
         File[] fs = d.listFiles();
@@ -219,6 +314,7 @@ public class TelegyouDeletedArchive {
                         }
                     }
                     sb.append(o.toString()).append('\n');
+                    notifyEvent(o);
                 }
                 FileWriter w = new FileWriter(file(), true);
                 w.write(sb.toString());

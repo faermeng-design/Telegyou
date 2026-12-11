@@ -109,6 +109,9 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                 if (u.length() == 0) {
                     return;
                 }
+                if (!TelegyouPlugins.masterOn()) {
+                    TelegyouPlugins.setMasterOn(true);
+                }
                 toast("Скачиваю…");
                 TelegyouPlugins.installFromUrl(getParentActivity(), u, new Runnable() {
                     @Override
@@ -134,7 +137,10 @@ public class TelegyouPluginsFragment extends TelegyouPage {
             toast("Нужен файл .plugin, .py, .elyx, .eaf или .zip (до 8 МБ)");
             return;
         }
-        toast("Установлен: " + name);
+        if (!TelegyouPlugins.masterOn()) {
+            TelegyouPlugins.setMasterOn(true);
+        }
+        toast("Установлен и включён: " + name);
         reload();
     }
 
@@ -204,6 +210,36 @@ public class TelegyouPluginsFragment extends TelegyouPage {
         }), TelegyouUi.matchWrap());
         add(list, master, 16);
         LinearLayout top = TelegyouUi.card(c);
+        try {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+                CharSequence clip = cm.getPrimaryClip().getItemAt(0).getText();
+                if (clip != null) {
+                    final String clipUrl = clip.toString().trim();
+                    String lowerClip = clipUrl.toLowerCase(java.util.Locale.ROOT);
+                    if ((lowerClip.startsWith("http://") || lowerClip.startsWith("https://"))
+                            && (lowerClip.contains(".plugin") || lowerClip.contains(".py") || lowerClip.contains(".elyx") || lowerClip.contains(".eaf") || lowerClip.contains(".zip") || lowerClip.contains("github.com"))) {
+                        top.addView(TelegyouUi.arrowRow(c, "Установить из буфера обмена", clipUrl.length() > 42 ? clipUrl.substring(0, 42) + "…" : clipUrl, new TelegyouUi.OnClick() {
+                            @Override
+                            public void run() {
+                                if (!TelegyouPlugins.masterOn()) {
+                                    TelegyouPlugins.setMasterOn(true);
+                                }
+                                toast("Скачиваю…");
+                                TelegyouPlugins.installFromUrl(getParentActivity(), clipUrl, new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        rebuild();
+                                    }
+                                });
+                            }
+                        }), TelegyouUi.matchWrap());
+                        top.addView(TelegyouUi.divider(c));
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
         top.addView(TelegyouUi.arrowRow(c, "Установить из файла", ".plugin .py .elyx .eaf .zip", new TelegyouUi.OnClick() {
             @Override
             public void run() {

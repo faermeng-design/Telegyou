@@ -120,16 +120,16 @@ if h.count(a_fn) != 1:
     raise SystemExit("webfeatures: nativeOpen не найден")
 h = h.replace(a_fn, n_fn, 1)
 
-a_des = """<div class="tile-title">Дизайн</div>
-            <p class="subtext">Glassmorphism и M3 Expressive</p>"""
-n_des = """<div class="tile-title">Стиль и чаты</div>
+a_des = """<div class="tile-title">${T('Дизайн')}</div>
+            <p class="subtext">${T('Glassmorphism и M3 Expressive')}</p>"""
+n_des = """<div class="tile-title">${T('Стиль и чаты')}</div>
             <p class="subtext">${esc(state.designStatus)}</p>"""
 # The settings-layout module may already have renamed this entry to Внешний вид.
 # Support both source layouts so one optional copy change cannot abort the
 # pet/developer menu integration below.
-a_appearance = """<div class="tile-title">Внешний вид</div>
-            <p class="subtext">Цвета, иконки, тема, снег и эффекты</p>"""
-n_appearance = """<div class="tile-title">Стиль и чаты</div>
+a_appearance = """<div class="tile-title">${T('Внешний вид')}</div>
+            <p class="subtext">${T('Цвета, иконки, тема, снег и эффекты')}</p>"""
+n_appearance = """<div class="tile-title">${T('Стиль и чаты')}</div>
             <p class="subtext">${esc(state.designStatus)}</p>"""
 if h.count(a_des) == 1:
     h = h.replace(a_des, n_des, 1)
@@ -149,14 +149,14 @@ n_mark = '''      <div class="card" onclick="nativeOpen('pet')" style="cursor:po
             <div class="icon-badge" style="margin:0;font-size:15px;font-weight:700;width:44px;height:44px;flex-shrink:0;">''' + PAW_SVG + '''</div>
             <div style="min-width:0;">
               <div class="tile-title">${esc(state.petFace)} ${esc(state.petName)}</div>
-              <p class="subtext">${esc(state.petMood)} • ${state.petBgOn ? 'фон активен' : 'фон выкл'}</p>
+              <p class="subtext">${esc(T(state.petMood))} • ${T(state.petBgOn ? 'фон активен' : 'фон выкл')}</p>
             </div>
           </div>
-          <span class="subtext" style="font-size:12px;font-weight:600;">Настроить ›</span>
+          <span class="subtext" style="font-size:12px;font-weight:600;">${T('Настроить')} ›</span>
         </div>
         <div style="display:flex;gap:8px;margin-top:12px;">
-          <button class="swatch-btn" style="flex:1;padding:9px 10px;font-size:13px;font-weight:700;" onclick="quickPet('pet',event)">Погладить</button>
-          <button class="swatch-btn" style="flex:1;padding:9px 10px;font-size:13px;font-weight:700;" onclick="quickPet('feed',event)">Покормить</button>
+          <button class="swatch-btn" style="flex:1;padding:9px 10px;font-size:13px;font-weight:700;" onclick="quickPet('pet',event)">${T('Погладить')}</button>
+          <button class="swatch-btn" style="flex:1;padding:9px 10px;font-size:13px;font-weight:700;" onclick="quickPet('feed',event)">${T('Покормить')}</button>
         </div>
       </div>
 
@@ -164,7 +164,7 @@ n_mark = '''      <div class="card" onclick="nativeOpen('pet')" style="cursor:po
 
       ${state.isOwner ? `<div class="card row-card" onclick="nativeOpen('badges')">
         <div class="icon-badge" style="margin:0;">''' + CROWN_SVG + '''</div>
-        <div><div class="tile-title">Панель владельца</div><p class="subtext">Бейджи и проверка стриков</p></div>
+        <div><div class="tile-title">${T('Панель владельца')}</div><p class="subtext">${T('Бейджи и проверка стриков')}</p></div>
       </div>` : ''}
 
       <!-- telegyou:settingsmerge -->

@@ -56,18 +56,28 @@ public class TelegyouQuestToast {
                 | (int) (ab + (bb - ab) * k);
     }
 
-    public static void show(String questTitle, TelegyouQuests.Reward reward) {
-        Activity a = LaunchActivity.instance;
-        if (a == null || a.isFinishing() || a.getWindow() == null) {
-            return;
-        }
-        final ViewGroup decor = (ViewGroup) a.getWindow().getDecorView();
-        if (decor == null) {
-            return;
+    private static Runnable currentHide;
+
+    public static void dismissCurrent() {
+        if (currentHide != null) {
+            AndroidUtilities.cancelRunOnUIThread(currentHide);
+            currentHide = null;
         }
         if (current != null && current.getParent() instanceof ViewGroup) {
             ((ViewGroup) current.getParent()).removeView(current);
         }
+        current = null;
+    }
+
+    public static boolean isTop() {
+        try {
+            return org.telegram.messenger.TelegyouTheme.notifTop();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static int[] cardColors() {
         boolean dark = true;
         try {
             dark = Theme.isCurrentThemeDark();
@@ -78,8 +88,10 @@ public class TelegyouQuestToast {
         int onSurface = dark ? 0xFFE6E0E9 : 0xFF1D1B20;
         int onSurfaceVar = dark ? 0xFFCAC4D0 : 0xFF49454F;
         int tonal = dark ? mix(0xFF2B2930, acc, 0.45f) : mix(0xFFFFFFFF, acc, 0.28f);
+        return new int[]{surface, onSurface, onSurfaceVar, tonal, dark ? 1 : 0};
+    }
 
-        Context c = a;
+    public static LinearLayout buildCard(Context c, int surface) {
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
@@ -89,6 +101,114 @@ public class TelegyouQuestToast {
         bg.setCornerRadius(dp(24));
         card.setBackground(bg);
         card.setElevation(dp(6));
+        return card;
+    }
+
+    public static FrameLayout.LayoutParams cardLayoutParams(boolean top) {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                top ? Gravity.TOP : Gravity.BOTTOM);
+        lp.leftMargin = dp(16);
+        lp.rightMargin = dp(16);
+        if (top) {
+            lp.topMargin = dp(12) + AndroidUtilities.statusBarHeight;
+        } else {
+            lp.bottomMargin = dp(24) + AndroidUtilities.navigationBarHeight;
+        }
+        return lp;
+    }
+
+    public static void attachSwipeAndClick(final View view, final boolean top, final Runnable onDismiss, final Runnable onClick) {
+        final float touchSlop = dp(10);
+        final float dismissDist = dp(64);
+        view.setOnTouchListener(new View.OnTouchListener() {
+            float startX, startY, dx, dy;
+            boolean dragging;
+
+            @Override
+            public boolean onTouch(View v, android.view.MotionEvent ev) {
+                switch (ev.getActionMasked()) {
+                    case android.view.MotionEvent.ACTION_DOWN:
+                        startX = ev.getRawX();
+                        startY = ev.getRawY();
+                        dx = 0;
+                        dy = 0;
+                        dragging = false;
+                        return true;
+                    case android.view.MotionEvent.ACTION_MOVE:
+                        dx = ev.getRawX() - startX;
+                        dy = ev.getRawY() - startY;
+                        if (!dragging && (Math.abs(dx) > touchSlop || Math.abs(dy) > touchSlop)) {
+                            dragging = true;
+                        }
+                        if (dragging) {
+                            if (Math.abs(dx) >= Math.abs(dy)) {
+                                v.setTranslationX(dx);
+                                v.setAlpha(Math.max(0.2f, 1f - Math.abs(dx) / dp(180)));
+                            } else if ((top && dy < 0) || (!top && dy > 0)) {
+                                v.setTranslationY(dy);
+                                v.setAlpha(Math.max(0.2f, 1f - Math.abs(dy) / dp(120)));
+                            }
+                        }
+                        return true;
+                    case android.view.MotionEvent.ACTION_UP:
+                    case android.view.MotionEvent.ACTION_CANCEL:
+                        if (!dragging) {
+                            if (ev.getActionMasked() == android.view.MotionEvent.ACTION_UP && onClick != null) {
+                                onClick.run();
+                            }
+                            return true;
+                        }
+                        boolean dismissH = Math.abs(dx) > dismissDist;
+                        boolean dismissV = (top && dy < -dismissDist * 0.6f) || (!top && dy > dismissDist * 0.6f);
+                        if (dismissH || dismissV) {
+                            if (onDismiss != null) {
+                                onDismiss.run();
+                            }
+                            v.animate()
+                                    .translationX(dismissH ? (dx > 0 ? dp(360) : -dp(360)) : 0)
+                                    .translationY(dismissV ? (top ? -dp(120) : dp(120)) : 0)
+                                    .alpha(0f)
+                                    .setDuration(200)
+                                    .setListener(new AnimatorListenerAdapter() {
+                                        @Override
+                                        public void onAnimationEnd(Animator animation) {
+                                            if (v.getParent() instanceof ViewGroup) {
+                                                ((ViewGroup) v.getParent()).removeView(v);
+                                            }
+                                            if (current == v) {
+                                                current = null;
+                                            }
+                                        }
+                                    }).start();
+                        } else {
+                            v.animate().translationX(0).translationY(0).alpha(1f).setDuration(180).start();
+                        }
+                        return true;
+                }
+                return false;
+            }
+        });
+    }
+
+    public static void show(String questTitle, TelegyouQuests.Reward reward) {
+        Activity a = LaunchActivity.instance;
+        if (a == null || a.isFinishing() || a.getWindow() == null) {
+            return;
+        }
+        final ViewGroup decor = (ViewGroup) a.getWindow().getDecorView();
+        if (decor == null) {
+            return;
+        }
+        dismissCurrent();
+        int[] cols = cardColors();
+        int surface = cols[0], onSurface = cols[1], onSurfaceVar = cols[2], tonal = cols[3];
+        boolean dark = cols[4] != 0;
+        int acc = accent();
+        final boolean top = isTop();
+
+        Context c = a;
+        LinearLayout card = buildCard(c, surface);
 
         // медаль слева
         View medal = new View(c);
@@ -139,19 +259,15 @@ public class TelegyouQuestToast {
             card.addView(rw);
         }
 
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
-        lp.leftMargin = dp(16);
-        lp.rightMargin = dp(16);
-        lp.bottomMargin = dp(24) + AndroidUtilities.navigationBarHeight;
         final View view = card;
         current = view;
         try {
-            decor.addView(view, lp);
+            decor.addView(view, cardLayoutParams(top));
         } catch (Throwable t) {
             return;
         }
         view.setAlpha(0f);
-        view.setTranslationY(dp(90));
+        view.setTranslationY(top ? -dp(90) : dp(90));
         view.setScaleX(0.92f);
         view.setScaleY(0.92f);
         view.animate().alpha(1f).translationY(0).scaleX(1f).scaleY(1f)
@@ -166,7 +282,7 @@ public class TelegyouQuestToast {
                 if (view.getParent() == null) {
                     return;
                 }
-                view.animate().alpha(0f).translationY(dp(70)).setDuration(260).setListener(new AnimatorListenerAdapter() {
+                view.animate().alpha(0f).translationY(top ? -dp(70) : dp(70)).setDuration(260).setListener(new AnimatorListenerAdapter() {
                     @Override
                     public void onAnimationEnd(Animator animation) {
                         if (view.getParent() instanceof ViewGroup) {
@@ -179,12 +295,10 @@ public class TelegyouQuestToast {
                 }).start();
             }
         };
-        view.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                AndroidUtilities.cancelRunOnUIThread(hide);
-                hide.run();
-            }
+        currentHide = hide;
+        attachSwipeAndClick(view, top, () -> AndroidUtilities.cancelRunOnUIThread(hide), () -> {
+            AndroidUtilities.cancelRunOnUIThread(hide);
+            hide.run();
         });
         AndroidUtilities.runOnUIThread(hide, 3800);
     }

@@ -152,6 +152,14 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         });
         list.addView(row2(c, gt, g6));
 
+        View gChat = tile(c, TelegyouUi.SEND, "Наш чат", "t.me/+VvfmgwAyxYM4Njcy", new TelegyouUi.OnClick() {
+            @Override
+            public void run() {
+                Browser.openUrl(getParentActivity(), "https://t.me/+VvfmgwAyxYM4Njcy");
+            }
+        });
+        list.addView(gChat, TelegyouUi.matchWrap());
+
         // ---- Расшифровка
         View g7 = tile(c, TelegyouUi.DASH, "Расшифровка", "Голос в текст: Telegyou", new TelegyouUi.OnClick() {
             @Override

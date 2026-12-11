@@ -33,10 +33,11 @@ public class TelegyouBannerNet {
         long until;
     }
 
-    private static final LruCache<Long, Entry> CACHE = new LruCache<>(24);
+    private static final LruCache<Long, Entry> CACHE = new LruCache<>(32);
     private static final HashSet<Long> LOADING = new HashSet<>();
     private static final HashSet<Long> VIDEO_LOADING = new HashSet<>();
-    private static final ExecutorService NET = Executors.newFixedThreadPool(2);
+    private static final ExecutorService NET = Executors.newFixedThreadPool(4);
+    private static final ExecutorService VIDEO_NET = Executors.newFixedThreadPool(2);
 
     private static android.content.SharedPreferences prefs() {
         return ApplicationLoader.applicationContext.getSharedPreferences("telegyou_banner", 0);
@@ -45,6 +46,21 @@ public class TelegyouBannerNet {
     /** Баннеры других людей видны всем, у кого стоит мод, без возможности выключить. */
     public static boolean showOthers() {
         return true;
+    }
+
+    public static void invalidateUser(long userId) {
+        CACHE.remove(userId);
+        TelegyouBannerVideo.invalidate(userId);
+    }
+
+    public static void preload(final long userId) {
+        if (userId <= 0) {
+            return;
+        }
+        Entry e = CACHE.get(userId);
+        if (e == null || e.until < System.currentTimeMillis()) {
+            load(null, userId);
+        }
     }
 
     public static boolean published(int account) {
@@ -95,18 +111,20 @@ public class TelegyouBannerNet {
         final Entry old = CACHE.get(userId);
         NET.execute(() -> {
             final Entry e = new Entry();
-            long ttl = 60 * 1000L;
+            long ttl = 20 * 1000L;
             HttpURLConnection c = null;
             try {
                 c = open("/b/" + userId, "GET");
+                c.setUseCaches(false);
+                c.setRequestProperty("Cache-Control", "no-cache");
                 int code = c.getResponseCode();
                 if (code == 200) {
                     byte[] data = read(c.getInputStream(), MAX_DOWNLOAD);
                     e.bitmap = decode(data);
                     e.hasVideo = "1".equals(c.getHeaderField("X-Telegyou-Has-Video"));
-                    ttl = 10 * 60 * 1000L;
+                    ttl = 2 * 60 * 1000L;
                 } else if (code == 404) {
-                    ttl = 10 * 60 * 1000L;
+                    ttl = 20 * 1000L;
                 } else if (old != null) {
                     e.bitmap = old.bitmap;
                     e.hasVideo = old.hasVideo;
@@ -126,7 +144,9 @@ public class TelegyouBannerNet {
             AndroidUtilities.runOnUIThread(() -> {
                 CACHE.put(userId, e);
                 LOADING.remove(userId);
-                view.invalidate();
+                if (view != null) {
+                    view.invalidate();
+                }
             });
         });
     }
@@ -142,11 +162,13 @@ public class TelegyouBannerNet {
         if (!VIDEO_LOADING.add(userId)) {
             return;
         }
-        NET.execute(() -> {
+        VIDEO_NET.execute(() -> {
             HttpURLConnection c = null;
             TelegyouBannerVideo.Anim anim = null;
             try {
                 c = open("/bv/" + userId, "GET");
+                c.setUseCaches(false);
+                c.setRequestProperty("Cache-Control", "no-cache");
                 int code = c.getResponseCode();
                 if (code == 200) {
                     byte[] data = read(c.getInputStream(), TelegyouBannerVideo.MAX_VIDEO_BYTES + 256 * 1024);
@@ -167,7 +189,9 @@ public class TelegyouBannerNet {
                 TelegyouBannerVideo.put(userId, anim);
                 AndroidUtilities.runOnUIThread(() -> {
                     VIDEO_LOADING.remove(userId);
-                    view.invalidate();
+                    if (view != null) {
+                        view.invalidate();
+                    }
                 });
             } else {
                 AndroidUtilities.runOnUIThread(() -> VIDEO_LOADING.remove(userId));
@@ -194,8 +218,8 @@ public class TelegyouBannerNet {
     private static HttpURLConnection open(String path, String method) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(SERVER + path).openConnection();
         c.setRequestMethod(method);
-        c.setConnectTimeout(10000);
-        c.setReadTimeout(20000);
+        c.setConnectTimeout(5000);
+        c.setReadTimeout(12000);
         return c;
     }
 

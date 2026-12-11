@@ -85,6 +85,8 @@ cat > "$M/assets/telegyou/index.html" <<'TGYHTML'
     flex: 1;
     overflow-y: auto;
     overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
     padding: 16px 16px 140px;
     scrollbar-width: none;
   }
@@ -158,11 +160,24 @@ cat > "$M/assets/telegyou/index.html" <<'TGYHTML'
   .card {
     background: var(--card);
     border: 1px solid var(--card-border);
-    backdrop-filter: blur(var(--blur));
-    -webkit-backdrop-filter: blur(var(--blur));
     border-radius: 26px;
     padding: 18px;
     margin-bottom: 12px;
+  }
+  body.m3e-mode .card,
+  body.m3e-mode .tile-card {
+    background: rgba(var(--accent-rgb), 0.11);
+    border-color: rgba(var(--accent-rgb), 0.24);
+    border-radius: 24px;
+  }
+  body.m3e-mode .go-btn,
+  body.m3e-mode .update-btn {
+    border-radius: 999px;
+  }
+  body.m3e-mode #nav-glass-pill {
+    background: rgba(var(--accent-rgb), 0.26);
+    border-color: rgba(var(--accent-rgb), 0.40);
+    transition: transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
   .hero-card {
@@ -783,7 +798,15 @@ function esc(v) {
   return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-function nativeOpen(page) { if (NATIVE) NATIVE.open(page); else showToast('Доступно внутри Telegram'); }
+function T(s) {
+  try {
+    return (NATIVE && NATIVE.t) ? NATIVE.t(s) : s;
+  } catch (_) {
+    return s;
+  }
+}
+
+function nativeOpen(page) { if (NATIVE) NATIVE.open(page); else showToast(T('Доступно внутри Telegram')); }
 
 function syncFromNative() {
   if (!NATIVE) return;
@@ -799,7 +822,17 @@ function syncFromNative() {
     }
     blockedTotal = s.blocked;
     state.archiveItems = s.archive;
+    state.m3e = Boolean(s.m3e);
+    state.show_seconds = Boolean(s.show_seconds);
+    document.body.classList.toggle('m3e-mode', !!state.m3e);
   } catch (_) {}
+}
+
+function toggleSeconds() {
+  state.show_seconds = !state.show_seconds;
+  if (NATIVE && NATIVE.setShowSeconds) NATIVE.setShowSeconds(state.show_seconds);
+  saveState();
+  render();
 }
 
 function setFlag(k, v) { state[k] = v; if (NATIVE) NATIVE.setFlag(k, v); }
@@ -1007,6 +1040,12 @@ function setupDockDrag() {
 
 function render() {
   applyTheme();
+  const dh = document.querySelector('.drag-hint');
+  if (dh) dh.textContent = T('Тяни пузырь') + ' ↔';
+  const dockNames = ['Главная', 'Удалённые', 'Внешний вид', 'Архив'];
+  document.querySelectorAll('.nav-btn span').forEach((el, i) => {
+    if (dockNames[i]) el.textContent = T(dockNames[i]);
+  });
   const screen = document.getElementById('screen');
   const col = COLORS.find(c => c.id === state.color) || COLORS[0];
 
@@ -1022,17 +1061,17 @@ function render() {
 
       <button class="update-btn" onclick="nativeOpen('channel')">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-        <span>Проверить обновления</span>
+        <span>${T('Проверить обновления')}</span>
       </button>
 
       <div class="card hero-card">
         <div class="hero-avatar">${renderAvatarSVG(state.avatar, 104)}</div>
-        <h1 class="hero-title">Твой Telegyou</h1>
+        <h1 class="hero-title">${T('Твой Telegyou')}</h1>
         <div class="accent-pill">
           <span class="accent-dot"></span>
-          <span>${col.name}</span>
+          <span>${T(col.name)}</span>
         </div><br/>
-        <div class="version-trigger" onclick="handleVersionTap()">Версия 1.4.2 • Telegyou Build</div>
+        <div class="version-trigger" onclick="handleVersionTap()">${T('Версия')} 1.0.0 beta • Telegyou Build</div>
       </div>
 
       <div class="grid-2">
@@ -1041,8 +1080,8 @@ function render() {
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
           </div>
           <div>
-            <div class="tile-title">Удалённые</div>
-            <p class="subtext">Всё, что стёрли</p>
+            <div class="tile-title">${T('Удалённые')}</div>
+            <p class="subtext">${T('Всё, что стёрли')}</p>
           </div>
         </div>
         <div class="tile-card" onclick="switchTab(2)">
@@ -1050,8 +1089,8 @@ function render() {
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>
           </div>
           <div>
-            <div class="tile-title">Внешний вид</div>
-            <p class="subtext">Аватар и цвета</p>
+            <div class="tile-title">${T('Внешний вид')}</div>
+            <p class="subtext">${T('Аватар и цвета')}</p>
           </div>
         </div>
       </div>
@@ -1061,8 +1100,8 @@ function render() {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/></svg>
         </div>
         <div>
-          <div class="tile-title">Архив</div>
-          <p class="subtext">Сохранённые копии</p>
+          <div class="tile-title">${T('Архив')}</div>
+          <p class="subtext">${T('Сохранённые копии')}</p>
         </div>
       </div>
 
@@ -1071,15 +1110,34 @@ function render() {
         <div><div class="tile-title">Все настройки</div><p class="subtext">Прокси, питомец, статистика</p></div>
       </div>
 
+      <div class="card switch-row" onclick="toggleSeconds()">
+        <div>
+          <div class="tile-title" style="font-size:16px;">${T('Секунды везде')}</div>
+          <p class="subtext">${T('Время отправки и прочтения с секундами')}</p>
+        </div>
+        <div class="switch ${state.show_seconds ? 'on' : ''}"></div>
+      </div>
+
       <div class="card channel-card">
         <div style="display:flex;align-items:center;gap:12px;min-width:0;">
           <div class="mini-avatar" style="flex-shrink:0;">${renderAvatarSVG(state.avatar, 42)}</div>
           <div style="min-width:0;">
-            <div class="tile-title" style="font-size:15px;">Канал Telegyou</div>
-            <p class="subtext" style="font-size:12px;">t.me/telegyoumod • новости</p>
+            <div class="tile-title" style="font-size:15px;">${T('Канал Telegyou')}</div>
+            <p class="subtext" style="font-size:12px;">t.me/telegyoumod • ${T('новости')}</p>
           </div>
         </div>
-        <a class="go-btn" href="#" onclick="nativeOpen('channel');return false;">Перейти</a>
+        <a class="go-btn" href="#" onclick="nativeOpen('channel');return false;">${T('Перейти')}</a>
+      </div>
+
+      <div class="card channel-card">
+        <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+          <div class="mini-avatar" style="flex-shrink:0;">${renderAvatarSVG(state.avatar, 42)}</div>
+          <div style="min-width:0;">
+            <div class="tile-title" style="font-size:15px;">${T('Чат Telegyou')}</div>
+            <p class="subtext" style="font-size:12px;">t.me/+VvfmgwAyxYM4Njcy • ${T('общение')}</p>
+          </div>
+        </div>
+        <a class="go-btn" href="#" onclick="nativeOpen('chat');return false;">${T('Перейти')}</a>
       </div>
     `;
   } else if (state.tab === 1) {
@@ -1238,9 +1296,12 @@ function render() {
       </div>
     `;
   } else if (state.tab === 3) {
-    const cats = ['Все', 'Чаты', 'Группы и каналы'];
+    const cats = ['Все', 'Удалённые', 'Изменённые', 'Чаты', 'Группы и каналы'];
     const filtered = state.archiveItems.filter(it => {
-      const catOk = state.archiveCat === 'Все' || it.cat === state.archiveCat;
+      const catOk = state.archiveCat === 'Все'
+        || (state.archiveCat === 'Удалённые' && !it.edited)
+        || (state.archiveCat === 'Изменённые' && !!it.edited)
+        || it.cat === state.archiveCat;
       const qOk = !state.archiveQuery || it.text.toLowerCase().includes(state.archiveQuery.toLowerCase()) || it.sender.toLowerCase().includes(state.archiveQuery.toLowerCase());
       return catOk && qOk;
     });
@@ -1248,22 +1309,22 @@ function render() {
     screen.innerHTML = `
       <div class="card" style="display:flex;justify-content:space-between;align-items:center;position:relative;">
         <div>
-          <h2 style="margin:0 0 4px;font-size:22px;">Архив</h2>
-          <p class="subtext">Всё, что стёрли.</p>
+          <h2 style="margin:0 0 4px;font-size:22px;">${T('Архив')}</h2>
+          <p class="subtext">${T('Удалённые и изменённые сообщения')}</p>
         </div>
         <button class="bell-btn" onclick="const m=document.getElementById('arch-menu');m.style.display=m.style.display==='block'?'none':'block';">•••</button>
         <div id="arch-menu" style="display:none;position:absolute;right:16px;top:64px;z-index:20;">
-          <button class="swatch-btn" onclick="if(NATIVE)NATIVE.open('archive');">Открыть полный архив</button>
+          <button class="swatch-btn" onclick="if(NATIVE)NATIVE.open('archive');">${T('Открыть полный архив')}</button>
         </div>
       </div>
 
-      <input class="dev-input" style="margin:0 0 12px;" placeholder="🔍 Поиск в архиве..." value="${esc(state.archiveQuery)}"
+      <input class="dev-input" style="margin:0 0 12px;" placeholder="🔍 ${T('Поиск в архиве...')}" value="${esc(state.archiveQuery)}"
              onchange="state.archiveQuery=this.value;render();" />
 
       <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none;">
         ${cats.map(c => `
           <button class="swatch-btn ${state.archiveCat === c ? 'active' : ''}" style="padding:8px 14px;border-radius:999px;white-space:nowrap;"
-                  onclick="state.archiveCat='${c}';render();">${c}</button>
+                  onclick="state.archiveCat='${c}';render();">${T(c)}</button>
         `).join('')}
       </div>
 
@@ -1271,17 +1332,18 @@ function render() {
         ${filtered.length ? filtered.map(it => `
           <div class="swipe-wrap">
             <div class="swipe-fg">
-              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:6px;gap:8px;">
                 <span style="font-weight:700;">${esc(it.sender)}</span>
-                <span class="subtext">${esc(it.time)}</span>
+                <span class="subtext">${esc(it.time)} · ${T(it.edited ? 'Изменено' : 'Удалено')}</span>
               </div>
+              ${it.acc_name ? `<div class="subtext" style="font-size:11px;margin-bottom:4px;">${T('Аккаунт')}: ${esc(it.acc_name)}</div>` : ''}
               <div style="font-size:14px;line-height:1.4;">${esc(it.text)}</div>
             </div>
           </div>
         `).join('') : `
           <div style="text-align:center;padding:34px 12px;">
-            <p class="subtext" style="margin-bottom:12px;">Ничего не найдено.</p>
-            <button class="swatch-btn" style="margin:0 auto;" onclick="state.archiveCat='Все';state.archiveQuery='';render();">Сбросить фильтры</button>
+            <p class="subtext" style="margin-bottom:12px;">${T('Ничего не найдено.')}</p>
+            <button class="swatch-btn" style="margin:0 auto;" onclick="state.archiveCat='Все';state.archiveQuery='';render();">${T('Сбросить фильтры')}</button>
           </div>
         `}
       </div>
@@ -1325,8 +1387,10 @@ import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.GhostMode;
 import org.telegram.messenger.TelegyouDeletedArchive;
+import org.telegram.messenger.TelegyouLang;
 import org.telegram.messenger.TelegyouStyle;
 import org.telegram.messenger.TelegyouTheme;
+import org.telegram.messenger.TelegyouTranslate;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.BaseFragment;
 
@@ -1346,6 +1410,7 @@ public class TelegyouWebFragment extends BaseFragment {
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     public View createView(Context context) {
+        TelegyouTranslate.ensureTelegramLanguage(currentAccount);
         actionBar.setAddToContainer(false);
         FrameLayout root = new FrameLayout(context);
         root.setBackgroundColor(0xFF09070E);
@@ -1402,6 +1467,11 @@ public class TelegyouWebFragment extends BaseFragment {
 
     private final class Bridge {
         @JavascriptInterface
+        public String t(String s) {
+            return TelegyouLang.t(s);
+        }
+
+        @JavascriptInterface
         public String load() {
             try {
                 JSONObject o = new JSONObject();
@@ -1413,17 +1483,21 @@ public class TelegyouWebFragment extends BaseFragment {
                 o.put("accent", TelegyouTheme.accentIndex());
                 o.put("bg", TelegyouTheme.bgIndex());
                 o.put("blocked", GhostMode.blocked());
+                o.put("m3e", org.telegram.messenger.TelegyouExpressive.design());
+                o.put("show_seconds", TelegyouTheme.showSeconds());
                 JSONArray arr = new JSONArray();
-                SimpleDateFormat f = new SimpleDateFormat("dd.MM HH:mm", Locale.getDefault());
+                SimpleDateFormat f = new SimpleDateFormat(TelegyouTheme.showSeconds() ? "dd.MM HH:mm:ss" : "dd.MM HH:mm", Locale.getDefault());
                 for (JSONObject r : TelegyouDeletedArchive.latest(100)) {
                     JSONObject it = new JSONObject();
                     String from = r.optString("from_name");
                     String chat = r.optString("chat_name");
                     String text = r.optString("text");
                     it.put("sender", chat.length() == 0 || chat.equals(from) ? from : from + " • " + chat);
-                    it.put("text", text.length() > 0 ? text : "Медиа: " + r.optString("media"));
+                    it.put("text", text.length() > 0 ? text : TelegyouLang.t("Медиа") + ": " + r.optString("media"));
                     it.put("time", f.format(new Date(r.optLong("deleted_at") * 1000L)));
                     it.put("cat", r.optLong("dialog") < 0 ? "Группы и каналы" : "Чаты");
+                    it.put("edited", r.optInt("edited", 0) != 0);
+                    it.put("acc_name", r.optString("acc_name"));
                     arr.put(it);
                 }
                 o.put("archive", arr);
@@ -1477,6 +1551,11 @@ public class TelegyouWebFragment extends BaseFragment {
         }
 
         @JavascriptInterface
+        public void setShowSeconds(boolean v) {
+            TelegyouTheme.setShowSeconds(v);
+        }
+
+        @JavascriptInterface
         public void open(final String page) {
             AndroidUtilities.runOnUIThread(() -> {
                 if (web == null) {
@@ -1490,6 +1569,8 @@ public class TelegyouWebFragment extends BaseFragment {
                     presentFragment(new TelegyouAdminFragment());
                 } else if ("channel".equals(page)) {
                     Browser.openUrl(getParentActivity(), "https://t.me/telegyoumod");
+                } else if ("chat".equals(page)) {
+                    Browser.openUrl(getParentActivity(), "https://t.me/+VvfmgwAyxYM4Njcy");
                 }
             });
         }

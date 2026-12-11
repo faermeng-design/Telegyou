@@ -43,4 +43,20 @@ public class TelegyouPython {
     public static String logs(Context c) {
         return module(c).callAttr("logs").toString();
     }
+
+    public static String dispatchSendMessage(Context c, int account, String paramsJson) {
+        return module(c).callAttr("dispatch_send_message", account, paramsJson).toString();
+    }
+
+    public static String dispatchHook(Context c, String kind, String name, int account, String payloadJson) {
+        return module(c).callAttr("dispatch_hook", kind, name, account, payloadJson).toString();
+    }
+
+    public static String getMenuItems(Context c, String menuType) {
+        return module(c).callAttr("get_menu_items", menuType).toString();
+    }
+
+    public static String invokeMenuItem(Context c, String pluginId, String itemId, String contextJson) {
+        return module(c).callAttr("invoke_menu_item", pluginId, itemId, contextJson).toString();
+    }
 }

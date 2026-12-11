@@ -22,9 +22,9 @@ public class TelegyouBannerVideo {
     /** Сырой файл ролика (как есть, без перекодирования) — ограничение на вес загрузки. */
     public static final int MAX_VIDEO_BYTES = 4 * 1024 * 1024;
 
-    private static final int TARGET_FPS = 8;
+    private static final int TARGET_FPS = 18;
     private static final int FRAME_INTERVAL_MS = 1000 / TARGET_FPS;
-    private static final int FRAME_MAX_WIDTH = 480;
+    private static final int FRAME_MAX_WIDTH = 400;
     private static final int MAX_FRAMES = (int) (MAX_DURATION_MS / FRAME_INTERVAL_MS);
 
     /** Отдельный ключ для баннера собственного профиля (реальные id пользователей Telegram > 0). */
@@ -145,7 +145,10 @@ public class TelegyouBannerVideo {
                 long t = (long) i * FRAME_INTERVAL_MS;
                 Bitmap full;
                 try {
-                    full = mmr.getFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                    full = mmr.getFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST);
+                    if (full == null) {
+                        full = mmr.getFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                    }
                 } catch (Throwable t2) {
                     full = null;
                 }

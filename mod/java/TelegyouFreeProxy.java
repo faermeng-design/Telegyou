@@ -41,8 +41,8 @@ public class TelegyouFreeProxy {
             "https://raw.githubusercontent.com/SoliSpirit/mtproto/master/all_proxies.txt",
             "https://cdn.jsdelivr.net/gh/SoliSpirit/mtproto@master/all_proxies.txt"
     };
-    private static final int SAMPLE = 80;
-    private static final int REAL_CHECKS = 16;
+    private static final int SAMPLE = 120;
+    private static final int REAL_CHECKS = 24;
     private static final int KEEP = 5;
 
     public interface Listener {
@@ -221,8 +221,15 @@ public class TelegyouFreeProxy {
         busy = false;
         List<Candidate> good = new ArrayList<>();
         for (Candidate c : top) {
-            if (c.real >= 0) {
+            if (c.real >= 0 && c.real <= 1200) {
                 good.add(c);
+            }
+        }
+        if (good.isEmpty()) {
+            for (Candidate c : top) {
+                if (c.real >= 0) {
+                    good.add(c);
+                }
             }
         }
         Collections.sort(good, new Comparator<Candidate>() {
@@ -233,6 +240,13 @@ public class TelegyouFreeProxy {
         });
         if (good.size() > KEEP) {
             good = new ArrayList<>(good.subList(0, KEEP));
+        }
+        try {
+            MessagesController.getGlobalMainSettings().edit()
+                    .putBoolean("proxy_rotation", true)
+                    .putInt("proxy_rotation_timeout", 10)
+                    .apply();
+        } catch (Throwable ignored) {
         }
         if (good.isEmpty()) {
             listener.done(0, -1);

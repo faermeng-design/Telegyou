@@ -39,13 +39,13 @@ EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="curre
 MIC = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/></svg>'
 PUZZLE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7.5" height="7.5" rx="1.2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.2"/></svg>'
 
-t_security = tile("nativeOpen('security')", SHIELD, "Защита", "Призрак, удалённые, изменённые")
-t_design = tile("nativeOpen('appearance')", STARI, "Внешний вид", "Цвета, иконки, тема, снег и эффекты")
-t_banner = tile("nativeOpen('banner')", IMG, "Баннер", "Картинка в твоём профиле")
-t_lang = tile("nativeOpen('language')", GLOBE, "Языки", "Больше 50 языков")
-t_typing = tile("nativeOpen('typing')", EYE, "Кто печатает", "Подсказка, когда тебе пишут")
-t_voice = tile("nativeOpen('voice')", MIC, "Расшифровка", "Голос в текст: Telegyou")
-t_plugins = tile("nativeOpen('plugins')", PUZZLE, "Плагины", "exteraGram")
+t_security = tile("nativeOpen('security')", SHIELD, "${T('Защита')}", "${T('Призрак, удалённые, изменённые')}")
+t_design = tile("nativeOpen('appearance')", STARI, "${T('Внешний вид')}", "${T('Цвета, иконки, тема, снег и эффекты')}")
+t_banner = tile("nativeOpen('banner')", IMG, "${T('Баннер')}", "${T('Картинка в твоём профиле')}")
+t_lang = tile("nativeOpen('language')", GLOBE, "${T('Языки')}", "${T('Больше 50 языков')}")
+t_typing = tile("nativeOpen('typing')", EYE, "${T('Кто печатает')}", "${T('Подсказка, когда тебе пишут')}")
+t_voice = tile("nativeOpen('voice')", MIC, "${T('Расшифровка')}", "${T('Голос в текст: Telegyou')}")
+t_plugins = tile("nativeOpen('plugins')", PUZZLE, "${T('Плагины')}", "exteraGram")
 
 NEW = '''      <div class="grid-2">
         ''' + t_security + '''
@@ -56,7 +56,7 @@ NEW = '''      <div class="grid-2">
         <div class="icon-badge" style="margin:0;">
           ''' + PUZZLE + '''
         </div>
-        <div><div class="tile-title">Плагины</div><p class="subtext">exteraGram</p></div>
+        <div><div class="tile-title">${T('Плагины')}</div><p class="subtext">exteraGram</p></div>
       </div>
 
       <div class="grid-2">
