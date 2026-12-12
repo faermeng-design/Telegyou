@@ -32,8 +32,8 @@ public class TelegyouPlugins {
 
     private static final ArrayList<Info> list = new ArrayList<>();
     private static volatile boolean loading;
-    private static String engine = "";
-    private static String lastError = "";
+    private static volatile String engine = "";
+    private static volatile String lastError = "";
 
     private static SharedPreferences prefs() {
         return ApplicationLoader.applicationContext.getSharedPreferences("telegyou_plugins", Context.MODE_PRIVATE);
@@ -107,21 +107,65 @@ public class TelegyouPlugins {
         AndroidUtilities.runOnUIThread(() -> reloadAsync(null), 1500);
     }
 
-    public static void reloadAsync(final Runnable done) {
+    // Keep lifecycle events ordered with START/STOP without blocking the UI thread.
+    private static final java.util.concurrent.ExecutorService queue =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "telegyou-plugins"));
+    private static final ArrayList<Runnable> completions = new ArrayList<>();
+    private static boolean reloadPending;
+    private static volatile boolean initialized;
+
+    public static boolean isInitialized() { return initialized; }
+
+    public static void runOnPluginsQueue(Runnable task) { queue.execute(task); }
+
+    private static final ArrayList<String> pendingEvents = new ArrayList<>();
+
+    /** Доставить событие жизненного цикла всем загруженным плагинам (в порядке очереди). */
+    public static void appEvent(String event) {
+        if (event == null || event.isEmpty() || !masterOn()) return;
+        queue.execute(() -> {
+            if (!masterOn()) return;
+            if (!initialized) {
+                // First load may still be scheduled; flush after it completes.
+                synchronized (pendingEvents) {
+                    if (pendingEvents.size() < 16) pendingEvents.add(event);
+                }
+                return;
+            }
+            dispatchEvent(event);
+        });
+    }
+
+    private static void dispatchEvent(String event) {
+        try {
+            bridge("appEvent", Context.class, String.class).invoke(null, ApplicationLoader.applicationContext, event);
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+    }
+
+    public static synchronized void reloadAsync(Runnable done) {
+        if (done != null) completions.add(done);
         if (loading) {
+            reloadPending = true;
             return;
         }
         loading = true;
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
+        queue.execute(() -> {
+            while (true) {
                 reloadNow();
-                loading = false;
-                if (done != null) {
-                    AndroidUtilities.runOnUIThread(done);
+                synchronized (TelegyouPlugins.class) {
+                    if (reloadPending) {
+                        reloadPending = false;
+                        continue;
+                    }
+                    loading = false;
+                    for (Runnable callback : completions) AndroidUtilities.runOnUIThread(callback);
+                    completions.clear();
+                    break;
                 }
             }
-        }, "telegyou-plugins").start();
+        });
     }
 
     private static void reloadNow() {
@@ -162,6 +206,17 @@ public class TelegyouPlugins {
         synchronized (TelegyouPlugins.class) {
             list.clear();
             list.addAll(out);
+            initialized = lastError.isEmpty();
+        }
+        if (initialized && masterOn()) {
+            ArrayList<String> pending;
+            synchronized (pendingEvents) {
+                pending = new ArrayList<>(pendingEvents);
+                pendingEvents.clear();
+            }
+            for (String event : pending) {
+                dispatchEvent(event);
+            }
         }
     }
 
@@ -667,25 +722,93 @@ public class TelegyouPlugins {
     }
 
     /** Настройки плагина (create_settings) в виде JSON. */
-    public static String settingsJson(String id) {
+    public static String settingsJson(String id) { return settingsJson(id, ""); }
+
+    public static String settingsJson(String id, String path) {
         try {
-            return (String) bridge("settings", Context.class, String.class).invoke(null, ApplicationLoader.applicationContext, id);
+            return (String) bridge("settings", Context.class, String.class, String.class).invoke(null, ApplicationLoader.applicationContext, id, path);
         } catch (Throwable t) {
             return "[]";
         }
     }
 
     public static void setSetting(String id, String key, String jsonValue) {
+        setSetting(id, key, jsonValue, "");
+    }
+
+    public static void setSetting(String id, String key, String jsonValue, String path) {
         try {
-            bridge("setSetting", Context.class, String.class, String.class, String.class).invoke(null, ApplicationLoader.applicationContext, id, key, jsonValue);
+            bridge("setSetting", Context.class, String.class, String.class, String.class, String.class).invoke(null, ApplicationLoader.applicationContext, id, key, jsonValue, path);
         } catch (Throwable t) {
             FileLog.e(t);
         }
     }
 
-    public static void clickSetting(String id, int index) {
+    public static void clickSetting(String id, int index) { clickSetting(id, index, "", false); }
+
+    public static void clickSetting(String id, int index, String path, boolean longClick) {
         try {
-            bridge("click", Context.class, String.class, int.class).invoke(null, ApplicationLoader.applicationContext, id, index);
+            bridge("click", Context.class, String.class, int.class, String.class, boolean.class).invoke(null, ApplicationLoader.applicationContext, id, index, path, longClick);
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+    }
+
+    public static String pluginSettingJson(String id, String key, String defaultJson) {
+        try {
+            return (String) bridge("getSettingJson", Context.class, String.class, String.class, String.class, String.class)
+                    .invoke(null, ApplicationLoader.applicationContext, id, key, defaultJson);
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return "null";
+        }
+    }
+
+    public static String allSettingsJson(String id) {
+        try {
+            return (String) bridge("allSettingsJson", Context.class, String.class)
+                    .invoke(null, ApplicationLoader.applicationContext, id);
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return "{}";
+        }
+    }
+
+    /** Значение настройки приходит из Kotlin/Python как объект — Chaquopy преобразует его в Python. */
+    public static void setPluginSetting(String id, String key, Object value) {
+        try {
+            bridge("setPluginSetting", Context.class, String.class, String.class, String.class, Object.class)
+                    .invoke(null, ApplicationLoader.applicationContext, id, key, value);
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+    }
+
+    public static void callSettingCallback(Object callback, Object value) {
+        if (callback == null) return;
+        try {
+            bridge("callSettingCallback", Context.class, Object.class, Object.class)
+                    .invoke(null, ApplicationLoader.applicationContext, callback, value);
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+    }
+
+    public static String settingsPathForAlias(String id, String alias) {
+        try {
+            return (String) bridge("settingsPathForAlias", Context.class, String.class, String.class)
+                    .invoke(null, ApplicationLoader.applicationContext, id, alias);
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return "{\"path\":\"\",\"title\":\"\",\"found\":false}";
+        }
+    }
+
+    public static void cleanupPlugin(String id) {
+        if (id == null || id.isEmpty()) return;
+        try {
+            bridge("cleanupPlugin", Context.class, String.class)
+                    .invoke(null, ApplicationLoader.applicationContext, id);
         } catch (Throwable t) {
             FileLog.e(t);
         }
@@ -710,7 +833,7 @@ public class TelegyouPlugins {
 
     /** Перехват отправки сообщения для плагинов. Возвращает true, если отправка отменена плагином. */
     public static boolean onSendMessage(int account, SendMessagesHelper.SendMessageParams params) {
-        if (!masterOn() || params == null) {
+        if (!initialized || loading || !masterOn() || params == null) {
             return false;
         }
         try {
@@ -809,7 +932,7 @@ public class TelegyouPlugins {
             final org.telegram.ui.ActionBar.Theme.ResourcesProvider resourceProvider,
             final MessageObject selectedObject,
             final Runnable closeMenu) {
-        if (!masterOn() || c == null || popupLayout == null || selectedObject == null) {
+        if (!initialized || loading || !masterOn() || c == null || popupLayout == null || selectedObject == null) {
             return;
         }
         try {

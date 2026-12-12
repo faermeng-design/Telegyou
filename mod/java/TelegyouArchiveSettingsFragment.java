@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.TypedValue;
@@ -439,7 +440,7 @@ public class TelegyouArchiveSettingsFragment extends TelegyouPage {
             TextView tv = new TextView(c);
             tv.setText(name);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
-            tv.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            tv.setTypeface(Typeface.DEFAULT_BOLD);
             tv.setSingleLine(true);
             tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
             tv.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));

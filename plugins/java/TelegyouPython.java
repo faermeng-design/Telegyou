@@ -14,10 +14,14 @@ import com.chaquo.python.android.AndroidPlatform;
 public class TelegyouPython {
 
     private static synchronized PyObject module(Context c) {
+        return module(c, "telegyou_plugins");
+    }
+
+    private static synchronized PyObject module(Context c, String name) {
         if (!Python.isStarted()) {
             Python.start(new AndroidPlatform(c.getApplicationContext()));
         }
-        return Python.getInstance().getModule("telegyou_plugins");
+        return Python.getInstance().getModule(name);
     }
 
     public static String loadAll(Context c, String folder, String disabledJson) {
@@ -28,16 +32,44 @@ public class TelegyouPython {
         return module(c).callAttr("engine_info").toString();
     }
 
-    public static String settings(Context c, String id) {
-        return module(c).callAttr("settings_json", id).toString();
+    public static void appEvent(Context c, String event) {
+        module(c).callAttr("app_event", event);
     }
 
-    public static void setSetting(Context c, String id, String key, String json) {
-        module(c).callAttr("set_setting", id, key, json);
+    public static String settings(Context c, String id, String path) {
+        return module(c).callAttr("settings_json", id, path).toString();
     }
 
-    public static void click(Context c, String id, int index) {
-        module(c).callAttr("click_setting", id, index);
+    public static void setSetting(Context c, String id, String key, String json, String path) {
+        module(c).callAttr("set_setting", id, key, json, path);
+    }
+
+    public static void click(Context c, String id, int index, String path, boolean longClick) {
+        module(c).callAttr("click_setting", id, index, path, longClick);
+    }
+
+    public static String getSettingJson(Context c, String id, String key, String defaultJson) {
+        return module(c).callAttr("get_setting_json", id, key, defaultJson).toString();
+    }
+
+    public static String allSettingsJson(Context c, String id) {
+        return module(c).callAttr("all_settings_json", id).toString();
+    }
+
+    public static void setPluginSetting(Context c, String id, String key, Object value) {
+        module(c, "plugin_settings").callAttr("set_setting", id, key, value);
+    }
+
+    public static void callSettingCallback(Context c, Object callback, Object value) {
+        module(c).callAttr("call_setting_callback", callback, value);
+    }
+
+    public static String settingsPathForAlias(Context c, String id, String alias) {
+        return module(c).callAttr("settings_path_for_alias", id, alias).toString();
+    }
+
+    public static void cleanupPlugin(Context c, String id) {
+        module(c).callAttr("cleanup_plugin", id);
     }
 
     public static String logs(Context c) {

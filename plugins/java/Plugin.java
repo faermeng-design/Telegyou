@@ -8,6 +8,7 @@ public final class Plugin {
 
     Plugin(TelegyouPlugins.Info info) { this.info = info; }
 
+    public String getEngine() { return PluginsConstants.PYTHON; }
     public String getId() { return info.id; }
     public String getName() { return info.name; }
     public String getVersion() { return info.version; }

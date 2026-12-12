@@ -20,16 +20,21 @@ M = "TMessagesProj/src/main/java/org/telegram/"
 A = "TMessagesProj_App/src/main/java/org/telegram/messenger/"
 SDK = "TMessagesProj/src/main/java/com/exteragram/messenger/plugins/"
 os.makedirs(SDK, exist_ok=True)
-for src, dst in [("PluginsController.java", SDK), ("Plugin.java", SDK),
+MODELS = ["SettingItem", "SwitchSetting", "InputSetting", "SelectorSetting", "TextSetting",
+          "HeaderSetting", "DividerSetting", "EditTextSetting", "CustomSetting"]
+for src, dst in [("PluginsController.java", SDK), ("PluginsConstants.java", SDK), ("Plugin.java", SDK),
                  ("TelegyouPython.java", A), ("TelegyouPlugins.java", M + "messenger/"),
-                 ("TelegyouPluginsFragment.java", M + "ui/")]:
+                 ("TelegyouPluginsFragment.java", M + "ui/")] + [
+                 ("models/" + name + ".java", SDK + "models/") for name in MODELS]:
     s = open("plugins/java/" + src, encoding="utf-8").read()
     if src == "TelegyouPluginsFragment.java":
         import re
         # перевод (en/uk) через словарь мода: русские строки -> TelegyouLang.t("...")
         s = re.sub(r'(?<![\w.])"((?:[^"\\\n]|\\.)*[\u0400-\u04ff](?:[^"\\\n]|\\.)*)"', r'org.telegram.messenger.TelegyouLang.t("\1")', s)
-    open(dst + src, "w", encoding="ascii").write(to_ascii(s))
-    print("plugins-java:", dst + src)
+    target = dst + src.rsplit("/", 1)[-1]
+    os.makedirs(dst, exist_ok=True)
+    open(target, "w", encoding="ascii").write(to_ascii(s))
+    print("plugins-java:", target)
 
 # автозапуск плагинов при старте
 f = M + "messenger/ApplicationLoader.java"
@@ -96,4 +101,29 @@ else:
         print("plugins-java: ChatActivity меню плагинов подключено")
     else:
         print("WARNING plugins-java: ChatActivity popup anchor not found")
+
+f = M + "ui/LaunchActivity.java"
+s = open(f, encoding="utf-8").read()
+# app_start/app_stop идут до первой загрузки плагинов: очередь TelegyouPlugins
+# отложит их и доставит после загрузки (см. pendingEvents).
+# Якоря сверяются с уже сгенерированным деревом (мод-скрипты вставляют
+# свои строки внутрь onPause/onResume), поэтому опираемся на super-вызовы.
+lifecycle = [
+    ("PAUSE", "        super.onPause();", "end"),
+    ("RESUME", "        super.onResume();", "end"),
+    ("START", "        super.onCreate(savedInstanceState);\n        if (Build.VERSION.SDK_INT >= 24) {", "middle"),
+    ("STOP", "        clearFragments();\n        super.onDestroy();", "middle"),
+]
+for event, anchor, placement in lifecycle:
+    call = 'org.telegram.messenger.TelegyouPlugins.appEvent("%s");' % event
+    if call in s:
+        continue
+    if s.count(anchor) != 1:
+        raise RuntimeError("Missing lifecycle anchor: " + event)
+    if placement == "end":
+        s = s.replace(anchor, anchor + "\n        " + call)
+    else:
+        first, rest = anchor.split("\n", 1)
+        s = s.replace(anchor, first + "\n        " + call + "\n" + rest)
+open(f, "w", encoding="utf-8").write(s)
 PY

@@ -2,6 +2,8 @@
 # Система плагинов и формат .plugin - функция exteraGram (exteraSquad),
 # https://github.com/exteraSquad/exteraGram (GPL-3.0-or-later).
 import ast
+import importlib
+import inspect
 import json
 import os
 import sys
@@ -57,11 +59,14 @@ def _looks_like_plugin(path, tree=None):
 
 
 def _find_plugin_class(module):
+    fallback = None
     for value in vars(module).values():
-        if isinstance(value, type) and issubclass(value, base_plugin.BasePlugin) \
-                and value is not base_plugin.BasePlugin:
-            return value
-    return None
+        if isinstance(value, type) and value is not base_plugin.BasePlugin and issubclass(value, base_plugin.BasePlugin):
+            if value.__module__ == module.__name__:
+                return value
+            if fallback is None:
+                fallback = value
+    return fallback
 
 
 def _unload(pid):
@@ -88,9 +93,45 @@ def _unload(pid):
         inst._menu_items.clear()
     except Exception:
         pass
-    sys.modules.pop(getattr(module, "__name__", ""), None)
+    # Plugins often overwrite __name__ with a human-readable title.
+    name = _module_name(pid)
+    for key in list(sys.modules):
+        if key == name or key.startswith(name + "."):
+            sys.modules.pop(key, None)
+    if getattr(module, "__telegyou_elyx__", None) is not None:
+        resolver = _ELYX_STATE.get("resolver")
+        if resolver is not None:
+            resolver.unregister(pid)
+            if not resolver.shims:
+                _elyx_detach()
+    own = _plugin_roots(getattr(module, "__path__", []) or [])
+    others = _plugin_roots(list(_managed_paths) + list(_ROOTS.values()))
     for imported in reversed(getattr(module, "__telegyou_imports__", [])):
-        sys.modules.pop(imported, None)
+        mod = sys.modules.get(imported)
+        if mod is None:
+            continue
+        real = _file_of(mod)
+        if real is None:
+            sys.modules.pop(imported, None)
+        elif any(real.startswith(root) for root in own):
+            sys.modules.pop(imported, None)
+        elif not any(real.startswith(root) for root in others):
+            sys.modules.pop(imported, None)
+        # A same-named module now owned by another plugin is left in place.
+
+
+def _patch_bundle_imports(names, bundle_import):
+    # Sibling modules keep their own builtins dict; give every plugin-owned
+    # module the same elyx shim so delayed imports stay per-plugin.
+    import builtins
+    shared = dict(vars(builtins), __import__=bundle_import)
+    for name in names:
+        mod = sys.modules.get(name)
+        if isinstance(mod, types.ModuleType):
+            try:
+                mod.__builtins__ = shared
+            except (TypeError, AttributeError):
+                pass
 
 
 def _module_imports_since(before, roots):
@@ -124,8 +165,14 @@ def _finish(module, meta, pid):
     inst.min_version = str(meta.get("min_version", ""))
     inst._load_settings()
     try:
+        # Preserve implicit handlers, but allow explicit unregistration later.
+        if type(inst).on_send_message_hook is not base_plugin.BasePlugin.on_send_message_hook:
+            inst._send_message_hooks.append(0)
         inst.on_plugin_load()
-        inst.on_app_event(base_plugin.AppEvent.START)
+        try:
+            inst.on_app_event(base_plugin.AppEvent.START)
+        except (Exception, SystemExit):
+            android_utils.log(traceback.format_exc())
     except BaseException:
         for cleanup in reversed(getattr(inst, "_cleanups", [])):
             try:
@@ -140,7 +187,50 @@ def _add_path(path):
     path = os.path.realpath(path)
     if path not in sys.path:
         sys.path.insert(0, path)
-    _managed_paths.add(path)
+        _managed_paths.add(path)
+
+
+def _plugin_roots(paths):
+    out = []
+    for path in paths:
+        try:
+            out.append(os.path.realpath(path) + os.sep)
+        except (OSError, TypeError):
+            pass
+    return out
+
+
+def _file_of(mod):
+    path = getattr(mod, "__file__", None)
+    if not path:
+        return None
+    try:
+        return os.path.realpath(path)
+    except (OSError, TypeError):
+        return None
+
+
+def _stash_foreign(own_paths):
+    """Temporarily remove other plugins' sibling modules so `import helper`
+    resolves against this plugin's directory instead of a cached one."""
+    own = _plugin_roots(own_paths)
+    managed = _plugin_roots(list(_managed_paths) + list(_ROOTS.values()))
+    stashed = {}
+    for key in list(sys.modules):
+        real = _file_of(sys.modules.get(key))
+        if real is None:
+            continue
+        if any(real.startswith(root) for root in own):
+            continue
+        if any(real.startswith(root) for root in managed):
+            stashed[key] = sys.modules.pop(key)
+    return stashed
+
+
+def _restore_stashed(stashed):
+    for key, mod in stashed.items():
+        if key not in sys.modules:
+            sys.modules[key] = mod
 
 
 def _module_name(pid):
@@ -156,11 +246,13 @@ def _load(path, meta):
     module.__file__ = path
     module.__package__ = module_name
     sys.modules[module_name] = module
-    before = set(sys.modules)
     plugin_dir = os.path.dirname(os.path.realpath(path))
+    stashed = _stash_foreign([plugin_dir])
+    before = set(sys.modules)
     try:
         # Add the plugin directory for sibling imports, without permanently
         # accumulating duplicate entries across reloads.
+        module.__path__ = [plugin_dir]
         _add_path(plugin_dir)
         with open(path, encoding="utf-8-sig") as f:
             code = compile(f.read(), path, "exec")
@@ -171,7 +263,9 @@ def _load(path, meta):
         for imported in _module_imports_since(before, [plugin_dir]):
             sys.modules.pop(imported, None)
         sys.modules.pop(module_name, None)
+        _restore_stashed(stashed)
         raise
+    _restore_stashed(stashed)
 
 
 # ---------- архивы .elyx / .eaf (формат exteraGram) ----------
@@ -271,6 +365,103 @@ class _Assets(object):
         return self.get_path(name)
 
 
+class _ElyxResolver(types.ModuleType):
+    """Persistent `elyx` module that serves the shim of the calling plugin.
+
+    Functions cache __builtins__ at definition time, so sibling modules cannot
+    be re-pointed after import; resolving through the call stack keeps delayed
+    `import elyx` correct on every thread while several bundles are loaded.
+    """
+
+    def __init__(self):
+        super().__init__("elyx")
+        self.shims = {}      # pid -> shim module
+        self.owners = {}     # plugin module name -> pid (only when unique)
+        self.ambiguous = set()
+        self.fallback = None
+
+    def register(self, pid, module_name, shim):
+        self.shims[pid] = shim
+        if module_name in self.ambiguous:
+            return
+        owner = self.owners.get(module_name)
+        if owner is None:
+            self.owners[module_name] = pid
+        elif owner != pid:
+            del self.owners[module_name]
+            self.ambiguous.add(module_name)
+
+    def unregister(self, pid):
+        self.shims.pop(pid, None)
+        for name, owner in list(self.owners.items()):
+            if owner == pid:
+                del self.owners[name]
+
+    def _current(self):
+        frame = sys._getframe(1)
+        while frame is not None:
+            pid = self.owners.get(frame.f_globals.get("__name__"))
+            if pid is not None and pid in self.shims:
+                return self.shims[pid]
+            frame = frame.f_back
+        if len(self.shims) == 1:
+            return next(iter(self.shims.values()))
+        return self.fallback
+
+    @property
+    def assets(self):
+        shim = self._current()
+        if shim is None:
+            raise ImportError("elyx is not available: no plugin bundle is loaded")
+        return shim.assets
+
+    @property
+    def refmap(self):
+        shim = self._current()
+        if shim is None:
+            raise ImportError("elyx is not available: no plugin bundle is loaded")
+        return shim.refmap
+
+    @property
+    def root(self):
+        shim = self._current()
+        if shim is None:
+            raise ImportError("elyx is not available: no plugin bundle is loaded")
+        return shim.root
+
+    def __getattr__(self, name):
+        shim = self._current()
+        if shim is None:
+            raise AttributeError(name)
+        return getattr(shim, name)
+
+
+_ELYX_STATE = {"resolver": None, "previous": None}
+
+
+def _elyx_install(previous):
+    resolver = _ELYX_STATE.get("resolver")
+    if resolver is None:
+        resolver = _ElyxResolver()
+        _ELYX_STATE["resolver"] = resolver
+        _ELYX_STATE["previous"] = previous
+        if previous is not None and not isinstance(previous, _ElyxResolver):
+            resolver.fallback = previous
+    sys.modules["elyx"] = resolver
+    return resolver
+
+
+def _elyx_detach():
+    resolver = _ELYX_STATE.get("resolver")
+    if resolver is not None and sys.modules.get("elyx") is resolver:
+        previous = _ELYX_STATE.get("previous")
+        if previous is None:
+            sys.modules.pop("elyx", None)
+        else:
+            sys.modules["elyx"] = previous
+    _ELYX_STATE.clear()
+
+
 def _load_elyx(root, refmap, meta, entry):
     root = _ROOTS.get(entry, root)
     pid = str(meta.get("id"))
@@ -279,39 +470,60 @@ def _load_elyx(root, refmap, meta, entry):
     elyx.assets = _Assets(assets_dir)
     elyx.refmap = dict(refmap)
     elyx.root = root
-    sys.modules["elyx"] = elyx
     paths = [root]
+    entry_dir = os.path.dirname(entry)
+    if entry_dir != root:
+        paths.insert(0, entry_dir)
     wheels = _safe_join(root, refmap.get("wheels", "wheels"))
     if os.path.isdir(wheels):
         paths += [os.path.join(wheels, w) for w in sorted(os.listdir(wheels)) if w.endswith(".whl")]
     for p in reversed(paths):
         _add_path(p)
     name = _module_name(pid)
-    module = None
+    module = types.ModuleType(name)
+    module.__file__ = entry
+    module.__package__ = name
+    module.__path__ = list(paths)
+    # A delayed import in plugin A must not return the assets of plugin B.
+    import builtins
+    original_import = builtins.__import__
+
+    def bundle_import(target, globals=None, locals=None, fromlist=(), level=0):
+        if not level and (target == "elyx" or target.startswith("elyx.")):
+            if fromlist and target != "elyx":
+                obj = elyx
+                for part in target.split(".")[1:]:
+                    obj = getattr(obj, part)
+                return obj
+            return elyx
+        return original_import(target, globals, locals, fromlist, level)
+
+    module.__builtins__ = dict(vars(builtins), __import__=bundle_import)
+    # Eager `import elyx` anywhere below resolves through the call stack.
+    resolver = _elyx_install(sys.modules.get("elyx"))
+    resolver.register(pid, name, elyx)
+    module.__telegyou_elyx__ = elyx
+    sys.modules[name] = module
+    stashed = _stash_foreign(paths)
     before = set(sys.modules)
     try:
         if entry.endswith(".pyc"):
-            import importlib.machinery
-            import importlib.util
             loader = importlib.machinery.SourcelessFileLoader(name, entry)
-            spec = importlib.util.spec_from_loader(name, loader)
-            module = importlib.util.module_from_spec(spec)
-            sys.modules[name] = module
-            loader.exec_module(module)
+            code = loader.get_code(name)
         else:
             with open(entry, encoding="utf-8-sig") as f:
                 code = compile(f.read(), entry, "exec")
-            module = types.ModuleType(name)
-            module.__file__ = entry
-            module.__package__ = name
-            sys.modules[name] = module
-            exec(code, module.__dict__)
+        exec(code, module.__dict__)
         _finish(module, meta, pid)
         module.__telegyou_imports__ = _module_imports_since(before, paths)
+        _patch_bundle_imports(module.__telegyou_imports__, bundle_import)
+        _restore_stashed(stashed)
     except BaseException:
         for imported in _module_imports_since(before, paths):
             sys.modules.pop(imported, None)
         sys.modules.pop(name, None)
+        resolver.unregister(pid)
+        _restore_stashed(stashed)
         raise
 
 
@@ -348,6 +560,11 @@ def _load_error(exc):
 def load_all(folder, disabled_json="[]"):
     """Загружает все включённые плагины из папки. Возвращает JSON со списком."""
     global _managed_paths
+    for pid in list(_loaded):
+        _unload(pid)
+    if _ELYX_STATE.get("resolver") is not None:
+        _elyx_detach()
+    _ROOTS.clear()
     # Drop import paths added by the previous scan; removed/replaced plugins
     # must not leave executable code reachable from sys.path.
     for path in _managed_paths:
@@ -356,7 +573,9 @@ def load_all(folder, disabled_json="[]"):
                 sys.path.remove(path)
         except ValueError:
             pass
+        sys.path_importer_cache.pop(path, None)
     _managed_paths = set()
+    importlib.invalidate_caches()
     try:
         raw_disabled = json.loads(disabled_json or "[]")
         if not isinstance(raw_disabled, list):
@@ -367,8 +586,6 @@ def load_all(folder, disabled_json="[]"):
         disabled = {"*"}
     base_plugin.SETTINGS_DIR = folder
     all_off = "*" in disabled
-    for pid in list(_loaded):
-        _unload(pid)
     result = []
     seen_ids = set()
     if not os.path.isdir(folder):
@@ -405,7 +622,7 @@ def load_all(folder, disabled_json="[]"):
             else:
                 _load(path, meta)
                 info["enabled"] = True
-        except Exception as e:
+        except (Exception, SystemExit) as e:
             info["error"] = _load_error(e)
             android_utils.log(traceback.format_exc())
         result.append(info)
@@ -432,7 +649,7 @@ def load_all(folder, disabled_json="[]"):
                 if not (all_off or info["id"] in disabled):
                     _load_elyx(root, refmap, meta, entry)
                     info["enabled"] = True
-            except Exception as e:
+            except (Exception, SystemExit) as e:
                 info["error"] = _load_error(e)
                 android_utils.log(traceback.format_exc())
             result.append(info)
@@ -449,20 +666,107 @@ def logs():
 
 # ---------- настройки плагинов (create_settings) ----------
 
-def _items(pid):
+def app_event(event):
+    # Accept PluginsConstants.APP_* values ("app_resume") and enum names.
+    name = str(event or "").strip().upper()
+    if name.startswith("APP_"):
+        name = name[4:]
+    try:
+        ev = base_plugin.AppEvent[name]
+    except KeyError:
+        android_utils.log("unknown app event: %r" % (event,))
+        return
+    for pid, (_, inst) in list(_loaded.items()):
+        try:
+            inst.on_app_event(ev)
+        except (Exception, SystemExit):
+            android_utils.log("[%s] %s: %s" % (pid, ev.name, traceback.format_exc()))
+
+
+def settings_path_for_alias(pid, alias):
+    """Locate the nested settings screen that carries `link_alias`."""
+    if alias is None or str(alias) == "":
+        return json.dumps({"path": "", "title": "", "found": False})
+    _, items = _items(pid)
+    for i, it in enumerate(items):
+        if str(getattr(it, "link_alias", "") or "") == str(alias):
+            factory = getattr(it, "create_sub_fragment", None)
+            if callable(factory):
+                return json.dumps({"path": str(i),
+                                   "title": str(getattr(it, "text", "") or ""),
+                                   "found": True})
+            return json.dumps({"path": "", "title": "", "found": True})
+    return json.dumps({"path": "", "title": "", "found": False})
+
+
+def cleanup_plugin(pid):
+    """Drop hooks and menu items of a still-loaded plugin (SDK cleanupPlugin)."""
+    item = _loaded.get(pid)
+    if not item:
+        return
+    inst = item[1]
+    try:
+        inst._registered_hooks.clear()
+        inst._send_message_hooks.clear()
+        inst._menu_items.clear()
+    except Exception:
+        android_utils.log(traceback.format_exc())
+
+
+def call_setting_callback(callback, value):
+    """Run an SDK on_change callback with isolated failures."""
+    if callback is None:
+        return
+    try:
+        callback(value)
+    except (Exception, SystemExit):
+        android_utils.log(traceback.format_exc())
+
+
+def get_setting_json(pid, key, default_json="null"):
+    import plugin_settings
+    try:
+        default = json.loads(default_json)
+    except ValueError:
+        default = None
+    try:
+        return json.dumps(plugin_settings.get_setting(pid, key, default),
+                          ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError):
+        return json.dumps(default)
+
+
+def all_settings_json(pid):
+    import plugin_settings
+    try:
+        return json.dumps(plugin_settings.get_all_settings(pid),
+                          ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError):
+        return "{}"
+
+
+def _items(pid, path=""):
     item = _loaded.get(pid)
     if not item:
         return None, []
     inst = item[1]
     try:
-        return inst, list(inst.create_settings() or [])
+        items = list(inst.create_settings() or [])
+        for step in path.split(".") if path else ():
+            if not step.isdecimal() or int(step) >= len(items):
+                return inst, []
+            factory = getattr(items[int(step)], "create_sub_fragment", None)
+            if not callable(factory):
+                return inst, []
+            items = list(factory() or [])
+        return inst, items
     except Exception:
         android_utils.log(traceback.format_exc())
         return inst, []
 
 
-def settings_json(pid):
-    inst, items = _items(pid)
+def settings_json(pid, path=""):
+    inst, items = _items(pid, path)
     out = []
     for i, it in enumerate(items):
         t = getattr(it, "type", it.__class__.__name__.lower())
@@ -474,8 +778,7 @@ def settings_json(pid):
             d["supported"] = False
             d["reason"] = "Custom settings require exteraGram-only UI classes"
         elif getattr(it, "create_sub_fragment", None):
-            d["supported"] = False
-            d["reason"] = "Nested plugin settings screens are not supported"
+            d["nested"] = True
         if hasattr(it, "icon"):
             d["icon"] = getattr(it, "icon", None)
         if hasattr(it, "link_alias"):
@@ -502,8 +805,8 @@ def settings_json(pid):
     return json.dumps(out, ensure_ascii=False)
 
 
-def set_setting(pid, key, value_json):
-    inst, items = _items(pid)
+def set_setting(pid, key, value_json, path=""):
+    inst, items = _items(pid, path)
     if inst is None:
         return
     value = json.loads(value_json)
@@ -516,16 +819,26 @@ def set_setting(pid, key, value_json):
                 android_utils.log(traceback.format_exc())
 
 
-def click_setting(pid, index):
-    inst, items = _items(pid)
+def _invoke(cb, arg):
+    # A TypeError inside a callback must not cause a second invocation.
+    try:
+        signature = inspect.signature(cb)
+    except (TypeError, ValueError):
+        return cb(arg)
+    try:
+        signature.bind(arg)
+    except TypeError:
+        return cb()
+    return cb(arg)
+
+
+def click_setting(pid, index, path="", long_click=False):
+    _, items = _items(pid, path)
     if 0 <= index < len(items):
-        cb = getattr(items[index], "on_click", None)
+        cb = getattr(items[index], "on_long_click" if long_click else "on_click", None)
         if cb:
             try:
-                try:
-                    cb(None)
-                except TypeError:
-                    cb()
+                _invoke(cb, None)
             except Exception:
                 android_utils.log(traceback.format_exc())
 
@@ -557,8 +870,7 @@ def dispatch_send_message(account, params_json="{}"):
         if hooks:
             prio = max(hooks)
             candidates.append((prio, pid, inst))
-        elif type(inst).on_send_message_hook is not base_plugin.BasePlugin.on_send_message_hook:
-            candidates.append((0, pid, inst))
+
     candidates.sort(key=lambda x: (-x[0], x[1]))
 
     modified = False
@@ -675,10 +987,7 @@ def invoke_menu_item(plugin_id, item_id, context_json="{}"):
     except Exception:
         ctx = {}
     try:
-        try:
-            data.on_click(ctx)
-        except TypeError:
-            data.on_click()
+        _invoke(data.on_click, ctx)
         return json.dumps({"ok": True})
     except Exception as e:
         android_utils.log("[%s] menu item %s error:\n%s" % (plugin_id, item_id, traceback.format_exc()))

@@ -1,7 +1,6 @@
 # Telegyou: совместимый слой для плагинов exteraGram.
 # Система плагинов и их API - функция exteraGram (exteraSquad),
 # https://github.com/exteraSquad/exteraGram (GPL-3.0-or-later).
-# Этап 1: базовые классы и загрузка. Хуки и перехват методов будут на следующих этапах.
 
 from dataclasses import dataclass, field
 from enum import Enum
@@ -87,6 +86,18 @@ def _not_yet(what):
     raise UnsupportedPluginFeature("Plugin API '%s' is not implemented by Telegyou" % what)
 
 
+def settings_file_path(pid):
+    """JSON file holding one plugin's settings, inside the plugins folder."""
+    import os
+    d = os.path.join(SETTINGS_DIR or ".", "settings")
+    os.makedirs(d, exist_ok=True)
+    name = str(pid or "plugin")
+    if any(ch in name for ch in ("/", "\\", "\0")) or len(name.encode()) > 220:
+        import hashlib
+        name = "encoded-" + hashlib.sha256(name.encode()).hexdigest()
+    return os.path.join(d, name + ".json")
+
+
 class BasePlugin:
     """Базовый класс плагина (имена совместимы с SDK exteraGram)."""
 
@@ -95,6 +106,7 @@ class BasePlugin:
 
     def __init__(self):
         self._settings = {}
+        self._next_menu_id = 0
         self._cleanups: List[Callable] = []
         self._registered_hooks: List[Dict[str, Any]] = []
         self._send_message_hooks: List[int] = []
@@ -149,6 +161,12 @@ class BasePlugin:
 
         return _unhook
 
+    def remove_hook(self, name):
+        self._registered_hooks[:] = [entry for entry in self._registered_hooks if entry["name"] != name]
+
+    def remove_on_send_message_hook(self):
+        self._send_message_hooks.clear()
+
     def add_on_send_message_hook(self, priority=0):
         prio = int(priority or 0)
         self._send_message_hooks.append(prio)
@@ -186,7 +204,9 @@ class BasePlugin:
             return None
         item_id = getattr(data, "item_id", None)
         if not item_id:
-            item_id = "item_%d" % (len(self._menu_items) + 1)
+            while not item_id or item_id in self._menu_items:
+                self._next_menu_id += 1
+                item_id = "item_%d" % self._next_menu_id
             data.item_id = item_id
         self._menu_items[str(item_id)] = data
         return item_id
@@ -198,30 +218,51 @@ class BasePlugin:
 
     # --- настройки
     def _settings_path(self):
-        import os
-        d = os.path.join(SETTINGS_DIR or ".", "settings")
-        os.makedirs(d, exist_ok=True)
-        return os.path.join(d, "%s.json" % (self.id or self.__class__.__name__))
+        return settings_file_path(self.id or self.__class__.__name__)
 
     def _load_settings(self):
         import json
         try:
             with open(self._settings_path(), encoding="utf-8") as f:
-                self._settings = json.load(f)
-        except Exception:
+                data = json.load(f)
+            self._settings = data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
             self._settings = {}
 
     def get_setting(self, key, default=None):
         return self._settings.get(key, default)
 
-    def set_setting(self, key, value, reload_settings=False):
+    def _save_settings(self, data):
         import json
-        self._settings[key] = value
+        import os
+        import tempfile
+        temp = None
         try:
-            with open(self._settings_path(), "w", encoding="utf-8") as f:
-                json.dump(self._settings, f, ensure_ascii=False)
+            path = self._settings_path()
+            with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=os.path.dirname(path), delete=False) as f:
+                temp = f.name
+                json.dump(data, f, ensure_ascii=False, allow_nan=False)
+            os.replace(temp, path)
+            self._settings = data
         except Exception as e:
+            if temp:
+                try:
+                    os.unlink(temp)
+                except OSError:
+                    pass
             android_utils.log("settings save: %s" % e)
+
+    def set_setting(self, key, value, reload_settings=False):
+        self._save_settings({**self._settings, key: value})
+
+    def remove_setting(self, key):
+        if key in self._settings:
+            data = self.get_all_settings()
+            del data[key]
+            self._save_settings(data)
+
+    def clear_settings(self):
+        self._save_settings({})
 
     def get_all_settings(self):
         return dict(self._settings)
