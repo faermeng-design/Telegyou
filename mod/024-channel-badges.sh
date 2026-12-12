@@ -34,6 +34,17 @@ else:
                 return title;
             }
             ensureLoaded();
+            if (title.indexOf(MARK) >= 0) {
+                // Fake MARK badges in channel titles are not allowed - strip them.
+                StringBuilder clean = new StringBuilder(title.length());
+                for (int i = 0; i < title.length(); i++) {
+                    char c = title.charAt(i);
+                    if (c != MARK) {
+                        clean.append(c);
+                    }
+                }
+                title = clean.toString();
+            }
             String un = ChatObject.getPublicUsername(chat);
             if (un == null) {
                 return title;

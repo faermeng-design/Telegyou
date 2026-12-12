@@ -326,18 +326,24 @@ public class BadgeManager {
         return true;
     }
 
-    /** Дописывает значок к имени, если у пользователя он есть. */
+    /** Дописывает значок к имени, если у пользователя он есть. Подделка бейджа через MARK в имени снимается. */
     public static String decorate(long userId, String name) {
         if (name == null || userId == 0) {
             return name;
         }
+        if (name.indexOf(MARK) >= 0) {
+            StringBuilder clean = new StringBuilder(name.length());
+            for (int i = 0; i < name.length(); i++) {
+                char c = name.charAt(i);
+                if (c != MARK) {
+                    clean.append(c);
+                }
+            }
+            name = clean.toString();
+        }
         try {
             String badge = badgeOf(userId);
             if (badge == null) {
-                return name;
-            }
-            if (TextUtils.indexOf(name, MARK) >= 0) {
-                // Уже декорировано (или в имени вручную стоит MARK) — не наслаиваем.
                 return name;
             }
             String icon = icons.get(badge);
@@ -390,16 +396,18 @@ public class BadgeManager {
                         continue;
                     }
                     Drawable d = new BitmapDrawable(ApplicationLoader.applicationContext.getResources(), bmp);
+                    // Якорь mod/018 и mod/039: telegyouSize — рамка значка (1.2f, ниже её меняет 039).
+                    int telegyouSize = (int) (size * 1.2f);
                     // Пропорции картинки сохраняем: раньше широкие значки сплющивались в квадрат.
-                    int bw = size, bh = size;
+                    int bw = telegyouSize, bh = telegyouSize;
                     if (bmp.getWidth() > 0 && bmp.getHeight() > 0) {
                         if (bmp.getWidth() >= bmp.getHeight()) {
-                            bh = Math.max(1, Math.round(size * (float) bmp.getHeight() / bmp.getWidth()));
+                            bh = Math.max(1, Math.round(telegyouSize * (float) bmp.getHeight() / bmp.getWidth()));
                         } else {
-                            bw = Math.max(1, Math.round(size * (float) bmp.getWidth() / bmp.getHeight()));
+                            bw = Math.max(1, Math.round(telegyouSize * (float) bmp.getWidth() / bmp.getHeight()));
                         }
                     }
-                    d.setBounds((size - bw) / 2, size - bh, (size - bw) / 2 + bw, size);
+                    d.setBounds((telegyouSize - bw) / 2, telegyouSize - bh, (telegyouSize - bw) / 2 + bw, telegyouSize);
                     DynamicDrawableSpan[] old = sp.getSpans(start, i + 1, DynamicDrawableSpan.class);
                     for (int j = 0; j < old.length; j++) {
                         sp.removeSpan(old[j]);

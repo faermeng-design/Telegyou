@@ -15,11 +15,24 @@ if "telegyou:questbadge" in s:
     raise SystemExit(0)
 
 # ---- decorate: учитывать активный квест-бейдж ----
+strip = (
+    "        if (name.indexOf(MARK) >= 0) {\n"
+    "            StringBuilder clean = new StringBuilder(name.length());\n"
+    "            for (int i = 0; i < name.length(); i++) {\n"
+    "                char c = name.charAt(i);\n"
+    "                if (c != MARK) {\n"
+    "                    clean.append(c);\n"
+    "                }\n"
+    "            }\n"
+    "            name = clean.toString();\n"
+    "        }\n"
+)
 old = (
     "    public static String decorate(long userId, String name) {\n"
     "        if (name == null || userId == 0) {\n"
     "            return name;\n"
     "        }\n"
+    + strip +
     "        try {\n"
     "            String badge = badgeOf(userId);\n"
     "            if (badge == null) {\n"
@@ -31,6 +44,7 @@ new = (
     "        if (name == null || userId == 0) {\n"
     "            return name;\n"
     "        }\n"
+    + strip +
     "        try {\n"
     "            String badge = badgeOf(userId);\n"
     "            String qbIcon = \"\";\n"
