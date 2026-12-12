@@ -34,6 +34,16 @@ public class TelegyouSnow extends View {
     public static void onListScroll() {
         scrollPauseUntil = SystemClock.uptimeMillis() + 500L;
     }
+
+    /** Сколько мс осталось паузы (0 — не на паузе). Для гирлянды/веб-страниц. */
+    public static long scrollPauseRemaining() {
+        long r = scrollPauseUntil - SystemClock.uptimeMillis();
+        return r > 0 ? r : 0;
+    }
+
+    public static boolean scrollPaused() {
+        return scrollPauseRemaining() > 0;
+    }
     private static final int TAG_INPUT_SNOW = 0x7e1e7701;
 
     private static volatile Boolean enabled;
@@ -614,7 +624,9 @@ public class TelegyouSnow extends View {
         }
 
         if (anyLand || anyFall || collapsing) {
-            host.postInvalidateDelayed(org.telegram.messenger.SharedConfig.deviceIsLow() ? 48 : 16);
+            // Сугроб: раньше на обычных устройствах тикал на60fps во время
+            // набора/отправки — режем до30fps (на слабых ещё реже).
+            host.postInvalidateDelayed(org.telegram.messenger.SharedConfig.deviceIsLow() ? 66 : 33);
         } else if (total > 0.2f) {
             // сугроб лежит: редкие искорки и новые хлопья
             host.postInvalidateDelayed(Math.max(60, Math.min(250, st.nextSpawn - now)));

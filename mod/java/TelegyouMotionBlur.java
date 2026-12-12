@@ -28,7 +28,14 @@ public final class TelegyouMotionBlur {
     private static SharedPreferences prefs() {
         return ApplicationLoader.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
-    public static boolean enabled() { return prefs().getBoolean("enabled", false); }
+    public static boolean enabled() {
+        // На слабых устройствах размытие при прокрутке — главный виновник фризов:
+        // RenderEffect на каждую ячейку не считаем, даже если тумблер включён.
+        if (org.telegram.messenger.SharedConfig.deviceIsLow()) {
+            return false;
+        }
+        return prefs().getBoolean("enabled", false);
+    }
     public static int scopes() { return prefs().getInt("scopes", LIST | CHATS); }
     public static int strength() { return prefs().getInt("strength", 5); }
     public static void setEnabled(boolean v) { prefs().edit().putBoolean("enabled", v).apply(); }

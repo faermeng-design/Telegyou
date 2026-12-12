@@ -300,7 +300,8 @@ public class TelegyouGarland extends View {
         }
         painter.wire(c, front, alpha);
         painter.bulbs(c, front, 0, t, alpha, dp(12), 0.6f);
-        postInvalidateDelayed(frameDelay());
+        long rem = TelegyouSnow.scrollPauseRemaining();
+        postInvalidateDelayed(rem > 0 ? rem + 20 : frameDelay());
     }
 
     // ---------- 2. провисающая гирлянда вдоль края ----------
@@ -357,6 +358,12 @@ public class TelegyouGarland extends View {
         private final Runnable tick = new Runnable() {
             @Override
             public void run() {
+                long rem = TelegyouSnow.scrollPauseRemaining();
+                if (rem > 0) {
+                    // Быстрая прокрутка: хост-вью не трогаем, просыпаемся после паузы.
+                    scheduleSelf(this, SystemClock.uptimeMillis() + rem + 20);
+                    return;
+                }
                 invalidateSelf();
             }
         };
@@ -552,7 +559,8 @@ public class TelegyouGarland extends View {
                 painter.bulbs(c, path, i * 17, t, 255, dp(18), 0.9f, it.palIdx);
             }
             if (drew) {
-                postInvalidateDelayed(frameDelay());
+                long rem = TelegyouSnow.scrollPauseRemaining();
+                postInvalidateDelayed(rem > 0 ? rem + 20 : frameDelay());
             }
         }
     }

@@ -1481,6 +1481,21 @@ setupDockDrag();
 updateDockPill(state.tab);
 render();
 </script>
+<script>
+// Сообщаем нативу о скролле страницы: пауза полноэкранного снега во время
+// прокрутки веб-меню мода (тот же хук, что у списков чатов).
+(function () {
+  var last = 0;
+  function ping() {
+    var now = Date.now();
+    if (now - last < 120) return;
+    last = now;
+    try { TgyNative.onScroll(); } catch (e) {}
+  }
+  document.addEventListener('scroll', ping, true);
+  window.addEventListener('scroll', ping, true);
+})();
+</script>
 </body>
 </html>
 TGYHTML
@@ -1603,6 +1618,12 @@ public class TelegyouWebFragment extends BaseFragment {
         @JavascriptInterface
         public String t(String s) {
             return TelegyouLang.t(s);
+        }
+
+        /** Скролл страницы из JS: пауза снега, пока пользователь листает меню. */
+        @JavascriptInterface
+        public void onScroll() {
+            org.telegram.ui.TelegyouSnow.onListScroll();
         }
 
         @JavascriptInterface
