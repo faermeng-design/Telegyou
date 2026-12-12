@@ -1,5 +1,6 @@
 package org.telegram.messenger;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.tgnet.NativeByteBuffer;
@@ -80,7 +81,7 @@ public class TelegyouDeletedArchive {
         }
     }
 
-    private static String nameOf(int account, long id) {
+    public static String nameOf(int account, long id) {
         try {
             MessagesController mc = MessagesController.getInstance(account);
             if (id > 0) {
@@ -138,9 +139,16 @@ public class TelegyouDeletedArchive {
                         JSONObject o = new JSONObject();
                         o.put("acc", account);
                         o.put("dialog", dialog);
+                        o.put("kind", kindOf(account, dialog, m));
                         o.put("mid", m.id);
                         o.put("from", from);
                         o.put("from_name", nameOf(account, from));
+                        try {
+                            TLRPC.User me = MessagesController.getInstance(account).getUser(UserConfig.getInstance(account).clientUserId);
+                            o.put("acc_name", me == null ? String.valueOf(account) : UserObject.getUserName(me));
+                        } catch (Throwable e2) {
+                            o.put("acc_name", String.valueOf(account));
+                        }
                         o.put("chat_name", nameOf(account, dialog));
                         o.put("date", m.date);
                         o.put("deleted_at", System.currentTimeMillis() / 1000L);
@@ -196,6 +204,7 @@ public class TelegyouDeletedArchive {
                 JSONObject o = new JSONObject();
                 o.put("acc", account);
                 o.put("dialog", dialog);
+                o.put("kind", kindOf(account, dialog, m));
                 o.put("mid", m.id);
                 o.put("from", from);
                 o.put("from_name", nameOf(account, from));
@@ -222,6 +231,191 @@ public class TelegyouDeletedArchive {
         });
     }
 
+    // ----- детальные настройки: что сохранять / о чём уведомлять / чаты-исключения -----
+    public static final int KIND_PRIVATE = 0, KIND_GROUP = 1, KIND_CHANNEL = 2;
+    public static volatile int configVersion = 1;
+
+    private static android.content.SharedPreferences sp() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("telegyou_theme", android.content.Context.MODE_PRIVATE);
+    }
+
+    private static String kindKey(String what, boolean edit, int kind) {
+        return what + (edit ? "_e_" : "_d_") + kind;
+    }
+
+    public static int kindOf(int account, long dialog) {
+        return kindOf(account, dialog, null);
+    }
+
+    public static int kindOf(int account, long dialog, TLRPC.Message m) {
+        try {
+            if (dialog > 0 || DialogObject.isEncryptedDialog(dialog)) {
+                return KIND_PRIVATE;
+            }
+            TLRPC.Chat c = MessagesController.getInstance(account).getChat(-dialog);
+            if (c == null && android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
+                try {
+                    c = MessagesStorage.getInstance(account).getChatSync(-dialog);
+                } catch (Throwable ignored) {
+                }
+            }
+            if (c != null) {
+                return (ChatObject.isChannel(c) && !c.megagroup) ? KIND_CHANNEL : KIND_GROUP;
+            }
+            if (m != null && m.post) {
+                return KIND_CHANNEL;
+            }
+            return KIND_GROUP;
+        } catch (Throwable t) {
+            return KIND_PRIVATE;
+        }
+    }
+
+    public static boolean saveOn(boolean edit, int kind) {
+        try {
+            return sp().getBoolean(kindKey("arch_save", edit, kind), true);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    public static void setSaveOn(boolean edit, int kind, boolean on) {
+        try {
+            sp().edit().putBoolean(kindKey("arch_save", edit, kind), on).apply();
+            configVersion++;
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static boolean notifyOn(boolean edit, int kind) {
+        try {
+            return sp().getBoolean(kindKey("arch_notify", edit, kind), true);
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
+    public static void setNotifyOn(boolean edit, int kind, boolean on) {
+        try {
+            sp().edit().putBoolean(kindKey("arch_notify", edit, kind), on).apply();
+            configVersion++;
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Чат, из которого всегда приходят уведомления (даже при выключенной функции). */
+    public static boolean chatForced(long dialog) {
+        try {
+            return sp().getStringSet("arch_forced", new java.util.HashSet<String>()).contains(String.valueOf(dialog));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static void setChatForced(long dialog, boolean on) {
+        setChatForced(UserConfig.selectedAccount, dialog, on);
+    }
+
+    public static void setChatForced(int account, long dialog, boolean on) {
+        try {
+            android.content.SharedPreferences p = sp();
+            java.util.HashSet<String> set = new java.util.HashSet<>(p.getStringSet("arch_forced", new java.util.HashSet<String>()));
+            android.content.SharedPreferences.Editor ed = p.edit();
+            String nameKey = "arch_forced_name_" + dialog;
+            if (on) {
+                set.add(String.valueOf(dialog));
+                String title = nameOf(account, dialog);
+                if (title != null && !title.isEmpty()) {
+                    ed.putString(nameKey, title);
+                }
+            } else {
+                set.remove(String.valueOf(dialog));
+                ed.remove(nameKey);
+            }
+            ed.putStringSet("arch_forced", set).apply();
+            configVersion++;
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static ArrayList<Long> forcedChats() {
+        ArrayList<Long> out = new ArrayList<>();
+        try {
+            for (String x : sp().getStringSet("arch_forced", new java.util.HashSet<String>())) {
+                try {
+                    out.add(Long.parseLong(x));
+                } catch (Throwable ignored) {
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    public static boolean toggleChatForced(long dialog) {
+        return toggleChatForced(UserConfig.selectedAccount, dialog);
+    }
+
+    public static boolean toggleChatForced(int account, long dialog) {
+        boolean now = !chatForced(dialog);
+        setChatForced(account, dialog, now);
+        return now;
+    }
+
+    public static String forcedChatTitle(int account, long dialog) {
+        try {
+            String n = nameOf(account, dialog);
+            String nameKey = "arch_forced_name_" + dialog;
+            if (n != null && !n.isEmpty()) {
+                if (sp().getString(nameKey, "").isEmpty()) {
+                    sp().edit().putString(nameKey, n).apply();
+                }
+                return n;
+            }
+            String cached = sp().getString(nameKey, "");
+            if (cached != null && !cached.isEmpty()) {
+                return cached;
+            }
+        } catch (Throwable ignored) {
+        }
+        return "ID " + dialog;
+    }
+
+    public static JSONObject settingsJson(int account) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("notify", notifyEnabled());
+            JSONArray sd = new JSONArray();
+            JSONArray se = new JSONArray();
+            JSONArray nd = new JSONArray();
+            JSONArray ne = new JSONArray();
+            for (int k = 0; k < 3; k++) {
+                sd.put(saveOn(false, k));
+                se.put(saveOn(true, k));
+                nd.put(notifyOn(false, k));
+                ne.put(notifyOn(true, k));
+            }
+            o.put("save_d", sd);
+            o.put("save_e", se);
+            o.put("notify_d", nd);
+            o.put("notify_e", ne);
+            JSONArray fc = new JSONArray();
+            for (Long id : forcedChats()) {
+                if (id == null) {
+                    continue;
+                }
+                JSONObject item = new JSONObject();
+                item.put("id", String.valueOf(id));
+                item.put("title", forcedChatTitle(account, id));
+                item.put("kind", kindOf(account, id));
+                fc.put(item);
+            }
+            o.put("forced", fc);
+        } catch (Throwable ignored) {
+        }
+        return o;
+    }
+
     public static boolean notifyEnabled() {
         try {
             return ApplicationLoader.applicationContext
@@ -237,14 +431,12 @@ public class TelegyouDeletedArchive {
             ApplicationLoader.applicationContext
                     .getSharedPreferences("telegyou_theme", android.content.Context.MODE_PRIVATE)
                     .edit().putBoolean("archive_notify", on).apply();
+            configVersion++;
         } catch (Throwable ignored) {
         }
     }
 
     private static void notifyEvent(JSONObject o) {
-        if (!notifyEnabled()) {
-            return;
-        }
         try {
             android.content.Context ctx = ApplicationLoader.applicationContext;
             if (ctx == null) {
@@ -327,6 +519,19 @@ public class TelegyouDeletedArchive {
                     if (!keys.add(keyOf(o))) {
                         continue;
                     }
+                    boolean evEdit = o.optInt("edited", 0) != 0;
+                    int evKind = o.optInt("kind", 0);
+                    long evDialog = o.optLong("dialog");
+                    boolean forced = chatForced(evDialog);
+                    boolean doSave = saveOn(evEdit, evKind);
+                    boolean doNotify = forced || (notifyEnabled() && notifyOn(evEdit, evKind));
+                    if (!doSave && !doNotify) {
+                        continue;
+                    }
+                    if (!doSave) {
+                        notifyEvent(o);
+                        continue;
+                    }
                     File src = sources.get(i);
                     if (src != null && total + src.length() < MAX_TOTAL) {
                         String name = o.optInt("acc") + "_" + o.optLong("dialog") + "_" + o.optInt("mid") + "_" + src.getName().replaceAll("[^A-Za-z0-9._-]", "_");
@@ -337,12 +542,16 @@ public class TelegyouDeletedArchive {
                         }
                     }
                     sb.append(o.toString()).append('\n');
-                    notifyEvent(o);
+                    if (doNotify) {
+                        notifyEvent(o);
+                    }
                 }
-                FileWriter w = new FileWriter(file(), true);
-                w.write(sb.toString());
-                w.close();
-                trim();
+                if (sb.length() > 0) {
+                    FileWriter w = new FileWriter(file(), true);
+                    w.write(sb.toString());
+                    w.close();
+                    trim();
+                }
             } catch (Throwable t) {
                 FileLog.e(t);
             }

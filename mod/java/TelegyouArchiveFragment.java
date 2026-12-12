@@ -22,6 +22,7 @@ public class TelegyouArchiveFragment extends TelegyouPage {
 
     private ArrayList<JSONObject> items;
     private String filter = "all";
+    private int seenArchVer;
 
     @Override
     protected String pageTitle() {
@@ -116,7 +117,16 @@ public class TelegyouArchiveFragment extends TelegyouPage {
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        if (seenArchVer != TelegyouDeletedArchive.configVersion) {
+            rebuild();
+        }
+    }
+
+    @Override
     protected void build(final Context c, LinearLayout list) {
+        seenArchVer = TelegyouDeletedArchive.configVersion;
         LinearLayout notifyCard = TelegyouUi.card(c);
         notifyCard.addView(new TelegyouUi.SwitchRow(c,
                 org.telegram.messenger.TelegyouLang.t("Сообщения об удалённых и изменённых"),
@@ -125,6 +135,17 @@ public class TelegyouArchiveFragment extends TelegyouPage {
                     @Override
                     public void on(boolean v) {
                         TelegyouDeletedArchive.setNotifyEnabled(v);
+                    }
+                }));
+        int forcedCount = TelegyouDeletedArchive.forcedChats().size();
+        notifyCard.addView(TelegyouUi.divider(c));
+        notifyCard.addView(TelegyouUi.arrowRow(c,
+                org.telegram.messenger.TelegyouLang.t("Детальная настройка"),
+                forcedCount > 0 ? String.valueOf(forcedCount) : "",
+                new TelegyouUi.OnClick() {
+                    @Override
+                    public void run() {
+                        presentFragment(new TelegyouArchiveSettingsFragment());
                     }
                 }));
         add(list, notifyCard, 0);

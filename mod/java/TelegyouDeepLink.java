@@ -65,6 +65,9 @@ public class TelegyouDeepLink {
             case "archive":
                 dst = new TelegyouArchiveFragment();
                 break;
+            case "archive_settings":
+                dst = new TelegyouArchiveSettingsFragment();
+                break;
             case "pet":
                 dst = new TelegyouPetFragment();
                 break;
@@ -99,6 +102,7 @@ public class TelegyouDeepLink {
         if (f instanceof TelegyouLanguageFragment) return "language";
         if (f instanceof TelegyouTypingFragment) return "typing";
         if (f instanceof TelegyouArchiveFragment) return "archive";
+        if (f instanceof TelegyouArchiveSettingsFragment) return "archive_settings";
         if (f instanceof TelegyouPetFragment) return "pet";
         if (f instanceof TelegyouQuestsFragment) return "quests";
         if (f instanceof TelegyouProxyFragment) return "proxy";

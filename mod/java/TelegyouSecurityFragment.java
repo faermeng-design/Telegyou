@@ -10,6 +10,8 @@ import org.telegram.messenger.TelegyouStyle;
 /** Telegyou: «Защита» — призрак, удалённые, изменённые и вид удалённых в одном месте. */
 public class TelegyouSecurityFragment extends TelegyouPage {
 
+    private int seenArchVer;
+
     private static final String[][] GHOST = {
             {"no_online", "Скрыть статус «в сети»"},
             {"no_typing", "Скрыть «печатает…»"},
@@ -20,6 +22,14 @@ public class TelegyouSecurityFragment extends TelegyouPage {
     @Override
     protected String pageTitle() {
         return TelegyouLang.t("Защита");
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (seenArchVer != org.telegram.messenger.TelegyouDeletedArchive.configVersion) {
+            rebuild();
+        }
     }
 
     private int ghostCount() {
@@ -34,6 +44,7 @@ public class TelegyouSecurityFragment extends TelegyouPage {
 
     @Override
     protected void build(final Context c, LinearLayout list) {
+        seenArchVer = org.telegram.messenger.TelegyouDeletedArchive.configVersion;
         // ---- призрак
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Режим призрака")));
         LinearLayout g = TelegyouUi.card(c);
@@ -89,6 +100,16 @@ public class TelegyouSecurityFragment extends TelegyouPage {
             @Override
             public void on(boolean v) {
                 org.telegram.messenger.TelegyouDeletedArchive.setNotifyEnabled(v);
+            }
+        }));
+        int forcedCount = org.telegram.messenger.TelegyouDeletedArchive.forcedChats().size();
+        d.addView(TelegyouUi.divider(c));
+        d.addView(TelegyouUi.arrowRow(c, TelegyouLang.t("Детальная настройка"),
+                forcedCount > 0 ? String.valueOf(forcedCount) : "",
+                new TelegyouUi.OnClick() {
+            @Override
+            public void run() {
+                presentFragment(new TelegyouArchiveSettingsFragment());
             }
         }));
         d.addView(TelegyouUi.divider(c));
