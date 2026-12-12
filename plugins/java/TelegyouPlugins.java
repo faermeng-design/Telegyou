@@ -26,7 +26,7 @@ public class TelegyouPlugins {
     public static final String CREDIT = "Плагины — функция exteraGram (exteraSquad), github.com/exteraSquad/exteraGram";
 
     public static class Info {
-        public String file, id, name, author, version, description, error;
+        public String file, entry, id, name, author, version, description, error;
         public boolean enabled;
     }
 
@@ -138,6 +138,7 @@ public class TelegyouPlugins {
                 JSONObject o = a.getJSONObject(i);
                 Info p = new Info();
                 p.file = o.optString("file");
+                p.entry = o.optString("entry", p.file);
                 p.id = o.optString("id");
                 p.name = o.optString("name");
                 p.author = o.optString("author");

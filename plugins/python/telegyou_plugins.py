@@ -315,6 +315,36 @@ def _load_elyx(root, refmap, meta, entry):
         raise
 
 
+def _load_error(exc):
+    message = "%s: %s" % (type(exc).__name__, exc)
+    if not isinstance(exc, ImportError):
+        return message
+    # Chaquopy falls back to Python's "No module named com" when a Java
+    # class is absent. Inspect IMPORT_NAME, also available in sourceless .pyc.
+    try:
+        import dis
+        tb = exc.__traceback__
+        while tb:
+            previous = None
+            for op in dis.get_instructions(tb.tb_frame.f_code):
+                if op.offset == tb.tb_lasti and op.opname == "IMPORT_NAME":
+                    package = op.argval
+                    if package.split(".")[0] in ("com", "org", "android", "androidx", "java", "javax"):
+                        names = previous.argval if previous and previous.opname == "LOAD_CONST" else None
+                        target = ("from %s import %s" % (package, ", ".join(names))
+                                  if names else "import " + package)
+                        message = "%s [%s:%s] %s" % (
+                            type(exc).__name__, os.path.basename(tb.tb_frame.f_code.co_filename),
+                            tb.tb_lineno, target)
+                if op.offset >= tb.tb_lasti:
+                    break
+                previous = op
+            tb = tb.tb_next
+    except Exception:
+        pass  # Diagnostics must never prevent other plugins from loading.
+    return message
+
+
 def load_all(folder, disabled_json="[]"):
     """Загружает все включённые плагины из папки. Возвращает JSON со списком."""
     global _managed_paths
@@ -376,7 +406,7 @@ def load_all(folder, disabled_json="[]"):
                 _load(path, meta)
                 info["enabled"] = True
         except Exception as e:
-            info["error"] = "%s: %s" % (type(e).__name__, e)
+            info["error"] = _load_error(e)
             android_utils.log(traceback.format_exc())
         result.append(info)
     elyx_root = os.path.join(folder, "ElyxPlugins")
@@ -389,6 +419,7 @@ def load_all(folder, disabled_json="[]"):
                     "version": "", "description": "", "enabled": False, "error": ""}
             try:
                 refmap, meta, entry = _elyx_info(root)
+                info["entry"] = os.path.relpath(entry, folder)
                 if not meta.get("id"):
                     meta["id"] = d
                 info.update({k: str(meta.get(k, info.get(k, ""))) for k in
@@ -402,7 +433,7 @@ def load_all(folder, disabled_json="[]"):
                     _load_elyx(root, refmap, meta, entry)
                     info["enabled"] = True
             except Exception as e:
-                info["error"] = "%s: %s" % (type(e).__name__, e)
+                info["error"] = _load_error(e)
                 android_utils.log(traceback.format_exc())
             result.append(info)
     return json.dumps(result, ensure_ascii=False)

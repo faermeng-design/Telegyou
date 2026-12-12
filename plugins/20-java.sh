@@ -18,7 +18,10 @@ def to_ascii(s):
 
 M = "TMessagesProj/src/main/java/org/telegram/"
 A = "TMessagesProj_App/src/main/java/org/telegram/messenger/"
-for src, dst in [("TelegyouPython.java", A), ("TelegyouPlugins.java", M + "messenger/"),
+SDK = "TMessagesProj/src/main/java/com/exteragram/messenger/plugins/"
+os.makedirs(SDK, exist_ok=True)
+for src, dst in [("PluginsController.java", SDK), ("Plugin.java", SDK),
+                 ("TelegyouPython.java", A), ("TelegyouPlugins.java", M + "messenger/"),
                  ("TelegyouPluginsFragment.java", M + "ui/")]:
     s = open("plugins/java/" + src, encoding="utf-8").read()
     if src == "TelegyouPluginsFragment.java":

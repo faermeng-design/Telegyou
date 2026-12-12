@@ -3,6 +3,10 @@ import os
 import sys
 import tempfile
 import unittest
+import py_compile
+from unittest.mock import patch
+from types import SimpleNamespace
+from pathlib import Path
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "python"))
 if ROOT not in sys.path:
@@ -123,6 +127,32 @@ class Plugin(BasePlugin):
             telegyou_plugins._unload("hooks.id")
             self.assertEqual([], json.loads(telegyou_plugins.get_menu_items("MESSAGE_CONTEXT_MENU")))
 
+
+    def test_sdk_package_imports(self):
+        classes = {"com.exteragram.messenger.plugins.PluginsController": object(),
+                   "com.exteragram.messenger.plugins.Plugin": object()}
+        with patch.dict(sys.modules, {"java": SimpleNamespace(jclass=classes.__getitem__)}):
+            import com.exteragram.messenger.plugins as sdk
+            from com.exteragram.messenger.plugins import PluginsController, Plugin
+            self.assertIs(PluginsController, sdk.PluginsController)
+            self.assertIs(Plugin, classes["com.exteragram.messenger.plugins.Plugin"])
+
+    def test_missing_java_import_shows_class_even_without_source(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder, "ElyxPlugins", "bundle", "nested")
+            root.mkdir(parents=True)
+            source = root / "main.py"
+            source.write_text("from com.example.missing import MissingClass\n", encoding="utf-8")
+            py_compile.compile(str(source), str(root / "main.pyc"), doraise=True)
+            source.unlink()
+            Path(folder, "direct.plugin").write_text(
+                "from org.example.missing import AnotherClass\n", encoding="utf-8")
+            result = json.loads(telegyou_plugins.load_all(folder))
+            self.assertEqual(2, len(result))
+            self.assertFalse(any(item["enabled"] for item in result))
+            self.assertIn("from org.example.missing import AnotherClass", result[0]["error"])
+            self.assertIn("from com.example.missing import MissingClass", result[1]["error"])
+            self.assertEqual("ElyxPlugins/bundle/nested/main.pyc", result[1]["entry"])
 
     def test_duplicate_ids_are_reported(self):
         with tempfile.TemporaryDirectory() as folder:
