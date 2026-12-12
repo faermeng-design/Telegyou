@@ -34,6 +34,16 @@ public class TelegyouPlugins {
     private static volatile boolean loading;
     private static volatile String engine = "";
     private static volatile String lastError = "";
+    // Быстрые пути горячих хуков: Python-мост не открываем, пока никто не
+    // подписался. true до первой загрузки — fail-open, чтобы не потерять хуки.
+    private static volatile boolean sendHooks = true;
+    private static volatile boolean menuHooks = true;
+
+    /** Вызывается из Python (push_summary), когда состав хуков/пунктов меню меняется. */
+    public static void updateHookSummary(boolean send, boolean menu) {
+        sendHooks = send;
+        menuHooks = menu;
+    }
 
     private static SharedPreferences prefs() {
         return ApplicationLoader.applicationContext.getSharedPreferences("telegyou_plugins", Context.MODE_PRIVATE);
@@ -47,9 +57,23 @@ public class TelegyouPlugins {
         return f;
     }
 
+    private static final java.util.concurrent.ConcurrentHashMap<String, Method> BRIDGE_CACHE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
     private static Method bridge(String name, Class<?>... types) throws Exception {
-        Class<?> c = Class.forName("org.telegram.messenger.TelegyouPython");
-        return c.getMethod(name, types);
+        StringBuilder key = new StringBuilder(name);
+        for (Class<?> t : types) {
+            key.append('|').append(t.getName());
+        }
+        Method m = BRIDGE_CACHE.get(key.toString());
+        if (m == null) {
+            // Рефлексия (Class.forName + getMethod) раньше выполнялась на каждый
+            // вызов моста — кэшируем: отправка/меню звали её десятки раз в сессию.
+            Class<?> c = Class.forName("org.telegram.messenger.TelegyouPython");
+            m = c.getMethod(name, types);
+            BRIDGE_CACHE.put(key.toString(), m);
+        }
+        return m;
     }
 
     public static synchronized ArrayList<Info> getList() {
@@ -130,6 +154,10 @@ public class TelegyouPlugins {
                 synchronized (pendingEvents) {
                     if (pendingEvents.size() < 16) pendingEvents.add(event);
                 }
+                return;
+            }
+            if (list.isEmpty()) {
+                // Нет загруженных плагинов — слушателей не будет, Python не трогаем.
                 return;
             }
             dispatchEvent(event);
@@ -833,7 +861,7 @@ public class TelegyouPlugins {
 
     /** Перехват отправки сообщения для плагинов. Возвращает true, если отправка отменена плагином. */
     public static boolean onSendMessage(int account, SendMessagesHelper.SendMessageParams params) {
-        if (!initialized || loading || !masterOn() || params == null) {
+        if (!initialized || loading || !masterOn() || !sendHooks || params == null) {
             return false;
         }
         try {
@@ -881,7 +909,7 @@ public class TelegyouPlugins {
 
     public static ArrayList<MenuItem> getMenuItems(String menuType) {
         ArrayList<MenuItem> out = new ArrayList<>();
-        if (!masterOn()) {
+        if (!masterOn() || !menuHooks) {
             return out;
         }
         try {

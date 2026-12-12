@@ -1351,15 +1351,24 @@ public class TelegyouExpressive {
                     && ((androidx.recyclerview.widget.LinearLayoutManager) parent.getLayoutManager()).getOrientation() == RecyclerView.VERTICAL;
         }
 
+        private static final java.util.Map<Class<?>, Boolean> CARD_CELL = new java.util.concurrent.ConcurrentHashMap<>();
+
         private static boolean isCardCell(View v) {
             if (v == null || v.getVisibility() != View.VISIBLE) {
                 return false;
             }
-            String n = v.getClass().getSimpleName();
-            return n.contains("SettingsCell") || n.contains("CheckCell") || n.contains("TextCell")
-                    || n.contains("SettingCell") || n.contains("NotificationsCheckCell")
-                    || n.contains("DrawerActionCell") || n.contains("UserCell")
-                    || n.contains("AccountSelectCell");
+            // Имена классов считаем один раз на класс: раньше getSimpleName +
+            // серия contains() выполнялись на каждой ячейке на каждом кадре.
+            Boolean cached = CARD_CELL.get(v.getClass());
+            if (cached == null) {
+                String n = v.getClass().getSimpleName();
+                cached = n.contains("SettingsCell") || n.contains("CheckCell") || n.contains("TextCell")
+                        || n.contains("SettingCell") || n.contains("NotificationsCheckCell")
+                        || n.contains("DrawerActionCell") || n.contains("UserCell")
+                        || n.contains("AccountSelectCell");
+                CARD_CELL.put(v.getClass(), cached);
+            }
+            return cached;
         }
 
         @Override

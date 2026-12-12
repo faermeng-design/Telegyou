@@ -983,6 +983,9 @@ public class TelegyouUi {
         private int shaderColor;
         private int shaderR;
         private int shaderAlphaKind = -1;
+        private long lastTick;
+        private int blobFilterColor = 1;
+        private android.graphics.ColorFilter blobFilter;
 
         public Bg(Context c) {
             super(c);
@@ -1005,7 +1008,18 @@ public class TelegyouUi {
                     @Override
                     public void onAnimationUpdate(ValueAnimator a) {
                         t = (Float) a.getAnimatedValue();
-                        invalidate();
+                        if (org.telegram.messenger.TelegyouExpressive.design()) {
+                            // M3: onDraw рисует статичный плоский цвет — кадры
+                            // странице не нужны, список при прокрутке не тормозит.
+                            return;
+                        }
+                        // Стекло: не чаще30fps, иначе ValueAnimator перерисовывает
+                        // всю страницу вместе со списком на каждом пульсе.
+                        long now = android.os.SystemClock.uptimeMillis();
+                        if (now - lastTick >= 33) {
+                            lastTick = now;
+                            invalidate();
+                        }
                     }
                 });
                 anim.start();
@@ -1058,7 +1072,11 @@ public class TelegyouUi {
         }
 
         private void drawBlob(Canvas canvas, float x, float y, int color, int alpha) {
-            blob.setColorFilter(new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN));
+            if (blobFilter == null || blobFilterColor != color) {
+                blobFilterColor = color;
+                blobFilter = new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN);
+            }
+            blob.setColorFilter(blobFilter);
             blob.setAlpha(alpha);
             canvas.save();
             canvas.translate(x, y);

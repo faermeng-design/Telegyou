@@ -98,6 +98,15 @@ def settings_file_path(pid):
     return os.path.join(d, name + ".json")
 
 
+def _push_summary():
+    """Сообщает Java, что состав хуков изменился (после add/remove в рантайме)."""
+    try:
+        import telegyou_plugins
+        telegyou_plugins.push_summary()
+    except Exception:
+        pass
+
+
 class BasePlugin:
     """Базовый класс плагина (имена совместимы с SDK exteraGram)."""
 
@@ -166,16 +175,19 @@ class BasePlugin:
 
     def remove_on_send_message_hook(self):
         self._send_message_hooks.clear()
+        _push_summary()
 
     def add_on_send_message_hook(self, priority=0):
         prio = int(priority or 0)
         self._send_message_hooks.append(prio)
+        _push_summary()
 
         def _unhook():
             try:
                 self._send_message_hooks.remove(prio)
             except ValueError:
                 pass
+            _push_summary()
 
         return _unhook
 
@@ -209,12 +221,15 @@ class BasePlugin:
                 item_id = "item_%d" % self._next_menu_id
             data.item_id = item_id
         self._menu_items[str(item_id)] = data
+        _push_summary()
         return item_id
 
     def remove_menu_item(self, item_id):
         if item_id is None:
             return None
-        return self._menu_items.pop(str(item_id), None)
+        removed = self._menu_items.pop(str(item_id), None)
+        _push_summary()
+        return removed
 
     # --- настройки
     def _settings_path(self):

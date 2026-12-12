@@ -25,7 +25,15 @@ import java.util.Random;
 public class TelegyouSnow extends View {
 
     private static final int COUNT = 120;
-    private static final long FRAME = 33;
+    private static final long FRAME = 40;
+
+    /** До какого момента полноэкранный снег стоит из-за быстрой прокрутки. */
+    private static volatile long scrollPauseUntil;
+
+    /** Вызывается из onScrolled списков: замораживает оверлей на500мс после скролла. */
+    public static void onListScroll() {
+        scrollPauseUntil = SystemClock.uptimeMillis() + 500L;
+    }
     private static final int TAG_INPUT_SNOW = 0x7e1e7701;
 
     private static volatile Boolean enabled;
@@ -155,10 +163,17 @@ public class TelegyouSnow extends View {
             return;
         }
         long now = SystemClock.uptimeMillis();
+        if (now < scrollPauseUntil) {
+            // Быстрая прокрутка: полноэкранный оверлей не инвалидируем — один
+            // отложенный пробуждение после паузы, без промежуточных перерисовок.
+            postInvalidateDelayed(Math.max(16L, scrollPauseUntil - now + 40L));
+            return;
+        }
         if (!seeded) {
             seed(w, h);
         }
-        float dt = last == 0 ? 0 : Math.min(0.1f, (now - last) / 1000f);
+        long prev = last;
+        float dt = prev == 0 ? 0 : Math.min(0.1f, (now - prev) / 1000f);
         last = now;
         boolean dark = true;
         try {
@@ -186,7 +201,9 @@ public class TelegyouSnow extends View {
             paint.setAlpha(i % 3 == 0 ? 200 : 125);
             canvas.drawCircle(x[i], y[i], rad, paint);
         }
-        postInvalidateDelayed(lowPower ? 66 : FRAME);
+        // Самонастройка: если кадры «уплывают» (устройство не тянет) — тик реже.
+        boolean slow = prev != 0 && (now - prev) > 45L;
+        postInvalidateDelayed(lowPower || slow ? 66 : FRAME);
     }
 
     @Override

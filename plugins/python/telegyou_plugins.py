@@ -93,6 +93,7 @@ def _unload(pid):
         inst._menu_items.clear()
     except Exception:
         pass
+    push_summary()
     # Plugins often overwrite __name__ with a human-readable title.
     name = _module_name(pid)
     for key in list(sys.modules):
@@ -653,7 +654,34 @@ def load_all(folder, disabled_json="[]"):
                 info["error"] = _load_error(e)
                 android_utils.log(traceback.format_exc())
             result.append(info)
+    push_summary()
     return json.dumps(result, ensure_ascii=False)
+
+
+def _hook_summary():
+    """Есть ли у загруженных плагинов хуки отправки / пункты меню."""
+    send = False
+    menu = False
+    for _, (_, inst) in _loaded.items():
+        if not send and getattr(inst, "_send_message_hooks", None):
+            send = True
+        if not menu and getattr(inst, "_menu_items", None):
+            menu = True
+        if send and menu:
+            break
+    return send, menu
+
+
+def push_summary():
+    """Пушит в Java актуальные флаги, чтобы отправка сообщений и открытие
+    контекстного меню не заходили в Python, когда подписчиков нет.
+    Любая ошибка молча игнорируется: Java остаётся на fail-open."""
+    try:
+        from chaquopy.python import jclass
+        send, menu = _hook_summary()
+        jclass("org.telegram.messenger.TelegyouPlugins").updateHookSummary(send, menu)
+    except Exception:
+        pass
 
 
 def engine_info():

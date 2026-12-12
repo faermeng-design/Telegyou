@@ -68,6 +68,17 @@ try:
 except FileNotFoundError:
     print("WARNING winter: ChatInputViewsContainer.java не найден")
 
+# Пауза полноэкранного снега во время быстрой прокрутки: оверлей перестаёт
+# инвалидировать весь экран, пока список движется (и возобновляет тик после).
+patch("ui/DialogsActivity.java",
+      "                public void onScrolled(RecyclerView recyclerView, int dx, int dy) {\n",
+      "                    org.telegram.ui.TelegyouSnow.onListScroll(); // telegyou:snowpause\n",
+      "пауза снега при прокрутке списка чатов", "telegyou:snowpause")
+patch("ui/ChatActivity.java",
+      "            public void onScrolled(RecyclerView recyclerView, int dx, int dy) {\n                final ChatActivity chatToUpdate = parentChatActivity != null ? parentChatActivity : ChatActivity.this;\n",
+      "                org.telegram.ui.TelegyouSnow.onListScroll(); // telegyou:snowpause\n",
+      "пауза снега при прокрутке сообщений", "telegyou:snowpause-chat")
+
 install("TelegyouFreeProxy.java", B + "ui/")
 button = '''        add(list, pill(c, org.telegram.messenger.TelegyouLang.t("Бесплатный сервер (авто)"), true, new TelegyouUi.OnClick() {
             @Override
