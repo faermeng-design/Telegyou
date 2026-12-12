@@ -305,12 +305,20 @@ public class TelegyouGarland extends View {
 
     // ---------- 2. провисающая гирлянда вдоль края ----------
 
+    public static void stripAboveTabs(View host, View tabs) {
+        strip(host, EDGE_BOTTOM, 0, 5, 0.85f, tabs);
+    }
+
     /**
      * Гирлянда «волнами» вдоль края вида host (рисуется поверх содержимого, нажатиям не мешает).
      * edge: EDGE_TOP — висит от верхнего края вниз, EDGE_BOTTOM — у нижнего края.
      * offsetPx — отступ от края (например, высота статус-бара), sagDp — глубина провиса.
      */
     public static void strip(final View host, int edge, int offsetPx, float sagDp, float scale) {
+        strip(host, edge, offsetPx, sagDp, scale, null);
+    }
+
+    private static void strip(View host, int edge, int offsetPx, float sagDp, float scale, View tabs) {
         try {
             if (host == null) {
                 return;
@@ -322,7 +330,7 @@ public class TelegyouGarland extends View {
                     existing.setBounds(0, 0, host.getWidth(), host.getHeight());
                     return;
                 }
-                d = new Strip(edge, offsetPx, sagDp, scale);
+                d = new Strip(edge, offsetPx, sagDp, scale, tabs);
                 STRIPS.put(host, d);
             }
             host.getOverlay().add(d);
@@ -338,6 +346,7 @@ public class TelegyouGarland extends View {
     }
 
     private static final class Strip extends Drawable {
+        private final java.lang.ref.WeakReference<View> tabsRef;
         private final int edge;
         private final int offset;
         private final float sag;
@@ -352,7 +361,8 @@ public class TelegyouGarland extends View {
             }
         };
 
-        Strip(int edge, int offset, float sagDp, float scale) {
+        Strip(int edge, int offset, float sagDp, float scale, View tabs) {
+            tabsRef = tabs == null ? null : new java.lang.ref.WeakReference<>(tabs);
             this.edge = edge;
             this.offset = offset;
             this.sag = dp(sagDp);
@@ -373,6 +383,20 @@ public class TelegyouGarland extends View {
             int n = Math.max(3, Math.round(W / dp(120)));
             float seg = W / n;
             float y0 = edge == EDGE_TOP ? offset + dp(2) : H - offset - sag - dp(6) * scale;
+            int drawAlpha = alpha;
+            if (tabsRef != null) {
+                View tabs = tabsRef.get();
+                if (tabs == null) return;
+                if (!(tabs.getParent() instanceof View) || !tabs.isShown() || tabs.getHeight() == 0 || tabs.getAlpha() <= 0f) {
+                    scheduleSelf(tick, SystemClock.uptimeMillis() + 200);
+                    return;
+                }
+                // MainTabsActivity: host -> wrapper (insets and translation) -> tabs.
+                // Keep the lowest bulbs above the panel, even during hide/show.
+                View wrapper = (View) tabs.getParent();
+                y0 = wrapper.getY() + tabs.getY() - sag - dp(4);
+                drawAlpha = Math.round(alpha * tabs.getAlpha());
+            }
             path.reset();
             for (int i = 0; i < n; i++) {
                 float x0 = seg * i;
@@ -382,12 +406,12 @@ public class TelegyouGarland extends View {
                 path.quadTo(x0 + seg / 2f + sway, y0 + deep * 2f, x0 + seg, y0); // нижняя точка = y0 + deep
             }
             painter.wire.setStrokeWidth(dp(1.2f) * scale);
-            painter.wire(c, path, alpha);
+            painter.wire(c, path, drawAlpha);
             int idx = 0;
-            idx = painter.bulbs(c, path, idx, t, alpha, dp(17) * scale, scale);
+            idx = painter.bulbs(c, path, idx, t, drawAlpha, dp(17) * scale, scale);
             // «узелки» в точках крепления
             for (int i = 1; i < n; i++) {
-                painter.one(c, seg * i, y0 - dp(2), idx++, t, alpha, scale * 0.8f, -1);
+                painter.one(c, seg * i, y0 - dp(2), idx++, t, drawAlpha, scale * 0.8f, -1);
             }
             scheduleSelf(tick, SystemClock.uptimeMillis() + frameDelay());
         }
