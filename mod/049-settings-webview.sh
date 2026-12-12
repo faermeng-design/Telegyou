@@ -1524,6 +1524,7 @@ public class TelegyouWebFragment extends BaseFragment {
 
     private WebView web;
     private boolean loaded;
+    private Boolean lightPage;
 
     private static int hostBgColor() {
         return org.telegram.messenger.TelegyouExpressive.design()
@@ -1576,6 +1577,7 @@ public class TelegyouWebFragment extends BaseFragment {
 
     @Override
     public boolean isLightStatusBar() {
+        if (lightPage != null) return lightPage;
         return org.telegram.messenger.TelegyouExpressive.design() && !Theme.isCurrentThemeDark();
     }
 

@@ -173,7 +173,6 @@ import org.telegram.ui.ActionBar.Theme;""", "imports")
     s = patch(s, "    private boolean loaded;\n", """    private boolean loaded;
     // telegyou look
     private volatile boolean inSubPage;
-    private boolean lightPage;
 """, "fields")
     s = patch(s, "    @Override\n    public void onResume() {", """    @Override
     public boolean onBackPressed(boolean invoked) {
@@ -185,11 +184,6 @@ import org.telegram.ui.ActionBar.Theme;""", "imports")
             return false;
         }
         return super.onBackPressed(invoked);
-    }
-
-    @Override
-    public boolean isLightStatusBar() {
-        return lightPage;
     }
 
     private void useBlackTheme() {

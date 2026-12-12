@@ -1182,7 +1182,7 @@ public class TelegyouExpressive {
     }
 
     /** Material 3 Expressive индивидуальные таблетки-чипы для папок (FilterTabsView). */
-    public static boolean drawFolderChips(Canvas canvas, android.view.ViewGroup listView, int indicatorX, int indicatorW, float addW, int padPx) {
+    public static boolean drawFolderChips(Canvas canvas, android.view.ViewGroup listView, float indicatorX, float indicatorW, float addW, int padPx) {
         if (!design() || canvas == null || listView == null) {
             return false;
         }
