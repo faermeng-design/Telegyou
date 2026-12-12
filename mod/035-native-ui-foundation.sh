@@ -13,7 +13,7 @@ import java.util.TimeZone;
 /** Telegyou: цвета, фон, стрик и счётчики мода. */
 public class TelegyouTheme {
 
-    public static final String VERSION = "Telegyou 1.0.0 beta";
+    public static final String VERSION = "Telegyou 2.1.0";
 
     public static final String[] ACCENT_NAMES = {
             "Ультрафиолет", "Мята", "Океан", "Закат", "Лайм", "Роза",

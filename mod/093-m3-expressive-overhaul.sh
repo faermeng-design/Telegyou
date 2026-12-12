@@ -179,6 +179,29 @@ patch_once(
     "FilterTabsView M3 чипы папок подключены",
 )
 
+# 11b) Чипы папок должны быть ПОД текстом вкладок: stock-порядок рисует
+# drawSelector ПОСЛЕ super.drawChild (поверх текста), из-за чего непрозрачные
+# чипы M3 закрывали подписи. В режиме M3 рисуем селектор до отрисовки listView,
+# в обычном режиме порядок остаётся прежним.
+patch_once(
+    "Components/FilterTabsView.java",
+    "telegyou:chips-under",
+    "    protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {\n"
+    "        boolean result = super.drawChild(canvas, child, drawingTime);\n"
+    "        if (child == listView) {\n"
+    "            drawSelector(canvas);\n"
+    "        }\n",
+    "    protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {\n"
+    "        if (child == listView && org.telegram.messenger.TelegyouExpressive.design()) {\n"
+    "            drawSelector(canvas); // telegyou:chips-under\n"
+    "        }\n"
+    "        boolean result = super.drawChild(canvas, child, drawingTime);\n"
+    "        if (child == listView && !org.telegram.messenger.TelegyouExpressive.design()) {\n"
+    "            drawSelector(canvas); // telegyou:chips-under\n"
+    "        }\n",
+    "FilterTabsView чипы папок под текстом вкладок",
+)
+
 # 12) FragmentSearchField: капсула поиска M3 Expressive (Hinted search bar)
 patch_once(
     "Components/FragmentSearchField.java",
