@@ -78,7 +78,8 @@ public final class TelegyouMotionBlur {
         long lastScroll;
         long lastFrame;
         boolean running;
-        final Map<View, Boolean> children = new WeakHashMap<>();
+        Set<View> children = new HashSet<>();
+        Set<View> visible = new HashSet<>();
         final Runnable frame = new Runnable() {
             @Override public void run() {
                 if (!enabled() || !list.isAttachedToWindow()) {
@@ -98,20 +99,20 @@ public final class TelegyouMotionBlur {
                     return;
                 }
                 float radius = maxRadius * intensity;
-                Set<View> visible = new HashSet<>();
+                android.graphics.RenderEffect effect = android.graphics.RenderEffect.createBlurEffect(
+                        radius, radius, android.graphics.Shader.TileMode.DECAL);
                 for (int i = 0; i < list.getChildCount(); i++) {
                     View child = list.getChildAt(i);
                     visible.add(child);
-                    child.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
-                            radius, radius, android.graphics.Shader.TileMode.DECAL));
-                    children.put(child, Boolean.TRUE);
+                    child.setRenderEffect(effect);
                 }
-                for (View child : new HashSet<>(children.keySet())) {
-                    if (!visible.contains(child)) {
-                        child.setRenderEffect(null);
-                        children.remove(child);
-                    }
+                for (View child : children) {
+                    if (!visible.contains(child)) child.setRenderEffect(null);
                 }
+                children.clear();
+                Set<View> previous = children;
+                children = visible;
+                visible = previous;
                 MAIN.postDelayed(this, FRAME_MS);
             }
         };
@@ -119,13 +120,8 @@ public final class TelegyouMotionBlur {
         BlurState(RecyclerView list) { this.list = list; }
 
         void clearChildren() {
-            for (View child : new HashSet<>(children.keySet())) {
-                if (child != null) child.setRenderEffect(null);
-            }
+            for (View child : children) child.setRenderEffect(null);
             children.clear();
-            for (int i = 0; i < list.getChildCount(); i++) {
-                list.getChildAt(i).setRenderEffect(null);
-            }
         }
     }
 }

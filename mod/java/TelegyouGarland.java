@@ -48,7 +48,9 @@ public class TelegyouGarland extends View {
             0xFF2E4A2E, 0xFF1F1F24, 0xFFFFFFFF, 0xFFB45309, 0xFF3B82F6, 0xFFEC4899
     };
     private static final float[] RND = new float[97];
-    private static final long FRAME = 40;
+    private static long frameDelay() {
+        return org.telegram.messenger.SharedConfig.deviceIsLow() ? 80L : 40L;
+    }
 
     static {
         Random r = new Random();
@@ -113,6 +115,7 @@ public class TelegyouGarland extends View {
     // ---------- общий рисовальщик ----------
 
     private static final class Painter {
+        final PathMeasure pm = new PathMeasure();
         final Paint wire = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint bulb = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -135,7 +138,7 @@ public class TelegyouGarland extends View {
         }
 
         int bulbs(Canvas c, Path path, int idx, float t, int alpha, float step, float scale, int overridePal) {
-            PathMeasure pm = new PathMeasure(path, false);
+            pm.setPath(path, false);
             do {
                 float len = pm.getLength();
                 for (float d = step * 0.5f; d < len; d += step) {
@@ -297,7 +300,7 @@ public class TelegyouGarland extends View {
         }
         painter.wire(c, front, alpha);
         painter.bulbs(c, front, 0, t, alpha, dp(12), 0.6f);
-        postInvalidateDelayed(FRAME);
+        postInvalidateDelayed(frameDelay());
     }
 
     // ---------- 2. провисающая гирлянда вдоль края ----------
@@ -386,7 +389,7 @@ public class TelegyouGarland extends View {
             for (int i = 1; i < n; i++) {
                 painter.one(c, seg * i, y0 - dp(2), idx++, t, alpha, scale * 0.8f, -1);
             }
-            scheduleSelf(tick, SystemClock.uptimeMillis() + FRAME);
+            scheduleSelf(tick, SystemClock.uptimeMillis() + frameDelay());
         }
 
         @Override
@@ -525,7 +528,7 @@ public class TelegyouGarland extends View {
                 painter.bulbs(c, path, i * 17, t, 255, dp(18), 0.9f, it.palIdx);
             }
             if (drew) {
-                postInvalidateDelayed(FRAME);
+                postInvalidateDelayed(frameDelay());
             }
         }
     }
@@ -577,7 +580,7 @@ public class TelegyouGarland extends View {
                         c.drawCircle(px2, py2, dp(6), handleP);
                     }
                 }
-                postInvalidateDelayed(FRAME);
+                postInvalidateDelayed(frameDelay());
             }
 
             @Override

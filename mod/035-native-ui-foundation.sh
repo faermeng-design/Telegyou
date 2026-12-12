@@ -2007,13 +2007,6 @@ public class TelegyouLookFragment extends TelegyouPage {
                     @Override public void on(boolean v) { TelegyouSnow.setOn(v); apply(); }
                 }));
         snowCard.addView(TelegyouUi.divider(c));
-        snowCard.addView(new TelegyouUi.SwitchRow(c,
-                TelegyouLang.t("Снег на чатах"),
-                TelegyouLang.t("Насыпается на чаты и осыпается при пролистывании и входе"),
-                TelegyouSnow.snowAccumulate(), new TelegyouUi.OnBool() {
-                    @Override public void on(boolean v) { TelegyouSnow.setSnowAccumulate(v); }
-                }));
-        snowCard.addView(TelegyouUi.divider(c));
         snowCard.addView(sliderRow(c, TelegyouLang.t("Скорость снега"),
                 Math.round((TelegyouSnow.snowSpeed() - 0.25f) / 2.25f * 100),
                 p -> { float v = 0.25f + p * 2.25f / 100f; TelegyouSnow.setSnowSpeed(v); return String.format(java.util.Locale.getDefault(), "%.1f×", v); }));

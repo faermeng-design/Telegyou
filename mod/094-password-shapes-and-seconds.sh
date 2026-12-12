@@ -40,27 +40,10 @@ for rel in ("ui/LoginActivity.java", "ui/TwoStepVerificationActivity.java"):
 # 3) LocaleController.getFormatterDay(): глобальные секунды везде при TelegyouTheme.showSeconds()
 lc_path = B + "messenger/LocaleController.java"
 lc = open(lc_path, encoding="utf-8").read()
-if "formatterDaySeconds" not in lc:
+if "return getFormatterDayWithSeconds();" not in lc:
     anchor = "    public FastDateFormat getFormatterDay() {\n"
-    repl = """    private volatile FastDateFormat formatterDaySeconds;
-    private volatile boolean formatterDaySeconds24;
-
-    public FastDateFormat getFormatterDay() {
-        if (TelegyouTheme.showSeconds()) {
-            if (formatterDaySeconds == null || formatterDaySeconds24 != is24HourFormat) {
-                synchronized (this) {
-                    if (formatterDaySeconds == null || formatterDaySeconds24 != is24HourFormat) {
-                        final Locale locale = currentLocale == null ? Locale.getDefault() : currentLocale;
-                        String lang = locale.getLanguage();
-                        if (lang == null) lang = "en";
-                        formatterDaySeconds24 = is24HourFormat;
-                        formatterDaySeconds = createFormatter(lang.equalsIgnoreCase("ar") || lang.equalsIgnoreCase("ko") ? locale : Locale.US,
-                                is24HourFormat ? "HH:mm:ss" : "h:mm:ss a",
-                                is24HourFormat ? "HH:mm:ss" : "h:mm:ss a");
-                    }
-                }
-            }
-            return formatterDaySeconds;
+    repl = anchor + """        if (TelegyouTheme.showSeconds()) {
+            return getFormatterDayWithSeconds();
         }
 """
     if lc.count(anchor) == 1:

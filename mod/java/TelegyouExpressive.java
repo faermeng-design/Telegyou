@@ -739,7 +739,36 @@ public class TelegyouExpressive {
         }
     }
 
+    // Children are normally already in visual order. Move only displaced rows
+    // during animations, keeping ties stable and avoiding per-frame allocations.
+    private static final class RowOrder {
+        private View[] rows = new View[16];
+        private float[] tops = new float[16];
+
+        View[] collect(RecyclerView parent, int count) {
+            if (rows.length < count) {
+                int size = Math.max(count, rows.length * 2);
+                rows = new View[size];
+                tops = new float[size];
+            }
+            for (int i = 0; i < count; i++) {
+                View child = parent.getChildAt(i);
+                float top = child.getTop() + child.getTranslationY();
+                int j = i;
+                while (j > 0 && Float.compare(tops[j - 1], top) > 0) {
+                    rows[j] = rows[j - 1];
+                    tops[j] = tops[j - 1];
+                    j--;
+                }
+                rows[j] = child;
+                tops[j] = top;
+            }
+            return rows;
+        }
+    }
+
     private static class Cards extends RecyclerView.ItemDecoration {
+        private final RowOrder order = new RowOrder();
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
@@ -794,20 +823,12 @@ public class TelegyouExpressive {
                 }
                 return;
             }
-            View[] views = new View[n];
-            for (int i = 0; i < n; i++) {
-                views[i] = parent.getChildAt(i);
-            }
-            java.util.Arrays.sort(views, new java.util.Comparator<View>() {
-                @Override
-                public int compare(View a, View b) {
-                    return Float.compare(a.getTop() + a.getTranslationY(), b.getTop() + b.getTranslationY());
-                }
-            });
+            View[] views = order.collect(parent, n);
             int g = AndroidUtilities.dp(GAP);
             float R = AndroidUtilities.dp(RADIUS), r = AndroidUtilities.dp(INNER);
             int slop = AndroidUtilities.dp(4);
-            boolean d = dark();
+            int normal = cardColor(), pinned = pinnedColor(), unreadFill = unreadColor();
+            int accent = m3Accent(dark());
             for (int i = 0; i < n; i++) {
                 View v = views[i];
                 if (!card(v)) {
@@ -827,17 +848,18 @@ public class TelegyouExpressive {
                 DialogCell dc = (DialogCell) v;
                 boolean unread = dc.getHasUnread() && !dc.getIsMuted();
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(unread ? unreadColor() : dc.getIsPinned() ? pinnedColor() : cardColor());
+                paint.setColor(unread ? unreadFill : dc.getIsPinned() ? pinned : normal);
                 paint.setAlpha((int) (255 * v.getAlpha()));
                 c.drawPath(path, paint);
                 if (unread) {
-                    bar.setColor(m3Accent(d));
+                    bar.setColor(accent);
                     bar.setAlpha((int) (255 * v.getAlpha()));
                     float cy = rect.centerY();
                     float bh = AndroidUtilities.dp(17);
                     c.drawRoundRect(rect.left + AndroidUtilities.dp(3.5f), cy - bh, rect.left + AndroidUtilities.dp(7f), cy + bh, AndroidUtilities.dp(2), AndroidUtilities.dp(2), bar);
                 }
             }
+            java.util.Arrays.fill(views, 0, n, null);
         }
     }
 
@@ -1311,6 +1333,7 @@ public class TelegyouExpressive {
     }
 
     private static final class UniversalCards extends RecyclerView.ItemDecoration {
+        private final RowOrder order = new RowOrder();
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final android.graphics.Path path = new android.graphics.Path();
@@ -1358,16 +1381,7 @@ public class TelegyouExpressive {
             if (n == 0) {
                 return;
             }
-            View[] views = new View[n];
-            for (int i = 0; i < n; i++) {
-                views[i] = parent.getChildAt(i);
-            }
-            java.util.Arrays.sort(views, new java.util.Comparator<View>() {
-                @Override
-                public int compare(View a, View b) {
-                    return Float.compare(a.getTop() + a.getTranslationY(), b.getTop() + b.getTranslationY());
-                }
-            });
+            View[] views = order.collect(parent, n);
             int g = AndroidUtilities.dp(1.8f);
             float R = AndroidUtilities.dp(24), r = AndroidUtilities.dp(5);
             int slop = AndroidUtilities.dp(4);
@@ -1393,6 +1407,7 @@ public class TelegyouExpressive {
                 paint.setAlpha((int) (255 * v.getAlpha()));
                 c.drawPath(path, paint);
             }
+            java.util.Arrays.fill(views, 0, n, null);
         }
     }
 }

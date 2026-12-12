@@ -1,5 +1,5 @@
 #!/bin/bash
-# Telegyou: стабильность голосовых (не ставить на паузу от мелких уведомлений) + секунды везде.
+# Telegyou: стабильность голосовых (не ставить на паузу от мелких уведомлений).
 set -e
 python3 - <<'PY'
 B = "TMessagesProj/src/main/java/org/telegram/"
@@ -32,17 +32,4 @@ if "AUDIO_NO_FOCUS_CAN_DUCK;\n                } else {" not in mc:
         print("voice: защита от случайных пауз голосовых подключена")
     else:
         print("WARNING voice: AUDIOFOCUS_LOSS_TRANSIENT не найден")
-
-# 2) ChatMessageCell: отображение секунд во времени сообщения при включённой настройке «Секунды везде»
-cell_path = B + "ui/Cells/ChatMessageCell.java"
-cs = open(cell_path, encoding="utf-8").read()
-old_time = "        String baseTime = LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);"
-new_time = "        String baseTime = org.telegram.messenger.TelegyouTheme.showSeconds() ? new java.text.SimpleDateFormat(\"HH:mm:ss\", java.util.Locale.getDefault()).format(new java.util.Date((long) (message.messageOwner.date) * 1000L)) : LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);"
-if "TelegyouTheme.showSeconds()" not in cs:
-    if cs.count(old_time) == 1:
-        cs = cs.replace(old_time, new_time, 1)
-        open(cell_path, "w", encoding="utf-8").write(cs)
-        print("seconds: секунды в сообщениях подключены")
-    else:
-        print("WARNING seconds: baseTime в ChatMessageCell не найден")
 PY

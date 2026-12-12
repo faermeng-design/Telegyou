@@ -68,19 +68,6 @@ try:
 except FileNotFoundError:
     print("WARNING winter: ChatInputViewsContainer.java не найден")
 
-patch("ui/Cells/DialogCell.java",
-      "        if (!visibleOnScreen) {\n            return;\n        }\n",
-      "        org.telegram.ui.TelegyouSnow.drawChatSnow(canvas, this, currentDialogId); // telegyou:chatsnow\n",
-      "снег на чатах в списке", "telegyou:chatsnow")
-patch("ui/DialogsActivity.java",
-      "                public void onScrolled(RecyclerView recyclerView, int dx, int dy) {\n",
-      "                    if (Math.abs(dy) > 4) org.telegram.ui.TelegyouSnow.shedAllChats(); // telegyou:chatshed\n",
-      "осыпание снега при пролистывании чатов", "telegyou:chatshed")
-patch("ui/ChatActivity.java",
-      "        dialog_id_Long = dialog_id;\n",
-      "        org.telegram.ui.TelegyouSnow.shedChat(dialog_id); // telegyou:chatentershed\n",
-      "осыпание снега при входе в чат", "telegyou:chatentershed")
-
 install("TelegyouFreeProxy.java", B + "ui/")
 button = '''        add(list, pill(c, org.telegram.messenger.TelegyouLang.t("Бесплатный сервер (авто)"), true, new TelegyouUi.OnClick() {
             @Override

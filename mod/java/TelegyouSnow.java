@@ -29,7 +29,10 @@ public class TelegyouSnow extends View {
     private static final int TAG_INPUT_SNOW = 0x7e1e7701;
 
     private static volatile Boolean enabled;
-    private static volatile Boolean accumEnabled;
+    private final boolean lowPower = org.telegram.messenger.SharedConfig.deviceIsLow();
+    private final SharedPreferences.OnSharedPreferenceChangeListener changes = (prefs, key) -> {
+        if ("snow".equals(key)) postInvalidate();
+    };
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float[] x = new float[COUNT];
@@ -73,24 +76,6 @@ public class TelegyouSnow extends View {
         }
     }
 
-    public static boolean snowAccumulate() {
-        Boolean e = accumEnabled;
-        if (e == null) {
-            try {
-                e = prefs().getBoolean("snow_accum", true);
-            } catch (Throwable t) {
-                e = true;
-            }
-            accumEnabled = e;
-        }
-        return e;
-    }
-
-    public static void setSnowAccumulate(boolean on) {
-        accumEnabled = on;
-        try { prefs().edit().putBoolean("snow_accum", on).apply(); } catch (Throwable ignored) { }
-    }
-
     public static float snowSpeed() {
         try { return Math.max(0.25f, Math.min(2.5f, prefs().getFloat("snow_speed", 1f))); }
         catch (Throwable ignored) { return 1f; }
@@ -121,63 +106,23 @@ public class TelegyouSnow extends View {
         catch (Throwable ignored) { }
     }
 
-    // ---- лёгкое насыпание снега на чаты в списке ----
-    private static final java.util.HashMap<Long, Float> CHAT_SNOW = new java.util.HashMap<>();
-    private static final Paint CHAT_SNOW_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private static long lastChatSnowTick;
-
-    public static void shedAllChats() {
-        synchronized (CHAT_SNOW) {
-            CHAT_SNOW.clear();
-        }
-    }
-
-    public static void shedChat(long dialogId) {
-        synchronized (CHAT_SNOW) {
-            CHAT_SNOW.remove(dialogId);
-        }
-    }
-
-    public static void drawChatSnow(Canvas canvas, View cell, long dialogId) {
-        if (!isOn() || !snowAccumulate() || canvas == null || cell == null || dialogId == 0) {
-            return;
-        }
-        int w = cell.getWidth();
-        if (w <= 0) {
-            return;
-        }
-        long now = SystemClock.uptimeMillis();
-        float level;
-        synchronized (CHAT_SNOW) {
-            Float cur = CHAT_SNOW.get(dialogId);
-            level = cur == null ? 0.25f : cur;
-            if (lastChatSnowTick == 0 || now - lastChatSnowTick > 250) {
-                level = Math.min(1f, level + 0.015f * snowSpeed());
-                CHAT_SNOW.put(dialogId, level);
-                if (CHAT_SNOW.size() > 200) {
-                    CHAT_SNOW.clear();
-                }
-            }
-        }
-        if (now - lastChatSnowTick > 250) {
-            lastChatSnowTick = now;
-        }
-        boolean dark = true;
-        try {
-            dark = Theme.isCurrentThemeDark();
-        } catch (Throwable ignored) {
-        }
-        float h = AndroidUtilities.dpf2(2.2f) * (0.4f + 0.6f * level) * Math.min(1.4f, snowSize());
-        CHAT_SNOW_PAINT.setColor(dark ? 0xD8FFFFFF : 0xCCDCEAFF);
-        int pad = AndroidUtilities.dp(14);
-        canvas.drawRoundRect(pad, 0, w - pad, h, h * 0.5f, h * 0.5f, CHAT_SNOW_PAINT);
-    }
-
     public TelegyouSnow(Context c) {
         super(c);
         setClickable(false);
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        prefs().registerOnSharedPreferenceChangeListener(changes);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        prefs().unregisterOnSharedPreferenceChangeListener(changes);
+        super.onDetachedFromWindow();
     }
 
     private void seed(int w, int h) {
@@ -205,9 +150,8 @@ public class TelegyouSnow extends View {
         if (w <= 0 || h <= 0) {
             return;
         }
-        if (!isOn()) {
+        if (!isOn() || getWindowVisibility() != VISIBLE) {
             last = 0;
-            postInvalidateDelayed(1000);
             return;
         }
         long now = SystemClock.uptimeMillis();
@@ -225,7 +169,7 @@ public class TelegyouSnow extends View {
         float t = (now % 100000L) / 1000f;
         float spd = snowSpeed();
         float sz = snowSize();
-        int cnt = snowIntensity();
+        int cnt = lowPower ? Math.min(30, snowIntensity()) : snowIntensity();
         for (int i = 0; i < cnt; i++) {
             float rad = r[i] * sz;
             y[i] += v[i] * spd * dt;
@@ -242,7 +186,7 @@ public class TelegyouSnow extends View {
             paint.setAlpha(i % 3 == 0 ? 200 : 125);
             canvas.drawCircle(x[i], y[i], rad, paint);
         }
-        postInvalidateDelayed(FRAME);
+        postInvalidateDelayed(lowPower ? 66 : FRAME);
     }
 
     @Override
@@ -653,7 +597,7 @@ public class TelegyouSnow extends View {
         }
 
         if (anyLand || anyFall || collapsing) {
-            host.postInvalidateDelayed(16);
+            host.postInvalidateDelayed(org.telegram.messenger.SharedConfig.deviceIsLow() ? 48 : 16);
         } else if (total > 0.2f) {
             // сугроб лежит: редкие искорки и новые хлопья
             host.postInvalidateDelayed(Math.max(60, Math.min(250, st.nextSpawn - now)));

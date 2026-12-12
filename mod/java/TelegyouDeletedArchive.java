@@ -503,7 +503,7 @@ public class TelegyouDeletedArchive {
             try {
                 File media = new File(dir(), "media");
                 media.mkdirs();
-                long total = folderSize(media);
+                long total = -1; // Only scan media if this batch actually copies a file.
                 if (keys == null) {
                     keys = new java.util.HashSet<>();
                     for (String l : readLines()) {
@@ -533,6 +533,7 @@ public class TelegyouDeletedArchive {
                         continue;
                     }
                     File src = sources.get(i);
+                    if (src != null && total < 0) total = folderSize(media);
                     if (src != null && total + src.length() < MAX_TOTAL) {
                         String name = o.optInt("acc") + "_" + o.optLong("dialog") + "_" + o.optInt("mid") + "_" + src.getName().replaceAll("[^A-Za-z0-9._-]", "_");
                         File dst = new File(media, name);
