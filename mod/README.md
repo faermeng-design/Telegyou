@@ -5,6 +5,9 @@ The three-digit prefix is the execution order; the suffix describes each module.
 Keep new root modules numbered between their neighboring steps and avoid renaming
 without updating references. `late/` runs afterward, in its own lexical order.
 
+`telegyou-mod.sh` also has built-in steps before this list (GhostMode, manifest
+entry, settings tab, etc.); those are not separate files in `mod/`.
+
 ## Ordered modules
 
 - `001-gradle-compatibility.sh`)
@@ -94,6 +97,16 @@ without updating references. `late/` runs afterward, in its own lexical order.
 - `085-settings-layout.sh`)
 - `086-web-settings-features.sh`)
 - `087-request-12-integration.sh`)
+- `088-read-time-and-checkmarks.sh`)
+- `089-message-summary.sh`)
+- `090-archive-edits-and-push.sh`)
+- `091-stability-and-seconds.sh`)
+- `092-settings-deeplinks.sh`)
+- `093-m3-expressive-overhaul.sh`)
+- `094-password-shapes-and-seconds.sh`)
+- `095-archive-granular-settings.sh`)
+- `098-chat-archive-link.sh` — пункт «архив чата» в меню ⋮: открывает архив удалённых/изменённых только этого диалога
+- `099-m3-dark-theme.sh` — применяет тёмную тему M3 Expressive один раз при первой вкладке, чтобы M3 не светился поверх светлой темы Telegram
 
 ## Late modules
 

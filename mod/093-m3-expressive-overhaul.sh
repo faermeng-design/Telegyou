@@ -170,13 +170,36 @@ patch_once(
     "            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));\n"
     "            selectorDrawable.setAlpha(31);\n"
     "            selectorDrawable.draw(canvas);\n",
-    "            if (!org.telegram.messenger.TelegyouExpressive.drawFolderChips(canvas, listView, indicatorX, indicatorWidth, add, dp(TAB_INTERNAL_PADDING))) {\n"
+    "            if (!org.telegram.messenger.TelegyouExpressive.drawFolderChips(canvas, listView, indicatorX, indicatorWidth, add, (int) dp(TAB_INTERNAL_PADDING))) {\n"
     "                final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);\n"
     "                selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));\n"
     "                selectorDrawable.setAlpha(31);\n"
     "                selectorDrawable.draw(canvas);\n"
     "            } // telegyou:m3e\n",
     "FilterTabsView M3 чипы папок подключены",
+)
+
+# 11b) Чипы папок должны быть ПОД текстом вкладок: stock-порядок рисует
+# drawSelector ПОСЛЕ super.drawChild (поверх текста), из-за чего непрозрачные
+# чипы M3 закрывали подписи. В режиме M3 рисуем селектор до отрисовки listView,
+# в обычном режиме порядок остаётся прежним.
+patch_once(
+    "Components/FilterTabsView.java",
+    "telegyou:chips-under",
+    "    protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {\n"
+    "        boolean result = super.drawChild(canvas, child, drawingTime);\n"
+    "        if (child == listView) {\n"
+    "            drawSelector(canvas);\n"
+    "        }\n",
+    "    protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {\n"
+    "        if (child == listView && org.telegram.messenger.TelegyouExpressive.design()) {\n"
+    "            drawSelector(canvas); // telegyou:chips-under\n"
+    "        }\n"
+    "        boolean result = super.drawChild(canvas, child, drawingTime);\n"
+    "        if (child == listView && !org.telegram.messenger.TelegyouExpressive.design()) {\n"
+    "            drawSelector(canvas); // telegyou:chips-under\n"
+    "        }\n",
+    "FilterTabsView чипы папок под текстом вкладок",
 )
 
 # 12) FragmentSearchField: капсула поиска M3 Expressive (Hinted search bar)

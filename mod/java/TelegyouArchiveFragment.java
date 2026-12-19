@@ -23,10 +23,20 @@ public class TelegyouArchiveFragment extends TelegyouPage {
     private ArrayList<JSONObject> items;
     private String filter = "all";
     private int seenArchVer;
+    private long dialogFilter;
+
+    /** Показывает архив только указанного чата; 0 — все чаты. */
+    public void setDialog(long dialog) {
+        this.dialogFilter = dialog;
+    }
 
     @Override
     protected String pageTitle() {
-        return "Архив удалённых и изменений";
+        if (dialogFilter == 0) {
+            return "Архив удалённых и изменений";
+        }
+        String name = TelegyouDeletedArchive.nameOf(currentAccount, dialogFilter);
+        return name.length() > 0 ? name : "Архив чата";
     }
 
     private void add(LinearLayout list, View v, int topDp) {
@@ -107,7 +117,8 @@ public class TelegyouArchiveFragment extends TelegyouPage {
     @Override
     public boolean onFragmentCreate() {
         Utilities.globalQueue.postRunnable(() -> {
-            final ArrayList<JSONObject> r = TelegyouDeletedArchive.latest(300);
+            final long dlg = dialogFilter;
+            final ArrayList<JSONObject> r = dlg == 0 ? TelegyouDeletedArchive.latest(300) : TelegyouDeletedArchive.latestForDialog(dlg, 300);
             org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
                 items = r;
                 rebuild();
@@ -173,10 +184,6 @@ public class TelegyouArchiveFragment extends TelegyouPage {
         stats.addView(stat(c, media, "С файлами"), new LinearLayout.LayoutParams(third));
         add(list, stats, 12);
 
-        if (!items.isEmpty()) {
-            add(list, deleteAllButton(c), 12);
-        }
-
         // фильтры
         LinearLayout chips = TelegyouUi.card(c);
         chips.setOrientation(LinearLayout.HORIZONTAL);
@@ -194,7 +201,11 @@ public class TelegyouArchiveFragment extends TelegyouPage {
         }
         if (shown.isEmpty()) {
             add(list, TelegyouKit.empty(c, TelegyouUi.ARCHIVE, items.isEmpty() ? "Архив пуст" : "Здесь пусто",
-                    items.isEmpty() ? "Сюда попадёт копия того, что удалят или изменят собеседники: текст и уже скачанные фото, видео и голосовые." : "По этому фильтру записей нет."), 16);
+                    items.isEmpty()
+                            ? (dialogFilter == 0
+                                    ? "Сюда попадёт копия того, что удалят или изменят собеседники: текст и уже скачанные фото, видео и голосовые."
+                                    : "Сюда попадёт копия того, что удалит или изменит собеседник в этом чате.")
+                                : "По этому фильтру записей нет."), 16);
         } else {
             add(list, TelegyouUi.note(c, "Нажми на запись, чтобы открыть чат. Смахни влево, чтобы удалить."), 12);
         }
@@ -276,15 +287,6 @@ public class TelegyouArchiveFragment extends TelegyouPage {
         }
     }
 
-    private View deleteAllButton(Context c) {
-        return TelegyouKit.button(c, org.telegram.messenger.TelegyouLang.t("Удалить всё") + " (" + items.size() + ")", true, new TelegyouUi.OnClick() {
-            @Override
-            public void run() {
-                askClear();
-            }
-        });
-    }
-
     private void removeItem(final JSONObject o) {
         if (items == null || !items.remove(o)) {
             return;
@@ -311,22 +313,4 @@ public class TelegyouArchiveFragment extends TelegyouPage {
         }
     }
 
-    private void askClear() {
-        try {
-            org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity());
-            b.setTitle("Удалить всё из архива?");
-            b.setMessage("Копии удалённых и изменённых сообщений и файлов будут стёрты. Пометки в чатах останутся.");
-            b.setPositiveButton("Удалить всё", new org.telegram.ui.ActionBar.AlertDialog.OnButtonClickListener() {
-                @Override
-                public void onClick(org.telegram.ui.ActionBar.AlertDialog dialog, int which) {
-                    TelegyouDeletedArchive.clear();
-                    items = new ArrayList<>();
-                    rebuild();
-                }
-            });
-            b.setNegativeButton("Отмена", null);
-            showDialog(b.create());
-        } catch (Throwable ignored) {
-        }
-    }
 }

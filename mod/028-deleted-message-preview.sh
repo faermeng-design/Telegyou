@@ -21,14 +21,17 @@ style = r'''package org.telegram.messenger;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.drawable.Drawable;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.TextPaint;
+import android.text.style.ImageSpan;
 
 public class TelegyouStyle {
 
     public static boolean dimUsed = false;
 
-    private static final String[] LABEL_TEXT = {
-            "", "🗑", "❌", "👻", "🚫", "⛔", "💨", "🔥", "🕳", "⚠️", "✖️", "⌫", "∅"
-    };
+    private static final String[] LABEL_TEXT = {"Выкл", "Корзина", "Крестик", "Призрак", "Запрет", "Стоп"};
     private static final int[] OLD_DIM = {100, 85, 70, 50};
 
     private static SharedPreferences prefs() {
@@ -55,20 +58,30 @@ public class TelegyouStyle {
     }
 
     public static String label() {
-        return LABEL_TEXT[labelStyle()];
+        int index = labelStyle();
+        return index == 0 ? "" : LABEL_TEXT[index];
     }
 
     public static String labelName() {
-        String s = LABEL_TEXT[labelStyle()];
-        return s.length() == 0 ? "Выкл" : s;
+        return LABEL_TEXT[labelStyle()];
     }
 
     public static String[] labelNames() {
-        String[] r = new String[LABEL_TEXT.length];
-        for (int i = 0; i < r.length; i++) {
-            r[i] = LABEL_TEXT[i].length() == 0 ? "Выкл" : LABEL_TEXT[i];
-        }
-        return r;
+        return LABEL_TEXT.clone();
+    }
+
+    public static CharSequence prependMark(CharSequence text, TextPaint textPaint) {
+        int index = labelStyle();
+        if (index == 0 || textPaint == null) return text;
+        float size = textPaint.getTextSize();
+        TelegyouMarkDrawable drawable = new TelegyouMarkDrawable(index - 1, textPaint.getColor(), size);
+        drawable.setBounds(0, 0, Math.round(size), Math.round(size));
+        SpannableStringBuilder result = new SpannableStringBuilder();
+        result.append(" ");
+        result.append("\uFFFC", new ImageSpan(drawable, ImageSpan.ALIGN_BASELINE), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        result.append("  ");
+        if (text != null) result.append(text);
+        return result;
     }
 
     public static int dimPercent() {
@@ -121,7 +134,9 @@ public class TelegyouStyle {
 }
 '''
 open(B + "messenger/TelegyouStyle.java", "w", encoding="ascii").write(to_ascii(style))
-print("zz-zzpreview: TelegyouStyle обновлён")
+mark = open("mod/java/TelegyouMarkDrawable.java", encoding="utf-8").read()
+open(B + "messenger/TelegyouMarkDrawable.java", "w", encoding="ascii").write(to_ascii(mark))
+print("zz-zzpreview: TelegyouStyle + SVG-path marks обновлены")
 
 # ---------- 2) Окно предпросмотра ----------
 frag = r'''package org.telegram.ui;

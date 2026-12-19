@@ -20,7 +20,7 @@ cat > "$M/assets/telegyou/index.html" <<'TGYHTML'
     --text-muted: rgba(255, 255, 255, 0.62);
     --accent: #A98BFF;
     --accent-rgb: 169, 139, 255;
-    --dock-bg: rgba(22, 18, 32, 0.88);
+    --dock-bg: rgba(22, 18, 32, 0.97);
     --blur: 18px;
   }
 
@@ -48,7 +48,7 @@ cat > "$M/assets/telegyou/index.html" <<'TGYHTML'
     --card-border: rgba(0, 0, 0, 0.12);
     --text: #000000;
     --text-muted: rgba(0, 0, 0, 0.72);
-    --dock-bg: rgba(255, 255, 255, 0.92);
+    --dock-bg: rgba(255, 255, 255, 0.97);
   }
 
   body.light-mode,
@@ -111,6 +111,24 @@ cat > "$M/assets/telegyou/index.html" <<'TGYHTML'
     background: #1B132B;
   }
 
+  .bell-btn.search-main {
+    width: auto;
+    height: 42px;
+    padding: 0 16px;
+    gap: 8px;
+    border-radius: 21px;
+    background: rgba(var(--accent-rgb), 0.18);
+    border: 1.5px solid rgba(var(--accent-rgb), 0.65);
+    box-shadow: 0 4px 14px rgba(var(--accent-rgb), 0.25);
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  body.light-mode .bell-btn.search-main {
+    background: rgba(var(--accent-rgb), 0.14);
+    border-color: rgba(var(--accent-rgb), 0.75);
+    color: var(--text);
+  }
   .bell-btn {
     position: relative;
     width: 42px;
@@ -753,12 +771,56 @@ cat > "$M/assets/telegyou/index.html" <<'TGYHTML'
     border-color: #000000;
   }
   .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* Telegyou: поиск настроек мода */
+  .search-modal {
+    position: fixed; inset: 0; z-index: 120;
+    background: rgba(0,0,0,0.55);
+    display: flex; align-items: flex-start; justify-content: center;
+    padding-top: 9vh; backdrop-filter: blur(3px);
+  }
+  .search-modal[hidden] { display: none; }
+  .search-panel {
+    width: min(92%, 470px); background: #17141f;
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 20px;
+    padding: 14px; box-shadow: 0 24px 70px rgba(0,0,0,0.55);
+  }
+  body.light-mode .search-panel { background: #FFFFFF; border-color: rgba(0,0,0,0.1); }
+  .search-input {
+    width: 100%; box-sizing: border-box; padding: 13px 15px;
+    border-radius: 13px; border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.07); color: #fff;
+    font-size: 15.5px; outline: none;
+  }
+  .search-input::placeholder { color: rgba(255,255,255,0.45); }
+  body.light-mode .search-input { background: rgba(0,0,0,0.05); color: #111; border-color: rgba(0,0,0,0.12); }
+  .search-results { margin-top: 10px; max-height: 54vh; overflow-y: auto; }
+  .search-item {
+    padding: 11px 13px; border-radius: 13px; cursor: pointer;
+    margin-bottom: 4px; background: rgba(255,255,255,0.05);
+  }
+  .search-item:hover { background: rgba(255,255,255,0.12); }
+  .search-item b { display: block; font-size: 14.5px; color: #fff; }
+  .search-item span { display: block; font-size: 12.5px; color: rgba(255,255,255,0.55); margin-top: 2px; }
+  body.light-mode .search-item { background: rgba(0,0,0,0.05); }
+  body.light-mode .search-item b { color: #111; }
+  body.light-mode .search-item span { color: rgba(0,0,0,0.5); }
+  .search-empty { padding: 16px 6px 8px; text-align: center; font-size: 14px; color: rgba(255,255,255,0.5); }
+  .search-hint { padding: 9px 6px 2px; font-size: 12px; color: rgba(255,255,255,0.4); }
+  body.light-mode .search-hint { color: rgba(0,0,0,0.4); }
 </style>
 </head>
 <body>
 <div id="app">
   <div id="toast" class="toast"></div>
   <div id="screen" class="scroll-area"></div>
+  <div id="searchModal" class="search-modal" hidden onclick="if(event.target===this)closeSettingsSearch()">
+    <div class="search-panel">
+      <input id="searchInput" class="search-input" type="text" placeholder="Название настройки… например «снег»" oninput="filterSettings()" autocomplete="off">
+      <div id="searchResults" class="search-results"></div>
+      <div class="search-hint">Тапни по настройке — откроется её раздел. Esc — закрыть.</div>
+    </div>
+  </div>
 
   <div id="bottom-dock">
     <div class="drag-hint">Тяни пузырь ↔</div>
@@ -832,12 +894,12 @@ const BACKGROUNDS = [
 ];
 
 const MARKS = [
-  { id: 'off', label: 'Выкл', icon: 'Выкл' },
-  { id: 'trash', label: 'Корзина', icon: '🗑️' },
-  { id: 'cross', label: 'Крестик', icon: '❌' },
-  { id: 'ghost', label: 'Призрак', icon: '👻' },
-  { id: 'ban', label: 'Запрет', icon: '🚫' },
-  { id: 'stop', label: 'Кирпич', icon: '⛔' }
+  { id: 'off', label: 'Выкл', icon: '' },
+  { id: 'trash', label: 'Корзина', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3M3 7h18"/></svg>' },
+  { id: 'cross', label: 'Крестик', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>' },
+  { id: 'ghost', label: 'Призрак', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M8 10h.01M16 10h.01M8 15c1.2 1.3 2.5 2 4 2s2.8-.7 4-2"/></svg>' },
+  { id: 'ban', label: 'Запрет', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M5.6 5.6l12.8 12.8"/></svg>' },
+  { id: 'stop', label: 'Стоп', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10l4 4v10l-4 4H7l-4-4V7z"/></svg>' }
 ];
 
 const DEFAULT_NOTIFS = [];
@@ -1162,13 +1224,13 @@ function render() {
     screen.innerHTML = `
       <div class="top-row">
         <div class="mini-avatar">${renderAvatarSVG(state.avatar, 40)}</div>
-        <button class="bell-btn" onclick="openNotifications()">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-          ${state.notifs.length ? '<span class="bell-dot"></span>' : ''}
+        <button class="bell-btn search-main" onclick="openSettingsSearch()" title="Поиск настроек">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+          <span>Поиск настроек</span>
         </button>
       </div>
 
-      <button class="update-btn" onclick="nativeOpen('channel')">
+      <button class="update-btn" onclick="nativeOpen('chat')">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
         <span>${T('Проверить обновления')}</span>
       </button>
@@ -1180,7 +1242,7 @@ function render() {
           <span class="accent-dot"></span>
           <span>${T(col.name)}</span>
         </div><br/>
-        <div class="version-trigger" onclick="handleVersionTap()">${T('Версия')} 1.0.0 beta • Telegyou Build</div>
+        <div class="version-trigger" onclick="handleVersionTap()">${T('Версия')} 2.2.0 • Telegyou Build</div>
       </div>
 
       <div class="grid-2">
@@ -1272,7 +1334,7 @@ function render() {
             ${MARKS.map(m => `
               <button class="mark-pill ${state.deletedMark === m.id ? 'active' : ''}"
                       onclick="setMark('${m.id}')">
-                ${m.icon}
+                ${m.icon || m.label}
               </button>
             `).join('')}
           </div>
@@ -1480,6 +1542,81 @@ syncFromNative();
 setupDockDrag();
 updateDockPill(state.tab);
 render();
+
+// ===== Telegyou: поиск настроек мода =====
+var SETTINGS_INDEX = [
+  { t: 'Снег', s: 'полноэкранные снежинки, зимний эффект', k: 'снег снежинки snow зима эффект', go: function(){ nativeOpen('appearance'); } },
+  { t: 'Гирлянда', s: 'ёлка, лампочки, новогоднее оформление', k: 'гирлянда ёлка лампочки гирлянды garland новогоднее', go: function(){ nativeOpen('appearance'); } },
+  { t: 'Цвета и фон', s: 'акцент, палитра, аватар, фон профиля', k: 'цвет цвета акцент фон палитра аватар внешний вид', go: function(){ switchTab(2); } },
+  { t: 'Иконка приложения', s: 'значок на рабочем столе', k: 'иконка значок icon оформление', go: function(){ nativeOpen('icon'); } },
+  { t: 'Баннер профиля', s: 'картинка в твоём профиле', k: 'баннер картинка профиль banner', go: function(){ nativeOpen('banner'); } },
+  { t: 'Языки', s: 'перевод интерфейса, 50+ языков', k: 'язык языки перевод language', go: function(){ nativeOpen('language'); } },
+  { t: 'Кто печатает', s: 'подсказка, когда тебе пишут', k: 'печатает набор текста typing кто печатает', go: function(){ nativeOpen('typing'); } },
+  { t: 'Расшифровка голоса', s: 'голос в текст: Telegyou', k: 'голос расшифровка голосовое whisper текст', go: function(){ nativeOpen('voice'); } },
+  { t: 'Плагины', s: 'exteraGram, Python-плагины', k: 'плагин плагины python extera', go: function(){ nativeOpen('plugins'); } },
+  { t: 'Режим призрака', s: 'прятать прочтение, набор, онлайн', k: 'призрак защита ghost прочтение прочитано онлайн невидимость', go: function(){ nativeOpen('security'); } },
+  { t: 'Прокси', s: 'SOCKS5, MTProto, свой сервер', k: 'прокси socks mtproto сервер соединение', go: function(){ nativeOpen('proxy'); } },
+  { t: 'Питомец', s: 'животное в чатах', k: 'питомец животное pet зверь', go: function(){ nativeOpen('pet'); } },
+  { t: 'Статистика', s: 'счётчики и цифры', k: 'статистика счётчик stats цифры', go: function(){ nativeOpen('stats'); } },
+  { t: 'Настройки архива чатов', s: 'что сохранять, уведомления об удалённых', k: 'архив чатов настройки архива уведомления удалённые', go: function(){ nativeOpen('archive_settings'); } },
+  { t: 'Архив удалённых и изменённых', s: 'список удалённых сообщений', k: 'архив удалённые изменения сообщения', go: function(){ switchTab(1); } },
+  { t: 'Уведомления мода', s: 'список оповещений', k: 'уведомления оповещения колокольчик bell нотификации', go: function(){ openNotifications(); } },
+  { t: 'Все настройки', s: 'прокси, питомец, статистика — нативная страница', k: 'все настройки нативная', go: function(){ nativeOpen('more'); } },
+  { t: 'Архив (полный)', s: 'полный архив мода', k: 'архив полный', go: function(){ nativeOpen('archive'); } },
+  { t: 'Админ-панель', s: 'служебные функции', k: 'админ admin панель', go: function(){ nativeOpen('admin'); } }
+];
+
+function openSettingsSearch() {
+  var m = document.getElementById('searchModal');
+  if (!m) return;
+  m.hidden = false;
+  var i = document.getElementById('searchInput');
+  i.value = '';
+  filterSettings();
+  setTimeout(function () { i.focus(); }, 30);
+}
+
+function closeSettingsSearch() {
+  var m = document.getElementById('searchModal');
+  if (m) m.hidden = true;
+}
+
+function filterSettings() {
+  var q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+  var out = '';
+  var n = 0;
+  for (var i = 0; i < SETTINGS_INDEX.length; i++) {
+    var it = SETTINGS_INDEX[i];
+    var hay = (it.t + ' ' + it.s + ' ' + it.k).toLowerCase();
+    if (!q || hay.indexOf(q) !== -1) {
+      n++;
+      out += '<div class="search-item" onclick="closeSettingsSearch();SETTINGS_INDEX[' + i + '].go();"><b>' + it.t + '</b><span>' + it.s + '</span></div>';
+    }
+  }
+  if (!n) {
+    out = '<div class="search-empty">Ничего не найдено. Попробуй «снег», «прокси», «иконка», «архив»…</div>';
+  }
+  document.getElementById('searchResults').innerHTML = out;
+}
+
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') closeSettingsSearch();
+});
+</script>
+<script>
+// Сообщаем нативу о скролле страницы: пауза полноэкранного снега во время
+// прокрутки веб-меню мода (тот же хук, что у списков чатов).
+(function () {
+  var last = 0;
+  function ping() {
+    var now = Date.now();
+    if (now - last < 120) return;
+    last = now;
+    try { TgyNative.onScroll(); } catch (e) {}
+  }
+  document.addEventListener('scroll', ping, true);
+  window.addEventListener('scroll', ping, true);
+})();
 </script>
 </body>
 </html>
@@ -1524,6 +1661,7 @@ public class TelegyouWebFragment extends BaseFragment {
 
     private WebView web;
     private boolean loaded;
+    private Boolean lightPage;
 
     private static int hostBgColor() {
         return org.telegram.messenger.TelegyouExpressive.design()
@@ -1576,6 +1714,7 @@ public class TelegyouWebFragment extends BaseFragment {
 
     @Override
     public boolean isLightStatusBar() {
+        if (lightPage != null) return lightPage;
         return org.telegram.messenger.TelegyouExpressive.design() && !Theme.isCurrentThemeDark();
     }
 
@@ -1601,6 +1740,12 @@ public class TelegyouWebFragment extends BaseFragment {
         @JavascriptInterface
         public String t(String s) {
             return TelegyouLang.t(s);
+        }
+
+        /** Скролл страницы из JS: пауза снега, пока пользователь листает меню. */
+        @JavascriptInterface
+        public void onScroll() {
+            org.telegram.ui.TelegyouSnow.onListScroll();
         }
 
         @JavascriptInterface
@@ -1722,6 +1867,22 @@ public class TelegyouWebFragment extends BaseFragment {
                     presentFragment(new TelegyouArchiveFragment());
                 } else if ("admin".equals(page)) {
                     presentFragment(new TelegyouAdminFragment());
+                } else if ("notifications".equals(page)) {
+                    presentFragment(new NotificationsSettingsActivity());
+                } else if ("data".equals(page)) {
+                    presentFragment(new DataSettingsActivity());
+                } else if ("privacy".equals(page)) {
+                    presentFragment(new PrivacySettingsActivity());
+                } else if ("folders".equals(page)) {
+                    presentFragment(new FiltersSetupActivity());
+                } else if ("sessions".equals(page)) {
+                    presentFragment(new SessionsActivity(0));
+                } else if ("theme".equals(page)) {
+                    presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC));
+                } else if ("wallpaper".equals(page)) {
+                    presentFragment(new WallpapersListActivity(WallpapersListActivity.TYPE_ALL));
+                } else if ("lite".equals(page)) {
+                    presentFragment(new LiteModeSettingsActivity());
                 } else if ("channel".equals(page)) {
                     Browser.openUrl(getParentActivity(), "https://t.me/telegyoumod");
                 } else if ("chat".equals(page)) {

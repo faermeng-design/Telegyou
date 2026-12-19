@@ -68,18 +68,16 @@ try:
 except FileNotFoundError:
     print("WARNING winter: ChatInputViewsContainer.java не найден")
 
-patch("ui/Cells/DialogCell.java",
-      "        if (!visibleOnScreen) {\n            return;\n        }\n",
-      "        org.telegram.ui.TelegyouSnow.drawChatSnow(canvas, this, currentDialogId); // telegyou:chatsnow\n",
-      "снег на чатах в списке", "telegyou:chatsnow")
+# Пауза полноэкранного снега во время быстрой прокрутки: оверлей перестаёт
+# инвалидировать весь экран, пока список движется (и возобновляет тик после).
 patch("ui/DialogsActivity.java",
       "                public void onScrolled(RecyclerView recyclerView, int dx, int dy) {\n",
-      "                    if (Math.abs(dy) > 4) org.telegram.ui.TelegyouSnow.shedAllChats(); // telegyou:chatshed\n",
-      "осыпание снега при пролистывании чатов", "telegyou:chatshed")
+      "                    org.telegram.ui.TelegyouSnow.onListScroll(); // telegyou:snowpause\n",
+      "пауза снега при прокрутке списка чатов", "telegyou:snowpause")
 patch("ui/ChatActivity.java",
-      "        dialog_id_Long = dialog_id;\n",
-      "        org.telegram.ui.TelegyouSnow.shedChat(dialog_id); // telegyou:chatentershed\n",
-      "осыпание снега при входе в чат", "telegyou:chatentershed")
+      "            public void onScrolled(RecyclerView recyclerView, int dx, int dy) {\n                final ChatActivity chatToUpdate = parentChatActivity != null ? parentChatActivity : ChatActivity.this;\n",
+      "                org.telegram.ui.TelegyouSnow.onListScroll(); // telegyou:snowpause\n",
+      "пауза снега при прокрутке сообщений", "telegyou:snowpause-chat")
 
 install("TelegyouFreeProxy.java", B + "ui/")
 button = '''        add(list, pill(c, org.telegram.messenger.TelegyouLang.t("Бесплатный сервер (авто)"), true, new TelegyouUi.OnClick() {

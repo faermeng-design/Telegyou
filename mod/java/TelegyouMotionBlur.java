@@ -28,7 +28,14 @@ public final class TelegyouMotionBlur {
     private static SharedPreferences prefs() {
         return ApplicationLoader.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
-    public static boolean enabled() { return prefs().getBoolean("enabled", false); }
+    public static boolean enabled() {
+        // На слабых устройствах размытие при прокрутке — главный виновник фризов:
+        // RenderEffect на каждую ячейку не считаем, даже если тумблер включён.
+        if (org.telegram.messenger.SharedConfig.deviceIsLow()) {
+            return false;
+        }
+        return prefs().getBoolean("enabled", false);
+    }
     public static int scopes() { return prefs().getInt("scopes", LIST | CHATS); }
     public static int strength() { return prefs().getInt("strength", 5); }
     public static void setEnabled(boolean v) { prefs().edit().putBoolean("enabled", v).apply(); }
@@ -54,7 +61,16 @@ public final class TelegyouMotionBlur {
         // the configured maximum. dy is a per-frame delta from RecyclerView.
         state.target = Math.min(1f, Math.abs((float) dy) / 34f);
         state.lastScroll = SystemClock.uptimeMillis();
-        state.maxRadius = 0.45f + strength() * 0.62f;
+        // «Простое» размытие: мягкий радиус вместо сильного смаза.
+        state.maxRadius = 0.30f + strength() * 0.38f;
+        try {
+            // На светлых обоях/теме смаз убивает контраст — держим размытие слабым,
+            // чтобы текст списка чатов оставался читаемым.
+            if (!org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()) {
+                state.maxRadius = Math.min(state.maxRadius, 1.2f);
+            }
+        } catch (Throwable ignored) {
+        }
         if (!state.running) {
             state.running = true;
             state.lastFrame = state.lastScroll;
@@ -78,7 +94,8 @@ public final class TelegyouMotionBlur {
         long lastScroll;
         long lastFrame;
         boolean running;
-        final Map<View, Boolean> children = new WeakHashMap<>();
+        Set<View> children = new HashSet<>();
+        Set<View> visible = new HashSet<>();
         final Runnable frame = new Runnable() {
             @Override public void run() {
                 if (!enabled() || !list.isAttachedToWindow()) {
@@ -98,20 +115,20 @@ public final class TelegyouMotionBlur {
                     return;
                 }
                 float radius = maxRadius * intensity;
-                Set<View> visible = new HashSet<>();
+                android.graphics.RenderEffect effect = android.graphics.RenderEffect.createBlurEffect(
+                        radius, radius, android.graphics.Shader.TileMode.DECAL);
                 for (int i = 0; i < list.getChildCount(); i++) {
                     View child = list.getChildAt(i);
                     visible.add(child);
-                    child.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
-                            radius, radius, android.graphics.Shader.TileMode.DECAL));
-                    children.put(child, Boolean.TRUE);
+                    child.setRenderEffect(effect);
                 }
-                for (View child : new HashSet<>(children.keySet())) {
-                    if (!visible.contains(child)) {
-                        child.setRenderEffect(null);
-                        children.remove(child);
-                    }
+                for (View child : children) {
+                    if (!visible.contains(child)) child.setRenderEffect(null);
                 }
+                children.clear();
+                Set<View> previous = children;
+                children = visible;
+                visible = previous;
                 MAIN.postDelayed(this, FRAME_MS);
             }
         };
@@ -119,13 +136,8 @@ public final class TelegyouMotionBlur {
         BlurState(RecyclerView list) { this.list = list; }
 
         void clearChildren() {
-            for (View child : new HashSet<>(children.keySet())) {
-                if (child != null) child.setRenderEffect(null);
-            }
+            for (View child : children) child.setRenderEffect(null);
             children.clear();
-            for (int i = 0; i < list.getChildCount(); i++) {
-                list.getChildAt(i).setRenderEffect(null);
-            }
         }
     }
 }

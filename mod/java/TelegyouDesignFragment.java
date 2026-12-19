@@ -219,6 +219,26 @@ public class TelegyouDesignFragment extends TelegyouPage {
         list.addView(blurCard, TelegyouUi.matchWrap());
         list.addView(TelegyouUi.note(c, TelegyouLang.t("На Android 12 и новее эффект работает только для видимых элементов списка; более ранние версии его пропускают, чтобы не нагружать устройство.")));
 
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Лёгкий режим")));
+        final LinearLayout liteButton = TelegyouUi.card(c);
+        liteButton.addView(TelegyouUi.iconBox(c, TelegyouUi.DASH, 38));
+        LinearLayout liteText = new LinearLayout(c);
+        liteText.setOrientation(LinearLayout.VERTICAL);
+        TextView liteTitle = TelegyouUi.text(c, TelegyouLang.t("Лёгкий режим"), 16, Color.WHITE, true);
+        TextView liteSub = TelegyouUi.text(c, TelegyouLang.t("Для слабых телефонов: меньше анимаций, стикеров и эффектов"), 12, 0x99FFFFFF, false);
+        liteText.addView(liteTitle);
+        liteText.addView(liteSub);
+        LinearLayout.LayoutParams liteTextLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        liteTextLp.leftMargin = TelegyouUi.dp(12);
+        liteButton.addView(liteText, liteTextLp);
+        liteButton.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                TelegyouUi.tick(v);
+                presentFragment(new LiteModeSettingsActivity());
+            }
+        });
+        list.addView(liteButton, TelegyouUi.matchWrap());
+
         LinearLayout.LayoutParams np = TelegyouUi.matchWrap();
         np.topMargin = TelegyouUi.dp(14);
         list.addView(TelegyouUi.note(c, TelegyouLang.t("Выбранный стиль действует в чатах, списке и вкладках. Экраны мода и плагины всегда в стиле Telegyou.")), np);

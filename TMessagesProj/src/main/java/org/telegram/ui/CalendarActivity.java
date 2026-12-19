@@ -147,6 +147,10 @@ public class CalendarActivity extends BaseFragment implements NotificationCenter
     private Path path = new Path();
     private SpoilerEffect mediaSpoilerEffect = new SpoilerEffect();
 
+    public CalendarActivity() {
+        this(new Bundle(), TYPE_MEDIA_CALENDAR, 0);
+    }
+
     public CalendarActivity(Bundle args, int photosVideosTypeFilter, int selectedDate) {
         super(args);
         this.photosVideosTypeFilter = photosVideosTypeFilter;

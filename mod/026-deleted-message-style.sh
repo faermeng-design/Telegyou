@@ -117,10 +117,7 @@ else:
     block = '''try {
             boolean telegyouDeleted = currentMessageObject != null && org.telegram.messenger.GhostMode.isDeleted(currentMessageObject.getChannelId(), currentMessageObject.getId());
             if (telegyouDeleted) {
-                String telegyouLabel = org.telegram.messenger.TelegyouStyle.label();
-                if (telegyouLabel.length() > 0) {
-                    currentTimeString = TextUtils.concat(telegyouLabel + "  ", currentTimeString == null ? "" : currentTimeString);
-                }
+                currentTimeString = org.telegram.messenger.TelegyouStyle.prependMark(currentTimeString, Theme.chat_timePaint);
                 float telegyouDim = org.telegram.messenger.TelegyouStyle.dim();
                 if (telegyouDim < 1f) {
                     org.telegram.messenger.TelegyouStyle.dimUsed = true;

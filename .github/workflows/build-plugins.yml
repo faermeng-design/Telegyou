@@ -72,7 +72,8 @@ jobs:
         run: |
           chmod +x gradlew
           set +e
-          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug --stacktrace > build.log 2>&1
+          # Release-вариант: debuggable=false против ложных срабатываний Play Protect.
+          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatRelease --stacktrace > build.log 2>&1
           result=$?
           if [ "$result" -ne 0 ]; then
             awk '/What went wrong:/{show=1; count=0} show {print; count++} count==35 {exit}' build.log | while IFS= read -r line; do echo "::error::$line"; done

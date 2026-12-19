@@ -77,6 +77,32 @@ public class TelegyouDesignSwitch {
         }
     }
 
+    private static volatile boolean ensured;
+
+    /**
+     * Применяет тему выбранного дизайна, если пользователь её ещё не выбирал.
+     * Без этого M3 окрашивается поверх светлой системной темы и выглядит белым.
+     */
+    public static boolean ensureTheme() {
+        if (ensured) {
+            return false;
+        }
+        ensured = true;
+        try {
+            if (!expressive() || !TelegyouExpressive.designRaw()) {
+                return false;
+            }
+            Theme.ThemeInfo cur = Theme.getCurrentTheme();
+            if (cur != null && cur.name != null && cur.name.startsWith("Telegyou Expressive")) {
+                return false;
+            }
+            applyAsset("expressive.attheme", "telegyou-expressive-source.attheme", "Telegyou Expressive");
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     private static final int BLACK_VERSION = 2;
 
     /** Если стоит старая тема Telegyou Black — один раз заменить её новой (в старой не хватало цветов). */

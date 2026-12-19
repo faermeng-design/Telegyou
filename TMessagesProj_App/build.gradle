@@ -95,8 +95,13 @@ android {
             debuggable false
             jniDebuggable false
             signingConfig signingConfigs.release
-            minifyEnabled true
-            shrinkResources true
+            // Пакет оставляем как у текущих установок (.beta): release ставится поверх
+            // них обычным обновлением (подпись — тот же release.keystore).
+            applicationIdSuffix ".beta"
+            // Без R8: код мода (рефлексия, JS-мосты, плагины) не покрыт keep-правилами,
+            // а debuggable-true с release-сборкой — главный триггер Play Protect.
+            minifyEnabled false
+            shrinkResources false
             multiDexEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
             ndk.debugSymbolLevel = 'FULL'

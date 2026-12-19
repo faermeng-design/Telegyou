@@ -32,16 +32,40 @@ public class GhostMode {
     }
 
     public static boolean get(String key) {
+        // Флаги режима призрака (no_read/no_typing/no_online/no_stories) по умолчанию
+        // ВЫКЛ: иначе readHistory блокируется с самого начала, прочтение не уходит на
+        // сервер, счётчики устаревают и в чате снова «всплывают» старые упоминания.
+        boolean def = !key.startsWith("no_");
         try {
-            return prefs().getBoolean(key, true);
+            return prefs().getBoolean(key, def);
         } catch (Throwable t) {
-            return true;
+            return def;
         }
     }
 
     public static void set(String key, boolean value) {
         try {
             prefs().edit().putBoolean(key, value).apply();
+        } catch (Throwable ignored) {
+        }
+        if ("no_online".equals(key) && value) {
+            sendOfflineNow();
+        }
+    }
+
+    /** Сразу сообщаем серверу «не в сети» — не ждём следующего heartbeat (до 55 с). */
+    private static void sendOfflineNow() {
+        try {
+            Class<?> cls;
+            try {
+                cls = Class.forName("org.telegram.tgnet.tl.TL_account$updateStatus");
+            } catch (Throwable e1) {
+                cls = Class.forName("org.telegram.tgnet.TLRPC$TL_account_updateStatus");
+            }
+            TLObject r = (TLObject) cls.newInstance();
+            cls.getField("offline").setBoolean(r, true);
+            org.telegram.tgnet.ConnectionsManager.getInstance(UserConfig.selectedAccount)
+                    .sendRequest(r, (org.telegram.tgnet.RequestDelegate) null);
         } catch (Throwable ignored) {
         }
     }
@@ -83,13 +107,19 @@ public class GhostMode {
             block = get("no_stories");
         } else if (n.contains("messages_settyping")) {
             block = get("no_typing");
-               } else if (n.contains("account_updatestatus")) {
+        } else if (n.contains("account_updatestatus")) {
             if (get("no_online")) {
+                boolean rewritten = false;
                 try {
                     request.getClass().getField("offline").setBoolean(request, true);
+                    rewritten = true;
                 } catch (Throwable ignored) {
                 }
                 bump();
+                if (!rewritten) {
+                    // Переписать не удалось — не даём запросу уйти с пометкой «в сети».
+                    block = true;
+                }
             }
         }
                 if (block) {
@@ -338,12 +368,12 @@ else:
         print("WARNING: вкладка не добавлена", i, j, k)
     else:
         click = ("\n        if (item.id == 7777) {\n"
-                 "            getParentActivity().startActivity(new android.content.Intent(getParentActivity(), org.telegram.messenger.TelegyouSettingsActivity.class));\n"
+                 "            presentSettingFragment(new TelegyouWebFragment());\n"
                  "            return;\n"
                  "        }")
         s = s[:k + len(sig)] + click + s[k + len(sig):]
         new_item = ("items.add(SettingCell.Factory.of(7777, IconBackgroundColors.PURPLE.top, "
-                    "IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, "
+                    "IconBackgroundColors.PURPLE.bottom, R.drawable.settings_telegyou, "
                     "\"Telegyou\", \"\\u0420\\u0435\\u0436\\u0438\\u043c \\u043f\\u0440\\u0438\\u0437\\u0440\\u0430\\u043a\\u0430, \\u0437\\u043d\\u0430\\u0447\\u043a\\u0438\"));\n        ")
         s = s[:j] + new_item + s[j:]
         open(p, "w", encoding="utf-8").write(s)

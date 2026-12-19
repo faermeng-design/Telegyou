@@ -6,7 +6,7 @@ import java.io.File;
 
 /**
  * Telegyou: нажатие на файл плагина (.plugin, .py, .elyx, .eaf) в чате — предложить установку.
- * Плагины — разработка команды exteraGram (exteraSquad). Работают в версии «Telegyou + плагины».
+ * Плагины — разработка команды exteraGram (exteraSquad). Работают в сборке Telegyou с плагинами.
  */
 public class TelegyouPluginOpen {
 
@@ -55,7 +55,7 @@ public class TelegyouPluginOpen {
             try {
                 org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(a);
                 b.setTitle(TelegyouLang.t("Это плагин exteraGram"));
-                b.setMessage(TelegyouLang.t("Плагины работают в версии «Telegyou + плагины». Скачайте её в канале мода @telegyoumod."));
+                b.setMessage(TelegyouLang.t("Плагины работают в сборке Telegyou с плагинами. Скачайте её в канале мода @telegyoumod."));
                 b.setPositiveButton("OK", null);
                 b.show();
                 return true;

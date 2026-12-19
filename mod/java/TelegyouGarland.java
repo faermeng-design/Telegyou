@@ -32,7 +32,9 @@ import java.util.WeakHashMap;
 public class TelegyouGarland extends View {
 
     /** 0 бегущие огни, 1 мерцание, 2 дыхание, 3 по очереди, 4 волна цвета, 5 вспышки. */
-    public static final int MODE = new Random().nextInt(6);
+    // Режим мерцания фиксированный: случайный на каждый запуск выглядел как некорректное мигание.
+    // 1 — каждая лампочка мерцает по своему синусу (видно всегда).
+    public static final int MODE = 1;
     private static final WeakHashMap<View, Strip> STRIPS = new WeakHashMap<>();
     public static final String[] PALETTE_NAMES = {
             "Классика", "Тёплый золотой", "Холодный неон", "Пастель", "Белый"
@@ -48,7 +50,19 @@ public class TelegyouGarland extends View {
             0xFF2E4A2E, 0xFF1F1F24, 0xFFFFFFFF, 0xFFB45309, 0xFF3B82F6, 0xFFEC4899
     };
     private static final float[] RND = new float[97];
-    private static final long FRAME = 40;
+    private static long lastFrameTick;
+
+    private static long frameDelay() {
+        // Самонастройка: если кадры не успевают (устройство тяжело тянет) — тик реже,
+        // даже если оно не помечено как слабое. Как у снега.
+        long now = SystemClock.uptimeMillis();
+        long gap = now - lastFrameTick;
+        lastFrameTick = now;
+        if (gap > 60L) {
+            return 80L;
+        }
+        return org.telegram.messenger.SharedConfig.deviceIsLow() ? 80L : 40L;
+    }
 
     static {
         Random r = new Random();
@@ -62,6 +76,9 @@ public class TelegyouGarland extends View {
 
     private static volatile Boolean enabled;
     private static volatile Integer palIdx;
+    /** Живые «волновые» гирлянды у названия — для сброса кадра при выключении. */
+    private static final java.util.List<java.lang.ref.WeakReference<TelegyouGarland>> TITLE_VIEWS =
+            java.util.Collections.synchronizedList(new java.util.ArrayList<java.lang.ref.WeakReference<TelegyouGarland>>());
 
     private static SharedPreferences prefs() {
         return org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("telegyou_newyear", Context.MODE_PRIVATE);
@@ -84,6 +101,40 @@ public class TelegyouGarland extends View {
         enabled = on;
         try {
             prefs().edit().putBoolean("garland", on).apply();
+        } catch (Throwable ignored) {
+        }
+        invalidateAll();
+    }
+
+    /** Сразу перерисовать все поверхности гирлянды: если цикл анимации уже остановился
+     *  (обрыв тика), последний кадр иначе остаётся на экране навсегда. */
+    private static void invalidateAll() {
+        try {
+            synchronized (STRIPS) {
+                for (Strip d : STRIPS.values()) {
+                    d.invalidateSelf();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            CustomOverlay o = overlayRef;
+            if (o != null) {
+                o.postInvalidate();
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            synchronized (TITLE_VIEWS) {
+                for (int i = TITLE_VIEWS.size() - 1; i >= 0; i--) {
+                    TelegyouGarland v = TITLE_VIEWS.get(i).get();
+                    if (v == null) {
+                        TITLE_VIEWS.remove(i);
+                    } else {
+                        v.postInvalidate();
+                    }
+                }
+            }
         } catch (Throwable ignored) {
         }
     }
@@ -113,6 +164,7 @@ public class TelegyouGarland extends View {
     // ---------- общий рисовальщик ----------
 
     private static final class Painter {
+        final PathMeasure pm = new PathMeasure();
         final Paint wire = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint bulb = new Paint(Paint.ANTI_ALIAS_FLAG);
         final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -135,12 +187,16 @@ public class TelegyouGarland extends View {
         }
 
         int bulbs(Canvas c, Path path, int idx, float t, int alpha, float step, float scale, int overridePal) {
-            PathMeasure pm = new PathMeasure(path, false);
+            return bulbs(c, path, idx, t, alpha, step, scale, overridePal, false);
+        }
+
+        int bulbs(Canvas c, Path path, int idx, float t, int alpha, float step, float scale, int overridePal, boolean lite) {
+            pm.setPath(path, false);
             do {
                 float len = pm.getLength();
                 for (float d = step * 0.5f; d < len; d += step) {
                     pm.getPosTan(d, pos, null);
-                    one(c, pos[0], pos[1], idx, t, alpha, scale, overridePal);
+                    one(c, pos[0], pos[1], idx, t, alpha, scale, overridePal, lite);
                     idx++;
                 }
             } while (pm.nextContour());
@@ -148,15 +204,25 @@ public class TelegyouGarland extends View {
         }
 
         void one(Canvas c, float x, float y, int idx, float t, int alpha, float scale, int overridePal) {
+            one(c, x, y, idx, t, alpha, scale, overridePal, false);
+        }
+
+        void one(Canvas c, float x, float y, int idx, float t, int alpha, float scale, int overridePal, boolean lite) {
             int col = overridePal >= 0 ? colorForPalette(overridePal, idx, t) : color(idx, t);
             float lv = level(idx, t);
             float r = dp(2.6f) * scale;
+            bulb.setColor(col);
+            if (lite) {
+                // Прокрутка: только тело лампочки — без ореола и блика, кадр дешевле втрое.
+                bulb.setAlpha((int) (alpha * (0.55f + 0.45f * lv)));
+                c.drawOval(x - r * 0.8f, y, x + r * 0.8f, y + r * 2.2f, bulb);
+                return;
+            }
             float gr = dp(7.5f) * scale * (0.65f + lv * 0.45f);
             float cy = y + r;
             glow.setColor(col);
             glow.setAlpha((int) (alpha * 0.24f * lv));
             c.drawCircle(x, cy, gr, glow);
-            bulb.setColor(col);
             bulb.setAlpha((int) (alpha * (0.45f + 0.55f * lv)));
             c.drawOval(x - r * 0.8f, y, x + r * 0.8f, y + r * 2.2f, bulb);
             bulb.setColor(0xFFFFFFFF);
@@ -225,7 +291,9 @@ public class TelegyouGarland extends View {
                     return;
                 }
             }
-            parent.addView(new TelegyouGarland(parent.getContext(), target, textWidthDp), new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            TelegyouGarland g = new TelegyouGarland(parent.getContext(), target, textWidthDp);
+            parent.addView(g, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            TITLE_VIEWS.add(new java.lang.ref.WeakReference<TelegyouGarland>(g));
         } catch (Throwable ignored) {
         }
     }
@@ -296,11 +364,19 @@ public class TelegyouGarland extends View {
             front.quadTo(x0 + seg / 2f + sway, top + dp(4), x0 + seg, top);
         }
         painter.wire(c, front, alpha);
-        painter.bulbs(c, front, 0, t, alpha, dp(12), 0.6f);
-        postInvalidateDelayed(FRAME);
+        long rem = TelegyouSnow.scrollPauseRemaining();
+        // Во время прокрутки волна остаётся видимой, но рисуется в лёгком режиме.
+        painter.bulbs(c, front, 0, t, alpha, dp(12), 0.6f, -1, rem > 0);
+        // Во время прокрутки кадр не пропускаем полностью (иначе выглядит как замерание),
+        // а рисуем реже (10 к/с) в лёгком режиме — и не замирает, и слабые телефоны тянут.
+        postInvalidateDelayed(rem > 0 ? 100 : frameDelay());
     }
 
     // ---------- 2. провисающая гирлянда вдоль края ----------
+
+    public static void stripAboveTabs(View host, View tabs) {
+        strip(host, EDGE_BOTTOM, 0, 5, 0.85f, tabs);
+    }
 
     /**
      * Гирлянда «волнами» вдоль края вида host (рисуется поверх содержимого, нажатиям не мешает).
@@ -308,6 +384,10 @@ public class TelegyouGarland extends View {
      * offsetPx — отступ от края (например, высота статус-бара), sagDp — глубина провиса.
      */
     public static void strip(final View host, int edge, int offsetPx, float sagDp, float scale) {
+        strip(host, edge, offsetPx, sagDp, scale, null);
+    }
+
+    private static void strip(View host, int edge, int offsetPx, float sagDp, float scale, View tabs) {
         try {
             if (host == null) {
                 return;
@@ -319,7 +399,7 @@ public class TelegyouGarland extends View {
                     existing.setBounds(0, 0, host.getWidth(), host.getHeight());
                     return;
                 }
-                d = new Strip(edge, offsetPx, sagDp, scale);
+                d = new Strip(edge, offsetPx, sagDp, scale, tabs);
                 STRIPS.put(host, d);
             }
             host.getOverlay().add(d);
@@ -335,6 +415,7 @@ public class TelegyouGarland extends View {
     }
 
     private static final class Strip extends Drawable {
+        private final java.lang.ref.WeakReference<View> tabsRef;
         private final int edge;
         private final int offset;
         private final float sag;
@@ -342,14 +423,24 @@ public class TelegyouGarland extends View {
         private final Painter painter = new Painter();
         private final Path path = new Path();
         private int alpha = 255;
+        private float lastY0;
+        private int lastA;
+        private boolean hasY;
         private final Runnable tick = new Runnable() {
             @Override
             public void run() {
+                long rem = TelegyouSnow.scrollPauseRemaining();
+                if (rem > 0) {
+                    // Быстрая прокрутка: рисуем реже (10 к/с), но не замираем полностью.
+                    scheduleSelf(this, SystemClock.uptimeMillis() + 100);
+                    return;
+                }
                 invalidateSelf();
             }
         };
 
-        Strip(int edge, int offset, float sagDp, float scale) {
+        Strip(int edge, int offset, float sagDp, float scale, View tabs) {
+            tabsRef = tabs == null ? null : new java.lang.ref.WeakReference<>(tabs);
             this.edge = edge;
             this.offset = offset;
             this.sag = dp(sagDp);
@@ -364,12 +455,42 @@ public class TelegyouGarland extends View {
             }
             float W = getBounds().width(), H = getBounds().height();
             if (W <= 0 || H <= 0) {
+                // Цикл тика нельзя обрывать: без следующего кадра выключение гирлянды
+                // не перерисует хост и старый кадр останется на экране.
+                scheduleSelf(tick, SystemClock.uptimeMillis() + 200);
                 return;
             }
             float t = now();
+            boolean lite = TelegyouSnow.scrollPauseRemaining() > 0;
             int n = Math.max(3, Math.round(W / dp(120)));
             float seg = W / n;
             float y0 = edge == EDGE_TOP ? offset + dp(2) : H - offset - sag - dp(6) * scale;
+            int drawAlpha = alpha;
+            if (tabsRef != null) {
+                View tabs = tabsRef.get();
+                if (tabs == null || !(tabs.getParent() instanceof View)) {
+                    scheduleSelf(tick, SystemClock.uptimeMillis() + 200);
+                    return;
+                }
+                View wrapper = (View) tabs.getParent();
+                if (tabs.isShown() && tabs.getHeight() > 0 && tabs.getAlpha() > 0.01f) {
+                    // MainTabsActivity: host -> wrapper (insets and translation) -> tabs.
+                    // Keep the lowest bulbs above the panel, even during hide/show.
+                    y0 = wrapper.getY() + tabs.getY() - sag - dp(4);
+                    lastY0 = y0;
+                    hasY = true;
+                    drawAlpha = Math.round(alpha * tabs.getAlpha());
+                    lastA = drawAlpha;
+                } else if (hasY) {
+                    // Вкладки спрятали при прокрутке — гирлянду НЕ гасим:
+                    // держим последнюю позицию и почти полную яркость.
+                    y0 = lastY0;
+                    drawAlpha = Math.max(lastA, Math.round(alpha * 0.85f));
+                } else {
+                    scheduleSelf(tick, SystemClock.uptimeMillis() + 200);
+                    return;
+                }
+            }
             path.reset();
             for (int i = 0; i < n; i++) {
                 float x0 = seg * i;
@@ -379,14 +500,14 @@ public class TelegyouGarland extends View {
                 path.quadTo(x0 + seg / 2f + sway, y0 + deep * 2f, x0 + seg, y0); // нижняя точка = y0 + deep
             }
             painter.wire.setStrokeWidth(dp(1.2f) * scale);
-            painter.wire(c, path, alpha);
+            painter.wire(c, path, drawAlpha);
             int idx = 0;
-            idx = painter.bulbs(c, path, idx, t, alpha, dp(17) * scale, scale);
+            idx = painter.bulbs(c, path, idx, t, drawAlpha, dp(17) * scale, scale, -1, lite);
             // «узелки» в точках крепления
             for (int i = 1; i < n; i++) {
-                painter.one(c, seg * i, y0 - dp(2), idx++, t, alpha, scale * 0.8f, -1);
+                painter.one(c, seg * i, y0 - dp(2), idx++, t, drawAlpha, scale * 0.8f, -1, lite);
             }
-            scheduleSelf(tick, SystemClock.uptimeMillis() + FRAME);
+            scheduleSelf(tick, SystemClock.uptimeMillis() + frameDelay());
         }
 
         @Override
@@ -491,10 +612,14 @@ public class TelegyouGarland extends View {
         protected void onDraw(Canvas c) {
             loadCustom();
             if (!isOn() || CUSTOM.isEmpty()) {
+                // Держим опрос: после выключения без своего кадра старое изображение
+                // иначе остаётся навсегда (цикл анимации уже остановлен).
+                postInvalidateDelayed(1000);
                 return;
             }
             int w = getWidth(), h = getHeight();
             if (w <= 0 || h <= 0) {
+                postInvalidateDelayed(200);
                 return;
             }
             long curDialog = 0;
@@ -506,6 +631,7 @@ public class TelegyouGarland extends View {
             } catch (Throwable ignored) {
             }
             float t = now();
+            boolean lite = TelegyouSnow.scrollPauseRemaining() > 0;
             boolean drew = false;
             for (int i = 0; i < CUSTOM.size(); i++) {
                 CustomItem it = CUSTOM.get(i);
@@ -522,10 +648,19 @@ public class TelegyouGarland extends View {
                 path.quadTo(cx, cy, px2, py2);
                 painter.wire.setColor(WIRE_COLORS[Math.max(0, Math.min(WIRE_COLORS.length - 1, it.wireIdx))]);
                 painter.wire(c, path, 255);
-                painter.bulbs(c, path, i * 17, t, 255, dp(18), 0.9f, it.palIdx);
+                // Во время прокрутки — лёгкий режим: ореолы и блики не считаем.
+                painter.bulbs(c, path, i * 17, t, 255, dp(18), 0.9f, it.palIdx, lite);
             }
-            if (drew) {
-                postInvalidateDelayed(FRAME);
+            long rem = TelegyouSnow.scrollPauseRemaining();
+            if (rem > 0) {
+                // Во время прокрутки — 10 к/с, чтобы не замирало.
+                postInvalidateDelayed(100);
+            } else if (drew) {
+                postInvalidateDelayed(frameDelay());
+            } else {
+                // Ни один якорь не подошёл — держим цикл живым, иначе гирлянда
+                // не оживёт при открытии нужного чата до перезахода.
+                postInvalidateDelayed(300);
             }
         }
     }
@@ -555,6 +690,7 @@ public class TelegyouGarland extends View {
             protected void onDraw(Canvas c) {
                 int w = getWidth(), h = getHeight();
                 if (w <= 0 || h <= 0) {
+                    postInvalidateDelayed(200);
                     return;
                 }
                 float t = now();
@@ -577,7 +713,7 @@ public class TelegyouGarland extends View {
                         c.drawCircle(px2, py2, dp(6), handleP);
                     }
                 }
-                postInvalidateDelayed(FRAME);
+                postInvalidateDelayed(frameDelay());
             }
 
             @Override

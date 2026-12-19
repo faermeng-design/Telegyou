@@ -1,0 +1,100 @@
+name: Diag their build (arena/e3783b7f)
+on:
+  workflow_dispatch:
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Check keys
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          APP_HASH: ${{ secrets.APP_HASH }}
+        run: |
+          case "$APP_ID" in ''|*[!0-9]*) echo "::error::Секрет APP_ID пустой или не только цифры"; exit 1;; esac
+          if [ -z "$APP_HASH" ]; then echo "::error::Секрет APP_HASH пустой"; exit 1; fi
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL || true
+
+      - uses: actions/checkout@v4
+        with:
+          ref: arena/e3783b7f-telegyou
+          submodules: recursive
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install image tooling for Telegyou assets
+        run: python -m pip install --disable-pip-version-check Pillow
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+
+      - name: Put API keys
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          APP_HASH: ${{ secrets.APP_HASH }}
+        run: |
+          APP_ID=$(echo "$APP_ID" | tr -d '[:space:]')
+          APP_HASH=$(echo "$APP_HASH" | tr -d '[:space:]')
+          printf '%s = %s\n' "APP_ID" "$APP_ID" "APP_HASH" "$APP_HASH" > API_KEYS
+          F=TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          sed -i "s/APP_ID = [0-9]*;/APP_ID = $APP_ID;/" $F || true
+          sed -i "s/APP_HASH = \"[0-9a-f]*\";/APP_HASH = \"$APP_HASH\";/" $F || true
+
+      - name: Apply Telegyou mod (их шаг, но с контролем exit)
+        run: |
+          bash telegyou-mod.sh > /tmp/mod.log 2>&1; m=$?
+          bash telegyou-ui.sh >> /tmp/mod.log 2>&1; u=$?
+          echo "mod exit=$m ui exit=$u"
+          tail -n 25 /tmp/mod.log
+          if [ "$m" -ne 0 ] || [ "$u" -ne 0 ]; then
+            echo "::error::mod scripts failed: mod=$m ui=$u"
+            tail -n 60 /tmp/mod.log | sed 's/^/::error::MOD: /' | head -n 40
+            exit 1
+          fi
+
+      - name: Rename app to Telegyou
+        run: |
+          for f in $(grep -rl --include=strings.xml 'name=\"AppName' TMessagesProj TMessagesProj_App 2>/dev/null); do
+            sed -i 's|\(<string name=\"AppName[A-Za-z]*\"[^>]*>\)[^<]*\(</string>\)|\1Telegyou\2|' "$f"
+          done
+
+      - name: Install NDK and accept licenses
+        run: |
+          SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          NDK=$(grep -E "^\s*ndkVersion" TMessagesProj/build.gradle | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" || true)
+          yes | $SDKM --licenses > /dev/null || true
+          if [ -n "$NDK" ]; then $SDKM "ndk;$NDK"; fi
+
+      - name: Build APK (их assembleAfatDebug) с выводом ошибок в аннотации
+        run: |
+          chmod +x gradlew
+          set +e
+          ./gradlew --no-daemon --max-workers=2 --console=plain -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug > /tmp/build.log 2>&1
+          rc=$?
+          set -e
+          echo "build exit=$rc"
+          # всё в summary (для людей)
+          {
+            echo "### Build exit=$rc"
+            echo '```'
+            tail -n 120 /tmp/build.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # ключевые строки — в аннотации (читаемы через API)
+          esc() { printf '%s' "$1" | sed 's/%/%25/g; s/\r//g' | cut -c1-240; }
+          if [ "$rc" -ne 0 ]; then
+            grep -E "error:|FAILURE:|What went wrong|Execution failed for task|Caused by:|BUILD FAILED" /tmp/build.log \
+              | head -n 30 | while IFS= read -r l; do echo "::error::$(esc "$l")"; done
+            # контекст первого javac-эrrора
+            grep -m1 -A6 "error:" /tmp/build.log | tail -n +2 | while IFS= read -r l; do echo "::error::ctx: $(esc "$l")"; done
+            echo "::error::build exit=$rc (полный лог в Summary шага и в /tmp/build.log)"
+          fi
+          exit $rc

@@ -13,7 +13,7 @@ import java.util.TimeZone;
 /** Telegyou: цвета, фон, стрик и счётчики мода. */
 public class TelegyouTheme {
 
-    public static final String VERSION = "Telegyou 1.0.0 beta";
+    public static final String VERSION = "Telegyou 2.2.0";
 
     public static final String[] ACCENT_NAMES = {
             "Ультрафиолет", "Мята", "Океан", "Закат", "Лайм", "Роза",
@@ -66,22 +66,43 @@ public class TelegyouTheme {
         TelegyouDesignSwitch.version++;
     }
 
-    /** Акцент, подходящий текущей теме (тёмная/светлая). */
+    /** Акцент, подходящий текущей теме (тёмная/светлая). Кэшируется: getIdentifier
+     *  — дорогой вызов, а раньше шёл на каждое обращение к цветам M3 (~7-10 раз на кадр). */
+    private static volatile int autoAccentCache = Integer.MIN_VALUE;
+    private static volatile int autoAccentStamp = -1;
+
     public static int autoAccent() {
+        int uiNight;
+        try {
+            uiNight = (ApplicationLoader.applicationContext.getResources().getConfiguration().uiMode
+                    & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES ? 1 : 0;
+        } catch (Throwable t) {
+            uiNight = 0;
+        }
+        int stamp = version * 2 + uiNight;
+        int cached = autoAccentCache;
+        if (cached != Integer.MIN_VALUE && autoAccentStamp == stamp) {
+            return cached;
+        }
+        int v;
         try {
             android.content.res.Resources res = ApplicationLoader.applicationContext.getResources();
             if (android.os.Build.VERSION.SDK_INT >= 31) {
                 int id = res.getIdentifier("system_accent1_500", "color", "android");
                 if (id != 0) {
-                    return res.getColor(id, ApplicationLoader.applicationContext.getTheme());
+                    v = res.getColor(id, ApplicationLoader.applicationContext.getTheme());
+                } else {
+                    v = uiNight == 1 ? 0xFF9B5CFF : 0xFF38BDF8;
                 }
+            } else {
+                v = uiNight == 1 ? 0xFF9B5CFF : 0xFF38BDF8;
             }
-            boolean dark = (res.getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-                    == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-            return dark ? 0xFF9B5CFF : 0xFF38BDF8;
         } catch (Throwable t) {
-            return ACCENTS[0];
+            v = ACCENTS[0];
         }
+        autoAccentCache = v;
+        autoAccentStamp = stamp;
+        return v;
     }
 
     public static void setAccentIndex(int i) {
@@ -290,6 +311,7 @@ public class TelegyouPlaneView extends View {
     private ValueAnimator hop;
     private float t = 0f;
     private float hopV = 0f;
+    private long lastLoopTick;
     private boolean flying;
     private int glowColor = 0;
     private int glowSize = 0;
@@ -391,6 +413,14 @@ public class TelegyouPlaneView extends View {
             @Override
             public void onAnimationUpdate(ValueAnimator a) {
                 t = (Float) a.getAnimatedValue();
+                // Перерисовка не чаще30fps, на слабых устройствах —10fps:
+                // бесконечный полёт самолётика не должен съедать кадры списка.
+                long now = android.os.SystemClock.uptimeMillis();
+                long minFrame = org.telegram.messenger.SharedConfig.deviceIsLow() ? 100L : 33L;
+                if (now - lastLoopTick < minFrame) {
+                    return;
+                }
+                lastLoopTick = now;
                 invalidate();
             }
         });
@@ -983,6 +1013,9 @@ public class TelegyouUi {
         private int shaderColor;
         private int shaderR;
         private int shaderAlphaKind = -1;
+        private long lastTick;
+        private int blobFilterColor = 1;
+        private android.graphics.ColorFilter blobFilter;
 
         public Bg(Context c) {
             super(c);
@@ -996,7 +1029,9 @@ public class TelegyouUi {
         @Override
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
-            if (anim == null) {
+            // Слабое устройство: живой стеклянный фон рисуется один раз статично,
+            // без ValueAnimator — экономия постоянных30fps на всём экране страницы.
+            if (anim == null && !org.telegram.messenger.SharedConfig.deviceIsLow()) {
                 anim = ValueAnimator.ofFloat(0f, 1f);
                 anim.setDuration(26000);
                 anim.setRepeatCount(ValueAnimator.INFINITE);
@@ -1005,7 +1040,18 @@ public class TelegyouUi {
                     @Override
                     public void onAnimationUpdate(ValueAnimator a) {
                         t = (Float) a.getAnimatedValue();
-                        invalidate();
+                        if (org.telegram.messenger.TelegyouExpressive.design()) {
+                            // M3: onDraw рисует статичный плоский цвет — кадры
+                            // странице не нужны, список при прокрутке не тормозит.
+                            return;
+                        }
+                        // Стекло: не чаще30fps, иначе ValueAnimator перерисовывает
+                        // всю страницу вместе со списком на каждом пульсе.
+                        long now = android.os.SystemClock.uptimeMillis();
+                        if (now - lastTick >= 33) {
+                            lastTick = now;
+                            invalidate();
+                        }
                     }
                 });
                 anim.start();
@@ -1058,7 +1104,11 @@ public class TelegyouUi {
         }
 
         private void drawBlob(Canvas canvas, float x, float y, int color, int alpha) {
-            blob.setColorFilter(new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN));
+            if (blobFilter == null || blobFilterColor != color) {
+                blobFilterColor = color;
+                blobFilter = new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN);
+            }
+            blob.setColorFilter(blobFilter);
             blob.setAlpha(alpha);
             canvas.save();
             canvas.translate(x, y);
@@ -1915,8 +1965,8 @@ public class TelegyouLookFragment extends TelegyouPage {
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Дополнительная настройка оформления")));
         LinearLayout designCard = TelegyouUi.card(c);
         designCard.addView(TelegyouUi.arrowRow(c,
-                TelegyouLang.t("Дизайн, снег и размытие"),
-                TelegyouLang.t("Стиль чатов, скорость снега и плавность эффектов"),
+                TelegyouLang.t("Дизайн и размытие"),
+                TelegyouLang.t("Стиль чатов, вкладки и плавность эффектов"),
                 new TelegyouUi.OnClick() {
                     @Override public void run() {
                         presentFragment(new TelegyouDesignFragment());
@@ -2005,13 +2055,6 @@ public class TelegyouLookFragment extends TelegyouPage {
                 TelegyouLang.t("Снежинки по экрану и сугроб у поля ввода"),
                 TelegyouSnow.isOn(), new TelegyouUi.OnBool() {
                     @Override public void on(boolean v) { TelegyouSnow.setOn(v); apply(); }
-                }));
-        snowCard.addView(TelegyouUi.divider(c));
-        snowCard.addView(new TelegyouUi.SwitchRow(c,
-                TelegyouLang.t("Снег на чатах"),
-                TelegyouLang.t("Насыпается на чаты и осыпается при пролистывании и входе"),
-                TelegyouSnow.snowAccumulate(), new TelegyouUi.OnBool() {
-                    @Override public void on(boolean v) { TelegyouSnow.setSnowAccumulate(v); }
                 }));
         snowCard.addView(TelegyouUi.divider(c));
         snowCard.addView(sliderRow(c, TelegyouLang.t("Скорость снега"),

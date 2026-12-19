@@ -1,6 +1,6 @@
 #!/bin/bash
 # Telegyou: исправления — белая вспышка при отправке, квадраты при свайпе чата,
-# гирлянда поверх текста, белый акцент, свои цвета, «Удалить всё» в архиве, аватарка.
+# гирлянда поверх текста, белый акцент, свои цвета, аватарка.
 mkdir -p TMessagesProj/src/main/assets/telegyou
 cp mod/telegyou-avatar.jpg TMessagesProj/src/main/assets/telegyou/avatar.jpg
 cp mod/telegyou-black.attheme TMessagesProj/src/main/assets/telegyou/black.attheme
@@ -45,8 +45,8 @@ edit("ui/Cells/DialogCell.java",
 
 # 3. гирлянда не залезает на чаты и кнопки
 edit("ui/MainTabsActivity.java",
-     "        TelegyouGarland.strip(contentView, TelegyouGarland.EDGE_BOTTOM, AndroidUtilities.navigationBarHeight + AndroidUtilities.dp(58), 5, 0.85f); // telegyou:newyear\n",
-     """        TelegyouGarland.strip(contentView, TelegyouGarland.EDGE_BOTTOM, AndroidUtilities.navigationBarHeight + AndroidUtilities.dp(58), 5, 0.85f); // telegyou:newyear
+     "        TelegyouGarland.stripAboveTabs(contentView, tabsView); // telegyou:newyear\n",
+     """        TelegyouGarland.stripAboveTabs(contentView, tabsView); // telegyou:newyear
         AndroidUtilities.runOnUIThread(() -> { // telegyou:bugfix обновить старую тему Black
             if (org.telegram.messenger.TelegyouDesignSwitch.refreshBlack() && getParentLayout() != null) {
                 getParentLayout().rebuildAllFragmentViews(false, false);
@@ -108,7 +108,8 @@ edit(T, "    private static int getColorFromTable(SparseIntArray currentColors, 
         }
 """, "свои цвета поверх темы")
 
-# 6. страница мода: «Удалить всё» в архиве и вход в свои цвета
+# 6. страница мода: вход в свои цвета (кнопка «Удалить всё» убрана: очистка архива
+#    переехала в меню (⋮) нативного Архива — mod/097)
 edit("ui/TelegyouWebFragment.java",
      "        @JavascriptInterface\n        public void setSnow(boolean value) {",
      """        @JavascriptInterface
@@ -121,25 +122,6 @@ edit("ui/TelegyouWebFragment.java",
 edit("ui/TelegyouWebFragment.java", 'if ("close".equals(page)) {',
      'if ("colors".equals(page)) {\n                    presentFragment(new TelegyouLookFragment());\n                } else if ("close".equals(page)) {', "открыть цвета")
 H = "TMessagesProj/src/main/assets/telegyou/index.html"
-edit(H, """      <div id="archive-list">${archiveListHTML()}</div>""",
-     """      ${state.archiveItems.length ? `<button id="arch-clear" style="width:100%;margin:0 0 12px;padding:14px;border:0;border-radius:18px;background:#D32F2F;color:#fff;-webkit-text-fill-color:#fff;font-size:16px;font-weight:700;" onclick="askClearArchive(this)">Удалить всё (${state.archiveItems.length})</button>` : ''}
-      <div id="archive-list">${archiveListHTML()}</div>""", "веб: кнопка удалить всё")
-edit(H, "function attachArchiveSwipe() {", """let clearArmed = 0;
-function askClearArchive(btn) {
-  if (Date.now() - clearArmed > 4000) {
-    clearArmed = Date.now();
-    btn.textContent = 'Нажми ещё раз — удалить всё навсегда';
-    setTimeout(() => { if (btn.isConnected && Date.now() - clearArmed >= 4000) btn.textContent = `Удалить всё (${state.archiveItems.length})`; }, 4100);
-    return;
-  }
-  clearArmed = 0;
-  if (NATIVE && NATIVE.clearArchive) NATIVE.clearArchive();
-  state.archiveItems = [];
-  saveState(); render();
-  showToast('Архив очищен');
-}
-
-function attachArchiveSwipe() {""", "веб: удалить всё")
 edit(H, """          <p class="subtext">Цвет, фон и иконка приложения.</p>
         </div>
 """, """          <p class="subtext">Цвет, фон и иконка приложения.</p>

@@ -113,11 +113,22 @@ public class TelegyouBannerFragment extends TelegyouPage {
                 }
             }), 10);
         }
+        if (b != null && !busy && !TelegyouBannerNet.published(currentAccount)) {
+            // сервер не принял — баннер остался локальным, даём повторить отправку
+            TelegyouKit.add(list, TelegyouKit.button(c, "Отправить на сервер ещё раз", false, new TelegyouUi.OnClick() {
+                @Override
+                public void run() {
+                    sync(true, false);
+                }
+            }),10);
+        }
         TelegyouKit.add(list, TelegyouUi.note(c, b == null
                 ? "Твой баннер будет виден всем, кто пользуется Telegyou. В обычном Telegram его не видно."
-                : TelegyouBannerNet.published(currentAccount)
-                        ? "Твой баннер виден всем, кто пользуется Telegyou. В обычном Telegram его не видно."
-                        : "Загружаю баннер на сервер Telegyou…"), 14);
+                : busy
+                        ? "Загружаю баннер на сервер Telegyou…"
+                        : TelegyouBannerNet.published(currentAccount)
+                                ? "Твой баннер виден всем, кто пользуется Telegyou. В обычном Telegram его не видно."
+                                : "Баннер установлен локально — виден только тебе. Сервер его не принял, но картинка сохранена."),14);
     }
 
     private void sync(final boolean publish, final boolean removeLocal) {

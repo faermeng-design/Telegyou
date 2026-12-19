@@ -59,13 +59,18 @@ s = open(f, encoding="utf-8").read()
 if "telegyouShownDeleted" in s:
     print("deletedui: ChatMessageCell уже готов")
 else:
-    a = "            if (telegyouDeleted) {\n                String telegyouLabel"
-    if s.count(a) != 1:
+    a = "            if (telegyouDeleted) {"
+    matches = s.count(a)
+    if matches == 0:
         print("WARNING deletedui: место в ChatMessageCell не найдено")
     else:
-        s = s.replace(a, "            telegyouShownDeleted = telegyouDeleted;\n" + a, 1)
+        s = s.replace(a, "            telegyouShownDeleted = telegyouDeleted;\n" + a)
         b = "    public void forceResetMessageObject() {"
-        s = s.replace(b, "    public boolean telegyouShownDeleted;\n\n" + b, 1)
+        if "public boolean telegyouShownDeleted;" not in s:
+            if s.count(b) != 1:
+                print("WARNING deletedui: место для поля ChatMessageCell не найдено")
+            else:
+                s = s.replace(b, "    public boolean telegyouShownDeleted;\n\n" + b, 1)
         open(f, "w", encoding="utf-8").write(s)
         n += 1
 

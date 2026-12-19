@@ -83,7 +83,12 @@ public class BuildVars {
     private static Boolean betaApp;
     public static boolean isBetaApp() {
         if (betaApp == null) {
-            betaApp = ApplicationLoader.applicationContext != null && "org.telegram.messenger.beta".equals(ApplicationLoader.applicationContext.getPackageName());
+            betaApp = ApplicationLoader.applicationContext != null;
+            if (betaApp) {
+                String pkg = ApplicationLoader.applicationContext.getPackageName();
+                // После переименования пакета (mod/031) бета-сборка может называться com.telegyou.app.beta.
+                betaApp = pkg != null && (pkg.endsWith(".beta") || "org.telegram.messenger.beta".equals(pkg));
+            }
         }
         return betaApp;
     }

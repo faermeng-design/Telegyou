@@ -162,7 +162,8 @@ public class TelegyouBannerVideo {
             }
             Anim a = new Anim();
             a.frames = frames.toArray(new Bitmap[0]);
-            a.frameDelayMs = FRAME_INTERVAL_MS;
+            // На слабых устройствах — вдвое реже (9fps): профильный баннер не должен дёргать кадры.
+            a.frameDelayMs = org.telegram.messenger.SharedConfig.deviceIsLow() ? FRAME_INTERVAL_MS * 2 : FRAME_INTERVAL_MS;
             return a;
         } catch (Throwable t) {
             FileLog.e(t);

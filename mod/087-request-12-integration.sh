@@ -64,7 +64,7 @@ patch("ui/ProfileActivity.java",
       "        otherItem.removeAllSubItems();\n        animatingItem = null;\n"
       "        try { // telegyou:streakmenu\n"
       "            if (userId != 0 && !myProfile && userId != getUserConfig().getClientUserId() && org.telegram.messenger.TelegyouStreak.get(userId) != null) {\n"
-      "                otherItem.addSubItem(0x7e31, R.drawable.icon_plane, org.telegram.messenger.TelegyouLang.t(\"Стрик\") + \" · \" + org.telegram.messenger.TelegyouStreak.badgeDays(userId));\n"
+      "                otherItem.addSubItem(0x7e31, R.drawable.send_plane_24, org.telegram.messenger.TelegyouLang.t(\"Стрик\") + \" · \" + org.telegram.messenger.TelegyouStreak.badgeDays(userId));\n"
       "            }\n"
       "        } catch (Throwable ignored) {}\n",
       "пункт «Стрик» в меню профиля", "telegyou:streakmenu")

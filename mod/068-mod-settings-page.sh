@@ -268,15 +268,11 @@ rep('''      <div class="card row-card" onclick="nativeOpen('more')">''', '''   
 
       <div class="card row-card" onclick="nativeOpen('more')">''', "прокси")
 
-# выключатели снега и гирлянды
-rep('''      <div class="section-label">ЦВЕТ</div>''', '''      <div class="section-label">НОВЫЙ ГОД</div>
-      <div class="card switch-row" onclick="toggleSnow()">
-        <div><div class="tile-title" style="font-size:16px;">Падающий снег</div><p class="subtext">Снежинки поверх всего приложения</p></div>
-        <div class="switch ${state.snow ? 'on' : ''}"></div>
-      </div>
-      <div class="card switch-row" onclick="toggleGarland()">
-        <div><div class="tile-title" style="font-size:16px;">Гирлянда</div><p class="subtext">Новогодние огоньки поверх приложения</p></div>
-        <div class="switch ${state.garland ? 'on' : ''}"></div>
+# снег и гирлянда: один набор настроек — во «Внешнем виде» (нативном).
+# Быстрые тумблеры здесь убраны, чтобы настройки не повторялись в двух разделах.
+rep('''      <div class="section-label">ЦВЕТ</div>''', '''      <div class="card row-card" onclick="nativeOpen('appearance')">
+        <div class="icon-badge" style="margin:0;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M3.34 7l17.32 10M20.66 7L3.34 17"/><circle cx="12" cy="12" r="2.4"/></svg></div>
+        <div><div class="tile-title" style="font-size:16px;">Снег и гирлянда</div><p class="subtext">Все настройки во «Внешнем виде»</p></div>
       </div>
       <div class="section-label">ЦВЕТ</div>''', "снег")
 

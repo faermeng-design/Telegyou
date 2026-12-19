@@ -503,7 +503,7 @@ public class TelegyouDeletedArchive {
             try {
                 File media = new File(dir(), "media");
                 media.mkdirs();
-                long total = folderSize(media);
+                long total = -1; // Only scan media if this batch actually copies a file.
                 if (keys == null) {
                     keys = new java.util.HashSet<>();
                     for (String l : readLines()) {
@@ -533,6 +533,7 @@ public class TelegyouDeletedArchive {
                         continue;
                     }
                     File src = sources.get(i);
+                    if (src != null && total < 0) total = folderSize(media);
                     if (src != null && total + src.length() < MAX_TOTAL) {
                         String name = o.optInt("acc") + "_" + o.optLong("dialog") + "_" + o.optInt("mid") + "_" + src.getName().replaceAll("[^A-Za-z0-9._-]", "_");
                         File dst = new File(media, name);
@@ -620,6 +621,69 @@ public class TelegyouDeletedArchive {
         }
         return out;
     }
+
+    // telegyou:096-archive-start
+    /** Последние записи указанного диалога, новые сверху. */
+    public static ArrayList<JSONObject> latestForDialog(long dialog, int limit) {
+        ArrayList<JSONObject> out = new ArrayList<>();
+        synchronized (lock) {
+            ArrayList<String> lines = readLines();
+            for (int i = lines.size() - 1; i >= 0 && out.size() < limit; i--) {
+                try {
+                    JSONObject o = new JSONObject(lines.get(i));
+                    if (o.optLong("dialog") != dialog) {
+                        continue;
+                    }
+                    out.add(o);
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Удаляет из архива все записи указанного диалога. */
+    public static void removeDialog(long dialog) {
+        synchronized (lock) {
+            try {
+                ArrayList<String> lines = readLines();
+                StringBuilder sb = new StringBuilder();
+                ArrayList<String> dropped = new ArrayList<>();
+                int kept = 0;
+                for (String l : lines) {
+                    try {
+                        JSONObject o = new JSONObject(l);
+                        if (o.optLong("dialog") == dialog) {
+                            String path = o.optString("file");
+                            if (path.length() > 0) {
+                                dropped.add(path);
+                            }
+                            continue;
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    sb.append(l).append('\n');
+                    kept++;
+                }
+                if (kept != lines.size()) {
+                    FileWriter w = new FileWriter(file(), false);
+                    w.write(sb.toString());
+                    w.close();
+                    keys = null;
+                    for (String path : dropped) {
+                        try {
+                            new File(path).delete();
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+            } catch (Throwable t) {
+                FileLog.e(t);
+            }
+        }
+    }
+
+    // telegyou:096-archive-end
 
     public static int count() {
         synchronized (lock) {

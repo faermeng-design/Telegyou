@@ -3,9 +3,14 @@
 # (Классика/Океан/Premium/...) и вставляем переход на наши иконки (TelegyouIconFragment).
 set -e
 python3 - <<'PY'
-import sys
+import os, sys
 sys.path.insert(0, "mod")
 from _ascii import to_ascii
+
+if not os.path.exists("TMessagesProj/src/main/java/org/telegram/ui/TelegyouIconFragment.java") \
+        or not os.path.exists("TMessagesProj/src/main/java/org/telegram/messenger/TelegyouIcons.java"):
+    print("WARNING icons2: TelegyouIconFragment/TelegyouIcons не установлены (Pillow?), пропускаем")
+    raise SystemExit(0)
 
 p = "TMessagesProj/src/main/java/org/telegram/ui/ThemeActivity.java"
 s = open(p, encoding="utf-8").read()

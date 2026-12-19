@@ -16,51 +16,11 @@ def patch(path, old, new, what, count=1):
     open(path, "w", encoding="utf-8").write(s)
     print("chat: сделано:", what)
 
-# ---- 1. MessageDrawable: цвета пузырей M3, тени и радиус 22dp ----
+# ---- 1. MessageDrawable: M3 применяется через TelegyouColors.override
+# (ключи key_chat_inBubble/outBubble/*Shadow остаются в overrideKeys), а цвета
+# тем чата берутся из ResourcesProvider — исходный getColor не заменяем,
+# иначе «тема не меняется».
 p = B + "ui/ActionBar/MessageDrawable.java"
-
-# 1a) setTop
-patch(p, '''        } else if (isOut) {
-            color = getColor(isSelected ? Theme.key_chat_outBubbleSelected : Theme.key_chat_outBubble);
-            gradientColor1 = getCurrentColor(Theme.key_chat_outBubbleGradient1);
-            gradientColor2 = getCurrentColor(Theme.key_chat_outBubbleGradient2);
-            gradientColor3 = getCurrentColor(Theme.key_chat_outBubbleGradient3);
-            animatedGradient = getCurrentColor(Theme.key_chat_outBubbleGradientAnimated) != 0;
-        } else {
-            color = getColor(isSelected ? Theme.key_chat_inBubbleSelected : Theme.key_chat_inBubble);''',
-'''        } else if (isOut) {
-            color = isSelected ? getColor(Theme.key_chat_outBubbleSelected) : org.telegram.messenger.TelegyouExpressive.outBubble();
-            gradientColor1 = getCurrentColor(Theme.key_chat_outBubbleGradient1);
-            gradientColor2 = getCurrentColor(Theme.key_chat_outBubbleGradient2);
-            gradientColor3 = getCurrentColor(Theme.key_chat_outBubbleGradient3);
-            animatedGradient = getCurrentColor(Theme.key_chat_outBubbleGradientAnimated) != 0;
-        } else {
-            color = isSelected ? getColor(Theme.key_chat_inBubbleSelected) : org.telegram.messenger.TelegyouExpressive.inBubble();''',
-      "setTop цвета пузырьков")
-
-# 1b) getBackgroundDrawable color & shadow
-patch(p, '''        } else if (isSelected) {
-            color = getColor(isOut ? Theme.key_chat_outBubbleSelected : Theme.key_chat_inBubbleSelected);
-        } else {
-            color = getColor(isOut ? Theme.key_chat_outBubble : Theme.key_chat_inBubble);
-        }''',
-'''        } else if (isSelected) {
-            color = getColor(isOut ? Theme.key_chat_outBubbleSelected : Theme.key_chat_inBubbleSelected);
-        } else {
-            color = isOut ? org.telegram.messenger.TelegyouExpressive.outBubble() : org.telegram.messenger.TelegyouExpressive.inBubble();
-        }''',
-      "getBackgroundDrawable цвета пузырьков")
-
-patch(p,
-      "        int shadowColor = getColor(isOut ? Theme.key_chat_outBubbleShadow : Theme.key_chat_inBubbleShadow);",
-      "        int shadowColor = isOut ? org.telegram.messenger.TelegyouExpressive.outBubbleShadow() : org.telegram.messenger.TelegyouExpressive.inBubbleShadow();",
-      "getBackgroundDrawable тень пузырька")
-
-# 1c) getShadowDrawable color
-patch(p,
-      "        int color = getColor(isOut ? Theme.key_chat_outBubbleShadow : Theme.key_chat_inBubbleShadow);",
-      "        int color = isOut ? org.telegram.messenger.TelegyouExpressive.outBubbleShadow() : org.telegram.messenger.TelegyouExpressive.inBubbleShadow();",
-      "getShadowDrawable тень пузырька")
 
 # 1d) M3 asymmetrical corner geometry (22dp outer, 6dp grouped inner)
 s_md = open(p, encoding="utf-8").read()
@@ -151,33 +111,8 @@ patch(bp, '''                .setBackgroundColor((r, isDark) -> {
                 .setShadowColor(org.telegram.messenger.TelegyouExpressive.design() ? 0 : 0x20000000, 0)''',
       "M3 top chat panel")
 
-# ---- 3. ChatActivity: фон чата, шапка M3 ----
-p2 = B + "ui/ChatActivity.java"
-s2 = open(p2, encoding="utf-8").read()
-
-anchor = "        fragmentView = contentView = new ChatActivityFragmentView(context, parentLayout);\n"
-if "telegyou:chat-bg" not in s2:
-    if s2.count(anchor) != 1:
-        print("WARNING chat: место фона чата не найдено")
-    else:
-        inject = anchor + "        org.telegram.messenger.TelegyouExpressive.styleChatBackground(contentView); // telegyou:chat-bg\n"
-        s2 = s2.replace(anchor, inject, 1)
-        open(p2, "w", encoding="utf-8").write(s2)
-        print("chat: фон чата стилизован")
-else:
-    print("chat: фон чата уже стилизован")
-
-a4 = "        actionBar.setBackground(null);\n"
-if "telegyou:chat-header" not in s2:
-    if s2.count(a4) != 1:
-        print("WARNING chat: место шапки чата не найдено")
-    else:
-        inject = a4 + "        org.telegram.messenger.TelegyouExpressive.styleChatHeader(actionBar); // telegyou:chat-header\n"
-        s2 = s2.replace(a4, inject, 1)
-        open(p2, "w", encoding="utf-8").write(s2)
-        print("chat: шапка чата стилизована")
-else:
-    print("chat: шапка чата уже стилизована")
+# ---- 3. ChatActivity: фон чата и шапка НЕ перекрашиваем —
+# плоский chatSurface/topPanelBg затирал обои и палитру тем («только чёрный/белый»).
 
 print("Telegyou chat: Material 3 стиль чата подключён")
 PY

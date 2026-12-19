@@ -20,7 +20,7 @@ if "telegyou:webfeatures" not in s:
                 o.put("isOwner", TelegyouBadgeAdmin.isOwner(currentAccount)); // telegyou:webfeatures
                 o.put("designStatus", TelegyouDesignFragment.shortStatus());
                 try {
-                    android.content.Context ctx = ApplicationLoader.applicationContext;
+                    android.content.Context ctx = org.telegram.messenger.ApplicationLoader.applicationContext;
                     String[] pm = org.telegram.messenger.NotificationsService.mood(ctx);
                     o.put("petName", org.telegram.messenger.NotificationsService.petName(ctx));
                     o.put("petFace", pm[0]);
@@ -35,7 +35,7 @@ if "telegyou:webfeatures" not in s:
     n_bridge = '''        @JavascriptInterface
         public void petAction(final String kind) {
             try {
-                android.content.Context ctx = ApplicationLoader.applicationContext;
+                android.content.Context ctx = org.telegram.messenger.ApplicationLoader.applicationContext;
                 String act = "feed".equals(kind)
                         ? org.telegram.messenger.NotificationsService.ACT_FEED
                         : org.telegram.messenger.NotificationsService.ACT_PET;

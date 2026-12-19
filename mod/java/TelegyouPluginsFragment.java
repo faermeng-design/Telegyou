@@ -46,7 +46,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
 
         // каждое расширение со своей иконкой
         c2.addView(pluginRow(c, ".plugin", TelegyouUi.PLUGIN, TelegyouLang.t("Файл плагина exteraGram"),
-                TelegyouLang.t("Неоднородный пакет плагина")));
+                TelegyouLang.t("Основной пакет плагина")));
         c2.addView(TelegyouUi.divider(c));
         c2.addView(pluginRow(c, ".elyx", TelegyouUi.ELYX, TelegyouLang.t("Расширение плагина"),
                 TelegyouLang.t("Дополнение к плагину")));
@@ -55,7 +55,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                 TelegyouLang.t("Архив с плагинами")));
         list.addView(c2);
 
-        list.addView(TelegyouUi.note(c, TelegyouLang.t("Плагины — функция exteraGram (exteraSquad). Для установки нужна версия «Telegyou + плагины». Файлы плагинов в чате открываются установкой и имеют специальный значок по расширению.")));
+        list.addView(TelegyouUi.note(c, TelegyouLang.t("Плагины — функция exteraGram (exteraSquad). Для установки нужна сборка Telegyou с плагинами. Файлы плагинов в чате открываются установкой и имеют специальный значок по расширению.")));
     }
 
     private LinearLayout pluginRow(Context c, String ext, String iconPath, String title, String sub) {

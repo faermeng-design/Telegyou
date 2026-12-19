@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 MSG="TMessagesProj/src/main/java/org/telegram/messenger"
-REPO="${GITHUB_REPOSITORY:-faermeng-design/Telegram}"
+REPO="${GITHUB_REPOSITORY:-faermeng-design/Telegyou}"
 BRANCH="${GITHUB_REF_NAME:-master}"
 BASE_URL="https://raw.githubusercontent.com/${REPO}/${BRANCH}/"
 
@@ -270,6 +270,9 @@ public class BadgeManager {
                 return null;
             }
             b = BitmapFactory.decodeFile(f.getPath());
+            if (b != null && isBlankBadge(b)) {
+                b = null;
+            }
             if (b != null) {
                 bitmaps.put(name, b);
             }
@@ -277,10 +280,66 @@ public class BadgeManager {
         }
     }
 
-    /** Дописывает значок к имени, если у пользователя он есть. */
+    /** Полностью пустая/однотонная картинка = неудачный рендер (белый квадрат вместо значка). */
+    private static boolean isBlankBadge(Bitmap b) {
+        try {
+            int w = b.getWidth(), h = b.getHeight();
+            if (w <= 0 || h <= 0) {
+                return true;
+            }
+            int stepX = Math.max(1, w / 12), stepY = Math.max(1, h / 12);
+            int first = 0;
+            boolean seen = false;
+            int opaque = 0;
+            for (int y = 0; y < h; y += stepY) {
+                for (int x = 0; x < w; x += stepX) {
+                    int p = b.getPixel(x, y);
+                    if ((p >>> 24) < 8) {
+                        continue;
+                    }
+                    opaque++;
+                    if (!seen) {
+                        seen = true;
+                        first = p;
+                    } else if (p != first) {
+                        return false;
+                    }
+                }
+            }
+            return opaque < 3;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Буквы/цифры/пробелы — это текст имени, а не эмодзи-значок: картинкой не заменяем. */
+    private static boolean isPlainText(String s) {
+        if (s == null || s.length() == 0) {
+            return true;
+        }
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (!(Character.isLetterOrDigit(c) || c == ' ')) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Дописывает значок к имени, если у пользователя он есть. Подделка бейджа через MARK в имени снимается. */
     public static String decorate(long userId, String name) {
         if (name == null || userId == 0) {
             return name;
+        }
+        if (name.indexOf(MARK) >= 0) {
+            StringBuilder clean = new StringBuilder(name.length());
+            for (int i = 0; i < name.length(); i++) {
+                char c = name.charAt(i);
+                if (c != MARK) {
+                    clean.append(c);
+                }
+            }
+            name = clean.toString();
         }
         try {
             String badge = badgeOf(userId);
@@ -325,15 +384,30 @@ public class BadgeManager {
                         continue;
                     }
                     int start = i - icon.length();
-                    if (start < 0 || !icon.equals(sp.subSequence(start, i).toString())) {
+                    if (start < 0) {
+                        continue;
+                    }
+                    String region = sp.subSequence(start, i).toString();
+                    if (!icon.equals(region) || isPlainText(region)) {
                         continue;
                     }
                     Bitmap bmp = bitmapOf(e.getKey());
-                    if (bmp == null) {
+                    if (bmp == null || isBlankBadge(bmp)) {
                         continue;
                     }
                     Drawable d = new BitmapDrawable(ApplicationLoader.applicationContext.getResources(), bmp);
-                    d.setBounds(0, 0, size, size);
+                    // Якорь mod/018 и mod/039: telegyouSize — рамка значка (1.2f, ниже её меняет 039).
+                    int telegyouSize = (int) (size * 1.2f);
+                    // Пропорции картинки сохраняем: раньше широкие значки сплющивались в квадрат.
+                    int bw = telegyouSize, bh = telegyouSize;
+                    if (bmp.getWidth() > 0 && bmp.getHeight() > 0) {
+                        if (bmp.getWidth() >= bmp.getHeight()) {
+                            bh = Math.max(1, Math.round(telegyouSize * (float) bmp.getHeight() / bmp.getWidth()));
+                        } else {
+                            bw = Math.max(1, Math.round(telegyouSize * (float) bmp.getWidth() / bmp.getHeight()));
+                        }
+                    }
+                    d.setBounds((telegyouSize - bw) / 2, telegyouSize - bh, (telegyouSize - bw) / 2 + bw, telegyouSize);
                     DynamicDrawableSpan[] old = sp.getSpans(start, i + 1, DynamicDrawableSpan.class);
                     for (int j = 0; j < old.length; j++) {
                         sp.removeSpan(old[j]);

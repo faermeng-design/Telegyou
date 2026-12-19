@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.TypedValue;
@@ -288,7 +289,18 @@ public class TelegyouArchiveSettingsFragment extends TelegyouPage {
         return row;
     }
 
-    @Override
+    /** Скрыть/показать архив в списке чатов (та же настройка, что и свайпом по архиву). */
+    private static void setArchiveHidden(boolean v) {
+        try {
+            org.telegram.messenger.SharedConfig.archiveHidden = v;
+            org.telegram.messenger.MessagesController.getGlobalMainSettings()
+                    .edit().putBoolean("archiveHidden", v).apply();
+            org.telegram.messenger.NotificationCenter.getGlobalInstance()
+                    .postNotificationName(org.telegram.messenger.NotificationCenter.dialogsNeedReload, true);
+        } catch (Throwable ignored) {
+        }
+    }
+
     protected void build(final Context c, LinearLayout list) {
         seenVer = TelegyouDeletedArchive.configVersion;
 
@@ -303,6 +315,20 @@ public class TelegyouArchiveSettingsFragment extends TelegyouPage {
                     }
                 }));
         TelegyouKit.add(list, master, 0);
+
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Скрыть архив из списка")));
+        LinearLayout hideCard = TelegyouUi.card(c);
+        hideCard.addView(new TelegyouUi.SwitchRow(c,
+                TelegyouLang.t("Скрыть архив из списка чатов"),
+                TelegyouLang.t("Вход в архив: свайп вниз по списку или ввод слова «архив» в поиске"),
+                org.telegram.messenger.SharedConfig.archiveHidden, new TelegyouUi.OnBool() {
+                    @Override
+                    public void on(boolean v) {
+                        setArchiveHidden(v);
+                        rebuild();
+                    }
+                }));
+        TelegyouKit.add(list, hideCard, 0);
 
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Что сохранять в архив")));
         TelegyouKit.add(list, presetsRow(c), 0);
@@ -354,6 +380,143 @@ public class TelegyouArchiveSettingsFragment extends TelegyouPage {
         }));
         TelegyouKit.add(list, chats, 0);
         list.addView(TelegyouUi.note(c, TelegyouLang.t("Также включить уведомления для чата можно в меню ⋮ внутри самого чата.")));
+
+        // Telegyou: массовое удаление чатов — с двойным подтверждением.
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Опасная зона")));
+        LinearLayout danger = TelegyouUi.card(c);
+        danger.addView(TelegyouUi.arrowRow(c, TelegyouLang.t("Удалить чаты…"),
+                TelegyouLang.t("Все чаты, только каналы, только боты или из архива"),
+                new TelegyouUi.OnClick() {
+                    @Override
+                    public void run() {
+                        confirmDeleteChats(c);
+                    }
+                }));
+        TelegyouKit.add(list, danger, 0);
+    }
+
+    /** Типы чатов для удаления (в методе, не в статике — язык ещё не загружен при инициализации класса). */
+    private String[] deleteKinds() {
+        return new String[]{
+                TelegyouLang.t("Все чаты"),
+                TelegyouLang.t("Только каналы"),
+                TelegyouLang.t("Только боты"),
+                TelegyouLang.t("Чаты из архива")
+        };
+    }
+
+    /** Первый шаг: выбор типа чатов + предупреждение. */
+    private void confirmDeleteChats(final Context c) {
+        try {
+            new AlertDialog.Builder(c)
+                    .setTitle(TelegyouLang.t("Удалить чаты"))
+                    .setMessage(TelegyouLang.t("⚠️ Чаты будут удалены только у тебя и навсегда — восстановить их нельзя. Выбери, что удалить:"))
+                    .setItems(deleteKinds(), new android.content.DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(android.content.DialogInterface dialog, int which) {
+                            showFinalDeleteConfirm(c, which);
+                        }
+                    })
+                    .setNegativeButton(TelegyouLang.t("Отмена"), null)
+                    .show();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Второй шаг: финальное подтверждение, кнопка «Удалить» доступна через 5 секунд. */
+    private void showFinalDeleteConfirm(final Context c, int kind) {
+        final ArrayList<Long> ids = collectDeleteIds(kind);
+        if (ids.isEmpty()) {
+            android.widget.Toast.makeText(c, TelegyouLang.t("Подходящих чатов нет"), android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            final AlertDialog dlg = new AlertDialog.Builder(c)
+                    .setTitle(TelegyouLang.t("Точно удалить?"))
+                    .setMessage(TelegyouLang.t("Будет удалено чатов: ") + ids.size() + ". "
+                            + TelegyouLang.t("Действие необратимо. Кнопка станет доступна через 5 секунд."))
+                    .setPositiveButton(TelegyouLang.t("Удалить"), null)
+                    .setNegativeButton(TelegyouLang.t("Отмена"), null)
+                    .create();
+            dlg.setOnShowListener(new android.content.DialogInterface.OnShowListener() {
+                @Override
+                public void onShow(android.content.DialogInterface d) {
+                    final android.widget.TextView pos = (android.widget.TextView) dlg.getButton(AlertDialog.BUTTON_POSITIVE);
+                    pos.setEnabled(false);
+                    pos.setText(TelegyouLang.t("Удалить") + " (5)");
+                    new android.os.CountDownTimer(5000, 1000) {
+                        @Override
+                        public void onTick(long ms) {
+                            pos.setText(TelegyouLang.t("Удалить") + " (" + (ms / 1000 + 1) + ")");
+                        }
+
+                        @Override
+                        public void onFinish() {
+                            pos.setEnabled(true);
+                            pos.setText(TelegyouLang.t("Удалить"));
+                        }
+                    }.start();
+                    pos.setOnClickListener(new android.view.View.OnClickListener() {
+                        @Override
+                        public void onClick(android.view.View v) {
+                            dlg.dismiss();
+                            performDeleteChats(c, ids);
+                        }
+                    });
+                }
+            });
+            dlg.show();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Собирает id диалогов по выбранному типу. */
+    private ArrayList<Long> collectDeleteIds(int kind) {
+        ArrayList<Long> ids = new ArrayList<>();
+        try {
+            MessagesController mc = MessagesController.getInstance(currentAccount);
+            long myId = org.telegram.messenger.UserConfig.getInstance(currentAccount).getClientUserId();
+            for (TLRPC.Dialog d : mc.getAllDialogs()) {
+                if (d == null || d.id == myId || org.telegram.messenger.DialogObject.isEncryptedDialog(d.id)) {
+                    continue;
+                }
+                if (kind == 0) {
+                    ids.add(d.id);
+                } else if (kind == 1) {
+                    if (org.telegram.messenger.DialogObject.isChannel(d)) {
+                        ids.add(d.id);
+                    }
+                } else if (kind == 2) {
+                    if (d.peer != null && d.peer.user_id != 0) {
+                        TLRPC.User u = mc.getUser(d.peer.user_id);
+                        if (u != null && u.bot) {
+                            ids.add(d.id);
+                        }
+                    }
+                } else if (kind == 3) {
+                    if (d.folder_id == 1) {
+                        ids.add(d.id);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return ids;
+    }
+
+    private void performDeleteChats(Context c, ArrayList<Long> ids) {
+        int n = 0;
+        try {
+            MessagesController mc = MessagesController.getInstance(currentAccount);
+            for (Long id : ids) {
+                if (id != null) {
+                    mc.deleteDialog(id, 0);
+                    n++;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        android.widget.Toast.makeText(c, TelegyouLang.t("Удалено чатов: ") + n, android.widget.Toast.LENGTH_SHORT).show();
     }
 
     private void pickChats(final Context c) {
@@ -439,7 +602,7 @@ public class TelegyouArchiveSettingsFragment extends TelegyouPage {
             TextView tv = new TextView(c);
             tv.setText(name);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
-            tv.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            tv.setTypeface(Typeface.DEFAULT_BOLD);
             tv.setSingleLine(true);
             tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
             tv.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));

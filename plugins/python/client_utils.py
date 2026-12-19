@@ -1,4 +1,7 @@
 # Telegyou: доступ к клиенту Telegram для плагинов (совместимо с SDK exteraGram, exteraSquad, GPL-3.0).
+import threading
+import traceback
+
 import android_utils
 
 
@@ -7,61 +10,99 @@ def _cls(name):
     return jclass(name)
 
 
-def get_account_instance():
-    return _cls("org.telegram.messenger.AccountInstance").getInstance(_cls("org.telegram.messenger.UserConfig").selectedAccount)
+def get_current_account():
+    return _cls("org.telegram.messenger.UserConfig").selectedAccount
 
 
-def get_messages_controller():
-    return get_account_instance().getMessagesController()
+def get_account_instance(account=None):
+    if account is None:
+        account = get_current_account()
+    return _cls("org.telegram.messenger.AccountInstance").getInstance(int(account))
 
 
-def get_contacts_controller():
-    return get_account_instance().getContactsController()
+def get_messages_controller(account=None):
+    return get_account_instance(account).getMessagesController()
 
 
-def get_media_data_controller():
-    return get_account_instance().getMediaDataController()
+def get_contacts_controller(account=None):
+    return get_account_instance(account).getContactsController()
 
 
-def get_connections_manager():
-    return get_account_instance().getConnectionsManager()
+def get_media_data_controller(account=None):
+    return get_account_instance(account).getMediaDataController()
 
 
-def get_user_config():
-    return get_account_instance().getUserConfig()
+def get_connections_manager(account=None):
+    return get_account_instance(account).getConnectionsManager()
 
 
-def get_send_messages_helper():
-    return get_account_instance().getSendMessagesHelper()
+def get_user_config(account=None):
+    return get_account_instance(account).getUserConfig()
 
 
-def get_messages_storage():
-    return get_account_instance().getMessagesStorage()
+def get_send_messages_helper(account=None):
+    return get_account_instance(account).getSendMessagesHelper()
 
 
-def get_file_loader():
-    return get_account_instance().getFileLoader()
+def get_messages_storage(account=None):
+    return get_account_instance(account).getMessagesStorage()
 
 
-def get_notification_center():
-    return get_account_instance().getNotificationCenter()
+def get_file_loader(account=None):
+    return get_account_instance(account).getFileLoader()
+
+
+def get_notification_center(account=None):
+    return get_account_instance(account).getNotificationCenter()
+
+
+def get_notifications_controller(account=None):
+    return get_account_instance(account).getNotificationsController()
+
+
+def get_download_controller(account=None):
+    return get_account_instance(account).getDownloadController()
+
+
+def get_location_controller(account=None):
+    return get_account_instance(account).getLocationController()
 
 
 def get_last_fragment():
-    act = _cls("org.telegram.ui.LaunchActivity").instance
-    if act is None:
-        return None
-    try:
-        return act.getActionBarLayout().getLastFragment()
-    except Exception:
-        return None
+    return _cls("org.telegram.ui.LaunchActivity").getSafeLastFragment()
+
+
+_QUEUES = {}
+_queue_lock = threading.Lock()
 
 
 def run_on_queue(func, queue_name="pluginsQueue", delay=0):
-    import threading
-    t = threading.Timer(delay / 1000.0 if delay else 0, func)
-    t.daemon = True
-    t.start()
+    """Run `func` on a named Telegram DispatchQueue (delay in milliseconds)."""
+    from java import jclass, dynamic_proxy
+    from java.lang import Runnable
+
+    name = str(queue_name or "pluginsQueue")
+    with _queue_lock:
+        q = _QUEUES.get(name)
+        if q is None:
+            q = jclass("org.telegram.messenger.DispatchQueue")(name)
+            _QUEUES[name] = q
+
+    def _safe():
+        try:
+            func()
+        except BaseException:
+            android_utils.log(traceback.format_exc())
+
+    class _R(dynamic_proxy(Runnable)):
+        def run(self):
+            _safe()
+
+    ms = int(delay or 0)
+    if ms > 0:
+        q.postRunnable(_R(), ms)
+    else:
+        q.postRunnable(_R())
 
 
 def _entities_list(ents):
@@ -104,7 +145,8 @@ def send_message(params, parse_mode=None):
         if params.get("scheduleDate"):
             p.scheduleDate = int(params.get("scheduleDate"))
         params = p
-    android_utils.run_on_ui_thread(lambda: get_send_messages_helper().sendMessage(params))
+    helper = get_send_messages_helper()
+    android_utils.run_on_ui_thread(lambda: helper.sendMessage(params))
 
 
 def edit_message(message_object, text, parse_mode=None, **kwargs):

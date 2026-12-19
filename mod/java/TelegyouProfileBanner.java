@@ -18,26 +18,64 @@ public class TelegyouProfileBanner {
     private static Bitmap cache;
     private static boolean loaded;
     private static Boolean hasVideoCache;
+    private static long cacheUid = -1;
     private static volatile boolean decodingSelfVideo;
     private static final Paint PAINT = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private static final Paint SHADE = new Paint();
     private static final Rect SRC = new Rect();
     private static final RectF DST = new RectF();
 
+    private static long uid() {
+        return UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
+    }
+
+    /**
+     * Смена аккаунта: сбрасываем кэш, чтобы у каждого аккаунта был свой баннер,
+     * и переносим старый глобальный файл (до этой версии) на текущий аккаунт.
+     */
+    private static synchronized void syncAccount() {
+        long u = uid();
+        if (u == cacheUid) {
+            return;
+        }
+        cacheUid = u;
+        loaded = false;
+        cache = null;
+        hasVideoCache = null;
+        TelegyouBannerVideo.invalidate(TelegyouBannerVideo.SELF_KEY);
+        try {
+            java.io.File dir = ApplicationLoader.applicationContext.getFilesDir();
+            java.io.File legacyJpg = new java.io.File(dir, "telegyou_banner.jpg");
+            java.io.File curJpg = new java.io.File(dir, "telegyou_banner_" + u + ".jpg");
+            if (legacyJpg.exists() && !curJpg.exists()) {
+                legacyJpg.renameTo(curJpg);
+            }
+            java.io.File legacyMp4 = new java.io.File(dir, "telegyou_banner.mp4");
+            java.io.File curMp4 = new java.io.File(dir, "telegyou_banner_" + u + ".mp4");
+            if (legacyMp4.exists() && !curMp4.exists()) {
+                legacyMp4.renameTo(curMp4);
+            }
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+    }
+
     private static File file() {
-        return new File(ApplicationLoader.applicationContext.getFilesDir(), "telegyou_banner.jpg");
+        return new File(ApplicationLoader.applicationContext.getFilesDir(), "telegyou_banner_" + uid() + ".jpg");
     }
 
     private static File videoFile() {
-        return new File(ApplicationLoader.applicationContext.getFilesDir(), "telegyou_banner.mp4");
+        return new File(ApplicationLoader.applicationContext.getFilesDir(), "telegyou_banner_" + uid() + ".mp4");
     }
 
     /** Файл видео-баннера — для загрузки на сервер. null, если видео не выбрано. */
     public static File getVideoFile() {
+        syncAccount();
         return hasVideo() ? videoFile() : null;
     }
 
     public static synchronized boolean hasVideo() {
+        syncAccount();
         if (hasVideoCache == null) {
             hasVideoCache = videoFile().exists() && videoFile().length() > 0;
         }
@@ -91,6 +129,7 @@ public class TelegyouProfileBanner {
     }
 
     public static synchronized Bitmap get() {
+        syncAccount();
         if (!loaded) {
             loaded = true;
             try {
@@ -105,6 +144,7 @@ public class TelegyouProfileBanner {
     }
 
     public static synchronized boolean save(Bitmap b) {
+        syncAccount();
         if (b == null) {
             return false;
         }
@@ -126,6 +166,7 @@ public class TelegyouProfileBanner {
     }
 
     public static synchronized void remove() {
+        syncAccount();
         cache = null;
         loaded = true;
         try {

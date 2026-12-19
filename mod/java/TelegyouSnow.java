@@ -25,11 +25,33 @@ import java.util.Random;
 public class TelegyouSnow extends View {
 
     private static final int COUNT = 120;
-    private static final long FRAME = 33;
+    // 16 мс ≈ 60 FPS — плавное падение; на слабых/при «уходящих» кадрах тик режет сам.
+    private static final long FRAME = 16;
+
+    /** До какого момента полноэкранный снег стоит из-за быстрой прокрутки. */
+    private static volatile long scrollPauseUntil;
+
+    /** Вызывается из onScrolled списков: замораживает оверлей на500мс после скролла. */
+    public static void onListScroll() {
+        scrollPauseUntil = SystemClock.uptimeMillis() + 500L;
+    }
+
+    /** Сколько мс осталось паузы (0 — не на паузе). Для гирлянды/веб-страниц. */
+    public static long scrollPauseRemaining() {
+        long r = scrollPauseUntil - SystemClock.uptimeMillis();
+        return r > 0 ? r : 0;
+    }
+
+    public static boolean scrollPaused() {
+        return scrollPauseRemaining() > 0;
+    }
     private static final int TAG_INPUT_SNOW = 0x7e1e7701;
 
     private static volatile Boolean enabled;
-    private static volatile Boolean accumEnabled;
+    private final boolean lowPower = org.telegram.messenger.SharedConfig.deviceIsLow();
+    private final SharedPreferences.OnSharedPreferenceChangeListener changes = (prefs, key) -> {
+        if ("snow".equals(key)) postInvalidate();
+    };
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float[] x = new float[COUNT];
@@ -73,24 +95,6 @@ public class TelegyouSnow extends View {
         }
     }
 
-    public static boolean snowAccumulate() {
-        Boolean e = accumEnabled;
-        if (e == null) {
-            try {
-                e = prefs().getBoolean("snow_accum", true);
-            } catch (Throwable t) {
-                e = true;
-            }
-            accumEnabled = e;
-        }
-        return e;
-    }
-
-    public static void setSnowAccumulate(boolean on) {
-        accumEnabled = on;
-        try { prefs().edit().putBoolean("snow_accum", on).apply(); } catch (Throwable ignored) { }
-    }
-
     public static float snowSpeed() {
         try { return Math.max(0.25f, Math.min(2.5f, prefs().getFloat("snow_speed", 1f))); }
         catch (Throwable ignored) { return 1f; }
@@ -121,63 +125,26 @@ public class TelegyouSnow extends View {
         catch (Throwable ignored) { }
     }
 
-    // ---- лёгкое насыпание снега на чаты в списке ----
-    private static final java.util.HashMap<Long, Float> CHAT_SNOW = new java.util.HashMap<>();
-    private static final Paint CHAT_SNOW_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private static long lastChatSnowTick;
-
-    public static void shedAllChats() {
-        synchronized (CHAT_SNOW) {
-            CHAT_SNOW.clear();
-        }
-    }
-
-    public static void shedChat(long dialogId) {
-        synchronized (CHAT_SNOW) {
-            CHAT_SNOW.remove(dialogId);
-        }
-    }
-
-    public static void drawChatSnow(Canvas canvas, View cell, long dialogId) {
-        if (!isOn() || !snowAccumulate() || canvas == null || cell == null || dialogId == 0) {
-            return;
-        }
-        int w = cell.getWidth();
-        if (w <= 0) {
-            return;
-        }
-        long now = SystemClock.uptimeMillis();
-        float level;
-        synchronized (CHAT_SNOW) {
-            Float cur = CHAT_SNOW.get(dialogId);
-            level = cur == null ? 0.25f : cur;
-            if (lastChatSnowTick == 0 || now - lastChatSnowTick > 250) {
-                level = Math.min(1f, level + 0.015f * snowSpeed());
-                CHAT_SNOW.put(dialogId, level);
-                if (CHAT_SNOW.size() > 200) {
-                    CHAT_SNOW.clear();
-                }
-            }
-        }
-        if (now - lastChatSnowTick > 250) {
-            lastChatSnowTick = now;
-        }
-        boolean dark = true;
-        try {
-            dark = Theme.isCurrentThemeDark();
-        } catch (Throwable ignored) {
-        }
-        float h = AndroidUtilities.dpf2(2.2f) * (0.4f + 0.6f * level) * Math.min(1.4f, snowSize());
-        CHAT_SNOW_PAINT.setColor(dark ? 0xD8FFFFFF : 0xCCDCEAFF);
-        int pad = AndroidUtilities.dp(14);
-        canvas.drawRoundRect(pad, 0, w - pad, h, h * 0.5f, h * 0.5f, CHAT_SNOW_PAINT);
-    }
-
     public TelegyouSnow(Context c) {
         super(c);
         setClickable(false);
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        prefs().registerOnSharedPreferenceChangeListener(changes);
+        // Повторное прикрепление (смена окна/активности) должно возобновить тик.
+        last = 0;
+        postInvalidateDelayed(50);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        prefs().unregisterOnSharedPreferenceChangeListener(changes);
+        super.onDetachedFromWindow();
     }
 
     private void seed(int w, int h) {
@@ -203,18 +170,28 @@ public class TelegyouSnow extends View {
     protected void onDraw(Canvas canvas) {
         int w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) {
+            // Не гасим цикл: без перепланирования тик умирает навсегда до перезахода.
+            postInvalidateDelayed(100);
             return;
         }
         if (!isOn()) {
             last = 0;
-            postInvalidateDelayed(1000);
+            return;
+        }
+        if (getWindowVisibility() != VISIBLE) {
+            last = 0;
+            // Страховка: если событие видимости не придёт — тик продолжится сам.
+            postInvalidateDelayed(200);
             return;
         }
         long now = SystemClock.uptimeMillis();
         if (!seeded) {
             seed(w, h);
         }
-        float dt = last == 0 ? 0 : Math.min(0.1f, (now - last) / 1000f);
+        long prev = last;
+        // Снег больше не замирает при прокрутке: движение считаем по фактическому dt,
+        // кадры идут непрерывно.
+        float dt = prev == 0 ? 0 : Math.min(0.1f, (now - prev) / 1000f);
         last = now;
         boolean dark = true;
         try {
@@ -225,7 +202,7 @@ public class TelegyouSnow extends View {
         float t = (now % 100000L) / 1000f;
         float spd = snowSpeed();
         float sz = snowSize();
-        int cnt = snowIntensity();
+        int cnt = lowPower ? Math.min(30, snowIntensity()) : snowIntensity();
         for (int i = 0; i < cnt; i++) {
             float rad = r[i] * sz;
             y[i] += v[i] * spd * dt;
@@ -242,7 +219,9 @@ public class TelegyouSnow extends View {
             paint.setAlpha(i % 3 == 0 ? 200 : 125);
             canvas.drawCircle(x[i], y[i], rad, paint);
         }
-        postInvalidateDelayed(FRAME);
+        // Самонастройка: если кадры «уплывают» (устройство не тянет) — тик реже.
+        boolean slow = prev != 0 && (now - prev) > 45L;
+        postInvalidateDelayed(lowPower || slow ? 66 : FRAME);
     }
 
     @Override
@@ -653,7 +632,8 @@ public class TelegyouSnow extends View {
         }
 
         if (anyLand || anyFall || collapsing) {
-            host.postInvalidateDelayed(16);
+            // Сугроб: держим максимальную плавность (16мс ≈ 60fps); слабые устройства — 66мс.
+            host.postInvalidateDelayed(org.telegram.messenger.SharedConfig.deviceIsLow() ? 66 : 16);
         } else if (total > 0.2f) {
             // сугроб лежит: редкие искорки и новые хлопья
             host.postInvalidateDelayed(Math.max(60, Math.min(250, st.nextSpawn - now)));
