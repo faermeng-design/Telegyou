@@ -2,19 +2,9 @@
 # Кладёт Java-классы плагинов и подключает страницу «Плагины».
 # Система плагинов - функция exteraGram (exteraSquad), github.com/exteraSquad/exteraGram, GPL-3.0.
 python3 - <<'PY'
-import os
-def to_ascii(s):
-    out = []
-    for ch in s:
-        o = ord(ch)
-        if o < 128:
-            out.append(ch)
-        elif o < 0x10000:
-            out.append("\\u%04x" % o)
-        else:
-            o -= 0x10000
-            out.append("\\u%04x\\u%04x" % (0xD800 + (o >> 10), 0xDC00 + (o & 0x3FF)))
-    return "".join(out)
+import os, sys
+sys.path.insert(0, "mod")
+from _ascii import to_ascii
 
 M = "TMessagesProj/src/main/java/org/telegram/"
 A = "TMessagesProj_App/src/main/java/org/telegram/messenger/"

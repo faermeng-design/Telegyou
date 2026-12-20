@@ -51,7 +51,7 @@ public class TelegyouBannerFragment extends TelegyouPage {
             stage.addView(iv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }
         boolean video = TelegyouProfileBanner.hasVideo();
-        TextView label = TelegyouUi.text(c, b == null ? "Здесь будет твой баннер" : video ? "▶ Видео-баннер — так выглядит обложка" : "Так баннер выглядит в профиле", 16, Color.WHITE, true);
+        TextView label = TelegyouUi.textRaw(c, b == null ? "Здесь будет твой баннер" : video ? "▶ Видео-баннер — так выглядит обложка" : "Так баннер выглядит в профиле", 16, Color.WHITE, true);
         label.setGravity(Gravity.CENTER);
         label.setShadowLayer(TelegyouUi.dp(4), 0, TelegyouUi.dp(1), 0x99000000);
         stage.addView(label, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));

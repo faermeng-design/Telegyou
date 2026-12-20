@@ -1,9 +1,9 @@
 package org.telegram.ui;
 
 import android.content.Context;
-import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Shader;
@@ -20,19 +20,49 @@ import java.util.Random;
  */
 public class TelegyouIconFx extends View {
 
+    private static final int[] AUTUMN_COLORS = {0xFFE98A35, 0xFFD85C35, 0xFFF2B94B, 0xFFB64C47, 0xFFDB793B};
+    private static final int[] NEON_COLORS = {0xFFB34DFF, 0xFF4DD2FF, 0xFFFF4DB8};
+
     private String key = "classic";
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final float[][] pts = new float[60][5];
+    private final Matrix shaderMatrix = new Matrix();
+    private LinearGradient glossGradient;
+    private LinearGradient cometGradient;
     private long start = SystemClock.uptimeMillis();
     private float fade = 1f;
+    private boolean active;
 
     public TelegyouIconFx(Context c) {
         super(c);
-        glow.setMaskFilter(new BlurMaskFilter(TelegyouUi.dp(6), BlurMaskFilter.Blur.NORMAL));
-        setLayerType(LAYER_TYPE_SOFTWARE, null);
         seed();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        active = true;
+        start = SystemClock.uptimeMillis();
+        postInvalidateOnAnimation();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        active = false;
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (w > 0 && h > 0) {
+            glossGradient = new LinearGradient(0, 0, Math.max(1, w * 0.35f), h,
+                    new int[]{0x00FFFFFF, 0x55FFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP);
+            cometGradient = new LinearGradient(0, 0, dp(60), -dp(30),
+                    0xFFFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP);
+        }
     }
 
     public void setKey(String k) {
@@ -42,7 +72,9 @@ public class TelegyouIconFx extends View {
         key = k;
         fade = 0f;
         seed();
-        invalidate();
+        if (active && isShown()) {
+            postInvalidateOnAnimation();
+        }
     }
 
     private void seed() {
@@ -120,10 +152,40 @@ public class TelegyouIconFx extends View {
                 bubbles(c, w, h, t, a255);
                 break;
         }
-        postInvalidateOnAnimation();
+        if (active && isShown()) {
+            postInvalidateDelayed(33);
+        }
     }
 
     // ---------- эффекты ----------
+
+    // GPU-friendly glow built from layered translucent primitives.
+    private void drawGlowCircle(Canvas c, float x, float y, float radius, int color, int alpha) {
+        glow.setStyle(Paint.Style.FILL);
+        glow.setColor(color);
+        glow.setAlpha((int) (alpha * 0.16f));
+        c.drawCircle(x, y, radius * 1.9f, glow);
+        glow.setAlpha((int) (alpha * 0.28f));
+        c.drawCircle(x, y, radius * 1.45f, glow);
+        glow.setAlpha((int) (alpha * 0.48f));
+        c.drawCircle(x, y, radius, glow);
+    }
+
+    private void drawGlowLine(Canvas c, float x1, float y1, float x2, float y2,
+                              int color, int alpha, float width) {
+        glow.setStyle(Paint.Style.STROKE);
+        glow.setStrokeCap(Paint.Cap.ROUND);
+        glow.setColor(color);
+        glow.setStrokeWidth(width * 2.1f);
+        glow.setAlpha((int) (alpha * 0.16f));
+        c.drawLine(x1, y1, x2, y2, glow);
+        glow.setStrokeWidth(width * 1.45f);
+        glow.setAlpha((int) (alpha * 0.30f));
+        c.drawLine(x1, y1, x2, y2, glow);
+        glow.setStrokeWidth(width);
+        glow.setAlpha((int) (alpha * 0.48f));
+        c.drawLine(x1, y1, x2, y2, glow);
+    }
 
     /** Веточка выезжает сбоку и покачивается; листья — овалы. */
     private void branch(Canvas c, float x, float y, int dir, float t, int a) {
@@ -188,10 +250,8 @@ public class TelegyouIconFx extends View {
         float pulse = 0.5f + 0.5f * (float) Math.sin(t * 1.1f);
         float sx = w * 0.82f;
         float sy = h * 0.20f;
-        glow.setStyle(Paint.Style.FILL);
-        glow.setColor(0xFFFFE99A);
-        glow.setAlpha((int) (a * (0.18f + pulse * 0.18f)));
-        c.drawCircle(sx, sy, dp(28 + pulse * 8), glow);
+        drawGlowCircle(c, sx, sy, dp(28 + pulse * 8), 0xFFFFE99A,
+                (int) (a * (0.18f + pulse * 0.18f)));
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xFFFFE7A1);
         p.setAlpha((int) (a * 0.88f));
@@ -216,7 +276,6 @@ public class TelegyouIconFx extends View {
 
     /** Опадающие золотистые листья с вращением и лёгким боковым ветром. */
     private void autumn(Canvas c, float w, float h, float t, int a) {
-        int[] palette = {0xFFE98A35, 0xFFD85C35, 0xFFF2B94B, 0xFFB64C47, 0xFFDB793B};
         p.setStyle(Paint.Style.FILL);
         for (int i = 0; i < 18; i++) {
             float[] q = pts[i];
@@ -228,7 +287,7 @@ public class TelegyouIconFx extends View {
             c.save();
             c.translate(x, y);
             c.rotate(angle);
-            p.setColor(palette[i % palette.length]);
+            p.setColor(AUTUMN_COLORS[i % AUTUMN_COLORS.length]);
             p.setAlpha((int) (a * (0.55f + q[2] * 0.35f)));
             path.reset();
             path.moveTo(0, -size * 1.6f);
@@ -327,9 +386,7 @@ public class TelegyouIconFx extends View {
             float[] q = pts[i];
             float y = h - ((q[1] + t * 0.05f * q[2]) % 1f) * (h + dp(20));
             float x = q[0] * w + (float) Math.sin(t * 0.7f + q[3]) * dp(18);
-            glow.setColor(0xFFFFFFFF);
-            glow.setAlpha((int) (a * 0.55f));
-            c.drawCircle(x, y, dp(4 + q[2] * 6), glow);
+            drawGlowCircle(c, x, y, dp(4 + q[2] * 6), 0xFFFFFFFF, (int) (a * 0.55f));
         }
     }
 
@@ -356,7 +413,6 @@ public class TelegyouIconFx extends View {
     }
 
     private void neon(Canvas c, float w, float h, float t, int a) {
-        int[] cols = {0xFFB34DFF, 0xFF4DD2FF, 0xFFFF4DB8};
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
         for (int i = 0; i < 6; i++) {
@@ -364,12 +420,8 @@ public class TelegyouIconFx extends View {
             float pos = ((t * 0.25f * (0.6f + q[2])) + q[0]) % 1.4f - 0.2f;
             float y = q[1] * h;
             float x = pos * (w + dp(120)) - dp(60);
-            int col = cols[i % 3];
-            glow.setStyle(Paint.Style.STROKE);
-            glow.setStrokeWidth(dp(6));
-            glow.setColor(col);
-            glow.setAlpha((int) (a * 0.7f));
-            c.drawLine(x, y, x + dp(70), y - dp(28), glow);
+            int col = NEON_COLORS[i % NEON_COLORS.length];
+            drawGlowLine(c, x, y, x + dp(70), y - dp(28), col, (int) (a * 0.7f), dp(6));
             p.setStrokeWidth(dp(2));
             p.setColor(0xFFFFFFFF);
             p.setAlpha(a);
@@ -410,10 +462,14 @@ public class TelegyouIconFx extends View {
         float ph = (t % 3.2f) / 3.2f;
         float x = -w * 0.6f + ph * w * 2.2f;
         p.setStyle(Paint.Style.FILL);
-        p.setShader(new LinearGradient(x, 0, x + w * 0.35f, h, new int[]{0x00FFFFFF, 0x55FFFFFF, 0x00FFFFFF}, null, Shader.TileMode.CLAMP));
-        p.setAlpha(a);
-        c.drawRect(0, 0, w, h, p);
-        p.setShader(null);
+        if (glossGradient != null) {
+            shaderMatrix.setTranslate(x, 0);
+            glossGradient.setLocalMatrix(shaderMatrix);
+            p.setShader(glossGradient);
+            p.setAlpha(a);
+            c.drawRect(0, 0, w, h, p);
+            p.setShader(null);
+        }
     }
 
     private void stars(Canvas c, float w, float h, float t, int a) {
@@ -430,10 +486,14 @@ public class TelegyouIconFx extends View {
             float sx = w * (0.9f - k * 0.8f), sy = h * (0.08f + k * 0.4f);
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(dp(2));
-            p.setShader(new LinearGradient(sx, sy, sx + dp(60), sy - dp(30), 0xFFFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
-            p.setAlpha((int) (a * (1 - k)));
-            c.drawLine(sx, sy, sx + dp(60), sy - dp(30), p);
-            p.setShader(null);
+            if (cometGradient != null) {
+                shaderMatrix.setTranslate(sx, sy);
+                cometGradient.setLocalMatrix(shaderMatrix);
+                p.setShader(cometGradient);
+                p.setAlpha((int) (a * (1 - k)));
+                c.drawLine(sx, sy, sx + dp(60), sy - dp(30), p);
+                p.setShader(null);
+            }
             p.setStyle(Paint.Style.FILL);
         }
     }

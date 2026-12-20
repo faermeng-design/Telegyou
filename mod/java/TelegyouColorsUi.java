@@ -11,6 +11,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.telegram.messenger.TelegyouColors;
+import org.telegram.messenger.TelegyouExpressive;
 import org.telegram.messenger.TelegyouLang;
 import org.telegram.messenger.TelegyouTheme;
 
@@ -21,15 +22,22 @@ public class TelegyouColorsUi {
         FrameLayout f = new FrameLayout(c);
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
-        g.setColor(color == 0 ? 0x22FFFFFF : color);
-        g.setStroke(TelegyouUi.dp(sel ? 3 : 1), sel ? Color.WHITE : 0x55FFFFFF);
+        boolean m3 = TelegyouExpressive.design();
+        boolean dark = org.telegram.ui.ActionBar.Theme.isCurrentThemeDark();
+        boolean lightSwatch = color != 0 && 0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color) > 150;
+        g.setColor(color == 0
+                ? (m3 ? TelegyouExpressive.surfaceContainerHigh(dark) : 0x22FFFFFF)
+                : color);
+        int outline = m3 ? TelegyouExpressive.outlineVariant(dark) : 0x55FFFFFF;
+        int selectedOutline = color == 0 && m3 ? outline : (lightSwatch ? Color.BLACK : Color.WHITE);
+        g.setStroke(TelegyouUi.dp(sel ? 3 : 1), sel ? selectedOutline : outline);
         f.setBackground(g);
         if (color == 0) {
             TextView t = TelegyouUi.text(c, "Авто", 11, Color.WHITE, true);
             f.addView(t, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         } else if (sel) {
             boolean lt = 0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color) > 150;
-            f.addView(new TelegyouUi.Icon(c, TelegyouUi.CHECK, lt ? Color.BLACK : Color.WHITE),
+            f.addView(new TelegyouUi.Icon(c, TelegyouUi.CHECK, lt ? Color.BLACK : Color.WHITE, false),
                     new FrameLayout.LayoutParams(TelegyouUi.dp(22), TelegyouUi.dp(22), Gravity.CENTER));
         }
         f.setOnClickListener(new View.OnClickListener() {

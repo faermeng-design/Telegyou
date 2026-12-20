@@ -3,15 +3,20 @@ package org.telegram.ui;
 import android.content.Context;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.json.JSONObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.TelegyouDeletedArchive;
+import org.telegram.messenger.TelegyouExpressive;
 import org.telegram.messenger.TelegyouTheme;
 import org.telegram.messenger.Utilities;
 
@@ -22,6 +27,8 @@ public class TelegyouArchiveFragment extends TelegyouPage {
 
     private ArrayList<JSONObject> items;
     private String filter = "all";
+    private String query = "";
+    private int visibleLimit = 50;
     private int seenArchVer;
 
     @Override
@@ -66,18 +73,20 @@ public class TelegyouArchiveFragment extends TelegyouPage {
     }
 
     private View chip(Context c, String id, String label, boolean on) {
-        TextView t = TelegyouUi.text(c, label, 13.5f, on ? TelegyouTheme.onAccent() : Color.WHITE, true);
+        TextView t = on ? TelegyouUi.textRaw(c, label, 13.5f, TelegyouUi.onAccentColor(), true) : TelegyouUi.text(c, label, 13.5f, Color.WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        t.setPadding(TelegyouUi.dp(4), TelegyouUi.dp(12), TelegyouUi.dp(4), TelegyouUi.dp(12));
-        t.setBackground(on ? TelegyouUi.accentGrad(18) : TelegyouUi.round(0x00000000, 18));
+        t.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(10), TelegyouUi.dp(14), TelegyouUi.dp(10));
+        t.setSelected(on);
+        t.setBackground(on ? TelegyouUi.accentGrad(18) : TelegyouUi.glass(18));
         final String fid = id;
         t.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 TelegyouUi.tick(v);
                 filter = fid;
+                visibleLimit = 50;
                 rebuild();
             }
         });
@@ -182,13 +191,61 @@ public class TelegyouArchiveFragment extends TelegyouPage {
         chips.setOrientation(LinearLayout.HORIZONTAL);
         chips.setPadding(TelegyouUi.dp(5), TelegyouUi.dp(5), TelegyouUi.dp(5), TelegyouUi.dp(5));
         for (String[] ch : new String[][]{{"all", "Все"}, {"photo", "Фото"}, {"text", "Текст"}, {"edited", "Изменённые"}}) {
-            chips.addView(chip(c, ch[0], ch[1], filter.equals(ch[0])), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cp.setMargins(TelegyouUi.dp(3), 0, TelegyouUi.dp(3), 0);
+            chips.addView(chip(c, ch[0], org.telegram.messenger.TelegyouLang.t(ch[1]), filter.equals(ch[0])), cp);
         }
-        add(list, chips, 12);
+        HorizontalScrollView chipScroll = new HorizontalScrollView(c);
+        chipScroll.setHorizontalScrollBarEnabled(false);
+        chipScroll.addView(chips, new HorizontalScrollView.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams chipParams = TelegyouUi.matchWrap();
+        chipParams.setMargins(TelegyouUi.dp(16), TelegyouUi.dp(12), TelegyouUi.dp(16), 0);
+        list.addView(chipScroll, chipParams);
 
+        EditText search = new EditText(c);
+        search.setSingleLine(true);
+        search.setTextSize(16);
+        search.setTextColor(TelegyouUi.adaptColor(Color.WHITE));
+        search.setHintTextColor(TelegyouUi.adaptColor(0x99FFFFFF));
+        search.setHint(org.telegram.messenger.TelegyouLang.t("Поиск в архиве"));
+        search.setBackground(TelegyouUi.inputBackground(20));
+        search.setPadding(TelegyouUi.dp(16), 0, TelegyouUi.dp(16), 0);
+        search.setText(query);
+        search.setSelection(search.length());
+        LinearLayout.LayoutParams searchParams = TelegyouUi.matchWrap();
+        searchParams.setMargins(TelegyouUi.dp(16), TelegyouUi.dp(12), TelegyouUi.dp(16), 0);
+        searchParams.height = TelegyouUi.dp(52);
+        list.addView(search, searchParams);
+
+        LinearLayout results = new LinearLayout(c);
+        results.setOrientation(LinearLayout.VERTICAL);
+        list.addView(results, TelegyouUi.matchWrap());
+        renderItems(c, results);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            private final Runnable update = () -> {
+                if (results.isAttachedToWindow()) renderItems(c, results);
+            };
+            @Override public void afterTextChanged(Editable value) {
+                query = value.toString();
+                visibleLimit = 50;
+                search.removeCallbacks(update);
+                search.postDelayed(update, 250);
+            }
+        });
+    }
+
+    private void renderItems(Context c, LinearLayout list) {
+        list.removeAllViews();
+        if (items == null) return;
+        String needle = query.trim().toLowerCase(java.util.Locale.ROOT);
         ArrayList<JSONObject> shown = new ArrayList<>();
         for (JSONObject o : items) {
-            if (match(o)) {
+            String searchable = (o.optString("text") + " " + o.optString("from_name") + " "
+                    + o.optString("chat_name") + " " + o.optString("acc_name")).toLowerCase(java.util.Locale.ROOT);
+            if (match(o) && (needle.isEmpty() || searchable.contains(needle))) {
                 shown.add(o);
             }
         }
@@ -198,7 +255,7 @@ public class TelegyouArchiveFragment extends TelegyouPage {
         } else {
             add(list, TelegyouUi.note(c, "Нажми на запись, чтобы открыть чат. Смахни влево, чтобы удалить."), 12);
         }
-        for (int i = 0; i < shown.size(); i++) {
+        for (int i = 0; i < Math.min(shown.size(), visibleLimit); i++) {
             final JSONObject o = shown.get(i);
             LinearLayout row = TelegyouUi.card(c);
             row.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(14), TelegyouUi.dp(16), TelegyouUi.dp(14));
@@ -237,9 +294,9 @@ public class TelegyouArchiveFragment extends TelegyouPage {
             cp.leftMargin = TelegyouUi.dp(12);
             head.addView(col, cp);
             boolean isEdit = o.optInt("edited", 0) != 0;
-            TextView tag = TelegyouUi.text(c, isEdit ? "Изменено" : "Удалено", 11.5f, 0xFFFEFEFF, true);
+            TextView tag = TelegyouUi.textRaw(c, isEdit ? "Изменено" : "Удалено", 11.5f, 0xFFFEFEFF, true);
             tag.setPadding(TelegyouUi.dp(11), TelegyouUi.dp(6), TelegyouUi.dp(11), TelegyouUi.dp(6));
-            tag.setBackground(TelegyouUi.round(isEdit ? 0xFF3B82F6 : 0xFFDC2626, 999));
+            tag.setBackground(TelegyouUi.round(isEdit ? 0xFF1D4ED8 : 0xFFB91C1C, 999));
             LinearLayout.LayoutParams gp = TelegyouKit.wrap();
             gp.leftMargin = TelegyouUi.dp(8);
             head.addView(tag, gp);
@@ -273,6 +330,12 @@ public class TelegyouArchiveFragment extends TelegyouPage {
                 }
             });
             add(list, row, 10);
+        }
+        if (shown.size() > visibleLimit) {
+            add(list, TelegyouKit.button(c, org.telegram.messenger.TelegyouLang.t("Показать ещё"), false, () -> {
+                visibleLimit += 50;
+                renderItems(c, list);
+            }), 12);
         }
     }
 

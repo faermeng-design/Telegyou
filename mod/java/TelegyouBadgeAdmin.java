@@ -17,6 +17,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BadgeManager;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.TelegyouLang;
+import org.telegram.messenger.TelegyouExpressive;
 import org.telegram.messenger.TelegyouTheme;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
@@ -317,7 +318,7 @@ public class TelegyouBadgeAdmin extends TelegyouPage {
     // ---------- интерфейс ----------
 
     private TextView button(Context c, String s, boolean filled, View.OnClickListener l) {
-        TextView t = TelegyouUi.text(c, s, 15, filled ? TelegyouTheme.onAccent() : Color.WHITE, true);
+        TextView t = filled ? TelegyouUi.textRaw(c, s, 15, TelegyouUi.onAccentColor(), true) : TelegyouUi.text(c, s, 15, Color.WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(TelegyouUi.dp(46));
         t.setPadding(TelegyouUi.dp(16), 0, TelegyouUi.dp(16), 0);
@@ -330,10 +331,10 @@ public class TelegyouBadgeAdmin extends TelegyouPage {
     private EditText input(Context c, String hint, boolean secret) {
         EditText e = new EditText(c);
         e.setHint(hint);
-        e.setTextColor(Color.WHITE);
-        e.setHintTextColor(0x80FFFFFF);
+        e.setTextColor(TelegyouUi.adaptColor(Color.WHITE));
+        e.setHintTextColor(TelegyouUi.adaptColor(0x80FFFFFF));
         e.setSingleLine(true);
-        e.setBackground(TelegyouUi.glass(18));
+        e.setBackground(TelegyouUi.inputBackground(18));
         e.setPadding(TelegyouUi.dp(16), TelegyouUi.dp(12), TelegyouUi.dp(16), TelegyouUi.dp(12));
         e.setInputType(secret ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_CLASS_TEXT);
         return e;

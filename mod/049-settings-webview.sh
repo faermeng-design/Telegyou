@@ -165,16 +165,16 @@ cat > "$M/assets/telegyou/index.html" <<'TGYHTML'
     margin-bottom: 12px;
   }
   body.m3e-mode {
-    --bg: color-mix(in srgb, var(--accent) 5%, #110F17);
-    --card: color-mix(in srgb, var(--accent) 14%, #171420);
+    --bg: var(--native-surface, #141218);
+    --card: var(--native-container, #211F26);
     --card-border: transparent;
     --text: #F2EFF7;
     --text-muted: #C7C2D0;
     --dock-bg: color-mix(in srgb, var(--accent) 20%, #191624);
   }
   body.m3e-mode.m3e-light {
-    --bg: color-mix(in srgb, var(--accent) 13%, #ECE6F7);
-    --card: #FCFBFF;
+    --bg: var(--native-surface, #FFFBFE);
+    --card: var(--native-container, #F3EDF7);
     --card-border: transparent;
     --text: #1D1B20;
     --text-muted: #565064;
@@ -884,9 +884,14 @@ function esc(v) {
   return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+const translated = new Map();
 function T(s) {
+  if (translated.has(s)) return translated.get(s);
   try {
-    return (NATIVE && NATIVE.t) ? NATIVE.t(s) : s;
+    const result = (NATIVE && NATIVE.t) ? NATIVE.t(s) : s;
+    if (translated.size > 1024) translated.clear();
+    translated.set(s, result);
+    return result;
   } catch (_) {
     return s;
   }
@@ -907,11 +912,12 @@ function syncFromNative() {
       state.bg = Object.keys(BG_NATIVE).find(k => BG_NATIVE[k] === s.bg) || 'dark';
     }
     blockedTotal = s.blocked;
-    state.archiveItems = s.archive;
     state.m3e = Boolean(s.m3e);
     state.m3eDark = Boolean(s.m3e_dark);
     state.m3eAccent = s.m3e_accent || '';
     state.m3eAccentRgb = s.m3e_accent_rgb || '';
+    state.m3eSurface = s.m3e_surface || '';
+    state.m3eContainer = s.m3e_container || '';
     state.show_seconds = Boolean(s.show_seconds);
     state.archive_notify = Boolean(s.archive_notify);
     document.body.classList.toggle('m3e-mode', !!state.m3e);
@@ -955,7 +961,20 @@ function setBg(id) {
   saveState(); render();
 }
 
-function refreshFromNative() { syncFromNative(); render(); }
+function syncArchiveFromNative() {
+  if (!NATIVE || !NATIVE.loadArchive) return;
+  try {
+    const items = JSON.parse(NATIVE.loadArchive());
+    if (Array.isArray(items)) state.archiveItems = items;
+  } catch (_) {}
+}
+
+function refreshFromNative() {
+  translated.clear();
+  syncFromNative();
+  if (state.tab === 3) syncArchiveFromNative();
+  render();
+}
 
 function showToast(msg) {
   const el = document.getElementById('toast');
@@ -991,6 +1010,8 @@ function applyTheme() {
     document.body.classList.remove('light-mode');
     document.documentElement.style.setProperty('--accent', state.m3eAccent || col.hex);
     document.documentElement.style.setProperty('--accent-rgb', state.m3eAccentRgb || col.rgb);
+    if (state.m3eSurface) document.body.style.setProperty('--native-surface',state.m3eSurface);
+    if (state.m3eContainer) document.body.style.setProperty('--native-container',state.m3eContainer);
     document.documentElement.style.removeProperty('--bg');
     return;
   }
@@ -1102,6 +1123,7 @@ function toggleKey(key) {
 function switchTab(idx) {
   state.tab = idx;
   state.subView = null;
+  if (idx === 3) syncArchiveFromNative();
   saveState();
   updateDockPill(idx);
   render();
@@ -1477,6 +1499,7 @@ document.addEventListener('click', function (e) {
 }, true);
 
 syncFromNative();
+if (state.tab === 3) syncArchiveFromNative();
 setupDockDrag();
 updateDockPill(state.tab);
 render();
@@ -1569,9 +1592,16 @@ public class TelegyouWebFragment extends BaseFragment {
         if (fragmentView != null) {
             fragmentView.setBackgroundColor(hostBgColor());
         }
-        if (web != null && loaded) {
-            web.evaluateJavascript("refreshFromNative()", null);
+        if (web != null) {
+            web.onResume();
+            if (loaded) web.evaluateJavascript("refreshFromNative()", null);
         }
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (web != null) web.onPause();
     }
 
     @Override
@@ -1616,27 +1646,37 @@ public class TelegyouWebFragment extends BaseFragment {
                 o.put("m3e_dark", dark);
                 o.put("m3e_accent", String.format(Locale.US, "#%06X", 0xFFFFFF & m3Acc));
                 o.put("m3e_accent_rgb", Color.red(m3Acc) + ", " + Color.green(m3Acc) + ", " + Color.blue(m3Acc));
+                o.put("m3e_surface", String.format(Locale.US, "#%06X", 0xFFFFFF & org.telegram.messenger.TelegyouExpressive.surface(dark)));
+                o.put("m3e_container", String.format(Locale.US, "#%06X", 0xFFFFFF & org.telegram.messenger.TelegyouExpressive.surfaceContainer(dark)));
                 o.put("show_seconds", TelegyouTheme.showSeconds());
                 o.put("archive_notify", TelegyouDeletedArchive.notifyEnabled());
+                return o.toString();
+            } catch (Throwable t) {
+                return "";
+            }
+        }
+
+        @JavascriptInterface
+        public String loadArchive() {
+            try {
                 JSONArray arr = new JSONArray();
                 SimpleDateFormat f = new SimpleDateFormat(TelegyouTheme.showSeconds() ? "dd.MM HH:mm:ss" : "dd.MM HH:mm", Locale.getDefault());
                 for (JSONObject r : TelegyouDeletedArchive.latest(100)) {
                     JSONObject it = new JSONObject();
                     String from = r.optString("from_name");
                     String chat = r.optString("chat_name");
-                    String text = r.optString("text");
+                    String message = r.optString("text");
                     it.put("sender", chat.length() == 0 || chat.equals(from) ? from : from + " • " + chat);
-                    it.put("text", text.length() > 0 ? text : TelegyouLang.t("Медиа") + ": " + r.optString("media"));
+                    it.put("text", message.length() > 0 ? message : TelegyouLang.t("Медиа") + ": " + r.optString("media"));
                     it.put("time", f.format(new Date(r.optLong("deleted_at") * 1000L)));
                     it.put("cat", r.optLong("dialog") < 0 ? "Группы и каналы" : "Чаты");
                     it.put("edited", r.optInt("edited", 0) != 0);
                     it.put("acc_name", r.optString("acc_name"));
                     arr.put(it);
                 }
-                o.put("archive", arr);
-                return o.toString();
+                return arr.toString();
             } catch (Throwable t) {
-                return "";
+                return "[]";
             }
         }
 
@@ -1721,6 +1761,8 @@ public class TelegyouWebFragment extends BaseFragment {
                     Browser.openUrl(getParentActivity(), "https://t.me/telegyoumod");
                 } else if ("chat".equals(page)) {
                     Browser.openUrl(getParentActivity(), "https://t.me/+VvfmgwAyxYM4Njcy");
+                } else if (getParentActivity() != null) {
+                    android.widget.Toast.makeText(getParentActivity(), TelegyouLang.t("Раздел недоступен"), android.widget.Toast.LENGTH_SHORT).show();
                 }
             });
         }
@@ -1744,3 +1786,4 @@ if "TelegyouWebFragment" not in s:
     open(p, "w", encoding="utf-8").write(s)
 print("Telegyou web: новая страница подключена")
 PY
+

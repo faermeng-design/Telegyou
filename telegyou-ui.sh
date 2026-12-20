@@ -297,25 +297,27 @@ JAVA
 
 # Делаем файл независимым от кодировки (символы -> \uXXXX)
 python3 - <<'PY'
+import sys
+sys.path.insert(0, "mod")
+from _ascii import to_ascii
 p = "TMessagesProj/src/main/java/org/telegram/messenger/TelegyouSettingsActivity.java"
 s = open(p, encoding="utf-8").read()
-out = []
-for ch in s:
-    o = ord(ch)
-    if o < 128:
-        out.append(ch)
-    elif o < 0x10000:
-        out.append("\\u%04x" % o)
-    else:
-        o -= 0x10000
-        out.append("\\u%04x\\u%04x" % (0xD800 + (o >> 10), 0xDC00 + (o & 0x3FF)))
-open(p, "w", encoding="ascii").write("".join(out))
+open(p, "w", encoding="ascii").write(to_ascii(s))
 print("UI: экран настроек Material You готов")
 PY
 
 # Поздние правки (после всех файлов мода): название, шрифт, перевод интерфейса мода
+failed_modules=()
 for f in mod/late/*.sh; do
   [ -f "$f" ] || continue
   echo ">>> $f"
-  bash "$f" || echo "WARNING: $f завершился с ошибкой"
+  if ! bash "$f"; then
+    echo "ERROR: $f завершился с ошибкой"
+    failed_modules+=("$f")
+  fi
 done
+if ((${#failed_modules[@]} > 0)); then
+  echo "ERROR: поздние правки мода завершились с ошибками:"
+  printf '  - %s\n' "${failed_modules[@]}"
+  exit 1
+fi

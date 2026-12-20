@@ -11,9 +11,8 @@ import android.view.View;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.Map;
-import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.HashSet;
+import java.util.Iterator;
 
 /** Lightweight, opt-in motion blur with speed-sensitive smooth ramp-up and fade-out. */
 public final class TelegyouMotionBlur {
@@ -21,40 +20,58 @@ public final class TelegyouMotionBlur {
     private static final String PREFS = "telegyou_motion_blur";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final Map<RecyclerView, BlurState> STATES = new WeakHashMap<>();
-    private static final long FRAME_MS = 16L;
+    private static final long FRAME_MS = 33L;
     private static final long QUIET_MS = 64L;
     private TelegyouMotionBlur() {}
 
     private static SharedPreferences prefs() {
         return ApplicationLoader.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
-    public static boolean enabled() { return prefs().getBoolean("enabled", false); }
-    public static int scopes() { return prefs().getInt("scopes", LIST | CHATS); }
-    public static int strength() { return prefs().getInt("strength", 5); }
-    public static void setEnabled(boolean v) { prefs().edit().putBoolean("enabled", v).apply(); }
+    // onFastScroll is called even while the effect is off. Read preferences only
+    // on first use and on configuration changes, never per child or per frame.
+    private static volatile Boolean cachedEnabled;
+    private static volatile int cachedScope = -1, cachedStrength;
+    public static boolean enabled() {
+        Boolean current = cachedEnabled;
+        if (current == null) cachedEnabled = current = prefs().getBoolean("enabled", false);
+        return current;
+    }
+    public static int scopes() {
+        if (cachedScope < 0) cachedScope = prefs().getInt("scopes", LIST | CHATS);
+        return cachedScope;
+    }
+    public static int strength() {
+        if (cachedStrength == 0) cachedStrength = Math.max(1, Math.min(10, prefs().getInt("strength", 5)));
+        return cachedStrength;
+    }
+    public static void setEnabled(boolean v) { cachedEnabled = v; prefs().edit().putBoolean("enabled", v).apply(); }
     public static void setScope(int scope, boolean v) {
         int bits = scopes(); bits = v ? bits | scope : bits & ~scope;
+        cachedScope = bits;
         prefs().edit().putInt("scopes", bits).apply();
     }
-    public static void setStrength(int v) { prefs().edit().putInt("strength", Math.max(1, Math.min(10, v))).apply(); }
+    public static void setStrength(int v) {
+        cachedStrength = Math.max(1, Math.min(10, v));
+        prefs().edit().putInt("strength", cachedStrength).apply();
+    }
 
     /** Called for each RecyclerView scroll event; dy-per-frame determines the target blur. */
     public static void onFastScroll(final RecyclerView list, int dy, int scope) {
-        if (list == null || Build.VERSION.SDK_INT < 31) return;
-        if (!enabled() || (scopes() & scope) == 0) {
-            clear(list);
-            return;
-        }
+        if (list == null || Build.VERSION.SDK_INT < 31 || !enabled()) return;
+        if (dy == 0 || (scopes() & scope) == 0) return;
+        if (!list.isAttachedToWindow() || !list.isHardwareAccelerated() || !list.isShown()
+                || !android.animation.ValueAnimator.areAnimatorsEnabled()) { clear(list); return; }
         BlurState state = STATES.get(list);
         if (state == null) {
-            state = new BlurState(list);
+            if (Math.abs(dy) < 3) return;
+            state = new BlurState(list, scope);
             STATES.put(list, state);
         }
         // A slow drag remains barely perceptible, while a fast flick ramps toward
         // the configured maximum. dy is a per-frame delta from RecyclerView.
         state.target = Math.min(1f, Math.abs((float) dy) / 34f);
         state.lastScroll = SystemClock.uptimeMillis();
-        state.maxRadius = 0.45f + strength() * 0.62f;
+        state.maxRadius = 0.5f + strength() * 0.28f;
         if (!state.running) {
             state.running = true;
             state.lastFrame = state.lastScroll;
@@ -72,16 +89,20 @@ public final class TelegyouMotionBlur {
 
     private static final class BlurState {
         final RecyclerView list;
+        final int scope;
         float intensity;
         float target;
         float maxRadius;
         long lastScroll;
         long lastFrame;
         boolean running;
-        final Map<View, Boolean> children = new WeakHashMap<>();
+        final Map<View, android.graphics.RenderEffect> children = new WeakHashMap<>();
+        final java.util.HashSet<View> visible = new java.util.HashSet<>();
+        android.graphics.RenderEffect appliedEffect;
+        float appliedRadius = -1f;
         final Runnable frame = new Runnable() {
             @Override public void run() {
-                if (!enabled() || !list.isAttachedToWindow()) {
+                if (!enabled() || (scopes() & scope) == 0 || !list.isAttachedToWindow() || !list.isShown()) {
                     clear(list);
                     return;
                 }
@@ -97,35 +118,51 @@ public final class TelegyouMotionBlur {
                     clear(list);
                     return;
                 }
-                float radius = maxRadius * intensity;
-                Set<View> visible = new HashSet<>();
+                // Quantize radius and reuse the same RenderEffect between nearby frames.
+                // This avoids allocating a new native effect object on every animation tick.
+                float radius = Math.round((maxRadius * intensity) * 4f) / 4f;
+                if (radius <= 0f) {
+                    clear(list);
+                    return;
+                }
+                if (appliedEffect == null || Math.abs(radius - appliedRadius) >= 0.25f) {
+                    appliedRadius = radius;
+                    appliedEffect = android.graphics.RenderEffect.createBlurEffect(
+                            radius, radius, android.graphics.Shader.TileMode.DECAL);
+                }
+                visible.clear();
                 for (int i = 0; i < list.getChildCount(); i++) {
                     View child = list.getChildAt(i);
                     visible.add(child);
-                    child.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
-                            radius, radius, android.graphics.Shader.TileMode.DECAL));
-                    children.put(child, Boolean.TRUE);
+                    if (children.get(child) != appliedEffect) {
+                        child.setRenderEffect(appliedEffect);
+                        children.put(child, appliedEffect);
+                    }
                 }
-                for (View child : new HashSet<>(children.keySet())) {
+                // Remove detached/recycled children without allocating a snapshot set each frame.
+                Iterator<View> iterator = children.keySet().iterator();
+                while (iterator.hasNext()) {
+                    View child = iterator.next();
                     if (!visible.contains(child)) {
-                        child.setRenderEffect(null);
-                        children.remove(child);
+                        if (child != null) child.setRenderEffect(null);
+                        iterator.remove();
                     }
                 }
                 MAIN.postDelayed(this, FRAME_MS);
             }
         };
 
-        BlurState(RecyclerView list) { this.list = list; }
+        BlurState(RecyclerView list, int scope) { this.list = list; this.scope = scope; }
 
         void clearChildren() {
-            for (View child : new HashSet<>(children.keySet())) {
+            for (View child : children.keySet()) {
                 if (child != null) child.setRenderEffect(null);
             }
             children.clear();
-            for (int i = 0; i < list.getChildCount(); i++) {
-                list.getChildAt(i).setRenderEffect(null);
-            }
+            visible.clear();
+            appliedEffect = null;
+            appliedRadius = -1f;
         }
     }
 }
+

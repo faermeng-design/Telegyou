@@ -63,7 +63,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(android.view.Gravity.CENTER_VERTICAL);
         r.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(14));
-        TelegyouUi.Icon ic = new TelegyouUi.Icon(c, iconPath, TelegyouTheme.accent());
+        TelegyouUi.Icon ic = new TelegyouUi.Icon(c, iconPath, TelegyouUi.accentColor());
         r.addView(ic, new LinearLayout.LayoutParams(TelegyouUi.dp(28), TelegyouUi.dp(28)));
         LinearLayout mid = new LinearLayout(c);
         mid.setOrientation(LinearLayout.VERTICAL);

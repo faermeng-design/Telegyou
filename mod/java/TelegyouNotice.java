@@ -16,6 +16,7 @@ import android.widget.TextView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.TelegyouLang;
+import org.telegram.messenger.TelegyouExpressive;
 import org.telegram.messenger.TelegyouTheme;
 import org.telegram.ui.ActionBar.BaseFragment;
 
@@ -55,11 +56,21 @@ public class TelegyouNotice {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(24), AndroidUtilities.dp(24), AndroidUtilities.dp(18));
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{TelegyouUi.mix(0xFF1C1B22, TelegyouTheme.accent(), 0.22f), 0xFF17161C});
+        boolean m3 = TelegyouExpressive.design();
+        boolean dark = org.telegram.ui.ActionBar.Theme.isCurrentThemeDark();
+        GradientDrawable bg;
+        if (m3) {
+            bg = new GradientDrawable();
+            bg.setColor(TelegyouExpressive.surfaceContainerHigh(dark));
+            bg.setStroke(Math.max(1, AndroidUtilities.dp(1)), TelegyouExpressive.outlineVariant(dark));
+        } else {
+            bg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{TelegyouUi.mix(0xFF1C1B22, TelegyouTheme.accent(), 0.22f), 0xFF17161C});
+            bg.setStroke(Math.max(1, AndroidUtilities.dp(1)), 0x22FFFFFF);
+        }
         bg.setCornerRadius(AndroidUtilities.dp(28));
-        bg.setStroke(Math.max(1, AndroidUtilities.dp(1)), 0x22FFFFFF);
         card.setBackground(bg);
+        if (m3) card.setElevation(AndroidUtilities.dp(3));
 
         View icon = TelegyouUi.iconBox(c, iconPath, 56);
         card.addView(icon);
@@ -77,7 +88,7 @@ public class TelegyouNotice {
         mp.topMargin = AndroidUtilities.dp(10);
         card.addView(m, mp);
 
-        TextView ok = TelegyouUi.text(c, TelegyouLang.t("Понятно"), 16, TelegyouTheme.onAccent(), true);
+        TextView ok = TelegyouUi.textRaw(c, TelegyouLang.t("Понятно"), 16, TelegyouUi.onAccentColor(), true);
         ok.setGravity(Gravity.CENTER);
         ok.setPadding(0, AndroidUtilities.dp(13), 0, AndroidUtilities.dp(13));
         ok.setBackground(TelegyouUi.accentGrad(24));

@@ -49,11 +49,19 @@ jobs:
           sed -i "s/APP_ID = [0-9]*;/APP_ID = $APP_ID;/" $F || true
           sed -i "s/APP_HASH = \"[0-9a-f]*\";/APP_HASH = \"$APP_HASH\";/" $F || true
 
+      - name: Validate Telegyou shell scripts
+        run: |
+          bash -n telegyou-mod.sh telegyou-ui.sh
+          find mod plugins -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+
       - name: Apply Telegyou mod
         run: bash telegyou-mod.sh && bash telegyou-ui.sh
 
       - name: Apply plugins (exteraGram)
         run: bash plugins/apply.sh
+
+      - name: Verify generated Material 3 UI and settings navigation
+        run: python3 mod/check_ui.py
 
       - name: Rename app to Telegyou
         run: |
@@ -61,12 +69,41 @@ jobs:
             sed -i 's|\(<string name="AppName[A-Za-z]*"[^>]*>\)[^<]*\(</string>\)|\1Telegyou\2|' "$f"
           done
 
+      - name: Set and test Telegyou APK version
+        run: |
+          python3 -m unittest discover -s mod/tests -p test_version.py
+          python3 mod/version.py apply
+
       - name: Install NDK and accept licenses
         run: |
-          SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
-          NDK=$(grep -E "^\s*ndkVersion" TMessagesProj/build.gradle | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" || true)
-          yes | $SDKM --licenses > /dev/null || true
-          if [ -n "$NDK" ]; then $SDKM "ndk;$NDK"; fi
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          NDK_ROOT="$ANDROID_HOME/ndk"
+          ROOT_NDK=$(grep -E "^\\s*ndkVersion" TMessagesProj/build.gradle | head -1 | grep -oE "[0-9]+\\.[0-9]+\\.[0-9]+" || true)
+          NDK_VERSIONS=("$ROOT_NDK" "28.2.13676358")
+          yes | "$SDKM" --licenses > /dev/null || true
+          for version in "${NDK_VERSIONS[@]}"; do
+            [ -n "$version" ] || continue
+            properties="$NDK_ROOT/$version/source.properties"
+            if [ -f "$properties" ] && grep -q "Pkg.Revision = $version" "$properties"; then
+              echo "NDK $version already installed"
+              continue
+            fi
+            installed=0
+            for attempt in 1 2 3; do
+              echo "Installing NDK $version (attempt $attempt/3)"
+              rm -rf "$NDK_ROOT/$version" "$HOME/.android/cache"
+              "$SDKM" --install "ndk;$version" || true
+              if [ -f "$properties" ] && grep -q "Pkg.Revision = $version" "$properties"; then
+                installed=1
+                break
+              fi
+              sleep 5
+            done
+            if [ "$installed" -ne 1 ]; then
+              echo "::error::NDK $version could not be installed after 3 attempts"
+              exit 1
+            fi
+          done
 
       - name: Build APK
         run: |
@@ -81,7 +118,11 @@ jobs:
           fi
           exit "$result"
 
+      - name: Verify APK version, package and signing certificate
+        run: python3 mod/version.py verify
+
       - uses: actions/upload-artifact@v4
         with:
           name: Telegyou-plugins-apk
           path: TMessagesProj_App/build/outputs/apk/**/*.apk
+          if-no-files-found: error

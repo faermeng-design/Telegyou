@@ -92,8 +92,8 @@ if "telegyouDrag" not in s:
         final boolean dark = Theme.isCurrentThemeDark();
         if (org.telegram.messenger.TelegyouExpressive.design()) {
             selectorPaint.setColor(drawCustomSelector
-                    ? org.telegram.messenger.TelegyouExpressive.primaryContainer(dark)
-                    : org.telegram.messenger.TelegyouExpressive.secondaryContainer(dark));
+                    ? org.telegram.messenger.TelegyouExpressive.tabsIndicator(dark, true)
+                    : org.telegram.messenger.TelegyouExpressive.tabsIndicator(dark, false));
             canvas.drawRoundRect(l, t, r, b, h / 2f, h / 2f, selectorPaint);
             return;
         }

@@ -297,6 +297,15 @@ public class TelegyouStreak {
     /** Статичная M3-плашка с самолётиком для имени в списке чатов и шапке переписки. */
     public static CharSequence decorateName(long dialogId, CharSequence name) {
         if (name == null) return null;
+        try {
+            return decorateNameInternal(dialogId, name);
+        } catch (RuntimeException e) {
+            FileLog.e(e);
+            return name;
+        }
+    }
+
+    private static CharSequence decorateNameInternal(long dialogId, CharSequence name) {
         Entry e = get(dialogId);
         if (e == null || (e.days < ACTIVATE_DAYS && !((e.brokenAt != 0 || e.ended) && e.bestDays >= ACTIVATE_DAYS))) return name;
         String state = visualState(e);
@@ -321,6 +330,7 @@ public class TelegyouStreak {
     private static final android.graphics.Paint STREAK_SPAN_PAINT = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     private static final android.graphics.Path STREAK_SPAN_PLANE = new android.graphics.Path();
     private static final android.graphics.RectF STREAK_SPAN_RECT = new android.graphics.RectF();
+    private static final android.graphics.Typeface STREAK_SPAN_TYPEFACE = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD);
 
     static {
         STREAK_SPAN_PLANE.moveTo(39, 11);
@@ -384,7 +394,7 @@ public class TelegyouStreak {
             p.setStyle(android.graphics.Paint.Style.FILL);
             p.setColor(color);
             p.setTextSize(h * .72f);
-            p.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+            p.setTypeface(STREAK_SPAN_TYPEFACE);
             float textX = x + h * 1.1f;
             canvas.drawText(String.valueOf(days), textX, y - (p.ascent() + p.descent()) / 2f, p);
             if ("ended".equals(state)) {
@@ -829,3 +839,4 @@ public class TelegyouStreak {
         }
     }
 }
+

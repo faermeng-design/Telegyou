@@ -7,6 +7,7 @@ import android.graphics.RectF;
 
 /** Reusable static M3 streak pill for chat-list rows. */
 public final class TelegyouStreakPill {
+    private static final android.graphics.Typeface LABEL_TYPEFACE = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD);
     private static final Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Paint planePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -40,7 +41,7 @@ public final class TelegyouStreakPill {
         String value = String.valueOf(days);
 
         textPaint.setTextSize(textSize);
-        textPaint.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+        textPaint.setTypeface(LABEL_TYPEFACE);
         float width = 8f * density + icon + 4f * density + textPaint.measureText(value) + 7f * density;
         rect.set(x, y, x + width, y + h);
         bg.setColor((accent & 0x00FFFFFF) | 0x22000000);

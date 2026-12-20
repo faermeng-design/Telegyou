@@ -7,17 +7,33 @@ python3 - <<'PY'
 B = "TMessagesProj/src/main/java/org/telegram/ui/"
 
 
+# Cache each target source file for this whole patch batch. The 42 patches
+# touch only 17 files, so this avoids dozens of redundant disk reads/writes.
+_file_cache = {}
+
+
 def patch_once(rel, marker, old, new, label):
     p = B + rel
-    s = open(p, encoding="utf-8").read()
+    if p not in _file_cache:
+        with open(p, encoding="utf-8") as source:
+            _file_cache[p] = source.read()
+    s = _file_cache[p]
     if marker in s:
         print("m3e: уже готов — " + label)
         return
-    if s.count(old) != 1:
-        raise SystemExit(f"ERROR m3e: якорь не найден ({label}, count={s.count(old)}) в {rel}")
-    s = s.replace(old, new, 1)
-    open(p, "w", encoding="utf-8").write(s)
+    count = s.count(old)
+    if count != 1:
+        raise SystemExit(f"ERROR m3e: якорь не найден ({label}, count={count}) в {rel}")
+    _file_cache[p] = s.replace(old, new, 1)
     print("m3e: " + label)
+
+
+def flush_patches():
+    for path, content in _file_cache.items():
+        with open(path, "w", encoding="utf-8") as target:
+            target.write(content)
+
+
 
 
 # 1) ActionBarPopupWindowLayout: скругление 24dp и чистая тональная поверхность M3 без жёсткой рамки
@@ -67,7 +83,7 @@ patch_once(
 )
 patch_once(
     "Components/FragmentFloatingButton.java",
-    "TelegyouExpressive.fabSizeDp()",
+    "int s = org.telegram.messenger.TelegyouExpressive.fabSizeDp();",
     "    public static FrameLayout.LayoutParams createDefaultLayoutParams() {\n"
     "        return LayoutHelper.createFrame(48, 48,\n",
     "    public static FrameLayout.LayoutParams createDefaultLayoutParams() {\n"
@@ -204,6 +220,51 @@ patch_once(
     "Switch M3 с галочкой подключён",
 )
 
+# 10) SeekBarView: split-track слайдер M3 Expressive с вертикальной ручкой в зазоре
+patch_once(
+    "Components/SeekBarView.java",
+    "TelegyouExpressive.drawM3Slider",
+    "        float centerY = getMeasuredHeight() / 2f;\n"
+    "        float left = selectorWidth / 2f, right = getMeasuredWidth() - selectorWidth / 2;\n",
+    "        float centerY = getMeasuredHeight() / 2f;\n"
+    "        float left = selectorWidth / 2f, right = getMeasuredWidth() - selectorWidth / 2;\n"
+    "        if (!twoSided && bufferedProgress <= 0 && minProgress < 0 && org.telegram.messenger.TelegyouExpressive.drawM3Slider(canvas, left, right, centerY, left + thumbX, pressed)) { return; } // telegyou:m3e\n",
+    "SeekBarView M3 split-track подключён",
+)
+
+# 11) FilterTabsView: индивидуальные таблетки-чипы M3 Expressive для папок чатов
+patch_once(
+    "Components/FilterTabsView.java",
+    "TelegyouExpressive.drawFolderChips",
+    "            final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);\n"
+    "            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));\n"
+    "            selectorDrawable.setAlpha(31);\n"
+    "            selectorDrawable.draw(canvas);\n",
+    "            if (!org.telegram.messenger.TelegyouExpressive.drawFolderChips(canvas, listView, indicatorX, indicatorWidth, add, dp(TAB_INTERNAL_PADDING))) {\n"
+    "                final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);\n"
+    "                selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));\n"
+    "                selectorDrawable.setAlpha(31);\n"
+    "                selectorDrawable.draw(canvas);\n"
+    "            } // telegyou:m3e\n",
+    "FilterTabsView M3 чипы папок подключены",
+)
+
+# Opaque chips belong behind the tab labels. Keep Telegram's translucent
+# selector above them when the custom design is disabled.
+patch_once(
+    "Components/FilterTabsView.java",
+    "boolean materialFolders =",
+    """        boolean result = super.drawChild(canvas, child, drawingTime);
+        if (child == listView) {
+            drawSelector(canvas);
+        }""",
+    """        boolean materialFolders = child == listView && org.telegram.messenger.TelegyouExpressive.design();
+        if (materialFolders) drawSelector(canvas);
+        boolean result = super.drawChild(canvas, child, drawingTime);
+        if (child == listView && !materialFolders) drawSelector(canvas);""",
+    "FilterTabsView M3 folder underlay",
+)
+
 # 12) FragmentSearchField: капсула поиска M3 Expressive (Hinted search bar)
 patch_once(
     "Components/FragmentSearchField.java",
@@ -265,17 +326,7 @@ patch_once(
 )
 
 
-# 16) ChatActivityEnterView: unified M3 Expressive composer surface (keeps all send/attach controls intact).
-patch_once(
-    "Components/ChatActivityEnterView.java",
-    "TelegyouExpressive.styleChatComposer(textFieldContainer)",
-    "        textFieldContainer.setPadding(0, dp(1), 0, 0);\n",
-    "        textFieldContainer.setPadding(0, dp(1), 0, 0);\n"
-    "        org.telegram.messenger.TelegyouExpressive.styleChatComposer(textFieldContainer); // telegyou:m3e-composer\n",
-    "ChatActivityEnterView composer surface",
-)
-
-
+# 16) Composer uses the shared theme colors; preserve its native background and padding.
 
 # 17) LoginActivity: consistent M3 Expressive typography across every authentication step.
 patch_once(
@@ -441,15 +492,7 @@ patch_once(
     "ProfileActivity tonal status chip",
 )
 
-patch_once(
-    "Components/ChatAttachAlert.java",
-    "telegyou:m3e-attach-sheet",
-    "        containerView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, 0);\n",
-    "        containerView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, 0);\n"
-    "        org.telegram.messenger.TelegyouExpressive.styleSheet(containerView); // telegyou:m3e-attach-sheet\n",
-    "ChatAttachAlert M3 sheet surface",
-)
-
+# Attachment sheet owns its background and clipping; retain native geometry.
 
 # 23) HeaderCell: M3 Expressive section-label typography for profile and settings sections.
 # Only the header label is retuned; row geometry, accessibility heading and animated variants stay intact.
@@ -468,4 +511,8 @@ patch_once(
     "HeaderCell M3 section typography",
 )
 
+flush_patches()
+print(f"m3e: пакетно записано файлов — {len(_file_cache)}")
+
 PY
+

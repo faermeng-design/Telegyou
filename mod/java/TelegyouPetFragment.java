@@ -51,7 +51,7 @@ public class TelegyouPetFragment extends TelegyouPage {
     }
 
     private View pill(Context c, String label, boolean filled, final TelegyouUi.OnClick click) {
-        TextView t = TelegyouUi.text(c, label, 15, filled ? TelegyouTheme.onAccent() : Color.WHITE, true);
+        TextView t = filled ? TelegyouUi.textRaw(c, label, 15, TelegyouUi.onAccentColor(), true) : TelegyouUi.text(c, label, 15, Color.WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setMinHeight(TelegyouUi.dp(52));
         t.setPadding(TelegyouUi.dp(12), 0, TelegyouUi.dp(12), 0);
@@ -148,13 +148,13 @@ public class TelegyouPetFragment extends TelegyouPage {
         final EditText input = new EditText(c);
         input.setText(NotificationsService.petName(c));
         input.setHint(NotificationsService.DEFAULT_NAME);
-        input.setHintTextColor(0x80FFFFFF);
-        input.setTextColor(Color.WHITE);
+        input.setHintTextColor(TelegyouUi.adaptColor(0x80FFFFFF));
+        input.setTextColor(TelegyouUi.adaptColor(Color.WHITE));
         input.setTextSize(16);
         input.setSingleLine(true);
         input.setMinHeight(TelegyouUi.dp(56));
         input.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(14));
-        input.setBackground(TelegyouUi.glass(20));
+        input.setBackground(TelegyouUi.inputBackground(20));
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         add(list, input, 6);
         add(list, pill(c, "Сохранить имя", true, new TelegyouUi.OnClick() {

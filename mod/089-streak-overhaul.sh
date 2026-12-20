@@ -47,7 +47,7 @@ if "telegyou:profile-streak-plane" not in s:
 p = B + "ui/ChatActivity.java"
 s = open(p, encoding="utf-8").read()
 old = "avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(user))), user.scam, user.fake, user.verified, user.premium, user.emoji_status, animated);"
-new = "avatarContainer.setTitle(org.telegram.messenger.TelegyouStreak.decorateName(dialog_id, AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(user)))), user.scam, user.fake, user.verified, false, user.emoji_status, animated); // telegyou:streak-chat-title"
+new = "avatarContainer.setTitle(org.telegram.messenger.TelegyouStreak.decorateName(dialog_id, AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(user)))), user.scam, user.fake, user.verified, user.premium, user.emoji_status, animated); // telegyou:streak-chat-title"
 if "telegyou:streak-chat-title" not in s:
     if s.count(old) != 1:
         raise SystemExit("streak 3.9.0: ChatActivity user title anchor missing")
@@ -64,3 +64,4 @@ open(p, "w", encoding="utf-8").write(s)
 print("streak 3.9.0: animated profile/list/detail and static chat badge installed")
 PY
 echo "streak 3.9.0: ready"
+

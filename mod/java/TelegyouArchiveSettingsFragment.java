@@ -399,13 +399,21 @@ public class TelegyouArchiveSettingsFragment extends TelegyouPage {
         search.setHint(TelegyouLang.t("Поиск чата..."));
         search.setSingleLine(true);
         search.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        search.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        search.setHintTextColor(Theme.getColor(Theme.key_dialogTextGray2));
+        search.setTextColor(primaryTextColor());
+        search.setHintTextColor(secondaryTextColor());
         boolean dark = Theme.isCurrentThemeDark();
         int searchBg = TelegyouExpressive.design()
                 ? TelegyouExpressive.surfaceContainer(dark)
                 : (dark ? 0x22FFFFFF : 0x10000000);
-        search.setBackground(Theme.createRoundRectDrawable(TelegyouUi.dp(16), searchBg));
+        if (TelegyouExpressive.design()) {
+            GradientDrawable searchDrawable = new GradientDrawable();
+            searchDrawable.setColor(searchBg);
+            searchDrawable.setCornerRadius(TelegyouUi.dp(16));
+            searchDrawable.setStroke(Math.max(1, TelegyouUi.dp(1)), TelegyouExpressive.outlineVariant(dark));
+            search.setBackground(searchDrawable);
+        } else {
+            search.setBackground(Theme.createRoundRectDrawable(TelegyouUi.dp(16), searchBg));
+        }
         search.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(10), TelegyouUi.dp(14), TelegyouUi.dp(10));
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         slp.setMargins(TelegyouUi.dp(12), TelegyouUi.dp(4), TelegyouUi.dp(12), TelegyouUi.dp(8));
@@ -471,13 +479,13 @@ public class TelegyouArchiveSettingsFragment extends TelegyouPage {
             tv.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
             tv.setSingleLine(true);
             tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            tv.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+            tv.setTextColor(primaryTextColor());
             col.addView(tv);
 
             TextView sub = new TextView(c);
             sub.setText(TelegyouLang.t(kindLabel(kind)));
             sub.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f);
-            sub.setTextColor(Theme.getColor(Theme.key_dialogTextGray2));
+            sub.setTextColor(secondaryTextColor());
             col.addView(sub);
 
             row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));

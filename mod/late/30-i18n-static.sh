@@ -73,8 +73,10 @@ if s is not None:
     open(p, "w", encoding="utf-8").write(s)
 
 # Любые другие static-массивы с переводом — предупреждение
-for root, _, files in os.walk(R):
-    for f in files:
+# Only Telegyou-owned classes are relevant to this static-array audit.
+for package in ("messenger", "ui"):
+    root = os.path.join(R, package)
+    for f in os.listdir(root):
         if not f.startswith("Telegyou") or not f.endswith(".java"):
             continue
         s = open(os.path.join(root, f), encoding="utf-8").read()

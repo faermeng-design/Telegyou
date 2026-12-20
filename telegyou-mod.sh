@@ -136,21 +136,12 @@ JAVA
 
 # 5) Новые Java-файлы делаем независимыми от кодировки (символы -> \uXXXX)
 python3 - <<'PY'
-base = "TMessagesProj/src/main/java/org/telegram/messenger/"
-for name in ["GhostMode.java"]:
-    p = base + name
-    s = open(p, encoding="utf-8").read()
-    out = []
-    for ch in s:
-        o = ord(ch)
-        if o < 128:
-            out.append(ch)
-        elif o < 0x10000:
-            out.append("\\u%04x" % o)
-        else:
-            o -= 0x10000
-            out.append("\\u%04x\\u%04x" % (0xD800 + (o >> 10), 0xDC00 + (o & 0x3FF)))
-    open(p, "w", encoding="ascii").write("".join(out))
+import sys
+sys.path.insert(0, "mod")
+from _ascii import to_ascii
+p = "TMessagesProj/src/main/java/org/telegram/messenger/GhostMode.java"
+s = open(p, encoding="utf-8").read()
+open(p, "w", encoding="ascii").write(to_ascii(s))
 print("GhostMode: кодировка готова")
 PY
 
@@ -385,9 +376,17 @@ else:
 PY
 
 # Запуск всех модулей из папки mod/
+failed_modules=()
 for f in mod/*.sh; do
-  if [ -e "$f" ]; then
-    echo ">>> модуль $f"
-    bash "$f" || echo "WARNING: модуль $f завершился с ошибкой"
+  [ -f "$f" ] || continue
+  echo ">>> модуль $f"
+  if ! bash "$f"; then
+    echo "ERROR: модуль $f завершился с ошибкой"
+    failed_modules+=("$f")
   fi
 done
+if ((${#failed_modules[@]} > 0)); then
+  echo "ERROR: сборка мода остановлена — ошибки в модулях:"
+  printf '  - %s\n' "${failed_modules[@]}"
+  exit 1
+fi

@@ -41,7 +41,9 @@ public class TelegyouQuestToast {
 
     private static int accent() {
         try {
-            return org.telegram.messenger.TelegyouTheme.accent();
+            return org.telegram.messenger.TelegyouExpressive.design()
+                    ? org.telegram.messenger.TelegyouExpressive.m3Accent(Theme.isCurrentThemeDark())
+                    : org.telegram.messenger.TelegyouTheme.accent();
         } catch (Throwable t) {
             return 0xFF7C6CF2;
         }
@@ -84,10 +86,16 @@ public class TelegyouQuestToast {
         } catch (Throwable ignored) {
         }
         int acc = accent();
-        int surface = dark ? mix(0xFF211F26, acc, 0.16f) : mix(0xFFF7F2FA, acc, 0.12f);
-        int onSurface = dark ? 0xFFE6E0E9 : 0xFF1D1B20;
-        int onSurfaceVar = dark ? 0xFFCAC4D0 : 0xFF49454F;
-        int tonal = dark ? mix(0xFF2B2930, acc, 0.45f) : mix(0xFFFFFFFF, acc, 0.28f);
+        boolean m3 = org.telegram.messenger.TelegyouExpressive.design();
+        int surface = m3
+                ? org.telegram.messenger.TelegyouExpressive.surfaceContainerLow(dark)
+                : (dark ? mix(0xFF211F26, acc, 0.16f) : mix(0xFFF7F2FA, acc, 0.12f));
+        int onSurface = m3 ? org.telegram.messenger.TelegyouExpressive.onSurface(dark)
+                : (dark ? 0xFFE6E0E9 : 0xFF1D1B20);
+        int onSurfaceVar = m3 ? org.telegram.messenger.TelegyouExpressive.onSurfaceVariant(dark)
+                : (dark ? 0xFFCAC4D0 : 0xFF49454F);
+        int tonal = m3 ? org.telegram.messenger.TelegyouExpressive.surfaceContainerHigh(dark)
+                : (dark ? mix(0xFF2B2930, acc, 0.45f) : mix(0xFFFFFFFF, acc, 0.28f));
         return new int[]{surface, onSurface, onSurfaceVar, tonal, dark ? 1 : 0};
     }
 
@@ -100,7 +108,7 @@ public class TelegyouQuestToast {
         bg.setColor(surface);
         bg.setCornerRadius(dp(24));
         card.setBackground(bg);
-        card.setElevation(dp(6));
+        card.setElevation(dp(org.telegram.messenger.TelegyouExpressive.design() ? 3 : 6));
         return card;
     }
 

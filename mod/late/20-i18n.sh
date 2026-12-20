@@ -146,8 +146,11 @@ INC = lambda f: f.startswith("Telegyou") and f not in ("TelegyouLang.java", "Tel
 lit_re = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 dec = lambda v: re.sub(r'\\u([0-9a-fA-F]{4})', lambda m: chr(int(m.group(1), 16)), v)
 total = 0
-for dp, dn, fn in os.walk(ROOT):
-    for f in fn:
+# Telegyou-owned Java sources live in these packages; skip the much larger
+# upstream Telegram source tree during every mod build.
+for package in ("messenger", "ui"):
+    dp = os.path.join(ROOT, package)
+    for f in os.listdir(dp):
         if not f.endswith(".java") or not INC(f):
             continue
         p = os.path.join(dp, f)

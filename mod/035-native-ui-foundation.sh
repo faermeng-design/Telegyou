@@ -93,8 +93,28 @@ public class TelegyouTheme {
         TelegyouDesignSwitch.version++;
     }
 
+    private static volatile int cachedVersion = -1, cachedAccent, cachedM3Base;
+    private static volatile boolean cachedAuto;
+    private static volatile long accentReadAt;
+
     public static int accent() {
-        return accentAuto() ? autoAccent() : ACCENTS[accentIndex()];
+        if (ApplicationLoader.applicationContext == null) return ACCENTS[0];
+        long now = android.os.SystemClock.uptimeMillis();
+        if (cachedVersion != version || (cachedAuto && now - accentReadAt > 1000L)) {
+            cachedAuto = accentAuto();
+            cachedAccent = cachedAuto ? autoAccent() : ACCENTS[accentIndex()];
+            try { cachedM3Base = prefs().contains("bg") ? BGS[bgIndex()] : 0xFF141218; }
+            catch (RuntimeException e) { cachedM3Base = 0xFF141218; }
+            accentReadAt = now;
+            cachedVersion = version;
+        }
+        return cachedAccent;
+    }
+
+    public static int m3BaseColor() {
+        if (ApplicationLoader.applicationContext == null) return 0xFF141218;
+        accent();
+        return cachedM3Base;
     }
 
     public static int accent2() {
@@ -182,7 +202,8 @@ public class TelegyouTheme {
     // ---- стрик: сколько дней подряд заходишь в Telegram с модом ----
 
     private static long today() {
-        return (System.currentTimeMillis() + TimeZone.getDefault().getRawOffset()) / 86400000L;
+        long now = System.currentTimeMillis();
+        return (now + TimeZone.getDefault().getOffset(now)) / 86400000L;
     }
 
     public static synchronized void touch() {
@@ -556,6 +577,9 @@ import org.telegram.messenger.TelegyouTheme;
 /** Общие стеклянные детали интерфейса мода Telegyou. */
 public class TelegyouUi {
 
+    private static final Typeface M3_REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
+    private static final Typeface M3_MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+
     public static final String BACK = "M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z";
     public static final String EYE = "M12,4.5C7,4.5 2.73,7.61 1,12c1.73,4.39 6,7.5 11,7.5s9.27,-3.11 11,-7.5c-1.73,-4.39 -6,-7.5 -11,-7.5zM12,17c-2.76,0 -5,-2.24 -5,-5s2.24,-5 5,-5 5,2.24 5,5 -2.24,5 -5,5zM12,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3 3,-1.34 3,-3 -1.34,-3 -3,-3z";
     public static final String TRASH = "M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z";
@@ -617,6 +641,19 @@ public class TelegyouUi {
         return g;
     }
 
+    /** Контрастное поле ввода с тонкой M3 outline-границей. */
+    public static GradientDrawable inputBackground(float radiusDp) {
+        if (!org.telegram.messenger.TelegyouExpressive.design()) {
+            return glass(radiusDp);
+        }
+        boolean dark = org.telegram.ui.ActionBar.Theme.isCurrentThemeDark();
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(org.telegram.messenger.TelegyouExpressive.surfaceContainer(dark));
+        g.setCornerRadius(dp(radiusDp));
+        g.setStroke(Math.max(1, dp(1)), org.telegram.messenger.TelegyouExpressive.outlineVariant(dark));
+        return g;
+    }
+
     public static GradientDrawable accentGrad(float radiusDp) {
         if (org.telegram.messenger.TelegyouExpressive.design()) {
             boolean d = org.telegram.ui.ActionBar.Theme.isCurrentThemeDark();
@@ -629,6 +666,19 @@ public class TelegyouUi {
                 new int[]{TelegyouTheme.accent(), TelegyouTheme.accent2()});
         g.setCornerRadius(dp(radiusDp));
         return g;
+    }
+
+    /** Accent roles shared by every custom Telegyou screen. */
+    public static int accentColor() {
+        return org.telegram.messenger.TelegyouExpressive.design()
+                ? org.telegram.messenger.TelegyouExpressive.m3Accent(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark())
+                : TelegyouTheme.accent();
+    }
+
+    public static int onAccentColor() {
+        return org.telegram.messenger.TelegyouExpressive.design()
+                ? org.telegram.messenger.TelegyouExpressive.onM3Accent(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark())
+                : TelegyouTheme.onAccent();
     }
 
     public static int adaptColor(int color) {
@@ -651,19 +701,28 @@ public class TelegyouUi {
         return g;
     }
 
-    /** Лёгкое нажатие: карточка чуть сжимается и пружинит обратно. */
+    private static final android.view.animation.DecelerateInterpolator PRESS_IN = new android.view.animation.DecelerateInterpolator();
+    private static final OvershootInterpolator PRESS_SPRING = new OvershootInterpolator(1.4f);
+
+    /** Лёгкое нажатие с учётом системной настройки анимаций. */
     public static void press(View v) {
         v.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View x, MotionEvent e) {
+                if (android.os.Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled()) {
+                    x.animate().cancel();
+                    x.setScaleX(1f);
+                    x.setScaleY(1f);
+                    return false;
+                }
                 int a = e.getActionMasked();
                 if (a == MotionEvent.ACTION_DOWN) {
                     x.animate().cancel();
-                    x.animate().scaleX(0.965f).scaleY(0.965f).setDuration(110).start();
+                    x.animate().scaleX(0.975f).scaleY(0.975f).setDuration(95).setInterpolator(PRESS_IN).start();
                 } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
                     x.animate().cancel();
                     x.animate().scaleX(1f).scaleY(1f).setDuration(260)
-                            .setInterpolator(new OvershootInterpolator(2.2f)).start();
+                            .setInterpolator(PRESS_SPRING).start();
                 }
                 return false;
             }
@@ -683,11 +742,20 @@ public class TelegyouUi {
         t.setTextSize(sp);
         t.setTextColor(adaptColor(color));
         t.setIncludeFontPadding(false);
-        t.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        t.setTypeface(org.telegram.messenger.TelegyouExpressive.design()
+                ? (bold ? M3_MEDIUM : M3_REGULAR)
+                : (bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT));
         t.setGravity(Gravity.START);
         t.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         t.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         t.setHorizontallyScrolling(false);
+        return t;
+    }
+
+    /** Text for intentionally colored surfaces (accent buttons, image overlays, hero gradients). */
+    public static TextView textRaw(Context c, String s, float sp, int color, boolean bold) {
+        TextView t = text(c, s, sp, color, bold);
+        t.setTextColor(color);
         return t;
     }
 
@@ -706,9 +774,14 @@ public class TelegyouUi {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         public Icon(Context c, String data, int color) {
+            this(c, data, color, true);
+        }
+
+        /** Set adapt=false when the icon sits on a deliberately colored surface. */
+        public Icon(Context c, String data, int color, boolean adapt) {
             super(c);
             setPath(data);
-            p.setColor(adaptColor(color));
+            p.setColor(adapt ? adaptColor(color) : color);
         }
 
         public void setPath(String data) {
@@ -731,7 +804,8 @@ public class TelegyouUi {
             if (path == null) {
                 return;
             }
-            float s = Math.min(getWidth(), getHeight()) / 24f;
+            float s = Math.min(getWidth() - getPaddingLeft() - getPaddingRight(),
+                    getHeight() - getPaddingTop() - getPaddingBottom()) / 24f;
             canvas.save();
             canvas.translate((getWidth() - 24f * s) / 2f, (getHeight() - 24f * s) / 2f);
             canvas.scale(s, s);
@@ -787,8 +861,9 @@ public class TelegyouUi {
             checked = v;
             if (anim != null) {
                 anim.cancel();
+                anim = null;
             }
-            if (!animate) {
+            if (!animate || !isAttachedToWindow()) {
                 prog = v ? 1f : 0f;
                 invalidate();
                 return;
@@ -804,6 +879,16 @@ public class TelegyouUi {
                 }
             });
             anim.start();
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            if (anim != null) {
+                anim.cancel();
+                anim = null;
+            }
+            prog = checked ? 1f : 0f;
+            super.onDetachedFromWindow();
         }
 
         @Override
@@ -860,6 +945,10 @@ public class TelegyouUi {
                 col.addView(s, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
             addView(col, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            if (org.telegram.messenger.TelegyouExpressive.design()) {
+                setMinimumHeight(dp(64));
+                press(this);
+            }
             sw = new Sw(c, checked);
             LayoutParams sl = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             sl.leftMargin = dp(12);
@@ -891,6 +980,10 @@ public class TelegyouUi {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(20), dp(17), dp(16), dp(17));
+        if (org.telegram.messenger.TelegyouExpressive.design()) {
+            row.setMinimumHeight(dp(64));
+            press(row);
+        }
         TextView titleView = text(c, title, 17, 0xFFFFFFFF, true);
         titleView.setMaxLines(2);
         titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -926,8 +1019,9 @@ public class TelegyouUi {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
         if (org.telegram.messenger.TelegyouExpressive.design()) {
-            l.setBackground(round(org.telegram.messenger.TelegyouExpressive.surfaceContainerLow(
-                    org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()), 24));
+            l.setBackground(round(org.telegram.messenger.TelegyouExpressive.surfaceContainer(
+                    org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()), 28));
+            l.setClipToOutline(true);
             l.setElevation(0f);
         } else {
             l.setBackground(glass(24));
@@ -942,7 +1036,9 @@ public class TelegyouUi {
     public static View divider(Context c) {
         View v = new View(c);
         if (org.telegram.messenger.TelegyouExpressive.design()) {
-            v.setBackgroundColor(org.telegram.messenger.TelegyouExpressive.outlineVariant());
+            v.setBackgroundColor(org.telegram.messenger.TelegyouExpressive.surface());
+            v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(2)));
+            return v;
         } else {
             v.setBackgroundColor(0x14FFFFFF);
         }
@@ -1593,11 +1689,12 @@ public class TelegyouMarksFragment extends TelegyouPage {
             TextView t = chips.get(i);
             if (i == sel) {
                 t.setBackground(TelegyouUi.accentGrad(20));
-                t.setTextColor(TelegyouTheme.onAccent());
+                t.setTextColor(TelegyouUi.onAccentColor());
             } else {
-                t.setBackground(TelegyouUi.round(0x1AFFFFFF, 20));
-                t.setTextColor(Color.WHITE);
+                t.setBackground(TelegyouUi.glass(20));
+                t.setTextColor(TelegyouUi.adaptColor(Color.WHITE));
             }
+            t.setSelected(i == sel);
         }
     }
 
@@ -1683,7 +1780,7 @@ public class TelegyouMarksFragment extends TelegyouPage {
         dimValue = TelegyouUi.text(c, "100%", 17, TelegyouTheme.accent(), true);
         head.addView(dimValue);
         card2.addView(head);
-        SeekBar sb = new SeekBar(c);
+        SeekBar sb = new TelegyouSlider(c);
         sb.setMax(90);
         sb.setProgress(TelegyouStyle.dimPercent() - 10);
         sb.setProgressTintList(ColorStateList.valueOf(TelegyouTheme.accent()));
@@ -1916,7 +2013,9 @@ public class TelegyouLookFragment extends TelegyouPage {
     }
 
     private TextView seg(Context c, String label, boolean on, final boolean glass) {
-        TextView t = TelegyouUi.text(c, label, 17, on ? TelegyouTheme.onAccent() : Color.WHITE, true);
+        TextView t = on
+                ? TelegyouUi.textRaw(c, label, 17, TelegyouUi.onAccentColor(), true)
+                : TelegyouUi.text(c, label, 17, Color.WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, TelegyouUi.dp(14), 0, TelegyouUi.dp(14));
         t.setBackground(on ? TelegyouUi.accentGrad(20) : TelegyouUi.round(0x00000000, 20));
@@ -1966,12 +2065,12 @@ public class TelegyouLookFragment extends TelegyouPage {
         prev.setBackground(TelegyouUi.accentGrad(32));
         TelegyouPlaneView plane = new TelegyouPlaneView(c);
         prev.addView(plane, new LinearLayout.LayoutParams(TelegyouUi.dp(200), TelegyouUi.dp(150)));
-        int on = TelegyouTheme.onAccent();
-        prev.addView(TelegyouUi.text(c, "Telegyou", 30, on, true));
-        TextView nm = TelegyouUi.text(c, TelegyouTheme.ACCENT_NAMES[TelegyouTheme.accentIndex()], 17, TelegyouUi.withAlpha(on, 210), true);
+        int on = TelegyouUi.onAccentColor();
+        prev.addView(TelegyouUi.textRaw(c, "Telegyou", 30, on, true));
+        TextView nm = TelegyouUi.textRaw(c, TelegyouTheme.ACCENT_NAMES[TelegyouTheme.accentIndex()], 17, TelegyouUi.withAlpha(on, 210), true);
         nm.setPadding(0, TelegyouUi.dp(6), 0, TelegyouUi.dp(12));
         prev.addView(nm);
-        TextView pill = TelegyouUi.text(c, "Так выглядит твой цвет", 15, on, true);
+        TextView pill = TelegyouUi.textRaw(c, "Так выглядит твой цвет", 15, on, true);
         pill.setPadding(TelegyouUi.dp(20), TelegyouUi.dp(11), TelegyouUi.dp(20), TelegyouUi.dp(11));
         pill.setBackground(TelegyouUi.round(TelegyouUi.withAlpha(on, 38), 22));
         prev.addView(pill);
@@ -2098,7 +2197,7 @@ public class TelegyouLookFragment extends TelegyouPage {
         box.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(12));
         final TextView lbl = TelegyouUi.text(c, title + ": " + cb.on(initProgress), 14.5f, Color.WHITE, true);
         box.addView(lbl);
-        SeekBar sb = new SeekBar(c);
+        SeekBar sb = new TelegyouSlider(c);
         sb.setMax(100);
         sb.setProgress(Math.max(0, Math.min(100, initProgress)));
         sb.setProgressTintList(ColorStateList.valueOf(TelegyouTheme.accent()));
@@ -2117,7 +2216,9 @@ public class TelegyouLookFragment extends TelegyouPage {
     }
 
     private TextView segNotif(Context c, String label, boolean on, final boolean top) {
-        TextView t = TelegyouUi.text(c, label, 17, on ? TelegyouTheme.onAccent() : Color.WHITE, true);
+        TextView t = on
+                ? TelegyouUi.textRaw(c, label, 17, TelegyouUi.onAccentColor(), true)
+                : TelegyouUi.text(c, label, 17, Color.WHITE, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, TelegyouUi.dp(14), 0, TelegyouUi.dp(14));
         t.setBackground(on ? TelegyouUi.accentGrad(20) : TelegyouUi.round(0x00000000, 20));
@@ -2285,18 +2386,15 @@ public class TelegyouAdminFragment extends TelegyouPage {
 
 JAVAEOF
 python3 - <<'PY'
-import glob,os
-for d in ("TMessagesProj/src/main/java/org/telegram/ui","TMessagesProj/src/main/java/org/telegram/messenger"):
-    for p in glob.glob(d+"/Telegyou*.java"):
-        s=open(p,encoding="utf-8").read()
-        o=[]
-        for ch in s:
-            c=ord(ch)
-            if c<128:o.append(ch)
-            elif c<0x10000:o.append("\\u%04x"%c)
-            else:
-                c-=0x10000;o.append("\\u%04x\\u%04x"%(0xD800+(c>>10),0xDC00+(c&0x3FF)))
-        open(p,"w",encoding="ascii").write("".join(o))
+import glob, os, sys
+sys.path.insert(0, "mod")
+from _ascii import to_ascii
+for d in ("TMessagesProj/src/main/java/org/telegram/ui", "TMessagesProj/src/main/java/org/telegram/messenger"):
+    for p in glob.glob(d + "/Telegyou*.java"):
+        with open(p, encoding="utf-8") as source:
+            content = source.read()
+        with open(p, "w", encoding="ascii") as target:
+            target.write(to_ascii(content))
 print("Telegyou UI: новый дизайн установлен")
 PY
 
@@ -2313,3 +2411,4 @@ else:
     open(p, "w", encoding="utf-8").write(s)
     print("LaunchActivity: учёт дней и стрика подключён")
 PY
+

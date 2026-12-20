@@ -17,6 +17,8 @@ import org.telegram.ui.ActionBar.Theme;
 public final class TelegyouWhatsNew {
     private TelegyouWhatsNew() {}
 
+    private static final android.graphics.Typeface MEDIUM = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL);
+
     private static boolean m3() {
         return org.telegram.messenger.TelegyouExpressive.design();
     }
@@ -54,7 +56,7 @@ public final class TelegyouWhatsNew {
         view.setText(value);
         view.setTextSize(size);
         view.setTextColor(color);
-        if (bold) view.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        if (bold) view.setTypeface(MEDIUM);
         return view;
     }
 
@@ -72,11 +74,7 @@ public final class TelegyouWhatsNew {
         card.setBackground(shape(surface(), 20));
         card.setElevation(0f);
 
-        TextView icon = text(context, symbol, 19, accent, true);
-        icon.setGravity(Gravity.CENTER);
-        icon.setBackground(shape(m3() ? org.telegram.messenger.TelegyouExpressive.primaryContainer(dark())
-                : (Theme.getColor(Theme.key_dialogTextGray3) & 0x22FFFFFF | 0x22000000), 14));
-        card.addView(icon, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        card.addView(org.telegram.ui.TelegyouUi.iconBox(context, symbol, 42));
 
         LinearLayout copy = new LinearLayout(context);
         copy.setOrientation(LinearLayout.VERTICAL);
@@ -119,38 +117,61 @@ public final class TelegyouWhatsNew {
         dl.bottomMargin = dp(13);
         section.addView(divider, dl);
 
-        addFeature(context, section, "✦", "Главный экран в M3 Expressive",
-                "Полностью переработан главный экран настроек: выразительные карточки, быстрые переходы и обновлённая подача разделов.", accent);
-        addFeature(context, section, "◈", "Обновлённые экраны Telegram",
-                "Новый визуальный стиль для входа, профилей, списка чатов, переписок, диалогов, меню вложений, архивов и настроек.", accent);
-        addFeature(context, section, "◐", "Светлая и тёмная темы",
+        addFeature(context, section, org.telegram.ui.TelegyouM3Icons.GRID_VIEW, "Главный экран в M3 Expressive",
+                "Шесть карточек открывают внешний вид, защиту, стрики, дизайн, архив и плагины.", accent);
+        addFeature(context, section, org.telegram.ui.TelegyouM3Icons.SETTINGS, "Обновлённые экраны Telegram",
+                "Обновлены список чатов, переписки и настройки. Вернулись плашки папок и ползунки с вертикальной ручкой.", accent);
+        addFeature(context, section, org.telegram.ui.TelegyouM3Icons.PALETTE, "Светлая и тёмная темы",
                 "Поверхности, контраст текста, поля ввода и выделения адаптируются к активной теме.", accent);
-        addFeature(context, section, "➤", "Полностью обновлённые стрики",
+        addFeature(context, section, org.telegram.ui.TelegyouM3Icons.SEND, "Полностью обновлённые стрики",
                 "Самолётик с состояниями и анимацией, аккуратный значок в чате и обновлённое оформление серии.", accent);
-        addFeature(context, section, "↻", "Восстановление серии",
+        addFeature(context, section, org.telegram.ui.TelegyouM3Icons.HISTORY, "Восстановление серии",
                 "5 часов на восстановление после пропуска. Лимит — 3 раза в месяц.", accent);
-        addFeature(context, section, "▥", "Статистика общения",
+        addFeature(context, section, org.telegram.ui.TelegyouM3Icons.FORUM, "Статистика общения",
                 "Показатели за сегодня, 7 дней, месяц и всё время; быстрый ответ и график активности за 14 дней.", accent);
-        addFeature(context, section, "♥", "Плавные анимации",
-                "Анимации привязаны к жизненному циклу экранов, используют кешированные ресурсы и не крутятся без необходимости.", accent);
-        addFeature(context, section, "✧", "Обновлённые уведомления",
+        addFeature(context, section, org.telegram.ui.TelegyouM3Icons.FAVORITE, "Плавные анимации",
+                "Индикатор загрузки плавно меняет форму. При вводе пароля точки превращаются в фигуры Material 3 Expressive.", accent);
+        addFeature(context, section, org.telegram.ui.TelegyouM3Icons.NOTIFICATIONS, "Обновлённые уведомления",
                 "Уведомления мода и сообщения о выполнении заданий получили согласованное оформление M3.", accent);
-        addFeature(context, section, "✓", "Исправления и стабильность",
-                "Уточнён подсчёт дней серии, обновление её состояния и обработка ошибок при применении модификаций.", accent);
+        addFeature(context, section, org.telegram.ui.TelegyouM3Icons.SEARCH, "Поиск настроек",
+                "В разделе «Все настройки» можно найти нужный экран по названию или ключевым словам.", accent);
+        addFeature(context, section, org.telegram.ui.TelegyouM3Icons.ARCHIVE, "Поиск в архиве",
+                "Ищи удалённые и изменённые сообщения по тексту, имени или чату. Длинные списки загружаются порциями.", accent);
+        addFeature(context, section, org.telegram.ui.TelegyouM3Icons.CHECK, "Исправления и стабильность",
+                "Гирлянда учитывает положение нижней панели. Снег и размытие при прокрутке реже обращаются к настройкам.", accent);
         return section;
     }
 
+    private static final String NOTES_REVISION = "4.0.0-m3-shapes";
+    private static boolean showing;
+
+    public static void maybeShow(android.app.Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed() || showing) return;
+        if (!NOTES_REVISION.equals(activity.getSharedPreferences("telegyou_release_notes", Context.MODE_PRIVATE)
+                .getString("seen", ""))) show(activity);
+    }
+
     public static void show(Context context) {
-        if (context == null) return;
+        if (context == null || showing) return;
+        if (context instanceof android.app.Activity) {
+            android.app.Activity host = (android.app.Activity) context;
+            if (host.isFinishing() || host.isDestroyed()) return;
+        }
         ScrollView scroll = new ScrollView(context);
         scroll.setClipToPadding(false);
         scroll.setFillViewport(false);
         scroll.setPadding(dp(20), dp(8), dp(20), dp(4));
         scroll.addView(createSection(context));
-        new AlertDialog.Builder(context)
+        AlertDialog dialog = new AlertDialog.Builder(context)
                 .setTitle("Telegyou 4.0.0")
                 .setView(scroll)
-                .setPositiveButton("Понятно", (dialog, which) -> dialog.dismiss())
-                .show();
+                .setPositiveButton("Понятно", (d, which) -> d.dismiss())
+                .create();
+        dialog.setOnDismissListener(d -> showing = false);
+        dialog.show();
+        showing = true;
+        context.getSharedPreferences("telegyou_release_notes", Context.MODE_PRIVATE)
+                .edit().putString("seen", NOTES_REVISION).apply();
     }
 }
+

@@ -17,6 +17,7 @@ public final class TelegyouPlaneView extends View {
     private static final String WARNING = "warning";
     private static final String CRASHED = "crashed";
     private static final String ENDED = "ended";
+    private static final android.graphics.Typeface DAYS_TYPEFACE = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD);
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -25,6 +26,7 @@ public final class TelegyouPlaneView extends View {
     private final RectF ground = new RectF();
     private String state = GOOD;
     private int days = -1;
+    private String daysLabel;
     private float phase;
     private boolean animated = false;
 
@@ -48,8 +50,12 @@ public final class TelegyouPlaneView extends View {
     }
 
     public void setStreakDays(int value) {
-        days = Math.max(0, value);
-        invalidate();
+        int next = Math.max(0, value);
+        if (days != next) {
+            days = next;
+            daysLabel = days >= 0 ? String.valueOf(days) : null;
+            invalidate();
+        }
     }
 
     public void setState(String value, boolean animate) {
@@ -75,7 +81,10 @@ public final class TelegyouPlaneView extends View {
     }
 
     private void updateAnimator() {
-        boolean shouldRun = animated && (GOOD.equals(state) || WARNING.equals(state)) && isAttachedToWindow();
+        if (animator == null) return;
+        boolean systemMotion = android.os.Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled();
+        boolean shouldRun = animated && (GOOD.equals(state) || WARNING.equals(state))
+                && isAttachedToWindow() && isShown() && getWindowVisibility() == VISIBLE && systemMotion;
         if (shouldRun && !animator.isStarted()) {
             animator.start();
         } else if (!shouldRun && animator.isStarted()) {
@@ -91,6 +100,18 @@ public final class TelegyouPlaneView extends View {
     }
 
     @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        updateAnimator();
+    }
+
+    @Override
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        updateAnimator();
+    }
+
+    @Override
     protected void onDetachedFromWindow() {
         if (animator.isStarted()) animator.cancel();
         super.onDetachedFromWindow();
@@ -102,7 +123,9 @@ public final class TelegyouPlaneView extends View {
         float scale = Math.min(getWidth() / 64f, getHeight() / 54f);
         if (scale <= 0f) return;
 
-        int color = TelegyouTheme.accent();
+        int color = org.telegram.messenger.TelegyouExpressive.design()
+                ? org.telegram.messenger.TelegyouExpressive.m3Accent(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark())
+                : TelegyouTheme.accent();
         float dx = 0f, dy = 0f, rotation = -18f, scaleY = 1f, alpha = 1f;
         if (WARNING.equals(state)) {
             color = 0xFFA8A2B2;
@@ -166,10 +189,10 @@ public final class TelegyouPlaneView extends View {
         if (days >= 0) {
             float textSize = Math.max(10f, Math.min(22f, getWidth() * .10f));
             paint.setStyle(Paint.Style.FILL);
-            paint.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+            paint.setTypeface(DAYS_TYPEFACE);
             paint.setTextSize(textSize);
             paint.setColor(color);
-            String label = String.valueOf(days);
+            String label = daysLabel != null ? daysLabel : (daysLabel = String.valueOf(days));
             float textWidth = paint.measureText(label);
             float padX = textSize * .62f;
             float padY = textSize * .24f;

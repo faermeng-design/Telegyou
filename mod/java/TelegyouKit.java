@@ -82,7 +82,7 @@ public class TelegyouKit {
 
     /** Кнопка во всю ширину с боковыми отступами. */
     public static TextView button(Context c, String label, boolean danger, final TelegyouUi.OnClick click) {
-        TextView t = TelegyouUi.text(c, label, 17, danger ? 0xFFFEFEFF : TelegyouTheme.onAccent(), true);
+        TextView t = TelegyouUi.textRaw(c, label, 17, danger ? 0xFFFEFEFF : TelegyouUi.onAccentColor(), true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(TelegyouUi.dp(16), TelegyouUi.dp(16), TelegyouUi.dp(16), TelegyouUi.dp(16));
         t.setBackground(danger ? TelegyouUi.round(0xFFD32F2F, 999) : TelegyouUi.accentGrad(999));
@@ -135,7 +135,7 @@ public class TelegyouKit {
         TextView d = new TextView(c);
         d.setText("⋮");
         d.setTextSize(26);
-        d.setTextColor(Color.WHITE);
+        d.setTextColor(TelegyouUi.adaptColor(Color.WHITE));
         d.setTypeface(AndroidUtilities.bold());
         d.setGravity(Gravity.CENTER);
         d.setIncludeFontPadding(false);

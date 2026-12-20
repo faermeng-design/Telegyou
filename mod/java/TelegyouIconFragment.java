@@ -19,6 +19,7 @@ import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.TelegyouExpressive;
 import org.telegram.messenger.TelegyouIcons;
 import org.telegram.messenger.TelegyouLang;
 import org.telegram.messenger.TelegyouTheme;
@@ -60,7 +61,7 @@ public class TelegyouIconFragment extends TelegyouPage {
         try {
             return Color.parseColor(TelegyouIcons.LIST[i][3 + k]);
         } catch (Throwable t) {
-            return TelegyouTheme.accent();
+            return TelegyouUi.accentColor();
         }
     }
 
@@ -123,12 +124,16 @@ public class TelegyouIconFragment extends TelegyouPage {
         TextView t = new TextView(c);
         t.setTextSize(16);
         t.setTypeface(AndroidUtilities.bold());
-        t.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        boolean m3 = TelegyouExpressive.design();
+        boolean dark = Theme.isCurrentThemeDark();
+        t.setTextColor(m3 ? TelegyouExpressive.onSurface(dark)
+                : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         t.setText(name(cur));
         texts.addView(t);
         TextView s = new TextView(c);
         s.setTextSize(14);
-        s.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
+        s.setTextColor(m3 ? TelegyouExpressive.onSurfaceVariant(dark)
+                : Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
         s.setText(TelegyouLang.t("Нажмите, чтобы выбрать из " + TelegyouIcons.LIST.length + " иконок"));
         texts.addView(s);
         FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL);
@@ -138,7 +143,8 @@ public class TelegyouIconFragment extends TelegyouPage {
         TextView chev = new TextView(c);
         chev.setText("\u203A");
         chev.setTextSize(26);
-        chev.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
+        chev.setTextColor(m3 ? TelegyouExpressive.onSurfaceVariant(dark)
+                : Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
         FrameLayout.LayoutParams cl = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.RIGHT);
         cl.rightMargin = AndroidUtilities.dp(18);
         row.addView(chev, cl);
@@ -164,6 +170,22 @@ public class TelegyouIconFragment extends TelegyouPage {
         heroBg.setCornerRadius(TelegyouUi.dp(32));
         hero.setBackground(heroBg);
         hero.setClipToOutline(true);
+        hero.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                if (colorAnim != null) {
+                    colorAnim.cancel();
+                    colorAnim = null;
+                }
+                if (bigIcon != null) {
+                    bigIcon.animate().cancel();
+                }
+            }
+        });
         fx = new TelegyouIconFx(c);
         hero.addView(fx, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         LinearLayout heroIn = new LinearLayout(c);
@@ -179,11 +201,11 @@ public class TelegyouIconFragment extends TelegyouPage {
             }
         });
         heroIn.addView(bigIcon, new LinearLayout.LayoutParams(TelegyouUi.dp(136), TelegyouUi.dp(136)));
-        bigName = TelegyouUi.text(c, "", 26, Color.WHITE, true);
+        bigName = TelegyouUi.textRaw(c, "", 26, Color.WHITE, true);
         bigName.setPadding(0, TelegyouUi.dp(18), 0, 0);
         bigName.setShadowLayer(TelegyouUi.dp(6), 0, TelegyouUi.dp(1), 0x66000000);
         heroIn.addView(bigName);
-        bigState = TelegyouUi.text(c, "", 14, 0xE6FFFFFF, true);
+        bigState = TelegyouUi.textRaw(c, "", 14, 0xE6FFFFFF, true);
         bigState.setPadding(TelegyouUi.dp(12), TelegyouUi.dp(4), TelegyouUi.dp(12), TelegyouUi.dp(5));
         bigState.setBackground(TelegyouUi.round(0x33000000, 50));
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -226,7 +248,7 @@ public class TelegyouIconFragment extends TelegyouPage {
         }
         list.addView(grid, TelegyouUi.matchWrap());
 
-        save = TelegyouUi.text(c, TelegyouLang.t("Сохранить"), 17, TelegyouTheme.onAccent(), true);
+        save = TelegyouUi.textRaw(c, TelegyouLang.t("Сохранить"), 17, TelegyouUi.onAccentColor(), true);
         save.setGravity(Gravity.CENTER);
         save.setMinHeight(TelegyouUi.dp(56));
         save.setBackground(TelegyouUi.accentGrad(28));
@@ -267,7 +289,8 @@ public class TelegyouIconFragment extends TelegyouPage {
         img.setImageDrawable(preview(c, i));
         ring.addView(img, new FrameLayout.LayoutParams(TelegyouUi.dp(64), TelegyouUi.dp(64)));
         v.addView(ring, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        TextView t = TelegyouUi.text(c, name(i), 13, 0xCCFFFFFF, false);
+        TextView t = TelegyouUi.text(c, name(i), 13, TelegyouExpressive.design()
+                ? TelegyouExpressive.onSurfaceVariant(Theme.isCurrentThemeDark()) : 0xCCFFFFFF, false);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, TelegyouUi.dp(6), 0, 0);
         v.addView(t);
@@ -304,18 +327,22 @@ public class TelegyouIconFragment extends TelegyouPage {
             d.setCornerRadius(TelegyouUi.dp(22));
             d.setColor(Color.TRANSPARENT);
             if (i == selected) {
-                d.setStroke(TelegyouUi.dp(2.5f), TelegyouTheme.accent());
+                d.setStroke(TelegyouUi.dp(2.5f), TelegyouExpressive.design() ? TelegyouExpressive.m3Accent(Theme.isCurrentThemeDark()) : TelegyouTheme.accent());
             }
             ring.setBackground(d);
         }
-        final int[] from = heroColors.clone();
-        final int[] to = {color(selected, 0), color(selected, 1)};
+        final int from0 = heroColors[0];
+        final int from1 = heroColors[1];
+        final int to0 = color(selected, 0);
+        final int to1 = color(selected, 1);
         if (colorAnim != null) {
             colorAnim.cancel();
+            colorAnim = null;
         }
         if (!animated) {
-            heroColors = to;
-            heroBg.setColors(to);
+            heroColors[0] = to0;
+            heroColors[1] = to1;
+            heroBg.setColors(heroColors);
             return;
         }
         final ArgbEvaluator ev = new ArgbEvaluator();
@@ -325,7 +352,8 @@ public class TelegyouIconFragment extends TelegyouPage {
             @Override
             public void onAnimationUpdate(ValueAnimator a) {
                 float k = (float) a.getAnimatedValue();
-                heroColors = new int[]{(int) ev.evaluate(k, from[0], to[0]), (int) ev.evaluate(k, from[1], to[1])};
+                heroColors[0] = (int) ev.evaluate(k, from0, to0);
+                heroColors[1] = (int) ev.evaluate(k, from1, to1);
                 heroBg.setColors(heroColors);
             }
         });

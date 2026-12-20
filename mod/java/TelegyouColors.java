@@ -47,23 +47,36 @@ public class TelegyouColors {
         return ApplicationLoader.applicationContext.getSharedPreferences("telegyou_colors", Context.MODE_PRIVATE);
     }
 
+    private static volatile int[] rawColors;
     public static int get(int group) {
-        try {
-            return prefs().getInt("g" + group, 0);
-        } catch (Throwable t) {
-            return 0;
+        if (group < 0 || group > APP_BG || ApplicationLoader.applicationContext == null) return 0;
+        int[] cached = rawColors;
+        if (cached == null) {
+            try {
+                SharedPreferences p = prefs();
+                cached = new int[APP_BG + 1];
+                for (int i = 0; i < cached.length; i++) cached[i] = p.getInt("g" + i, 0);
+                rawColors = cached;
+            } catch (RuntimeException e) {
+                return 0;
+            }
         }
+        return cached[group];
     }
 
     public static void set(int group, int color) {
         prefs().edit().putInt("g" + group, color).apply();
+        rawColors = null;
         map = null;
+        TelegyouExpressive.invalidatePalette();
         Theme.refreshThemeColors();
     }
 
     public static void reset() {
         prefs().edit().clear().apply();
+        rawColors = null;
         map = null;
+        TelegyouExpressive.invalidatePalette();
         Theme.refreshThemeColors();
     }
 
@@ -229,3 +242,4 @@ public class TelegyouColors {
         }
     }
 }
+

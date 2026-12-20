@@ -60,7 +60,7 @@ if "telegyou:webfeatures" not in s:
                 } else if ("quests".equals(page)) {
                     presentFragment(new TelegyouQuestsFragment());
                 } else if ("badges".equals(page)) {
-                    presentFragment(new TelegyouBadgeAdmin());
+                    if (TelegyouBadgeAdmin.isOwner(currentAccount)) presentFragment(new TelegyouBadgeAdmin());
                 } else if ("plugins".equals(page)) {'''
     if s.count(a_open) != 1:
         raise SystemExit("webfeatures: место open() не найдено")
@@ -91,8 +91,8 @@ if h.count(a_state) != 1:
     raise SystemExit("webfeatures: state не найден")
 h = h.replace(a_state, n_state, 1)
 
-a_sync = "    state.archiveItems = s.archive;\n"
-n_sync = """    state.archiveItems = s.archive;
+a_sync = "    state.archive_notify = Boolean(s.archive_notify);\n"
+n_sync = """    state.archive_notify = Boolean(s.archive_notify);
     state.isOwner = Boolean(s.isOwner);
     if (s.designStatus) state.designStatus = s.designStatus;
     if (s.petName) state.petName = s.petName;
@@ -178,3 +178,4 @@ open(H, "w", encoding="utf-8").write(h)
 print("webfeatures: index.html обновлён")
 PY
 echo "webfeatures: готово"
+
