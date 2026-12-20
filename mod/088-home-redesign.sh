@@ -15,113 +15,158 @@ if not html_path.is_file():
     raise SystemExit("Telegyou home redesign: generated WebView page is missing")
 html = html_path.read_text(encoding="utf-8")
 
+import json
+def paths(kind):
+    data = json.loads(pathlib.Path("mod/assets/m3-" + kind + ".json").read_text())
+    for key, path in data.items():
+        if not re.fullmatch(r"M[MLCQZ0-9., -]+", path):
+            raise ValueError(f"Bad vector {key}")
+    return json.dumps(data, separators=(",", ":"))
+
+vectors = """
+// BEGIN TGY SVG
+const tgIcons = """ + paths("icons") + """;
+const tgShapes = """ + paths("shapes") + """;
+function tgSvg(name,size=24) {
+  const path = (size === 96 ? tgShapes : tgIcons)[name];
+  if (!path) throw Error('Missing SVG ' + name);
+  return '<svg class="tg-svg" aria-hidden="true" viewBox="0 0 '+size+' '+size+'"><path fill-rule="evenodd" d="'+path+'"/></svg>';
+}
+// END TGY SVG
+"""
+if html.count("const MARKS = [") != 1:
+    raise SystemExit("Missing vector insertion point")
+html = html.replace("const MARKS = [", vectors+"const MARKS = [",1)
+for symbol,name in [('🗑️','delete'),('❌','close'),('👻','visibility_off'),('🚫','cancel'),('⛔','lock')]:
+    html = html.replace("icon: '"+symbol+"'", "icon: tgSvg('"+name+"')")
+for symbol,name in [('👻','visibility_off'),('👁️','visibility')]:
+    html = html.replace('>'+symbol+'<', ">${tgSvg('"+name+"')}<")
+html = html.replace('placeholder="🔍 ', 'placeholder="')
+html = html.replace('  state.tab = idx;', """  state.tab = idx;
+  document.getElementById('screen').scrollTop = 0;""", 1)
+html = html.replace("function render() {", """let tgLastTab = -1;
+let tgOpenGroups = [];
+function render() {""", 1)
+html = html.replace("function saveState() {", """// Navigation is transient. Restore preferences only on a new WebView.
+state.tab = 0;
+state.subView = null;
+function saveState() {""",1)
+html = html.replace("  const screen = document.getElementById('screen');", """  const screen = document.getElementById('screen');
+  if (tgLastTab === 0) tgOpenGroups = Array.from(screen.querySelectorAll('.tg-group'), el => el.open);
+  screen.classList.toggle('tg-enter', tgLastTab !== state.tab);
+  tgLastTab = state.tab;""",1)
 css = r"""
   /* Telegyou home refresh — M3 Expressive */
-  .scroll-area { padding: 16px 16px 112px; }
-  .home-heading { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -.035em; }
-  .home-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
-  .home-hero { display:flex; align-items:center; gap:14px; padding:18px; border-radius:28px; margin-bottom:10px;
-    background:var(--card); color:var(--text); }
-  body.m3e-mode .home-hero { background:color-mix(in srgb,var(--accent) 20%,var(--card)); }
-  .home-app-icon { flex:0 0 54px; height:54px; display:grid; place-items:center; border-radius:18px;
-    background:var(--accent); color:var(--bg); font-size:29px; }
-  .home-app-icon svg { width:30px; height:30px; }
-  .home-version { font-size:13px; color:var(--text-muted); margin-top:4px; }
-  .home-name { font-size:22px; font-weight:650; }
-  .home-section-title { margin:22px 14px 8px; font-size:14px; color:var(--accent); font-weight:600; }
-  .home-group { display:flex; flex-direction:column; gap:2px; border-radius:24px; overflow:hidden; }
-  .home-row { display:flex; align-items:center; gap:14px; text-align:left; width:100%; min-height:68px;
-    border:0; padding:12px 16px; color:var(--text); background:var(--card); border-radius:4px;
-    font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; transition:transform 180ms cubic-bezier(.2,0,0,1),background 150ms; }
-  .home-row:first-child { border-top-left-radius:24px; border-top-right-radius:24px; }
-  .home-row:last-child { border-bottom-left-radius:24px; border-bottom-right-radius:24px; }
-  .home-row:active { transform:scale(.98); background:color-mix(in srgb,var(--accent) 12%,var(--card)); }
-  .home-row:focus-visible { outline:2px solid var(--accent); outline-offset:-3px; }
-  .home-icon { width:40px; height:40px; flex:0 0 40px; display:grid; place-items:center;
-    border-radius:14px; color:var(--accent); background:rgba(var(--accent-rgb),.12); }
-  .home-icon svg { width:22px; height:22px; }
-  .home-copy { flex:1; min-width:0; }
-  .home-title { font-size:16px; font-weight:550; line-height:1.3; }
-  .home-sub { color:var(--text-muted); font-size:13px; line-height:1.35; margin-top:3px; overflow-wrap:anywhere; }
-  .home-chevron { font-size:24px; color:var(--text-muted); }
-  .home-primary { background:color-mix(in srgb,var(--accent) 19%,var(--card)); }
-  .home-quick { display:flex; gap:8px; padding:8px 0; }
-  .home-quick button { flex:1; border:0; padding:12px; border-radius:20px; color:var(--text); background:var(--card); font:inherit; }
-  .home-quick button:active { transform:scale(.98); }
-  @media(prefers-reduced-motion:reduce) { .home-row,.home-quick button { transition:none; transform:none; } }
+  .tg-home {max-width:760px;margin:auto;padding-bottom:16px;--ease:cubic-bezier(.2,0,0,1);--ink:var(--text);color:var(--ink)}
+  .tg-home button,.tg-home summary {font:inherit;color:inherit;display:flex;align-items:center;gap:14px;min-height:52px;cursor:pointer;position:relative;border:0;text-align:start;background:var(--card);padding:12px 16px;width:100%;transition:transform 220ms var(--ease),border-radius 260ms var(--ease);-webkit-tap-highlight-color:transparent}
+  .tg-home button:focus-visible,.tg-home summary:focus-visible {outline:3px solid var(--accent);outline-offset:-3px}
+  .tg-svg {width:24px;height:24px;flex-shrink:0;vertical-align:middle;fill:currentColor}
+  .tg-bar,.tg-pet {display:flex;align-items:center;gap:8px}
+  .tg-bar button {width:48px;min-height:48px;border-radius:50%;padding:0;justify-content:center;background:transparent}
+  .tg-bar .tg-logo {width:auto;flex:1;min-width:0;font-size:17px;font-weight:600;gap:8px;overflow-wrap:anywhere}
+  .tg-bar .tg-bell,.tg-pet button {background:var(--card)}
+  .tg-logo small {font-size:12px;font-weight:500;color:var(--text-muted)}
+  .tg-home h1 {font-size:clamp(26px,8vw,36px);line-height:1.12;letter-spacing:-.04em;margin:16px 5px 18px;font-weight:600;overflow-wrap:anywhere}
+  .tg-home .tg-find {border-radius:32px;min-height:56px;color:var(--text-muted);padding-inline:20px;margin-bottom:12px}
+  .tg-copy {flex:1;min-width:0;overflow-wrap:anywhere}
+  .tg-copy small,.tg-hint {display:block;font-size:13px;line-height:1.35;margin-top:3px;font-weight:400;opacity:.83}
+  .tg-home .tg-update {border-radius:26px;min-height:84px;font-size:19px;font-weight:600;background:#e9ddff;color:#301254;margin-bottom:8px}
+  .tg-iris {--tile:#eee5ff;--fg:#351757;--badge:#d8baff}
+  .tg-mint {--tile:#d4f1e6;--fg:#103c33;--badge:#a3e1cc}
+  .tg-peach {--tile:#ffe4d7;--fg:#542613;--badge:#ffc7a2}
+  .tg-sky {--tile:#dfeaff;--fg:#162e57;--badge:#b7d4ff}
+  body:not(.light-mode):not(.m3e-light) .tg-iris {--tile:#332842;--fg:#f2e6ff;--badge:#594175}
+  body:not(.light-mode):not(.m3e-light) .tg-mint {--tile:#1c3834;--fg:#bff6df;--badge:#28594b}
+  body:not(.light-mode):not(.m3e-light) .tg-peach {--tile:#422d26;--fg:#ffdfc9;--badge:#754731}
+  body:not(.light-mode):not(.m3e-light) .tg-sky {--tile:#24334e;--fg:#dbe7ff;--badge:#354f7d}
+  body:not(.light-mode):not(.m3e-light) .tg-update {background:#4c3872;color:#f6efff}
+  .tg-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .tg-grid .tg-tile {flex-direction:column;align-items:flex-start;gap:0;border-radius:24px;min-height:132px;padding:14px;background:var(--tile);color:var(--fg);overflow-wrap:anywhere}
+  .tg-name {margin-top:12px;font-size:17px;font-weight:600;letter-spacing:-.02em;line-height:1.18;max-width:100%}
+  .tg-hint {max-width:100%}
+  .tg-badge {width:42px;height:42px;display:grid;place-items:center;flex-shrink:0;position:relative}
+  .tg-badge svg:first-child {position:absolute;width:100%;height:100%;color:var(--badge);transition:transform 360ms cubic-bezier(.3,1.55,.45,1)}
+  .tg-badge svg:last-child {position:relative;width:22px;height:22px}
+  .tg-update .tg-badge {width:52px;height:52px;--badge:#ffdda3;color:#51370b}
+  .tg-list {display:grid;gap:2px;border-radius:26px;overflow:hidden;margin-top:16px}
+  .tg-list .tg-row,.tg-list summary {min-height:62px;border-radius:5px;font-weight:500}
+  .tg-group summary {list-style:none}
+  .tg-group summary::-webkit-details-marker {display:none}
+  .tg-group summary svg:last-child {transition:transform 240ms var(--ease)}
+  .tg-group[open] summary svg:last-child {transform:rotate(180deg)}
+  .tg-group[open] summary {border-radius:18px;background:var(--card);background:color-mix(in srgb,var(--card),var(--accent) 18%)}
+  .tg-group .tg-row {margin-top:2px;padding-inline-start:26px;font-weight:400}
+  .tg-pet {margin:4px 0}
+  .tg-pet button {border-radius:30px;justify-content:center;min-width:0;overflow-wrap:anywhere;padding:8px}
+  .tg-home button:active,.tg-home summary:active {transform:scale(.965);border-radius:18px}
+  .tg-home button:active .tg-badge svg:first-child {transform:rotate(24deg) scale(.86)}
+  @keyframes tg-in {from {opacity:0;transform:translateY(10px) scale(.98)} to {opacity:1;transform:none}}
+  @media(prefers-reduced-motion:no-preference) {
+    .tg-group[open] .tg-row,.tg-enter .tg-grid,.tg-enter .tg-update {animation:tg-in 280ms var(--ease) backwards}
+    .tg-enter .tg-grid {animation-delay:45ms}
+  }
+  @media(prefers-reduced-motion:reduce) {.tg-home * {transition:none!important;transform:none!important}}
+  @media(max-width:350px) {.tg-grid .tg-tile {padding:12px}.tg-name {font-size:15px}.tg-hint {font-size:12px}}
+  @media(max-width:295px) {.tg-grid {grid-template-columns:1fr}}
+  @media(min-width:600px) {.tg-grid {grid-template-columns:repeat(3,minmax(0,1fr))}}
 """
-
-if "Telegyou home refresh — M3 Expressive" not in html:
-    html = html.replace("</style>", css + "\n</style>", 1)
-
+html = html.replace("</style>", css + "\n</style>", 1)
 home = r"""
   if (state.tab === 0) {
-    const icons = {
-      plane:'<path d="M22 3L2 10l8 3 3 8 9-18ZM10 13l7-6"/>',
-      sparkle:'<path d="M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5L12 2z"/>',
-      search:'<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>',
-      palette:'<path d="M12 3a9 9 0 1 0 0 18h2a2 2 0 0 0 0-4h0a2 2 0 0 1 0-4h4a3 3 0 0 0 3-3c0-4-4-7-9-7z"/><path d="M7 9h.01M11 6h.01M16 7h.01"/>',
-      shield:'<path d="M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z"/><path d="m8 12 3 3 5-6"/>',
-      archive:'<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8M10 12h4"/>',
-      image:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="2"/><path d="m3 18 6-6 4 4 4-6 4 5"/>',
-      globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18m0-18c5 5 5 13 0 18"/>',
-      eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-      mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4"/>',
-      plugin:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
-      pet:'<circle cx="6" cy="9" r="1.5"/><circle cx="10" cy="5" r="1.5"/><circle cx="15" cy="5" r="1.5"/><circle cx="19" cy="9" r="1.5"/><path d="M6 18c0-4 3-6 6-6s6 2 6 6c0 3-4 2-6 1-2 1-6 2-6-1z"/>',
-      stats:'<path d="M4 20V10h4v10m3 0V4h4v16m3 0v-7h3v7"/>',
-      clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-      chat:'<path d="M21 11a9 9 0 0 1-9 9H4l2-5a9 9 0 1 1 15-4z"/>'
-    };
-    const icon = k => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icons[k]+'</svg>';
-    const row = (key,title,sub,action,extra='') => `<button type="button" class="home-row ${extra}" onclick="${action}"><span class="home-icon">${icon(key)}</span><span class="home-copy"><span class="home-title">${esc(T(title))}</span><span class="home-sub" style="display:block">${esc(T(sub))}</span></span><span class="home-chevron">›</span></button>`;
+    const label = s => esc(T(s));
+    const badge = (name,shape) => `<span class="tg-badge">${tgSvg(shape,96)}${tgSvg(name)}</span>`;
+    const tile = (name,shape,title,hint,action,tone) => `<button type="button" class="tg-tile tg-${tone}" onclick="${action}">
+      ${badge(name,shape)}<span class="tg-name">${label(title)}</span><span class="tg-hint">${label(hint)}</span></button>`;
+    const row = (name,title,action,hint='') => `<button type="button" class="tg-row" onclick="${action}">${tgSvg(name)}
+      <span class="tg-copy">${label(title)}${hint ? '<small>'+esc(hint)+'</small>' : ''}</span>${tgSvg('chevron_right')}</button>`;
+    const group = (name,title,content) => `<details class="tg-group"><summary>${tgSvg(name)}<span class="tg-copy">${label(title)}</span>${tgSvg('keyboard_arrow_down')}</summary>${content}</details>`;
     screen.innerHTML = `
-      <div class="home-header"><h1 class="home-heading">${T('Настройки мода')}</h1>
-        <button class="bell-btn" onclick="openNotifications()" aria-label="${esc(T('Уведомления'))}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>${state.notifs.length ? '<span class="bell-dot"></span>' : ''}</button></div>
-      <section class="home-hero" onclick="handleVersionTap()"><div class="home-app-icon">${icon('plane')}</div><div><div class="home-name">Telegyou 4.0.0</div><div class="home-version">${esc(state.designStatus || '')}</div></div></section>
-      <div class="home-group">
-        ${row('sparkle','Что нового','Обновления Telegyou',"nativeOpen('whatsnew')",'home-primary')}
-        ${row('search','Все настройки','Поиск настроек',"nativeOpen('more')")}
-      </div>
-      <div class="home-section-title">${T('Интерфейс')}</div>
-      <div class="home-group">
-        ${row('palette','Внешний вид','Цвета, иконки, тема, снег и эффекты',"nativeOpen('appearance')")}
-        ${row('sparkle','Дизайн',state.designStatus || 'Material 3 Expressive',"nativeOpen('design')")}
-        ${row('image','Баннер','Картинка в твоём профиле',"nativeOpen('banner')")}
-        ${row('globe','Языки','Язык интерфейса',"nativeOpen('language')")}
-      </div>
-      <div class="home-section-title">${T('Чаты и приватность')}</div>
-      <div class="home-group">
-        ${row('shield','Защита','Призрак, удалённые, изменённые',"nativeOpen('security')")}
-        ${row('archive','Архив','История удалённых и изменённых сообщений',"nativeOpen('archive')")}
-        ${row('eye','Кто печатает','Подсказка, когда тебе пишут',"nativeOpen('typing')")}
-        ${row('mic','Расшифровка','Голос в текст: Telegyou',"nativeOpen('voice')")}
-        ${row('stats','Статистика','Статистика общения',"nativeOpen('stats')")}
-        ${row('eye','Метки','Настройки отметок сообщений',"nativeOpen('marks')")}
-        <button type="button" class="home-row" onclick="toggleSeconds()" role="switch" aria-checked="${!!state.show_seconds}"><span class="home-icon">${icon('clock')}</span><span class="home-copy"><span class="home-title">${T('Секунды везде')}</span><span class="home-sub" style="display:block">${T('Показывать секунды во времени сообщений')}</span></span><span class="switch ${state.show_seconds ? 'on' : ''}"></span></button>
-      </div>
-      <div class="home-section-title">${T('Дополнительно')}</div>
-      <div class="home-group">
-        ${row('plugin','Плагины','exteraGram',"nativeOpen('plugins')")}
-        ${row('pet',state.petFace+' '+state.petName,state.petMood,"nativeOpen('pet')")}
-        ${state.isOwner ? row('sparkle','Панель владельца','Бейджи и проверка стриков',"nativeOpen('badges')") : ''}
-      </div>
-      <div class="home-quick"><button onclick="quickPet('pet',event)">${T('Погладить')}</button><button onclick="quickPet('feed',event)">${T('Покормить')}</button></div>
-      <div class="home-section-title">${T('Сообщество')}</div>
-      <div class="home-group">
-        ${row('plane','Канал Telegyou','t.me/telegyoumod',"nativeOpen('channel')")}
-        ${row('chat','Наш чат','Обсуждение Telegyou',"nativeOpen('chat')")}
-      </div>
-    `;
+      <main class="tg-home">
+        <header class="tg-bar">
+          <button type="button" onclick="nativeOpen('close')" aria-label="${label('Назад')}">${tgSvg('arrow_back')}</button>
+          <button type="button" class="tg-logo" onclick="handleVersionTap()">Telegyou <small>${esc(state.appVersion || '4.0.0')}</small></button>
+          <button type="button" class="tg-bell" onclick="openNotifications()" aria-label="${label('Уведомления')}">${tgSvg('notifications')}${state.notifs.length ? '<span class="bell-dot"></span>' : ''}</button>
+        </header>
+        <h1>${label('Настройки мода')}</h1>
+        <button type="button" class="tg-find" onclick="nativeOpen('more')">${tgSvg('search')}<span class="tg-copy">${label('Поиск настроек')}</span>${tgSvg('tune')}</button>
+        <button type="button" class="tg-update" onclick="nativeOpen('whatsnew')">
+          ${badge('star','Soft Burst')}<span class="tg-copy">${label('Что нового')}<small>Material 3 Expressive</small></span>${tgSvg('chevron_right')}
+        </button>
+        <div class="tg-grid">
+          ${tile('palette','Flower','Внешний вид','Цвета и эффекты',"nativeOpen('appearance')",'iris')}
+          ${tile('lock','Puffy Diamond','Защита','Режим призрака',"nativeOpen('security')",'mint')}
+          ${tile('send','Sunny','Стрики','Серии общения',"nativeOpen('streaks')",'peach')}
+          ${tile('grid_view','4-Leaf Clover','Дизайн',state.designStatus || 'Material 3 Expressive',"nativeOpen('design')",'sky')}
+          ${tile('archive','6-Sided Cookie','Архив','Удалённые сообщения',"nativeOpen('archive')",'sky')}
+          ${tile('apps','Gem','Плагины','exteraGram',"nativeOpen('plugins')",'iris')}
+        </div>
+        <section class="tg-list">
+          ${group('chat','Чаты',[
+            row('visibility','Кто печатает',"nativeOpen('typing')"),row('mic','Расшифровка',"nativeOpen('voice')"),
+            row('history','Статистика',"nativeOpen('stats')"),row('label','Метки',"nativeOpen('marks')"),
+            `<button type="button" class="tg-row" role="switch" aria-checked="${!!state.show_seconds}" onclick="toggleSeconds()">${tgSvg('schedule')}<span class="tg-copy">${label('Секунды везде')}</span><span class="switch ${state.show_seconds?'on':''}"></span></button>`
+          ].join(''))}
+          ${group('person','Профиль и язык',[
+            row('image','Баннер',"nativeOpen('banner')"),row('language','Языки',"nativeOpen('language')"),
+            row('pets','Питомец',"nativeOpen('pet')",[state.petName,state.petMood].filter(Boolean).join(' · ')),
+            `<div class="tg-pet"><button onclick="quickPet('pet',event)">${label('Погладить')}</button><button onclick="quickPet('feed',event)">${label('Покормить')}</button></div>`
+          ].join(''))}
+          ${row('wifi','Прокси',"nativeOpen('proxy')")}
+          ${group('forum','Сообщество',row('send','Канал Telegyou',"nativeOpen('channel')")+row('chat','Наш чат',"nativeOpen('chat')"))}
+          ${state.isOwner ? row('star','Панель владельца',"nativeOpen('badges')") : ''}
+          ${row('settings','Все настройки',"nativeOpen('more')")}
+        </section>
+      </main>`;
+    screen.querySelectorAll('.tg-group').forEach((el,i) => { el.open = !!tgOpenGroups[i]; });
   } else if (state.tab === 1) {"""
 
 pattern = re.compile(r"  if \(state\.tab === 0\) \{.*?\n  \} else if \(state\.tab === 1\) \{", re.S)
-html, n = pattern.subn(home, html, count=1)
+html, n = pattern.subn(lambda _: home, html, count=1)
 if n != 1:
     raise SystemExit(f"Telegyou home redesign: expected one home render block, found {n}")
 
 # Keep native version metadata in sync with the installed package, never a hard-coded beta string.
-sync_marker = "    state.archiveItems = s.archive;"
+sync_marker = "    state.show_seconds = Boolean(s.show_seconds);"
 if sync_marker in html and "state.appVersion = s.app_version" not in html:
     html = html.replace(sync_marker, sync_marker + "\n    state.appVersion = s.app_version || '';\n    state.appVersionCode = s.app_version_code || '';")
 

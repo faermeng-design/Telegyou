@@ -241,7 +241,7 @@ public class TelegyouDesignFragment extends TelegyouPage {
         strengthBox.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(12));
         final TextView strengthLabel = TelegyouUi.text(c, TelegyouLang.t("Сила размытия") + ": " + org.telegram.messenger.TelegyouMotionBlur.strength(), 14, primaryTextColor(), true);
         strengthBox.addView(strengthLabel);
-        SeekBar strength = new SeekBar(c);
+        SeekBar strength = new TelegyouSlider(c);
         strength.setMax(9);
         strength.setProgress(org.telegram.messenger.TelegyouMotionBlur.strength() - 1);
         strength.setContentDescription(TelegyouLang.t("Сила размытия"));

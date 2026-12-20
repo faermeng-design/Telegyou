@@ -60,7 +60,7 @@ if "telegyou:webfeatures" not in s:
                 } else if ("quests".equals(page)) {
                     presentFragment(new TelegyouQuestsFragment());
                 } else if ("badges".equals(page)) {
-                    presentFragment(new TelegyouBadgeAdmin());
+                    if (TelegyouBadgeAdmin.isOwner(currentAccount)) presentFragment(new TelegyouBadgeAdmin());
                 } else if ("plugins".equals(page)) {'''
     if s.count(a_open) != 1:
         raise SystemExit("webfeatures: место open() не найдено")
@@ -178,3 +178,4 @@ open(H, "w", encoding="utf-8").write(h)
 print("webfeatures: index.html обновлён")
 PY
 echo "webfeatures: готово"
+

@@ -83,7 +83,7 @@ patch_once(
 )
 patch_once(
     "Components/FragmentFloatingButton.java",
-    "TelegyouExpressive.fabSizeDp()",
+    "int s = org.telegram.messenger.TelegyouExpressive.fabSizeDp();",
     "    public static FrameLayout.LayoutParams createDefaultLayoutParams() {\n"
     "        return LayoutHelper.createFrame(48, 48,\n",
     "    public static FrameLayout.LayoutParams createDefaultLayoutParams() {\n"
@@ -218,6 +218,51 @@ patch_once(
     "        }\n"
     "        if (iconDrawable == null && overrideColorProgress == 0 && org.telegram.messenger.TelegyouExpressive.drawM3Switch(this, canvas, getMeasuredWidth(), getMeasuredHeight(), progress, resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark())) { return; } // telegyou:m3e\n",
     "Switch M3 с галочкой подключён",
+)
+
+# 10) SeekBarView: split-track слайдер M3 Expressive с вертикальной ручкой в зазоре
+patch_once(
+    "Components/SeekBarView.java",
+    "TelegyouExpressive.drawM3Slider",
+    "        float centerY = getMeasuredHeight() / 2f;\n"
+    "        float left = selectorWidth / 2f, right = getMeasuredWidth() - selectorWidth / 2;\n",
+    "        float centerY = getMeasuredHeight() / 2f;\n"
+    "        float left = selectorWidth / 2f, right = getMeasuredWidth() - selectorWidth / 2;\n"
+    "        if (!twoSided && bufferedProgress <= 0 && minProgress < 0 && org.telegram.messenger.TelegyouExpressive.drawM3Slider(canvas, left, right, centerY, left + thumbX, pressed)) { return; } // telegyou:m3e\n",
+    "SeekBarView M3 split-track подключён",
+)
+
+# 11) FilterTabsView: индивидуальные таблетки-чипы M3 Expressive для папок чатов
+patch_once(
+    "Components/FilterTabsView.java",
+    "TelegyouExpressive.drawFolderChips",
+    "            final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);\n"
+    "            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));\n"
+    "            selectorDrawable.setAlpha(31);\n"
+    "            selectorDrawable.draw(canvas);\n",
+    "            if (!org.telegram.messenger.TelegyouExpressive.drawFolderChips(canvas, listView, indicatorX, indicatorWidth, add, dp(TAB_INTERNAL_PADDING))) {\n"
+    "                final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);\n"
+    "                selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));\n"
+    "                selectorDrawable.setAlpha(31);\n"
+    "                selectorDrawable.draw(canvas);\n"
+    "            } // telegyou:m3e\n",
+    "FilterTabsView M3 чипы папок подключены",
+)
+
+# Opaque chips belong behind the tab labels. Keep Telegram's translucent
+# selector above them when the custom design is disabled.
+patch_once(
+    "Components/FilterTabsView.java",
+    "boolean materialFolders =",
+    """        boolean result = super.drawChild(canvas, child, drawingTime);
+        if (child == listView) {
+            drawSelector(canvas);
+        }""",
+    """        boolean materialFolders = child == listView && org.telegram.messenger.TelegyouExpressive.design();
+        if (materialFolders) drawSelector(canvas);
+        boolean result = super.drawChild(canvas, child, drawingTime);
+        if (child == listView && !materialFolders) drawSelector(canvas);""",
+    "FilterTabsView M3 folder underlay",
 )
 
 # 12) FragmentSearchField: капсула поиска M3 Expressive (Hinted search bar)

@@ -36,7 +36,10 @@ public class TelegyouSettingsFragment extends TelegyouPage {
             {"Питомец", "Кот животное pet"},
             {"Статистика", "Стрик дни streak statistics"},
             {"Вид удалённых", "Прозрачность метка deleted style"},
-            {"Что нового", "Версия обновление release changelog"}
+            {"Что нового", "Версия обновление release changelog"},
+            {"Стрики", "Серии самолётики streaks"},
+            {"Дизайн", "Интерфейс папки панель ползунки material"},
+            {"Прокси", "Подключение proxy"}
     };
 
     @Override
@@ -136,6 +139,9 @@ public class TelegyouSettingsFragment extends TelegyouPage {
             case 8: presentFragment(new TelegyouPetFragment()); break;
             case 9: presentFragment(new TelegyouStatsFragment()); break;
             case 10: presentFragment(new TelegyouMarksFragment()); break;
+            case 12: presentFragment(new TelegyouStreakListFragment()); break;
+            case 13: presentFragment(new TelegyouDesignFragment()); break;
+            case 14: presentFragment(new TelegyouProxyFragment()); break;
             case 11: org.telegram.ui.Components.TelegyouWhatsNew.show(getParentActivity()); break;
         }
     }
@@ -143,7 +149,11 @@ public class TelegyouSettingsFragment extends TelegyouPage {
     private void addSearch(Context c, LinearLayout root, LinearLayout dashboard) {
         LinearLayout bar = new LinearLayout(c);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackground(TelegyouUi.inputBackground(24));
+        bar.setBackground(TelegyouUi.inputBackground(28));
+        TelegyouUi.Icon magnifier = new TelegyouUi.Icon(c, TelegyouM3Icons.SEARCH, Color.WHITE);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(TelegyouUi.dp(22), TelegyouUi.dp(22));
+        iconLp.setMarginEnd(TelegyouUi.dp(12));
+        bar.addView(magnifier, iconLp);
         bar.setPadding(TelegyouUi.dp(16), 0, TelegyouUi.dp(8), 0);
         EditText input = new EditText(c);
         input.setSingleLine(true);
@@ -154,8 +164,8 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         input.setBackgroundColor(Color.TRANSPARENT);
         input.setPadding(0, 0, 0, 0);
         bar.addView(input, new LinearLayout.LayoutParams(0, TelegyouUi.dp(52), 1f));
-        TextView clear = TelegyouUi.text(c, "×", 24, Color.WHITE, false);
-        clear.setGravity(Gravity.CENTER);
+        TelegyouUi.Icon clear = new TelegyouUi.Icon(c, TelegyouM3Icons.CLOSE, Color.WHITE);
+        clear.setPadding(TelegyouUi.dp(12), TelegyouUi.dp(12), TelegyouUi.dp(12), TelegyouUi.dp(12));
         clear.setContentDescription(TelegyouLang.t("Очистить"));
         clear.setVisibility(View.GONE);
         clear.setOnClickListener(v -> input.setText(""));
@@ -187,9 +197,10 @@ public class TelegyouSettingsFragment extends TelegyouPage {
                 results.removeAllViews();
                 if (!searching) return;
                 LinearLayout card = TelegyouUi.card(c);
+                String[] words = query.split("\\s+");
                 for (int i = 0; i < SEARCH_ITEMS.length; i++) {
                     boolean matches = true;
-                    for (String word : query.split("\\s+")) {
+                    for (String word : words) {
                         if (!terms[i].contains(word)) { matches = false; break; }
                     }
                     if (!matches) continue;
@@ -216,7 +227,7 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         hero.setOrientation(LinearLayout.VERTICAL);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        LinearLayout.LayoutParams av = new LinearLayout.LayoutParams(TelegyouUi.dp(156), TelegyouUi.dp(156));
+        LinearLayout.LayoutParams av = new LinearLayout.LayoutParams(TelegyouUi.dp(80), TelegyouUi.dp(80));
         av.topMargin = TelegyouUi.dp(8);
         av.bottomMargin = TelegyouUi.dp(18);
         hero.addView(TelegyouKit.avatar(c), av);
@@ -227,7 +238,7 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         int heroSubColor = org.telegram.messenger.TelegyouExpressive.design()
                 ? org.telegram.messenger.TelegyouExpressive.onSurfaceVariant(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark())
                 : 0xA0FFFFFF;
-        TextView name = TelegyouUi.text(c, "Telegyou", 38, heroTextColor, true);
+        TextView name = TelegyouUi.text(c, "Telegyou", 26, heroTextColor, true);
         hero.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView ver = TelegyouUi.text(c, TelegyouTheme.VERSION, 16, heroSubColor, false);
@@ -261,13 +272,13 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         list.addView(g3, TelegyouUi.matchWrap());
 
         // ---- группа: баннер и язык
-        View gb = tile(c, TelegyouUi.DASH, "Баннер", "Картинка в твоём профиле", new TelegyouUi.OnClick() {
+        View gb = tile(c, TelegyouM3Icons.IMAGE, "Баннер", "Картинка в твоём профиле", new TelegyouUi.OnClick() {
             @Override
             public void run() {
                 presentFragment(new TelegyouBannerFragment());
             }
         });
-        View gl = tile(c, TelegyouUi.STAR, "Языки", "Больше 50 языков", new TelegyouUi.OnClick() {
+        View gl = tile(c, TelegyouM3Icons.LANGUAGE, "Языки", "Больше 50 языков", new TelegyouUi.OnClick() {
             @Override
             public void run() {
                 presentFragment(new TelegyouLanguageFragment());
@@ -289,7 +300,7 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         });
         list.addView(row2(c, gt, g6));
 
-        View gChat = tile(c, TelegyouUi.SEND, "Наш чат", "t.me/+VvfmgwAyxYM4Njcy", new TelegyouUi.OnClick() {
+        View gChat = tile(c, TelegyouM3Icons.FORUM, "Наш чат", "t.me/+VvfmgwAyxYM4Njcy", new TelegyouUi.OnClick() {
             @Override
             public void run() {
                 Browser.openUrl(getParentActivity(), "https://t.me/+VvfmgwAyxYM4Njcy");
@@ -298,13 +309,13 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         list.addView(gChat, TelegyouUi.matchWrap());
 
         // ---- Расшифровка
-        View g7 = tile(c, TelegyouUi.DASH, "Расшифровка", "Голос в текст: Telegyou", new TelegyouUi.OnClick() {
+        View g7 = tile(c, TelegyouM3Icons.MIC, "Расшифровка", "Голос в текст: Telegyou", new TelegyouUi.OnClick() {
             @Override
             public void run() {
                 presentFragment(new TelegyouDesignFragment.Voice());
             }
         });
-        View g8 = tile(c, TelegyouUi.PALETTE, "Плагины", "exteraGram", new TelegyouUi.OnClick() {
+        View g8 = tile(c, TelegyouM3Icons.APPS, "Плагины", "exteraGram", new TelegyouUi.OnClick() {
             @Override
             public void run() {
                 presentFragment(new TelegyouPluginsFragment());
@@ -314,13 +325,19 @@ public class TelegyouSettingsFragment extends TelegyouPage {
 
         // Keep these entries in the canonical settings source: later modules install
         // this file over the earlier generated fragment.
-        View pet = tile(c, TelegyouUi.PALETTE, "Питомец", TelegyouPetFragment.shortStatus(), new TelegyouUi.OnClick() {
+        View pet = tile(c, TelegyouM3Icons.PETS, "Питомец", TelegyouPetFragment.shortStatus(), new TelegyouUi.OnClick() {
             @Override
             public void run() {
                 presentFragment(new TelegyouPetFragment());
             }
         });
-        list.addView(pet, TelegyouUi.matchWrap());
+        View streaks = tile(c, TelegyouM3Icons.SEND, "Стрики", "Серии общения",
+                () -> presentFragment(new TelegyouStreakListFragment()));
+        list.addView(row2(c, streaks, pet));
+        list.addView(row2(c, tile(c, TelegyouM3Icons.TUNE, "Дизайн", TelegyouDesignFragment.shortStatus(),
+                () -> presentFragment(new TelegyouDesignFragment())),
+                tile(c, TelegyouM3Icons.WIFI, "Прокси", "Подключение",
+                () -> presentFragment(new TelegyouProxyFragment()))));
 
         View developer = tile(c, TelegyouUi.DASH, "Меню разработчика", "Панель мода", new TelegyouUi.OnClick() {
             @Override

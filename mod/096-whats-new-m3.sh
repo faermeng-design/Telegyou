@@ -46,9 +46,11 @@ addition = anchor + '''
                 org.telegram.ui.Components.TelegyouWhatsNew.show(getParentActivity());
             }
         });
-        list.addView(whatsNew, TelegyouUi.matchWrap());
+        LinearLayout.LayoutParams notesLayout = TelegyouUi.matchWrap();
+        notesLayout.setMargins(TelegyouUi.dp(16), TelegyouUi.dp(12), TelegyouUi.dp(16), TelegyouUi.dp(16));
+        list.addView(whatsNew, notesLayout);
 '''
-patch(settings, anchor, to_ascii(addition), 'TelegyouWhatsNew.show(getParentActivity())', "mod settings entry")
+patch(settings, anchor, to_ascii(addition), 'View whatsNew = tile(', "mod settings entry")
 # Show release notes once on the visible main tabs, not on the login/passcode screen.
 main_tabs = B + "ui/MainTabsActivity.java"
 anchor = "        showAccountChangeHint();\n"

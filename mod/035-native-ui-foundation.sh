@@ -701,6 +701,7 @@ public class TelegyouUi {
         return g;
     }
 
+    private static final android.view.animation.DecelerateInterpolator PRESS_IN = new android.view.animation.DecelerateInterpolator();
     private static final OvershootInterpolator PRESS_SPRING = new OvershootInterpolator(1.4f);
 
     /** Лёгкое нажатие с учётом системной настройки анимаций. */
@@ -717,7 +718,7 @@ public class TelegyouUi {
                 int a = e.getActionMasked();
                 if (a == MotionEvent.ACTION_DOWN) {
                     x.animate().cancel();
-                    x.animate().scaleX(0.965f).scaleY(0.965f).setDuration(110).start();
+                    x.animate().scaleX(0.975f).scaleY(0.975f).setDuration(95).setInterpolator(PRESS_IN).start();
                 } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
                     x.animate().cancel();
                     x.animate().scaleX(1f).scaleY(1f).setDuration(260)
@@ -803,7 +804,8 @@ public class TelegyouUi {
             if (path == null) {
                 return;
             }
-            float s = Math.min(getWidth(), getHeight()) / 24f;
+            float s = Math.min(getWidth() - getPaddingLeft() - getPaddingRight(),
+                    getHeight() - getPaddingTop() - getPaddingBottom()) / 24f;
             canvas.save();
             canvas.translate((getWidth() - 24f * s) / 2f, (getHeight() - 24f * s) / 2f);
             canvas.scale(s, s);
@@ -943,6 +945,10 @@ public class TelegyouUi {
                 col.addView(s, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             }
             addView(col, new LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            if (org.telegram.messenger.TelegyouExpressive.design()) {
+                setMinimumHeight(dp(64));
+                press(this);
+            }
             sw = new Sw(c, checked);
             LayoutParams sl = new LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             sl.leftMargin = dp(12);
@@ -974,6 +980,10 @@ public class TelegyouUi {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(20), dp(17), dp(16), dp(17));
+        if (org.telegram.messenger.TelegyouExpressive.design()) {
+            row.setMinimumHeight(dp(64));
+            press(row);
+        }
         TextView titleView = text(c, title, 17, 0xFFFFFFFF, true);
         titleView.setMaxLines(2);
         titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1009,8 +1019,9 @@ public class TelegyouUi {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
         if (org.telegram.messenger.TelegyouExpressive.design()) {
-            l.setBackground(round(org.telegram.messenger.TelegyouExpressive.surfaceContainerLow(
-                    org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()), 24));
+            l.setBackground(round(org.telegram.messenger.TelegyouExpressive.surfaceContainer(
+                    org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()), 28));
+            l.setClipToOutline(true);
             l.setElevation(0f);
         } else {
             l.setBackground(glass(24));
@@ -1025,7 +1036,9 @@ public class TelegyouUi {
     public static View divider(Context c) {
         View v = new View(c);
         if (org.telegram.messenger.TelegyouExpressive.design()) {
-            v.setBackgroundColor(org.telegram.messenger.TelegyouExpressive.outlineVariant());
+            v.setBackgroundColor(org.telegram.messenger.TelegyouExpressive.surface());
+            v.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(2)));
+            return v;
         } else {
             v.setBackgroundColor(0x14FFFFFF);
         }
@@ -1767,7 +1780,7 @@ public class TelegyouMarksFragment extends TelegyouPage {
         dimValue = TelegyouUi.text(c, "100%", 17, TelegyouTheme.accent(), true);
         head.addView(dimValue);
         card2.addView(head);
-        SeekBar sb = new SeekBar(c);
+        SeekBar sb = new TelegyouSlider(c);
         sb.setMax(90);
         sb.setProgress(TelegyouStyle.dimPercent() - 10);
         sb.setProgressTintList(ColorStateList.valueOf(TelegyouTheme.accent()));
@@ -2184,7 +2197,7 @@ public class TelegyouLookFragment extends TelegyouPage {
         box.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(12));
         final TextView lbl = TelegyouUi.text(c, title + ": " + cb.on(initProgress), 14.5f, Color.WHITE, true);
         box.addView(lbl);
-        SeekBar sb = new SeekBar(c);
+        SeekBar sb = new TelegyouSlider(c);
         sb.setMax(100);
         sb.setProgress(Math.max(0, Math.min(100, initProgress)));
         sb.setProgressTintList(ColorStateList.valueOf(TelegyouTheme.accent()));

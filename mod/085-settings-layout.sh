@@ -92,6 +92,12 @@ NEW = '''if ("more".equals(page)) {
                     presentFragment(new TelegyouMarksFragment());
                 } else if ("whatsnew".equals(page)) {
                     org.telegram.ui.Components.TelegyouWhatsNew.show(getParentActivity());
+                } else if ("close".equals(page)) {
+                    TelegyouWebFragment.this.finishFragment();
+                } else if ("streaks".equals(page)) {
+                    presentFragment(new TelegyouStreakListFragment());
+                } else if ("proxy".equals(page)) {
+                    presentFragment(new TelegyouProxyFragment());
                 } else if ("security".equals(page)) {
                     presentFragment(new TelegyouSecurityFragment());
                 } else if ("appearance".equals(page)) {

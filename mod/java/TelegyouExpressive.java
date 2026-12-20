@@ -350,11 +350,11 @@ public class TelegyouExpressive {
         }
         int modeVersion = TelegyouDesignSwitch.version;
         int themeVersion = TelegyouTheme.version;
-        long now = android.os.SystemClock.uptimeMillis();
+        int accent = TelegyouTheme.accent();
         PaletteCache cache = isDark ? darkPalette : lightPalette;
         if (cache == null || cache.modeVersion != modeVersion || cache.themeVersion != themeVersion
-                || now - cache.createdAt > 2000L) {
-            cache = new PaletteCache(modeVersion, themeVersion, now, isDark);
+                || cache.accent != accent) {
+            cache = new PaletteCache(modeVersion, themeVersion, accent, isDark);
             if (isDark) darkPalette = cache; else lightPalette = cache;
         }
         return cache.colors.get(key);
@@ -369,12 +369,12 @@ public class TelegyouExpressive {
 
     private static final class PaletteCache {
         final int modeVersion, themeVersion;
-        final long createdAt;
+        final int accent;
         final android.util.SparseArray<Integer> colors = new android.util.SparseArray<>();
-        PaletteCache(int modeVersion, int themeVersion, long now, boolean isDark) {
+        PaletteCache(int modeVersion, int themeVersion, int accent, boolean isDark) {
             this.modeVersion = modeVersion;
             this.themeVersion = themeVersion;
-            createdAt = now;
+            this.accent = accent;
             for (int k : overrideKeys()) colors.put(k, calculateThemeColor(k, isDark));
         }
     }
@@ -887,7 +887,8 @@ public class TelegyouExpressive {
             int g = AndroidUtilities.dp(GAP);
             float R = AndroidUtilities.dp(RADIUS), r = AndroidUtilities.dp(INNER);
             int slop = AndroidUtilities.dp(4);
-            boolean d = dark();
+            int normalFill = cardColor(), unreadFill = unreadColor(), pinnedFill = pinnedColor();
+            int unreadBar = m3Accent(dark());
             for (int i = 0; i < n; i++) {
                 View v = orderedViews[i];
                 if (!card(v)) {
@@ -906,14 +907,14 @@ public class TelegyouExpressive {
                 path.addRoundRect(rect, radii, android.graphics.Path.Direction.CW);
                 DialogCell dc = (DialogCell) v;
                 boolean unread = dc.getHasUnread() && !dc.getIsMuted();
-                paint.setColor(unread ? unreadColor() : dc.getIsPinned() ? pinnedColor() : cardColor());
+                paint.setColor(unread ? unreadFill : dc.getIsPinned() ? pinnedFill : normalFill);
                 paint.setAlpha((int) (255 * v.getAlpha()));
                 c.drawPath(path, paint);
                 if (unread) {
-                    bar.setColor(m3Accent(d));
+                    bar.setColor(unreadBar);
                     bar.setAlpha((int) (255 * v.getAlpha()));
                     float cy = rect.centerY();
-                    float bh = AndroidUtilities.dp(17);
+                    float bh = AndroidUtilities.dp(13);
                     c.drawRoundRect(rect.left + AndroidUtilities.dp(3.5f), cy - bh, rect.left + AndroidUtilities.dp(7f), cy + bh, AndroidUtilities.dp(2), AndroidUtilities.dp(2), bar);
                 }
             }
@@ -957,6 +958,23 @@ public class TelegyouExpressive {
 
     public static int surfaceContainer() {
         return surfaceContainer(dark());
+    }
+
+    // Match the pre-redesign navigation palette independently of screen surfaces.
+    private static int tabsBase(int accent) {
+        return ColorUtils.blendARGB(TelegyouTheme.bgColor(), accent, 0.08f);
+    }
+
+    public static int tabsSurface(boolean dark) {
+        int accent = m3Accent(dark);
+        return dark ? ColorUtils.blendARGB(tabsBase(accent), accent, 0.21f)
+                : ColorUtils.blendARGB(0xFFF3EEFC, accent, 0.13f);
+    }
+
+    public static int tabsIndicator(boolean dark, boolean active) {
+        int accent = m3Accent(dark);
+        return dark ? ColorUtils.blendARGB(tabsBase(accent), accent, active ? 0.36f : 0.25f)
+                : ColorUtils.blendARGB(active ? 0xFFEDE6FD : 0xFFF1ECFC, accent, active ? 0.24f : 0.16f);
     }
 
     public static int surfaceContainerHigh(boolean isDark) {
@@ -1180,9 +1198,10 @@ public class TelegyouExpressive {
         if (!design() || canvas == null) {
             return false;
         }
-        if (switchView != null && switchView.getParent() instanceof android.view.ViewGroup) {
-            ((android.view.ViewGroup) switchView.getParent()).setClipChildren(false);
-        }
+        if (viewW <= 0 || viewH <= 0) return false;
+        int checkpoint = canvas.save();
+        float fit = Math.min(1f, Math.min(viewW / (float) AndroidUtilities.dp(46), viewH / (float) AndroidUtilities.dp(27)));
+        if (fit < 1f) canvas.scale(fit, fit, viewW * .5f, viewH * .5f);
         float p = Math.max(0f, Math.min(1f, progress));
         float tw = AndroidUtilities.dp(46);
         float th = AndroidUtilities.dp(27);
@@ -1233,6 +1252,7 @@ public class TelegyouExpressive {
             COMP_PATH.lineTo(cx + s * 1.05f, cy - s * 0.68f);
             canvas.drawPath(COMP_PATH, COMP_STROKE);
         }
+        canvas.restoreToCount(checkpoint);
         return true;
     }
 
@@ -1295,8 +1315,8 @@ public class TelegyouExpressive {
             return false;
         }
         boolean d = dark();
-        int inactiveCol = surfaceContainerHigh(d);
-        int activeCol = primaryContainer(d);
+        int inactiveCol = tabsSurface(d);
+        int activeCol = tabsIndicator(d, true);
         float cy = listView.getTop() + listView.getMeasuredHeight() / 2f;
         float halfH = AndroidUtilities.dp(15f);
         float rad = halfH;
