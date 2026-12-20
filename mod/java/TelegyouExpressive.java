@@ -170,8 +170,8 @@ public class TelegyouExpressive {
         }
         int acc = TelegyouTheme.accent();
         return isDark
-                ? ColorUtils.blendARGB(0xFF1F1A2E, acc, 0.44f)
-                : ColorUtils.blendARGB(0xFFF3EEFF, acc, 0.26f);
+                ? ColorUtils.blendARGB(0xFF35265D, acc, 0.28f)
+                : ColorUtils.blendARGB(0xFFEADDFF, acc, 0.16f);
     }
 
     /** Входящий пузырь в стиле Material 3 surfaceContainerHigh (с уважением к TelegyouColors). */
@@ -193,8 +193,8 @@ public class TelegyouExpressive {
         }
         int acc = TelegyouTheme.accent();
         return isDark
-                ? ColorUtils.blendARGB(0xFF21212A, acc, 0.08f)
-                : ColorUtils.blendARGB(0xFFECEBF3, acc, 0.06f);
+                ? ColorUtils.blendARGB(0xFF24212C, acc, 0.10f)
+                : ColorUtils.blendARGB(0xFFFFFBFF, acc, 0.035f);
     }
 
     /** В Material 3 тени пузырей заменены чистой тональной глубиной. */
@@ -519,7 +519,7 @@ public class TelegyouExpressive {
         list.addItemDecoration(new Cards());
     }
 
-    private static final float SIDE = 12, GAP = 1.6f, RADIUS = 24, INNER = 5;
+    private static final float SIDE = 12, GAP = 2, RADIUS = 28, INNER = 9;
 
     private static final int POS_SINGLE = 0, POS_TOP = 1, POS_MID = 2, POS_BOTTOM = 3;
     private static final int TAG_POS = 0x7e1e9002;
@@ -573,8 +573,8 @@ public class TelegyouExpressive {
         boolean d = dark();
         int acc = m3Accent(d);
         return d
-                ? ColorUtils.blendARGB(surface(true), acc, 0.13f)
-                : ColorUtils.blendARGB(0xFFF5F1FC, acc, 0.09f);
+                ? ColorUtils.blendARGB(surface(true), acc, 0.16f)
+                : ColorUtils.blendARGB(0xFFFCFAFF, acc, 0.045f);
     }
 
     public static int unreadColor() {
@@ -595,132 +595,25 @@ public class TelegyouExpressive {
 
     // ---- нижняя панель (вкладки) ----
 
-    public static int tabsStyle() { return prefs().getInt("tabs_style", 0); }
+    public static int tabsStyle() { return prefs().getInt("main_navigation_v3", 0); }
 
     public static void setTabsStyle(int style) {
-        prefs().edit().putInt("tabs_style", Math.max(0, Math.min(2, style))).apply();
+        prefs().edit().putInt("main_navigation_v3", Math.max(0, Math.min(2, style))).apply();
     }
 
     public static void styleTabs(final android.view.ViewGroup tabs, android.graphics.drawable.Drawable original, int marginDp) {
         if (tabs == null) return;
         if (!design() || tabsStyle() == 2) { tabs.setBackground(original); return; }
-        tabs.setBackground(new TabsBg(tabs, AndroidUtilities.dp(marginDp), tabsStyle()));
+        tabs.setBackground(tabsStyle() == 1 ? Theme.createRoundRectDrawable(
+                AndroidUtilities.dp(18), surfaceContainerHigh()) : null);
     }
-
-    private static class TabsBg extends android.graphics.drawable.Drawable {
-        private final android.view.ViewGroup host;
-        private final int margin;
-        private final int style;
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF();
-        private float curX = -1, curW;
-
-        TabsBg(android.view.ViewGroup host, int margin, int style) {
-            this.host = host;
-            this.margin = margin;
-            this.style = style;
-        }
-
-        public static float squareRadius(float heightDp) {
-            return Math.max(AndroidUtilities.dp(10), heightDp * 0.42f);
-        }
-
-        @Override
-        public void draw(Canvas c) {
-            Rect b = getBounds();
-            r.set(b.left + margin, b.top + margin, b.right - margin, b.bottom - margin);
-            float rad = style == 1 ? AndroidUtilities.dp(18) : r.height() / 2f;
-            p.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhite), TelegyouTheme.accent(), dark() ? 0.18f : 0.12f));
-            p.setAlpha(250);
-            p.setShadowLayer(AndroidUtilities.dp(10), 0, AndroidUtilities.dp(3), 0x40000000);
-            c.drawRoundRect(r, rad, rad, p);
-            p.clearShadowLayer();
-            View sel = null;
-            for (int i = 0; i < host.getChildCount(); i++) {
-                View ch = host.getChildAt(i);
-                if (ch.getVisibility() == View.VISIBLE && ch instanceof org.telegram.ui.Components.glass.GlassTabView
-                        && ((org.telegram.ui.Components.glass.GlassTabView) ch).isTabSelected()) {
-                    sel = ch;
-                    break;
-                }
-            }
-            if (sel != null) {
-                float tx = sel.getLeft() + sel.getTranslationX() + AndroidUtilities.dp(4);
-                float tw = sel.getWidth() - AndroidUtilities.dp(8);
-                if (curX < 0) {
-                    curX = tx;
-                    curW = tw;
-                } else {
-                    curX += (tx - curX) * 0.25f;
-                    curW += (tw - curW) * 0.25f;
-                }
-                float top = sel.getTop() + AndroidUtilities.dp(5), bottom = sel.getBottom() - AndroidUtilities.dp(5);
-                p.setColor(ColorUtils.setAlphaComponent(TelegyouTheme.accent(), dark() ? 90 : 70));
-                r.set(curX, top, curX + curW, bottom);
-                float selectedRadius = style == 1 ? AndroidUtilities.dp(12) : r.height() / 2f;
-                c.drawRoundRect(r, selectedRadius, selectedRadius, p);
-                if (Math.abs(tx - curX) > 0.5f || Math.abs(tw - curW) > 0.5f) {
-                    host.postInvalidateOnAnimation();
-                }
-            }
-        }
-
-        @Override
-        public void setAlpha(int alpha) {
-        }
-
-        @Override
-        public void setColorFilter(android.graphics.ColorFilter cf) {
-        }
-
-        @Override
-        public int getOpacity() {
-            return android.graphics.PixelFormat.TRANSLUCENT;
-        }
-    }
-
-    // ---- папки (FilterTabsView) ----
 
     public static void styleFolders(android.view.ViewGroup folders) {
-        if (folders == null || !design()) {
-            return;
-        }
-        folders.setBackground(null);
+        if (folders != null && design()) folders.setBackground(null);
     }
 
-    private static class FoldersBg extends android.graphics.drawable.Drawable {
-        private final android.view.ViewGroup host;
-        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF r = new RectF();
-
-        FoldersBg(android.view.ViewGroup host) {
-            this.host = host;
-        }
-
-        @Override
-        public void draw(Canvas c) {
-            Rect b = getBounds();
-            float rad = TabsBg.squareRadius(b.height());
-            p.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhite), TelegyouTheme.accent(), dark() ? 0.16f : 0.10f));
-            p.setAlpha(245);
-            p.setShadowLayer(AndroidUtilities.dp(8), 0, AndroidUtilities.dp(2), 0x30000000);
-            r.set(b.left, b.top, b.right, b.bottom);
-            c.drawRoundRect(r, rad, rad, p);
-            p.clearShadowLayer();
-        }
-
-        @Override
-        public void setAlpha(int alpha) {
-        }
-
-        @Override
-        public void setColorFilter(android.graphics.ColorFilter cf) {
-        }
-
-        @Override
-        public int getOpacity() {
-            return android.graphics.PixelFormat.TRANSLUCENT;
-        }
+    private static float squareRadius(float h) {
+        return Math.max(AndroidUtilities.dp(10), h * 0.42f);
     }
 
     // ---- шапка (ActionBar) ----
@@ -733,13 +626,33 @@ public class TelegyouExpressive {
             android.graphics.drawable.Drawable bg = bar.getBackground();
             if (bg instanceof android.graphics.drawable.GradientDrawable) {
                 ((android.graphics.drawable.GradientDrawable) bg).setCornerRadii(
-                        new float[]{TabsBg.squareRadius(bar.getMeasuredHeight()), TabsBg.squareRadius(bar.getMeasuredHeight()), 0, 0, 0, 0, 0, 0});
+                        new float[]{squareRadius(bar.getMeasuredHeight()), squareRadius(bar.getMeasuredHeight()), 0, 0, 0, 0, 0, 0});
             }
         } catch (Throwable ignored) {
         }
     }
 
-    private static class Cards extends RecyclerView.ItemDecoration {
+    // Views are usually already in screen order. Only moved rows require shifting.
+    private abstract static class CardDecoration extends RecyclerView.ItemDecoration {
+        private View[] buffer = new View[0];
+
+        final View[] visibleRows(RecyclerView parent, int count) {
+            if (buffer.length < count) buffer = new View[count + 4];
+            for (int i = 0; i < count; i++) {
+                View child = parent.getChildAt(i);
+                float y = child.getY();
+                int j = i;
+                while (j > 0 && buffer[j - 1].getY() > y) {
+                    buffer[j] = buffer[j - 1];
+                    j--;
+                }
+                buffer[j] = child;
+            }
+            return buffer;
+        }
+    }
+
+    private static class Cards extends CardDecoration {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
@@ -794,16 +707,7 @@ public class TelegyouExpressive {
                 }
                 return;
             }
-            View[] views = new View[n];
-            for (int i = 0; i < n; i++) {
-                views[i] = parent.getChildAt(i);
-            }
-            java.util.Arrays.sort(views, new java.util.Comparator<View>() {
-                @Override
-                public int compare(View a, View b) {
-                    return Float.compare(a.getTop() + a.getTranslationY(), b.getTop() + b.getTranslationY());
-                }
-            });
+            View[] views = visibleRows(parent, n);
             int g = AndroidUtilities.dp(GAP);
             float R = AndroidUtilities.dp(RADIUS), r = AndroidUtilities.dp(INNER);
             int slop = AndroidUtilities.dp(4);
@@ -838,6 +742,7 @@ public class TelegyouExpressive {
                     c.drawRoundRect(rect.left + AndroidUtilities.dp(3.5f), cy - bh, rect.left + AndroidUtilities.dp(7f), cy + bh, AndroidUtilities.dp(2), AndroidUtilities.dp(2), bar);
                 }
             }
+            java.util.Arrays.fill(views, 0, n, null);
         }
     }
 
@@ -870,7 +775,7 @@ public class TelegyouExpressive {
     public static int surfaceContainer(boolean isDark) {
         int acc = m3Accent(isDark);
         if (!isDark) {
-            return ColorUtils.blendARGB(0xFFF5F1FC, acc, 0.09f);
+            return ColorUtils.blendARGB(0xFFFCFAFF, acc, 0.045f);
         }
         return ColorUtils.blendARGB(surface(true), acc, 0.14f);
     }
@@ -1159,41 +1064,44 @@ public class TelegyouExpressive {
         return true;
     }
 
-    /** Material 3 Expressive индивидуальные таблетки-чипы для папок (FilterTabsView). */
-    public static boolean drawFolderChips(Canvas canvas, android.view.ViewGroup listView, int indicatorX, int indicatorW, float addW, int padPx) {
-        if (!design() || canvas == null || listView == null) {
-            return false;
-        }
+    // Sectioned Telegram lists paint their background after item decorations.
+    // Draw each surface inside the cell, leaving room for the parent selector.
+    public static void drawSettingRow(Canvas canvas, View row) {
+        if (!design() || !(row.getParent() instanceof org.telegram.ui.Components.RecyclerListView)) return;
+        org.telegram.ui.Components.RecyclerListView list =
+                (org.telegram.ui.Components.RecyclerListView) row.getParent();
+        if (!list.hasSections()) return;
         boolean d = dark();
-        int inactiveCol = surfaceContainerHigh(d);
-        int activeCol = primaryContainer(d);
-        float cy = listView.getTop() + listView.getMeasuredHeight() / 2f;
-        float halfH = AndroidUtilities.dp(15f);
-        float rad = halfH;
-        int insetX = AndroidUtilities.dp(3f);
-
+        float inset = AndroidUtilities.dp(4);
+        float gap = AndroidUtilities.dpf2(1.5f);
+        float radius = AndroidUtilities.dp(16);
         COMP_PAINT.setStyle(Paint.Style.FILL);
-        COMP_PAINT.setColor(inactiveCol);
-        int count = listView.getChildCount();
-        for (int i = 0; i < count; i++) {
-            View ch = listView.getChildAt(i);
-            if (ch == null || ch.getVisibility() != View.VISIBLE || ch.getMeasuredWidth() <= insetX * 2) {
-                continue;
-            }
-            float l = ch.getX() + insetX;
-            float r = ch.getX() + ch.getMeasuredWidth() - insetX;
-            COMP_RECT.set(l, cy - halfH, r, cy + halfH);
-            canvas.drawRoundRect(COMP_RECT, rad, rad, COMP_PAINT);
-        }
+        COMP_PAINT.setColor(row.isPressed() ? primaryContainer(d) : surfaceContainerHigh(d));
+        canvas.drawRoundRect(inset, gap, row.getWidth() - inset, row.getHeight() - gap,
+                radius, radius, COMP_PAINT);
+    }
 
-        if (indicatorW > 0) {
-            COMP_PAINT.setColor(activeCol);
-            float l = indicatorX - padPx - addW;
-            float r = indicatorX + indicatorW + padPx + addW;
-            COMP_RECT.set(l, cy - halfH, r, cy + halfH);
-            canvas.drawRoundRect(COMP_RECT, rad, rad, COMP_PAINT);
-        }
-        return true;
+    // UI thread only. Reuse the path and radii for the entire strip.
+    public static void segment(Canvas canvas, float l, float t, float r, float b,
+                               boolean first, boolean last, float progress) {
+        float gap = AndroidUtilities.dpf2(1.25f);
+        if (r - l <= 2 * gap || b <= t) return;
+        float outer = Math.min(AndroidUtilities.dp(28), (b - t) / 2f);
+        float inner = AndroidUtilities.dp(10) + (outer - AndroidUtilities.dp(10)) * progress;
+        COMP_RADII[0] = COMP_RADII[1] = COMP_RADII[6] = COMP_RADII[7] = first ? outer : inner;
+        COMP_RADII[2] = COMP_RADII[3] = COMP_RADII[4] = COMP_RADII[5] = last ? outer : inner;
+        COMP_RECT.set(l + gap, t, r - gap, b);
+        COMP_PATH.rewind();
+        COMP_PATH.addRoundRect(COMP_RECT, COMP_RADII, android.graphics.Path.Direction.CW);
+        COMP_PAINT.setStyle(Paint.Style.FILL);
+        COMP_PAINT.setColor(dark() ? ColorUtils.blendARGB(0xff4a4458, 0xffd0bcff, progress)
+                                   : ColorUtils.blendARGB(0xffe8def8, 0xff6750a4, progress));
+        canvas.drawPath(COMP_PATH, COMP_PAINT);
+    }
+
+    public static int segmentInk(float progress) {
+        return dark() ? ColorUtils.blendARGB(0xffe8def8, 0xff381e72, progress)
+                      : ColorUtils.blendARGB(0xff1d192b, 0xffffffff, progress);
     }
 
     /** Поле поиска в виде капсулы M3 Expressive (Hinted search bar). */
@@ -1310,7 +1218,7 @@ public class TelegyouExpressive {
         rlv.addItemDecoration(new UniversalCards());
     }
 
-    private static final class UniversalCards extends RecyclerView.ItemDecoration {
+    private static final class UniversalCards extends CardDecoration {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final android.graphics.Path path = new android.graphics.Path();
@@ -1358,16 +1266,7 @@ public class TelegyouExpressive {
             if (n == 0) {
                 return;
             }
-            View[] views = new View[n];
-            for (int i = 0; i < n; i++) {
-                views[i] = parent.getChildAt(i);
-            }
-            java.util.Arrays.sort(views, new java.util.Comparator<View>() {
-                @Override
-                public int compare(View a, View b) {
-                    return Float.compare(a.getTop() + a.getTranslationY(), b.getTop() + b.getTranslationY());
-                }
-            });
+            View[] views = visibleRows(parent, n);
             int g = AndroidUtilities.dp(1.8f);
             float R = AndroidUtilities.dp(24), r = AndroidUtilities.dp(5);
             int slop = AndroidUtilities.dp(4);
@@ -1393,6 +1292,7 @@ public class TelegyouExpressive {
                 paint.setAlpha((int) (255 * v.getAlpha()));
                 c.drawPath(path, paint);
             }
+            java.util.Arrays.fill(views, 0, n, null);
         }
     }
 }

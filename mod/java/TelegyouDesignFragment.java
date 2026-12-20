@@ -168,7 +168,7 @@ public class TelegyouDesignFragment extends TelegyouPage {
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Нижняя панель")));
         final LinearLayout tabsCard = TelegyouUi.card(c);
         final int tabStyle = TelegyouExpressive.tabsStyle();
-        tabsCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Стеклянная капсула"), TelegyouLang.t("Плавающая панель с мягким выделением вкладки"), tabStyle == 0,
+        tabsCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Сегменты Material 3"), TelegyouLang.t("Выбранная вкладка расширяется"), tabStyle == 0,
                 new TelegyouUi.OnBool() { @Override public void on(boolean v) { if (v) { TelegyouExpressive.setTabsStyle(0); refreshTabs(); } } }));
         tabsCard.addView(TelegyouUi.divider(c));
         tabsCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Стеклянные карточки"), TelegyouLang.t("Более компактные прямоугольные вкладки"), tabStyle == 1,
@@ -201,7 +201,7 @@ public class TelegyouDesignFragment extends TelegyouPage {
         strengthBox.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(12));
         final TextView strengthLabel = TelegyouUi.text(c, TelegyouLang.t("Сила размытия") + ": " + org.telegram.messenger.TelegyouMotionBlur.strength(), 14, Color.WHITE, true);
         strengthBox.addView(strengthLabel);
-        SeekBar strength = new SeekBar(c);
+        SeekBar strength = TelegyouUi.slider(c);
         strength.setMax(9);
         strength.setProgress(org.telegram.messenger.TelegyouMotionBlur.strength() - 1);
         strength.setContentDescription(TelegyouLang.t("Сила размытия"));

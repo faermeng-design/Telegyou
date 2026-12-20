@@ -162,22 +162,59 @@ patch_once(
     "SeekBarView M3 split-track подключён",
 )
 
-# 11) FilterTabsView: индивидуальные таблетки-чипы M3 Expressive для папок чатов
-patch_once(
-    "Components/FilterTabsView.java",
-    "TelegyouExpressive.drawFolderChips",
-    "            final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);\n"
-    "            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));\n"
-    "            selectorDrawable.setAlpha(31);\n"
-    "            selectorDrawable.draw(canvas);\n",
-    "            if (!org.telegram.messenger.TelegyouExpressive.drawFolderChips(canvas, listView, indicatorX, indicatorWidth, add, dp(TAB_INTERNAL_PADDING))) {\n"
-    "                final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);\n"
-    "                selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));\n"
-    "                selectorDrawable.setAlpha(31);\n"
-    "                selectorDrawable.draw(canvas);\n"
-    "            } // telegyou:m3e\n",
-    "FilterTabsView M3 чипы папок подключены",
-)
+# Paint inside the actual tab, including when the selected folder is off-screen.
+patch_once("Components/FilterTabsView.java", "TelegyouExpressive.segmentInk",
+    "            emojiColorFilter = new PorterDuffColorFilter(textPaint.getColor(), PorterDuff.Mode.SRC_IN);",
+    """            if (org.telegram.messenger.TelegyouExpressive.design()) {
+                float f = currentTab.id == id1 ? 1f : 0f;
+                if ((animatingIndicator || manualScrollingToId != -1) && (currentTab.id == id1 || currentTab.id == id2)) {
+                    f = currentTab.id == id1 ? animatingIndicatorProgress : 1f - animatingIndicatorProgress;
+                }
+                float cy = getHeight() / 2f;
+                float h = Math.min(cy, dp(17));
+                org.telegram.messenger.TelegyouExpressive.segment(canvas, 0, cy - h, getWidth(), cy + h,
+                        currentPosition == 0, currentPosition == listView.getAdapter().getItemCount() - 1, f);
+                textPaint.setColor(org.telegram.messenger.TelegyouExpressive.segmentInk(f));
+            }
+            emojiColorFilter = new PorterDuffColorFilter(textPaint.getColor(), PorterDuff.Mode.SRC_IN);""", "Folder segments")
+patch_once("Components/FilterTabsView.java", "if (!org.telegram.messenger.TelegyouExpressive.design()) drawSelector",
+    "\n            drawSelector(canvas);",
+    "\n            if (!org.telegram.messenger.TelegyouExpressive.design()) drawSelector(canvas);", "Folder indicator")
+
+# Sectioned lists render on top of ordinary item decorations.
+for cell in ("TextCell", "TextSettingsCell"):
+    anchor = "    protected void dispatchDraw(Canvas canvas) {"
+    patch_once("Cells/" + cell + ".java", "TelegyouExpressive.drawSettingRow", anchor,
+               anchor + "\n        org.telegram.messenger.TelegyouExpressive.drawSettingRow(canvas, this);", cell)
+
+for cell in ("TextCheckCell", "RadioCell", "NotificationsCheckCell", "TextDetailSettingsCell", "SettingCell"):
+    path = "SettingsActivity.java" if cell == "SettingCell" else "Cells/" + cell + ".java"
+    anchor = ("        public SettingCell(Context context, Theme.ResourcesProvider resourcesProvider, boolean mini) {"
+              if cell == "SettingCell" else "    @Override\n    protected void onDraw(Canvas canvas) {")
+    indent = "        " if cell == "SettingCell" else "    "
+    method = """@Override
+protected void dispatchDraw(android.graphics.Canvas canvas) {
+    org.telegram.messenger.TelegyouExpressive.drawSettingRow(canvas, this);
+    super.dispatchDraw(canvas);
+}"""
+    patch_once(path, "TelegyouExpressive.drawSettingRow", anchor,
+               "\n".join(indent + line for line in method.splitlines()) + "\n\n" + anchor, cell)
+
+patch_once("Components/RecyclerListView.java", "telegyou:sectionTone",
+           "    int getSectionColorForDecoration() {",
+           """    int getSectionColorForDecoration() {
+        if (org.telegram.messenger.TelegyouExpressive.design()) {
+            return org.telegram.messenger.TelegyouExpressive.surfaceContainerLow(); // telegyou:sectionTone
+        }""", "Tonal section background")
+patch_once("Components/FilterTabsView.java", "telegyou:folderSurface",
+           "        setBackground(blurredBackgroundDrawable = drawable);",
+           """        blurredBackgroundDrawable = drawable;
+        setBackground(org.telegram.messenger.TelegyouExpressive.design() ? null : drawable); // telegyou:folderSurface""",
+           "Folder surface")
+patch_once("Components/FragmentSearchField.java", "telegyou:searchSurface",
+           "        if (blurredBackgroundDrawable != null) {\n            blurredBackgroundDrawable.setBounds(",
+           """        if (blurredBackgroundDrawable != null && !org.telegram.messenger.TelegyouExpressive.design()) { // telegyou:searchSurface
+            blurredBackgroundDrawable.setBounds(""", "Search surface")
 
 # 12) FragmentSearchField: капсула поиска M3 Expressive (Hinted search bar)
 patch_once(

@@ -35,7 +35,7 @@ def cut(s, start, end, new, what):
 p = A + "/index.html"
 s = open(p, encoding="utf-8").read()
 if "telegyou look" not in s:
-    s = patch(s, "script-src 'unsafe-inline'", "script-src 'unsafe-inline'; img-src file:", "CSP")
+    s = patch(s, "script-src 'unsafe-inline'", "script-src 'unsafe-inline'; img-src 'self' file:", "CSP")
     s = patch(s, "</style>", """  /* telegyou look */
   #dock-bar, #dock-bar .nav-btn, #nav-glass-pill { touch-action: none; }
   .av-img { display: block; object-fit: cover; }

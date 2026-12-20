@@ -1,0 +1,81 @@
+"""Run against the generated Android sources after telegyou-mod.sh & telegyou-ui.sh.
+
+Uses the actual Java mapping and measurement code with minimal view objects.
+This exercises arithmetic and page selection, not Android rendering.
+"""
+from pathlib import Path
+import subprocess
+import tempfile
+
+ui = Path("TMessagesProj/src/main/java/org/telegram/ui")
+activity = (ui / "MainTabsActivity.java").read_text()
+layout = (ui / "MainTabsLayout.java").read_text()
+
+
+def block(source, start, end):
+    i = source.index(start)
+    return source[i:source.index(end, i)]
+
+
+mapping = block(activity, "public static final int TABS_COUNT", "private boolean newsTabShown")
+visibility = block(activity, "private void checkUi_optionalTabsVisible", "private NotificationCenter.ObserversGroup")
+sizes = block(layout, "if (telegyouSegments && visibleChildCount", "setMeasuredDimension(l +")
+assert "tabsView.enableSegments();" in activity
+assert 'getInt("main_navigation_v3", 0)' in (ui.parent / "messenger/TelegyouExpressive.java").read_text()
+for page, fragment in [('CALLS', 'CallLogActivity'), ('SETTINGS', 'SettingsActivity'),
+                       ('CHATS', 'DialogsActivity'), ('PROFILE', 'ProfileActivity')]:
+    segment = activity.split('else if (position == POSITION_' + page + ') {', 1)[1].split('} else if', 1)[0]
+    assert 'new ' + fragment + '(' in segment, page
+
+java = """
+public class NavigationSmoke {
+    %s
+    static class View { boolean visible = true; }
+    static class GlassTabView extends View {
+        float selected;
+        float getTelegyouSelectedFactor() { return selected; }
+    }
+    final GlassTabView[] tabs = new GlassTabView[INDEX_PROFILE + 1];
+    final NavigationSmoke tabsView = this;
+    boolean newsTabShown, telegyouSegments = true;
+    int getChildCount() { return tabs.length; }
+    View getChildAt(int i) { return tabs[i]; }
+    boolean isViewVisible(View v) { return v.visible; }
+    void setViewVisible(View v, boolean visible, boolean animated) { v.visible = visible; }
+    int dp(int px) { return px; }
+    %s
+    void verify(int maxTotalWidthForTabs, int active, boolean news) {
+        newsTabShown = news;
+        for (int i = 0; i < tabs.length; i++) tabs[i] = new GlassTabView();
+        checkUi_optionalTabsVisible(false);
+        int visibleChildCount = 0;
+        for (int i = 0; i < tabs.length; i++) {
+            if (!tabs[i].visible) continue;
+            if (indexToPosition(i) != visibleChildCount++) throw new AssertionError("page order");
+            tabs[i].selected = indexToPosition(i) == active ? 1 : 0;
+        }
+        if (visibleChildCount != 5 || TABS_COUNT != 5 || tabs[INDEX_NEWS].visible != news)
+            throw new AssertionError("visibility");
+        int[] tabsWidth = new int[tabs.length], tabsLeftPos = new int[tabs.length];
+        float[] tabsTextWidthWithMargin = new float[tabs.length];
+        %s
+        if (Math.abs(l - Math.min(356, maxTotalWidthForTabs)) > 2) throw new AssertionError("total");
+        for (int i = 0; i < tabs.length; i++) {
+            if (!tabs[i].visible) continue;
+            float expected = Math.min(356, maxTotalWidthForTabs) / 5.38f * (tabs[i].selected == 1 ? 1.38f : 1);
+            if (Math.abs(tabsWidth[i] - expected) > 0.51) throw new AssertionError("width");
+        }
+    }
+    public static void main(String[] args) {
+        NavigationSmoke test = new NavigationSmoke();
+        for (boolean news : new boolean[]{true, false})
+            for (int width : new int[]{320, 360, 390, 430})
+                for (int i = 0; i < 5; i++) test.verify(width - 12, i, news);
+        System.out.println("40 navigation cases passed");
+    }
+}
+""" % (mapping, visibility, sizes)
+with tempfile.TemporaryDirectory() as folder:
+    source = Path(folder) / "NavigationSmoke.java"
+    source.write_text(java)
+    subprocess.run(["java", str(source)], check=True)

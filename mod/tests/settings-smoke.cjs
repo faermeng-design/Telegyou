@@ -1,0 +1,83 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright-core');
+
+async function run() {
+    const [url, executablePath] = process.argv.slice(2);
+    const browser = await chromium.launch({ executablePath });
+    try {
+        const page = await browser.newPage();
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        await page.goto(url);
+        for (const width of [320, 390, 430]) {
+            await page.setViewportSize({ width, height: 844 });
+            for (const light of [false, true]) {
+                await page.evaluate(light => {
+                    state.m3e = true;
+                    state.m3eDark = !light;
+                    switchTab(0);
+                }, light);
+                for (let i = 0; i < 4; i++) {
+                    await page.locator('.nav-btn').nth(i).click();
+                    await page.evaluate(async () => {
+                        const bar = document.querySelector('#dock-bar');
+                        bar.getBoundingClientRect();
+                        await Promise.all(bar.getAnimations({ subtree: true }).map(a => a.finished));
+                    });
+                    assert.equal(await page.evaluate(() => state.tab), i);
+                    assert.equal(await page.locator('.nav-btn.active[aria-pressed=true]').count(), 1);
+                    assert.equal(await page.locator('#screen').evaluate(el => el.scrollWidth), width);
+                    assert.ok(await page.locator('.nav-btn span').evaluateAll(labels =>
+                        labels.every(el => el.scrollWidth <= el.clientWidth)));
+                    assert.equal(await page.locator('.nav-btn use').count(), 4);
+                    assert.ok(await page.locator('.nav-btn use').evaluateAll(icons =>
+                        icons.every(el => el.getBBox().width > 0)));
+                    if (i === 1) {
+                        await page.locator('[onclick*="deletedView"]').first().click();
+                        assert.equal(await page.locator('.mark-pill use').count(), 12);
+                        const slider = page.locator('input[type=range]');
+                        await slider.press('Home');
+                        assert.equal(await page.evaluate(() => state.deletedOpacity), 10);
+                        await slider.press('End');
+                        assert.equal(await page.evaluate(() => state.deletedOpacity), 100);
+                        await page.evaluate(() => goBack());
+                    }
+                }
+                const bar = await page.locator('#dock-bar').boundingBox();
+                await page.mouse.move(bar.x + bar.width - 36, bar.y + 30);
+                await page.mouse.down();
+                await page.mouse.move(bar.x + 20, bar.y + 30, { steps: 8 });
+                await page.mouse.up();
+                assert.equal(await page.evaluate(() => state.tab), 0);
+                console.log(width, light ? 'light' : 'dark', 'OK');
+            }
+        }
+        // Check release notes and search routes through the WebView bridge.
+        await page.addInitScript(() => {
+            window.TgyNative = {
+                load: () => '{}',
+                chrome: () => {},
+                open: destination => { window.testDestination = destination; },
+            };
+        });
+        await page.reload();
+        await page.evaluate(() => switchTab(0));
+        await page.locator('.m3-shortcut').click();
+        assert.equal(await page.evaluate(() => window.testDestination), 'release');
+        for (const [query, target] of [['нижняя панель','design'],['ttf','appearance'],['СТРИК','streaks']]) {
+            await page.locator('#screen .bell-btn').click();
+            await page.locator('#settings-search input').fill(query);
+            await page.locator('.search-results button:visible').click();
+            assert.equal(await page.evaluate(() => window.testDestination), target);
+        }
+        await page.locator('#screen .bell-btn').click();
+        await page.locator('#settings-search input').fill('неизвестно123');
+        assert.equal(await page.locator('.search-results button:visible').count(), 0);
+        await page.evaluate(() => goBack());
+        assert.equal(await page.locator('#settings-search').isVisible(), false);
+        assert.deepEqual(errors, []);
+    } finally {
+        await browser.close();
+    }
+}
+run().catch(error => { console.error(error); process.exitCode = 1; });

@@ -7,7 +7,7 @@ cat > "$M/assets/telegyou/index.html" <<'TGYHTML'
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src https://appassets.androidplatform.net; script-src 'unsafe-inline'">
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
 <title>Telegyou Mod</title>
@@ -1547,6 +1547,14 @@ public class TelegyouWebFragment extends BaseFragment {
         web.addJavascriptInterface(new Bridge(), "TgyNative");
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if (request.getUrl().toString().startsWith("https://appassets.androidplatform.net/telegyou/font?")) {
+                    return org.telegram.messenger.TelegyouFont.webFont();
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 return true; // страница локальная, никуда не уходим
             }
@@ -1554,6 +1562,7 @@ public class TelegyouWebFragment extends BaseFragment {
             @Override
             public void onPageFinished(WebView view, String url) {
                 loaded = true;
+                updateFont();
             }
         });
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -1563,6 +1572,15 @@ public class TelegyouWebFragment extends BaseFragment {
         return root;
     }
 
+    private void updateFont() {
+        String font = org.telegram.messenger.TelegyouFont.regular() == null ? "" :
+                "@font-face{font-family:TgyLocal;src:url(https://appassets.androidplatform.net/telegyou/font?v="
+                + org.telegram.messenger.TelegyouFont.version() + ")}body,button,input,textarea,#dock-bar .nav-btn,#screen .tile-title"
+                + "{font-family:TgyLocal,system-ui,sans-serif!important}";
+        web.evaluateJavascript("(function(){let s=document.getElementById('tgy-font');if(!s){s=document.createElement('style');"
+                + "s.id='tgy-font';document.head.appendChild(s)}s.textContent=" + org.json.JSONObject.quote(font) + "})()", null);
+    }
+
     @Override
     public void onResume() {
         super.onResume();
@@ -1570,13 +1588,9 @@ public class TelegyouWebFragment extends BaseFragment {
             fragmentView.setBackgroundColor(hostBgColor());
         }
         if (web != null && loaded) {
+            updateFont();
             web.evaluateJavascript("refreshFromNative()", null);
         }
-    }
-
-    @Override
-    public boolean isLightStatusBar() {
-        return org.telegram.messenger.TelegyouExpressive.design() && !Theme.isCurrentThemeDark();
     }
 
     @Override

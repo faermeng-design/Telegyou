@@ -13,13 +13,15 @@ a = ("        public void run() {\n"
      "            tickHandler.postDelayed(this, 15 * 60 * 1000L);\n"
      "        }\n")
 if "telegyou:streaktick" in s:
+    s = s.replace("if (TelegyouStreak.popupsEnabled()) { Utilities.globalQueue.postRunnable(TelegyouStreak::tickAll); }", "Utilities.globalQueue.postRunnable(TelegyouStreak::tickAll);")
+    open(p, "w", encoding="utf-8").write(s)
     print("streaktick: уже подключено")
 elif s.count(a) != 1:
     print("WARNING streaktick: tick-runnable не найден однозначно")
 else:
     hook = ("        public void run() {\n"
             "            goForeground();\n"
-            "            if (TelegyouStreak.popupsEnabled()) { TelegyouStreak.tickAll(); } // telegyou:streaktick\n"
+            "            Utilities.globalQueue.postRunnable(TelegyouStreak::tickAll); // telegyou:streaktick\n"
             "            tickHandler.postDelayed(this, 15 * 60 * 1000L);\n"
             "        }\n")
     s = s.replace(a, hook, 1)

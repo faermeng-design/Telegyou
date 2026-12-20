@@ -601,9 +601,7 @@ public class TelegyouUi {
     public static GradientDrawable glass(float radiusDp) {
         if (org.telegram.messenger.TelegyouExpressive.design()) {
             boolean d = org.telegram.ui.ActionBar.Theme.isCurrentThemeDark();
-            int surf = d
-                    ? org.telegram.messenger.TelegyouExpressive.cardColor()
-                    : org.telegram.messenger.TelegyouExpressive.surface(false);
+            int surf = org.telegram.messenger.TelegyouExpressive.surfaceContainerHigh(d);
             GradientDrawable g = new GradientDrawable();
             g.setColor(surf);
             g.setCornerRadius(dp(radiusDp));
@@ -922,10 +920,34 @@ public class TelegyouUi {
         return row;
     }
 
+    public static android.widget.SeekBar slider(Context context) {
+        android.widget.SeekBar bar = new android.widget.SeekBar(context) {
+            @Override
+            protected synchronized void onDraw(android.graphics.Canvas canvas) {
+                float left = getPaddingLeft(), right = getWidth() - getPaddingRight();
+                float progress = getProgress() / (float) Math.max(1, getMax());
+                boolean rtl = getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+                int save = canvas.save();
+                if (rtl) canvas.scale(-1, 1, getWidth() / 2f, getHeight() / 2f);
+                boolean drawn = org.telegram.messenger.TelegyouExpressive.drawM3Slider(
+                        canvas, left, right, getHeight() / 2f, left + (right - left) * progress, isPressed());
+                canvas.restoreToCount(save);
+                if (!drawn) super.onDraw(canvas);
+            }
+        };
+        bar.setMinimumHeight(dp(48));
+        return bar;
+    }
+
     public static LinearLayout card(Context c) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        l.setBackground(glass(24));
+        boolean expressive = org.telegram.messenger.TelegyouExpressive.design();
+        l.setBackground(glass(expressive ? 28 : 24));
+        if (expressive) {
+            l.setClipToOutline(true);
+            l.setPadding(0, dp(4), 0, dp(4));
+        }
         LinearLayout.LayoutParams p = matchWrap();
         p.leftMargin = dp(16);
         p.rightMargin = dp(16);
@@ -1170,13 +1192,20 @@ public abstract class TelegyouPage extends BaseFragment {
             backBtn.setBackground(TelegyouUi.glass(22));
         }
         if (backArrow != null) {
-            backArrow.setTint(Color.WHITE);
+            backArrow.setTint(org.telegram.messenger.TelegyouExpressive.design()
+                    ? org.telegram.messenger.TelegyouExpressive.onSurface(builtDark) : Color.WHITE);
         }
         list.removeAllViews();
         list.setPadding(0, TelegyouUi.dp(8), 0, TelegyouUi.dp(28));
         String title = pageTitle();
         if (title != null) {
-            TextView t = TelegyouUi.text(ctx, title, 34, Color.WHITE, true);
+            boolean expressive = org.telegram.messenger.TelegyouExpressive.design();
+            TextView t = TelegyouUi.text(ctx, title, expressive ? 30 : 34, Color.WHITE, true);
+            if (expressive) {
+                t.setLetterSpacing(-0.025f);
+                t.setLineSpacing(TelegyouUi.dp(2), 1f);
+                t.setPadding(0, TelegyouUi.dp(6), 0, TelegyouUi.dp(6));
+            }
             LinearLayout.LayoutParams p = TelegyouUi.matchWrap();
             p.leftMargin = TelegyouUi.dp(22);
             p.rightMargin = TelegyouUi.dp(22);
@@ -1662,7 +1691,7 @@ public class TelegyouMarksFragment extends TelegyouPage {
         dimValue = TelegyouUi.text(c, "100%", 17, TelegyouTheme.accent(), true);
         head.addView(dimValue);
         card2.addView(head);
-        SeekBar sb = new SeekBar(c);
+        SeekBar sb = TelegyouUi.slider(c);
         sb.setMax(90);
         sb.setProgress(TelegyouStyle.dimPercent() - 10);
         sb.setProgressTintList(ColorStateList.valueOf(TelegyouTheme.accent()));
@@ -2077,7 +2106,7 @@ public class TelegyouLookFragment extends TelegyouPage {
         box.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(12));
         final TextView lbl = TelegyouUi.text(c, title + ": " + cb.on(initProgress), 14.5f, Color.WHITE, true);
         box.addView(lbl);
-        SeekBar sb = new SeekBar(c);
+        SeekBar sb = TelegyouUi.slider(c);
         sb.setMax(100);
         sb.setProgress(Math.max(0, Math.min(100, initProgress)));
         sb.setProgressTintList(ColorStateList.valueOf(TelegyouTheme.accent()));
