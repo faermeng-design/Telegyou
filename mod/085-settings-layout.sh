@@ -1,7 +1,7 @@
 #!/bin/bash
 # Telegyou: пункты нативной страницы «Все настройки» (TelegyouSettingsFragment)
 # переехали прямо на главный экран веб-страницы мода. Сама страница
-# «Все настройки» больше никуда не ведёт — до неё нельзя дойти из приложения.
+# «Все настройки» остаётся доступной для поиска.
 set -e
 python3 - <<'PY'
 P = "TMessagesProj/src/main/assets/telegyou/index.html"
@@ -84,7 +84,15 @@ OLD = '''if ("more".equals(page)) {
                     presentFragment(new TelegyouSettingsFragment());
                 } else if ("archive".equals(page)) {'''
 
-NEW = '''if ("security".equals(page)) {
+NEW = '''if ("more".equals(page)) {
+                    presentFragment(new TelegyouSettingsFragment());
+                } else if ("stats".equals(page)) {
+                    presentFragment(new TelegyouStatsFragment());
+                } else if ("marks".equals(page)) {
+                    presentFragment(new TelegyouMarksFragment());
+                } else if ("whatsnew".equals(page)) {
+                    org.telegram.ui.Components.TelegyouWhatsNew.show(getParentActivity());
+                } else if ("security".equals(page)) {
                     presentFragment(new TelegyouSecurityFragment());
                 } else if ("appearance".equals(page)) {
                     presentFragment(new TelegyouLookFragment());
@@ -107,8 +115,9 @@ if "security\".equals(page)" in s:
 elif s.count(OLD) == 1:
     s = s.replace(OLD, NEW, 1)
     open(p, "w", encoding="utf-8").write(s)
-    print("settingsmerge: мост подключён, «Все настройки» больше никуда не ведёт")
+    print("settingsmerge: мост подключён, поиск и все разделы доступны")
 else:
     raise SystemExit("settingsmerge: место моста не найдено")
 PY
 echo "settingsmerge: готово"
+

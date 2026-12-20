@@ -339,6 +339,38 @@ public class TelegyouExpressive {
         if (!isOverrideKey(key) || !design()) {
             return null;
         }
+        int modeVersion = TelegyouDesignSwitch.version;
+        int themeVersion = TelegyouTheme.version;
+        long now = android.os.SystemClock.uptimeMillis();
+        PaletteCache cache = isDark ? darkPalette : lightPalette;
+        if (cache == null || cache.modeVersion != modeVersion || cache.themeVersion != themeVersion
+                || now - cache.createdAt > 2000L) {
+            cache = new PaletteCache(modeVersion, themeVersion, now, isDark);
+            if (isDark) darkPalette = cache; else lightPalette = cache;
+        }
+        return cache.colors.get(key);
+    }
+
+    private static volatile PaletteCache darkPalette, lightPalette;
+
+    public static void invalidatePalette() {
+        darkPalette = null;
+        lightPalette = null;
+    }
+
+    private static final class PaletteCache {
+        final int modeVersion, themeVersion;
+        final long createdAt;
+        final android.util.SparseArray<Integer> colors = new android.util.SparseArray<>();
+        PaletteCache(int modeVersion, int themeVersion, long now, boolean isDark) {
+            this.modeVersion = modeVersion;
+            this.themeVersion = themeVersion;
+            createdAt = now;
+            for (int k : overrideKeys()) colors.put(k, calculateThemeColor(k, isDark));
+        }
+    }
+
+    private static Integer calculateThemeColor(int key, boolean isDark) {
         int acc = m3Accent(isDark);
         int onAcc = onM3Accent(isDark);
         int pri = primaryReadable(isDark);
@@ -621,8 +653,20 @@ public class TelegyouExpressive {
 
     public static void styleTabs(final android.view.ViewGroup tabs, android.graphics.drawable.Drawable original, int marginDp) {
         if (tabs == null) return;
-        if (!design() || tabsStyle() == 2) { tabs.setBackground(original); return; }
-        tabs.setBackground(new TabsBg(tabs, AndroidUtilities.dp(marginDp), tabsStyle()));
+        int style = tabsStyle();
+        if (!design() || style == 2) {
+            if (tabs.getBackground() != original) tabs.setBackground(original);
+            return;
+        }
+        int margin = AndroidUtilities.dp(marginDp);
+        if (tabs.getBackground() instanceof TabsBg) {
+            TabsBg current = (TabsBg) tabs.getBackground();
+            if (current.style == style && current.margin == margin) {
+                current.invalidateSelf();
+                return;
+            }
+        }
+        tabs.setBackground(new TabsBg(tabs, margin, style));
     }
 
     private static class TabsBg extends android.graphics.drawable.Drawable {
@@ -963,23 +1007,45 @@ public class TelegyouExpressive {
     private static final android.graphics.Path COMP_PATH = new android.graphics.Path();
     private static final android.graphics.Path LOADING_PATH = new android.graphics.Path();
 
-    /** Indeterminate loading shape, interpolated between a circle and a rounded square. */
+    private static final int MORPH_POINTS = 16;
+    private static final float[] MORPH_X = new float[MORPH_POINTS], MORPH_Y = new float[MORPH_POINTS];
+    private static final float[] MORPH_COS = new float[MORPH_POINTS], MORPH_SIN = new float[MORPH_POINTS];
+    static {
+        for (int i = 0; i < MORPH_POINTS; i++) {
+            double angle = 2 * Math.PI * i / MORPH_POINTS - Math.PI / 2;
+            MORPH_COS[i] = (float) Math.cos(angle);
+            MORPH_SIN[i] = (float) Math.sin(angle);
+        }
+    }
+
+    /** Rounded expressive loading shapes, with a continuous soft-burst to rounded diamond morph. */
     public static boolean drawLoadingMorph(Canvas canvas, RectF bounds, Paint paint, float phase) {
         if (!design() || canvas == null || bounds == null || paint == null) return false;
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled()) phase = 0f;
         float cx = bounds.centerX(), cy = bounds.centerY();
-        float rx = bounds.width() / 2f, ry = bounds.height() / 2f;
-        float blend = 0.5f - 0.5f * (float) Math.cos(Math.toRadians(phase * 2f));
-        float k = 0.5522848f + 0.22f * blend;
+        float rx = bounds.width() * .49f, ry = bounds.height() * .49f;
+        if (rx <= 0 || ry <= 0) return false;
+        float blend = .5f - .5f * (float) Math.cos(Math.toRadians(phase * 2f));
+        for (int i = 0; i < MORPH_POINTS; i++) {
+            float soft = i % 2 == 0 ? 1f : .64f;
+            float diamond = 1f / Math.max(1f, Math.abs(MORPH_COS[i]) + Math.abs(MORPH_SIN[i]));
+            float r = soft + (diamond - soft) * blend;
+            MORPH_X[i] = cx + rx * MORPH_COS[i] * r;
+            MORPH_Y[i] = cy + ry * MORPH_SIN[i] * r;
+        }
         LOADING_PATH.rewind();
-        LOADING_PATH.moveTo(cx, cy - ry);
-        LOADING_PATH.cubicTo(cx + k * rx, cy - ry, cx + rx, cy - k * ry, cx + rx, cy);
-        LOADING_PATH.cubicTo(cx + rx, cy + k * ry, cx + k * rx, cy + ry, cx, cy + ry);
-        LOADING_PATH.cubicTo(cx - k * rx, cy + ry, cx - rx, cy + k * ry, cx - rx, cy);
-        LOADING_PATH.cubicTo(cx - rx, cy - k * ry, cx - k * rx, cy - ry, cx, cy - ry);
+        LOADING_PATH.moveTo((MORPH_X[15] + MORPH_X[0]) * .5f, (MORPH_Y[15] + MORPH_Y[0]) * .5f);
+        for (int i = 0; i < MORPH_POINTS; i++) {
+            int next = (i + 1) % MORPH_POINTS;
+            LOADING_PATH.quadTo(MORPH_X[i], MORPH_Y[i], (MORPH_X[i] + MORPH_X[next]) * .5f, (MORPH_Y[i] + MORPH_Y[next]) * .5f);
+        }
         LOADING_PATH.close();
+        Paint.Style original = paint.getStyle();
         canvas.save();
-        canvas.rotate(phase * 0.25f, cx, cy);
+        canvas.rotate(phase * .25f, cx, cy);
+        paint.setStyle(Paint.Style.FILL);
         canvas.drawPath(LOADING_PATH, paint);
+        paint.setStyle(original);
         canvas.restore();
         return true;
     }
@@ -1342,8 +1408,12 @@ public class TelegyouExpressive {
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
         bg.setColor(surfaceContainerLow());
         bg.setCornerRadius(AndroidUtilities.dp(22));
+        int left = container.getPaddingLeft(), top = container.getPaddingTop();
+        int right = container.getPaddingRight(), bottom = container.getPaddingBottom();
         container.setBackground(bg);
-        container.setClipToOutline(true);
+        container.setPadding(left, top, right, bottom);
+        // OutlineTextContainerView draws its own floating label outside the field.
+        container.setClipToOutline(false);
         container.setElevation(0f);
     }
 
@@ -1477,3 +1547,4 @@ public class TelegyouExpressive {
         }
     }
 }
+

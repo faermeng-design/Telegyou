@@ -31,7 +31,7 @@ patch("ui/Stories/DialogStoriesCell.java",
       "гирлянда вокруг названия")
 patch("ui/MainTabsActivity.java",
       "        contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));\n",
-      "        TelegyouGarland.strip(contentView, TelegyouGarland.EDGE_BOTTOM, AndroidUtilities.navigationBarHeight + AndroidUtilities.dp(58), 5, 0.85f); // telegyou:newyear\n",
+      "        TelegyouGarland.abovePanel(contentView, tabsViewWrapper); // telegyou:newyear\n",
       "гирлянда над нижней панелью от края до края")
 patch("ui/LaunchActivity.java",
       "        frameLayout.addView(drawerLayoutContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));\n",
@@ -46,3 +46,4 @@ patch("ui/ChatActivity.java",
       "        TelegyouGarland.strip(actionBar, TelegyouGarland.EDGE_BOTTOM, 0, 4, 0.75f); // telegyou:newyear\n",
       "гирлянда в шапке чата", before=True)
 PY
+

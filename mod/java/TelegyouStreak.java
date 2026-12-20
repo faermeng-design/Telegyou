@@ -297,6 +297,15 @@ public class TelegyouStreak {
     /** Статичная M3-плашка с самолётиком для имени в списке чатов и шапке переписки. */
     public static CharSequence decorateName(long dialogId, CharSequence name) {
         if (name == null) return null;
+        try {
+            return decorateNameInternal(dialogId, name);
+        } catch (RuntimeException e) {
+            FileLog.e(e);
+            return name;
+        }
+    }
+
+    private static CharSequence decorateNameInternal(long dialogId, CharSequence name) {
         Entry e = get(dialogId);
         if (e == null || (e.days < ACTIVATE_DAYS && !((e.brokenAt != 0 || e.ended) && e.bestDays >= ACTIVATE_DAYS))) return name;
         String state = visualState(e);
@@ -830,3 +839,4 @@ public class TelegyouStreak {
         }
     }
 }
+

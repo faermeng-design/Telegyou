@@ -281,17 +281,7 @@ patch_once(
 )
 
 
-# 16) ChatActivityEnterView: unified M3 Expressive composer surface (keeps all send/attach controls intact).
-patch_once(
-    "Components/ChatActivityEnterView.java",
-    "TelegyouExpressive.styleChatComposer(textFieldContainer)",
-    "        textFieldContainer.setPadding(0, dp(1), 0, 0);\n",
-    "        textFieldContainer.setPadding(0, dp(1), 0, 0);\n"
-    "        org.telegram.messenger.TelegyouExpressive.styleChatComposer(textFieldContainer); // telegyou:m3e-composer\n",
-    "ChatActivityEnterView composer surface",
-)
-
-
+# 16) Composer uses the shared theme colors; preserve its native background and padding.
 
 # 17) LoginActivity: consistent M3 Expressive typography across every authentication step.
 patch_once(
@@ -457,15 +447,7 @@ patch_once(
     "ProfileActivity tonal status chip",
 )
 
-patch_once(
-    "Components/ChatAttachAlert.java",
-    "telegyou:m3e-attach-sheet",
-    "        containerView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, 0);\n",
-    "        containerView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, 0);\n"
-    "        org.telegram.messenger.TelegyouExpressive.styleSheet(containerView); // telegyou:m3e-attach-sheet\n",
-    "ChatAttachAlert M3 sheet surface",
-)
-
+# Attachment sheet owns its background and clipping; retain native geometry.
 
 # 23) HeaderCell: M3 Expressive section-label typography for profile and settings sections.
 # Only the header label is retuned; row geometry, accessibility heading and animated variants stay intact.
@@ -488,3 +470,4 @@ flush_patches()
 print(f"m3e: пакетно записано файлов — {len(_file_cache)}")
 
 PY
+

@@ -58,12 +58,14 @@ public class TelegyouColors {
     public static void set(int group, int color) {
         prefs().edit().putInt("g" + group, color).apply();
         map = null;
+        TelegyouExpressive.invalidatePalette();
         Theme.refreshThemeColors();
     }
 
     public static void reset() {
         prefs().edit().clear().apply();
         map = null;
+        TelegyouExpressive.invalidatePalette();
         Theme.refreshThemeColors();
     }
 
@@ -229,3 +231,4 @@ public class TelegyouColors {
         }
     }
 }
+

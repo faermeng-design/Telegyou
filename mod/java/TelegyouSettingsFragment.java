@@ -57,26 +57,26 @@ public class TelegyouSettingsFragment extends TelegyouPage {
     private LinearLayout tile(Context c, String icon, String title, String sub, final TelegyouUi.OnClick click) {
         LinearLayout t = new LinearLayout(c);
         t.setOrientation(LinearLayout.VERTICAL);
-        t.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18));
+        t.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(13), TelegyouUi.dp(14), TelegyouUi.dp(13));
         if (org.telegram.messenger.TelegyouExpressive.design()) {
             GradientDrawable surface = new GradientDrawable();
             surface.setColor(org.telegram.messenger.TelegyouExpressive.surfaceContainerLow());
-            surface.setCornerRadius(TelegyouUi.dp(26));
+            surface.setCornerRadius(TelegyouUi.dp(20));
             t.setBackground(surface);
             t.setElevation(0f);
         } else {
             t.setBackground(TelegyouUi.glass(26));
         }
-        t.addView(TelegyouUi.iconBox(c, icon, 46));
+        t.addView(TelegyouUi.iconBox(c, icon, 38));
         int titleColor = org.telegram.messenger.TelegyouExpressive.design()
                 ? org.telegram.messenger.TelegyouExpressive.onSurface(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark())
                 : Color.WHITE;
         int subtitleColor = org.telegram.messenger.TelegyouExpressive.design()
                 ? org.telegram.messenger.TelegyouExpressive.onSurfaceVariant(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark())
                 : 0x99FFFFFF;
-        TextView tt = TelegyouUi.text(c, title, 18, titleColor, true);
+        TextView tt = TelegyouUi.text(c, title, 16, titleColor, true);
         LinearLayout.LayoutParams tl = TelegyouUi.matchWrap();
-        tl.topMargin = TelegyouUi.dp(26);
+        tl.topMargin = TelegyouUi.dp(9);
         t.addView(tt, tl);
         TextView ts = TelegyouUi.text(c, sub, 13.5f, subtitleColor, false);
         LinearLayout.LayoutParams sl = TelegyouUi.matchWrap();
@@ -331,3 +331,4 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         list.addView(developer, TelegyouUi.matchWrap());
     }
 }
+

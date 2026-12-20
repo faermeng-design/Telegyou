@@ -40,6 +40,8 @@ public final class TelegyouMotionBlur {
     /** Called for each RecyclerView scroll event; dy-per-frame determines the target blur. */
     public static void onFastScroll(final RecyclerView list, int dy, int scope) {
         if (list == null || Build.VERSION.SDK_INT < 31) return;
+        if (!list.isAttachedToWindow() || !list.isHardwareAccelerated() || !list.isShown()
+                || !android.animation.ValueAnimator.areAnimatorsEnabled()) { clear(list); return; }
         if (!enabled() || (scopes() & scope) == 0) {
             clear(list);
             return;
@@ -53,7 +55,7 @@ public final class TelegyouMotionBlur {
         // the configured maximum. dy is a per-frame delta from RecyclerView.
         state.target = Math.min(1f, Math.abs((float) dy) / 34f);
         state.lastScroll = SystemClock.uptimeMillis();
-        state.maxRadius = 0.45f + strength() * 0.62f;
+        state.maxRadius = 0.5f + strength() * 0.28f;
         if (!state.running) {
             state.running = true;
             state.lastFrame = state.lastScroll;
@@ -83,7 +85,7 @@ public final class TelegyouMotionBlur {
         float appliedRadius = -1f;
         final Runnable frame = new Runnable() {
             @Override public void run() {
-                if (!enabled() || !list.isAttachedToWindow()) {
+                if (!enabled() || !list.isAttachedToWindow() || !list.isShown()) {
                     clear(list);
                     return;
                 }
@@ -102,6 +104,10 @@ public final class TelegyouMotionBlur {
                 // Quantize radius and reuse the same RenderEffect between nearby frames.
                 // This avoids allocating a new native effect object on every animation tick.
                 float radius = Math.round((maxRadius * intensity) * 4f) / 4f;
+                if (radius <= 0f) {
+                    clear(list);
+                    return;
+                }
                 if (appliedEffect == null || Math.abs(radius - appliedRadius) >= 0.25f) {
                     appliedRadius = radius;
                     appliedEffect = android.graphics.RenderEffect.createBlurEffect(
@@ -142,3 +148,4 @@ public final class TelegyouMotionBlur {
         }
     }
 }
+

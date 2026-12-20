@@ -884,9 +884,14 @@ function esc(v) {
   return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+const translated = new Map();
 function T(s) {
+  if (translated.has(s)) return translated.get(s);
   try {
-    return (NATIVE && NATIVE.t) ? NATIVE.t(s) : s;
+    const result = (NATIVE && NATIVE.t) ? NATIVE.t(s) : s;
+    if (translated.size > 1024) translated.clear();
+    translated.set(s, result);
+    return result;
   } catch (_) {
     return s;
   }
@@ -963,6 +968,7 @@ function syncArchiveFromNative() {
 }
 
 function refreshFromNative() {
+  translated.clear();
   syncFromNative();
   if (state.tab === 3) syncArchiveFromNative();
   render();
@@ -1582,9 +1588,16 @@ public class TelegyouWebFragment extends BaseFragment {
         if (fragmentView != null) {
             fragmentView.setBackgroundColor(hostBgColor());
         }
-        if (web != null && loaded) {
-            web.evaluateJavascript("refreshFromNative()", null);
+        if (web != null) {
+            web.onResume();
+            if (loaded) web.evaluateJavascript("refreshFromNative()", null);
         }
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (web != null) web.onPause();
     }
 
     @Override
@@ -1742,6 +1755,8 @@ public class TelegyouWebFragment extends BaseFragment {
                     Browser.openUrl(getParentActivity(), "https://t.me/telegyoumod");
                 } else if ("chat".equals(page)) {
                     Browser.openUrl(getParentActivity(), "https://t.me/+VvfmgwAyxYM4Njcy");
+                } else if (getParentActivity() != null) {
+                    android.widget.Toast.makeText(getParentActivity(), TelegyouLang.t("Раздел недоступен"), android.widget.Toast.LENGTH_SHORT).show();
                 }
             });
         }
@@ -1765,3 +1780,4 @@ if "TelegyouWebFragment" not in s:
     open(p, "w", encoding="utf-8").write(s)
 print("Telegyou web: новая страница подключена")
 PY
+

@@ -124,7 +124,7 @@ public final class TelegyouWhatsNew {
         addFeature(context, section, "✦", "Главный экран в M3 Expressive",
                 "Полностью переработан главный экран настроек: выразительные карточки, быстрые переходы и обновлённая подача разделов.", accent);
         addFeature(context, section, "◈", "Обновлённые экраны Telegram",
-                "Новый визуальный стиль для входа, профилей, списка чатов, переписок, диалогов, меню вложений, архивов и настроек.", accent);
+                "Обновлённые цветовые роли и поверхности, сохранение нативных элементов управления.", accent);
         addFeature(context, section, "◐", "Светлая и тёмная темы",
                 "Поверхности, контраст текста, поля ввода и выделения адаптируются к активной теме.", accent);
         addFeature(context, section, "➤", "Полностью обновлённые стрики",
@@ -146,17 +146,32 @@ public final class TelegyouWhatsNew {
         return section;
     }
 
+    private static final String NOTES_REVISION = "4.0.0-m3";
+    private static boolean showing;
+
+    public static void maybeShow(android.app.Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed() || showing) return;
+        if (!NOTES_REVISION.equals(activity.getSharedPreferences("telegyou_release_notes", Context.MODE_PRIVATE)
+                .getString("seen", ""))) show(activity);
+    }
+
     public static void show(Context context) {
-        if (context == null) return;
+        if (context == null || showing) return;
         ScrollView scroll = new ScrollView(context);
         scroll.setClipToPadding(false);
         scroll.setFillViewport(false);
         scroll.setPadding(dp(20), dp(8), dp(20), dp(4));
         scroll.addView(createSection(context));
-        new AlertDialog.Builder(context)
+        AlertDialog dialog = new AlertDialog.Builder(context)
                 .setTitle("Telegyou 4.0.0")
                 .setView(scroll)
-                .setPositiveButton("Понятно", (dialog, which) -> dialog.dismiss())
-                .show();
+                .setPositiveButton("Понятно", (d, which) -> d.dismiss())
+                .create();
+        dialog.setOnDismissListener(d -> showing = false);
+        dialog.show();
+        showing = true;
+        context.getSharedPreferences("telegyou_release_notes", Context.MODE_PRIVATE)
+                .edit().putString("seen", NOTES_REVISION).apply();
     }
 }
+

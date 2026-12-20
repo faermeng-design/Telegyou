@@ -48,6 +48,25 @@ addition = anchor + '''
         });
         list.addView(whatsNew, TelegyouUi.matchWrap());
 '''
-patch(settings, anchor, addition, 'TelegyouWhatsNew.show(getParentActivity())', "mod settings entry")
+patch(settings, anchor, to_ascii(addition), 'TelegyouWhatsNew.show(getParentActivity())', "mod settings entry")
+# Show release notes once on the visible main tabs, not on the login/passcode screen.
+main_tabs = B + "ui/MainTabsActivity.java"
+anchor = "        showAccountChangeHint();\n"
+patch(main_tabs, anchor, anchor + """        AndroidUtilities.runOnUIThread(() -> {
+            if (fragmentView != null && fragmentView.isShown() && getParentActivity() != null
+                    && !getParentActivity().isFinishing() && !getParentActivity().isDestroyed()
+                    && !org.telegram.messenger.SharedConfig.isWaitingForPasscodeEnter) {
+                org.telegram.ui.Components.TelegyouWhatsNew.maybeShow(getParentActivity()); // telegyou:release-once
+            }
+        }, 850);
+""", "telegyou:release-once", "release once on main tabs")
+anchor = """        if (tabsView != null) {
+            tabsView.invalidate();
+        }"""
+patch(main_tabs, anchor, """        if (tabsView != null) {
+            org.telegram.messenger.TelegyouExpressive.styleTabs(tabsView, tabsViewBackground, DialogsActivity.MAIN_TABS_MARGIN);
+            tabsView.invalidate();
+        } // telegyou:refresh-material-tabs""", "telegyou:refresh-material-tabs", "restore selected tabs style on theme refresh")
 PY
 echo "Telegyou 4.0.0 whats-new UI installed"
+

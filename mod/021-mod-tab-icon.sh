@@ -1,16 +1,13 @@
 #!/bin/bash
-mkdir -p TMessagesProj/src/main/res/drawable
-cat > TMessagesProj/src/main/res/drawable/settings_telegyou.xml <<'XML'
+set -e
+mkdir -p TMessagesProj/src/main/res/values
+NOTIFY=telegyou_notify
+if [ ! -f badges/telegyou_notify.png ]; then NOTIFY=notification; fi
+cat > TMessagesProj/src/main/res/values/telegyou_settings_icon.xml <<XML
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M2.75,11.75 L21.5,4.25 L18.5,19.75 L13,16.75 L10,19.25 L10.4,15 L17.5,7.5 L8,13.75 Z" />
-</vector>
+<resources>
+    <item type="drawable" name="settings_telegyou">@drawable/$NOTIFY</item>
+</resources>
 XML
 python3 - <<'PY'
 import re
@@ -26,3 +23,4 @@ elif pat.search(s):
 else:
     print("WARNING: иконка вкладки: строка не найдена")
 PY
+
