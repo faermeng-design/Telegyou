@@ -45,8 +45,8 @@ edit("ui/Cells/DialogCell.java",
 
 # 3. гирлянда не залезает на чаты и кнопки
 edit("ui/MainTabsActivity.java",
-     "        TelegyouGarland.strip(contentView, TelegyouGarland.EDGE_BOTTOM, AndroidUtilities.navigationBarHeight + AndroidUtilities.dp(58), 5, 0.85f); // telegyou:newyear\n",
-     """        TelegyouGarland.strip(contentView, TelegyouGarland.EDGE_BOTTOM, AndroidUtilities.navigationBarHeight + AndroidUtilities.dp(58), 5, 0.85f); // telegyou:newyear
+     "        TelegyouGarland.abovePanel(contentView, tabsViewWrapper); // telegyou:newyear\n",
+     """        TelegyouGarland.abovePanel(contentView, tabsViewWrapper); // telegyou:newyear
         AndroidUtilities.runOnUIThread(() -> { // telegyou:bugfix обновить старую тему Black
             if (org.telegram.messenger.TelegyouDesignSwitch.refreshBlack() && getParentLayout() != null) {
                 getParentLayout().rebuildAllFragmentViews(false, false);
@@ -157,3 +157,4 @@ edit(H, '<div class="drag-hint">Тяни пузырь ↔</div>',
      '<style>@keyframes tgyHintOut{to{opacity:0;visibility:hidden}}</style><div class="drag-hint" style="pointer-events:none;animation:tgyHintOut .6s 3.5s forwards">Тяни пузырь ↔</div>',
      "веб: подсказка не закрывает кнопки")
 PY
+

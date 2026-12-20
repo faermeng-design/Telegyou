@@ -68,6 +68,9 @@ jobs:
       - name: Apply Telegyou mod
         run: bash telegyou-mod.sh && bash telegyou-ui.sh
 
+      - name: Verify generated Material 3 UI and settings navigation
+        run: python3 mod/check_ui.py
+
       - name: Rename app to Telegyou
         run: |
           for f in $(grep -rl --include=strings.xml 'name="AppName' TMessagesProj TMessagesProj_App 2>/dev/null); do

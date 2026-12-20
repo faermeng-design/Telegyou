@@ -23,72 +23,65 @@ public class TelegyouPasswordShapes {
     private static final int SHAPE_COUNT = 7;
     private static final Random RNG = new Random();
 
-    public static void drawShape(Canvas c, float cx, float cy, float r, int type, Paint p) {
-        int t = ((type % SHAPE_COUNT) + SHAPE_COUNT) % SHAPE_COUNT;
-        Path path = new Path();
-        switch (t) {
-            case 0: // круг
-                c.drawCircle(cx, cy, r, p);
-                return;
-            case 1: { // squircle / скруглённый квадрат
-                RectF rf = new RectF(cx - r, cy - r, cx + r, cy + r);
-                c.drawRoundRect(rf, r * 0.45f, r * 0.45f, p);
-                return;
-            }
-            case 2: // ромб
-                path.moveTo(cx, cy - r * 1.15f);
-                path.lineTo(cx + r * 1.15f, cy);
-                path.lineTo(cx, cy + r * 1.15f);
-                path.lineTo(cx - r * 1.15f, cy);
-                path.close();
-                c.drawPath(path, p);
-                return;
-            case 3: { // 4-лучевая звезда M3 Expressive
-                float inner = r * 0.44f;
-                float outer = r * 1.22f;
-                for (int i = 0; i < 8; i++) {
-                    double ang = i * Math.PI / 4.0 - Math.PI / 2.0;
-                    float rad = (i % 2 == 0) ? outer : inner;
-                    float x = cx + (float) (Math.cos(ang) * rad);
-                    float y = cy + (float) (Math.sin(ang) * rad);
-                    if (i == 0) path.moveTo(x, y);
-                    else path.lineTo(x, y);
-                }
-                path.close();
-                c.drawPath(path, p);
-                return;
-            }
-            case 4: // треугольник
-                for (int i = 0; i < 3; i++) {
-                    double ang = i * 2.0 * Math.PI / 3.0 - Math.PI / 2.0;
-                    float x = cx + (float) (Math.cos(ang) * r * 1.18f);
-                    float y = cy + (float) (Math.sin(ang) * r * 1.18f);
-                    if (i == 0) path.moveTo(x, y);
-                    else path.lineTo(x, y);
-                }
-                path.close();
-                c.drawPath(path, p);
-                return;
-            case 5: // шестиугольник
-                for (int i = 0; i < 6; i++) {
-                    double ang = i * Math.PI / 3.0;
-                    float x = cx + (float) (Math.cos(ang) * r * 1.1f);
-                    float y = cy + (float) (Math.sin(ang) * r * 1.1f);
-                    if (i == 0) path.moveTo(x, y);
-                    else path.lineTo(x, y);
-                }
-                path.close();
-                c.drawPath(path, p);
-                return;
-            default: { // клевер / цветок
-                float off = r * 0.46f;
-                float sr = r * 0.62f;
-                c.drawCircle(cx - off, cy, sr, p);
-                c.drawCircle(cx + off, cy, sr, p);
-                c.drawCircle(cx, cy - off, sr, p);
-                c.drawCircle(cx, cy + off, sr, p);
-            }
+    private static final int POINTS = 24;
+    private static final float[] COS = new float[POINTS], SIN = new float[POINTS];
+    private static final float[][] RADII = new float[SHAPE_COUNT][POINTS];
+    private static final ThreadLocal<Path> MORPH_PATH = new ThreadLocal<Path>() {
+        @Override protected Path initialValue() { return new Path(); }
+    };
+    static {
+        for (int i = 0; i < POINTS; i++) {
+            double angle = 2 * Math.PI * i / POINTS - Math.PI / 2;
+            COS[i] = (float) Math.cos(angle);
+            SIN[i] = (float) Math.sin(angle);
+            RADII[0][i] = 1f;
+            // Smooth radial shapes derived from the Expressive shape family.
+            RADII[1][i] = (float) (1.0 / Math.pow(Math.pow(Math.abs(COS[i]), 4) + Math.pow(Math.abs(SIN[i]), 4), .25));
+            RADII[2][i] = 1.15f / (Math.abs(COS[i]) + Math.abs(SIN[i]));
+            RADII[3][i] = .78f + .34f * (float) Math.cos(4 * angle);
+            RADII[4][i] = polygonRadius(angle + Math.PI / 2, 3);
+            RADII[5][i] = polygonRadius(angle + Math.PI / 2, 6);
+            RADII[6][i] = .9f + .2f * (float) Math.cos(4 * angle + Math.PI);
         }
+    }
+
+    private static float polygonRadius(double angle, int sides) {
+        double sector = Math.PI * 2 / sides;
+        double offset = ((angle % sector) + sector) % sector - sector * .5;
+        return (float) (1.12 * Math.cos(Math.PI / sides) / Math.cos(offset));
+    }
+
+    public static void drawShape(Canvas c, float cx, float cy, float r, int type, Paint p) {
+        drawMorph(c, cx, cy, r, type, 1f, p);
+    }
+
+    private static void drawMorph(Canvas c, float cx, float cy, float r, int type, float progress, Paint p) {
+        int t = ((type % SHAPE_COUNT) + SHAPE_COUNT) % SHAPE_COUNT;
+        float v = Math.max(0f, Math.min(1f, progress));
+        float k = 1f - (1f - v) * (1f - v) * (1f - v);
+        Path path = MORPH_PATH.get();
+        path.rewind();
+        float prev = r * (1 + (RADII[t][POINTS - 1] - 1) * k);
+        float first = r * (1 + (RADII[t][0] - 1) * k);
+        path.moveTo(cx + (COS[POINTS-1] * prev + COS[0] * first) / 2,
+                    cy + (SIN[POINTS-1] * prev + SIN[0] * first) / 2);
+        for (int i = 0; i < POINTS; i++) {
+            int next = (i + 1) % POINTS;
+            float ri = r * (1 + (RADII[t][i] - 1) * k);
+            float rn = r * (1 + (RADII[t][next] - 1) * k);
+            float x = cx + COS[i] * ri, y = cy + SIN[i] * ri;
+            path.quadTo(x, y, (x + cx + COS[next] * rn) / 2, (y + cy + SIN[next] * rn) / 2);
+        }
+        path.close();
+        c.drawPath(path,p);
+    }
+
+    private static float motionProgress(View view, long start) {
+        if (start <= 0 || view == null || !view.isAttachedToWindow() || !view.isShown()
+                || (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled())) return 1f;
+        float p = Math.min(1f, (android.os.SystemClock.uptimeMillis() - start) / 240f);
+        if (p < 1f) view.postInvalidateOnAnimation();
+        return p;
     }
 
     public static void apply(EditText editText) {
@@ -110,6 +103,8 @@ public class TelegyouPasswordShapes {
         tv.setText("");
         tv.setBackground(new Drawable() {
             private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private long appearedAt;
+            private boolean hidden = true;
 
             @Override
             public void draw(Canvas canvas) {
@@ -117,7 +112,9 @@ public class TelegyouPasswordShapes {
                 float cx = getBounds().exactCenterX();
                 float cy = getBounds().exactCenterY();
                 float r = Math.min(getBounds().width(), getBounds().height()) * 0.20f;
-                drawShape(canvas, cx, cy, r, shape, p);
+                if (tv.getAlpha() < .05f) hidden = true;
+                else if (hidden) { appearedAt = android.os.SystemClock.uptimeMillis(); hidden = false; }
+                drawMorph(canvas, cx, cy, r, shape, motionProgress(tv, appearedAt), p);
             }
 
             @Override public void setAlpha(int alpha) { p.setAlpha(alpha); }
@@ -129,10 +126,14 @@ public class TelegyouPasswordShapes {
     private static final class ShapeSpan extends ReplacementSpan {
         final int pos;
         final int shape;
+        final long appearedAt;
+        final java.lang.ref.WeakReference<View> owner;
 
-        ShapeSpan(int pos, int shape) {
+        ShapeSpan(int pos, int shape, long appearedAt, java.lang.ref.WeakReference<View> owner) {
             this.pos = pos;
             this.shape = shape;
+            this.appearedAt = appearedAt;
+            this.owner = owner;
         }
 
         @Override
@@ -148,7 +149,7 @@ public class TelegyouPasswordShapes {
             float cy = y + (paint.ascent() + paint.descent()) * 0.5f;
             Paint.Style oldStyle = paint.getStyle();
             paint.setStyle(Paint.Style.FILL);
-            drawShape(canvas, cx, cy, r, shape, paint);
+            drawMorph(canvas, cx, cy, r, shape, motionProgress(owner.get(), appearedAt), paint);
             paint.setStyle(oldStyle);
         }
     }
@@ -159,17 +160,21 @@ public class TelegyouPasswordShapes {
         @Override
         public CharSequence getTransformation(CharSequence source, View view) {
             CharSequence base = super.getTransformation(source, view);
-            return new ShapeCharSequence(base, seed);
+            return new ShapeCharSequence(base, seed, view);
         }
     }
 
     private static final class ShapeCharSequence implements CharSequence, GetChars, Spanned {
         private final CharSequence base;
         private final int seed;
+        private final java.lang.ref.WeakReference<View> owner;
+        private int lastMasked = -1;
+        private long lastAppeared;
 
-        ShapeCharSequence(CharSequence base, int seed) {
+        ShapeCharSequence(CharSequence base, int seed, View view) {
             this.base = base;
             this.seed = seed;
+            this.owner = new java.lang.ref.WeakReference<>(view);
         }
 
         @Override public int length() { return base.length(); }
@@ -193,10 +198,18 @@ public class TelegyouPasswordShapes {
         public <T> T[] getSpans(int start, int end, Class<T> type) {
             if (type == ReplacementSpan.class || type == android.text.style.MetricAffectingSpan.class || type == android.text.style.CharacterStyle.class) {
                 java.util.ArrayList<ShapeSpan> list = new java.util.ArrayList<>();
+                int last = base.length() - 1;
+                if (last >= 0 && base.charAt(last) == '\u2022' && last != lastMasked) {
+                    lastMasked = last;
+                    lastAppeared = android.os.SystemClock.uptimeMillis();
+                } else if (last < lastMasked) {
+                    lastMasked = -1;
+                    lastAppeared = 0L;
+                }
                 for (int i = start; i < end && i < base.length(); i++) {
                     if (base.charAt(i) == '\u2022') {
                         int shape = Math.abs((seed + i * 37) ^ (i * 13)) % SHAPE_COUNT;
-                        list.add(new ShapeSpan(i, shape));
+                        list.add(new ShapeSpan(i, shape, i == lastMasked ? lastAppeared : 0L, owner));
                     }
                 }
                 T[] arr = (T[]) java.lang.reflect.Array.newInstance(type, list.size());
@@ -230,3 +243,4 @@ public class TelegyouPasswordShapes {
         }
     }
 }
+

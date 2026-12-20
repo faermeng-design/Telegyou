@@ -93,8 +93,28 @@ public class TelegyouTheme {
         TelegyouDesignSwitch.version++;
     }
 
+    private static volatile int cachedVersion = -1, cachedAccent, cachedM3Base;
+    private static volatile boolean cachedAuto;
+    private static volatile long accentReadAt;
+
     public static int accent() {
-        return accentAuto() ? autoAccent() : ACCENTS[accentIndex()];
+        if (ApplicationLoader.applicationContext == null) return ACCENTS[0];
+        long now = android.os.SystemClock.uptimeMillis();
+        if (cachedVersion != version || (cachedAuto && now - accentReadAt > 1000L)) {
+            cachedAuto = accentAuto();
+            cachedAccent = cachedAuto ? autoAccent() : ACCENTS[accentIndex()];
+            try { cachedM3Base = prefs().contains("bg") ? BGS[bgIndex()] : 0xFF141218; }
+            catch (RuntimeException e) { cachedM3Base = 0xFF141218; }
+            accentReadAt = now;
+            cachedVersion = version;
+        }
+        return cachedAccent;
+    }
+
+    public static int m3BaseColor() {
+        if (ApplicationLoader.applicationContext == null) return 0xFF141218;
+        accent();
+        return cachedM3Base;
     }
 
     public static int accent2() {
@@ -2378,3 +2398,4 @@ else:
     open(p, "w", encoding="utf-8").write(s)
     print("LaunchActivity: учёт дней и стрика подключён")
 PY
+

@@ -84,12 +84,21 @@ public class TelegyouExpressive {
     }
 
     /** Карточки Material 3 Expressive в списке чатов. */
+    private static volatile int cardsVersion = Integer.MIN_VALUE;
+    private static volatile boolean cardsEnabled;
+
     public static boolean cards() {
-        try {
-            return design() && prefs().getBoolean("m3_cards", true);
-        } catch (Throwable t) {
-            return design();
+        if (!design()) return false;
+        int v = TelegyouDesignSwitch.version;
+        if (cardsVersion != v) {
+            try {
+                cardsEnabled = prefs().getBoolean("m3_cards", true);
+                cardsVersion = v;
+            } catch (RuntimeException e) {
+                return true;
+            }
         }
+        return cardsEnabled;
     }
 
     public static void setCards(boolean on) {
@@ -917,9 +926,9 @@ public class TelegyouExpressive {
     public static int surface(boolean isDark) {
         int acc = m3Accent(isDark);
         if (isDark) {
-            return ColorUtils.blendARGB(TelegyouTheme.bgColor(), acc, 0.08f);
+            return ColorUtils.blendARGB(TelegyouTheme.m3BaseColor(), acc, 0.025f);
         }
-        return ColorUtils.blendARGB(0xFFFCFBFF, acc, 0.03f);
+        return ColorUtils.blendARGB(0xFFFCFBFF, acc, 0.02f);
     }
 
     public static int surface() {
@@ -929,9 +938,9 @@ public class TelegyouExpressive {
     public static int surfaceContainerLow(boolean isDark) {
         int acc = m3Accent(isDark);
         if (isDark) {
-            return ColorUtils.blendARGB(TelegyouTheme.bgColor(), acc, 0.03f);
+            return ColorUtils.blendARGB(surface(true), 0xFFE6E0E9, 0.035f);
         }
-        return ColorUtils.blendARGB(0xFFECE6F7, acc, 0.13f);
+        return ColorUtils.blendARGB(0xFFF7F2FA, acc, 0.025f);
     }
 
     public static int surfaceContainerLow() {
@@ -941,9 +950,9 @@ public class TelegyouExpressive {
     public static int surfaceContainer(boolean isDark) {
         int acc = m3Accent(isDark);
         if (!isDark) {
-            return ColorUtils.blendARGB(0xFFF5F1FC, acc, 0.09f);
+            return ColorUtils.blendARGB(0xFFF3EDF7, acc, 0.035f);
         }
-        return ColorUtils.blendARGB(surface(true), acc, 0.14f);
+        return ColorUtils.blendARGB(surface(true), 0xFFE6E0E9, 0.065f);
     }
 
     public static int surfaceContainer() {
@@ -953,9 +962,9 @@ public class TelegyouExpressive {
     public static int surfaceContainerHigh(boolean isDark) {
         int acc = m3Accent(isDark);
         if (!isDark) {
-            return ColorUtils.blendARGB(0xFFF3EEFC, acc, 0.13f);
+            return ColorUtils.blendARGB(0xFFECE6F0, acc, 0.045f);
         }
-        return ColorUtils.blendARGB(surface(true), acc, 0.21f);
+        return ColorUtils.blendARGB(surface(true), 0xFFE6E0E9, 0.105f);
     }
 
     public static int surfaceContainerHigh() {
@@ -1087,9 +1096,12 @@ public class TelegyouExpressive {
             android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
             gd.setColor(surfaceContainerHigh());
             gd.setCornerRadius(AndroidUtilities.dp(28));
+            int l = dialogRoot.getPaddingLeft(), t = dialogRoot.getPaddingTop();
+            int r = dialogRoot.getPaddingRight(), b = dialogRoot.getPaddingBottom();
             dialogRoot.setBackground(insetPx > 0
                     ? new android.graphics.drawable.InsetDrawable(gd, insetPx, insetPx, insetPx, insetPx)
                     : gd);
+            dialogRoot.setPadding(l, t, r, b);
         } catch (Throwable ignored) {
         }
     }
@@ -1107,9 +1119,12 @@ public class TelegyouExpressive {
             android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
             gd.setColor(surfaceContainerHigh());
             gd.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+            int l = sheetRoot.getPaddingLeft(), t = sheetRoot.getPaddingTop();
+            int right = sheetRoot.getPaddingRight(), b = sheetRoot.getPaddingBottom();
             sheetRoot.setBackground((padLeft > 0 || padTop > 0)
                     ? new android.graphics.drawable.InsetDrawable(gd, padLeft, padTop, padLeft, 0)
                     : gd);
+            sheetRoot.setPadding(l, t, right, b);
         } catch (Throwable ignored) {
         }
     }
@@ -1518,9 +1533,14 @@ public class TelegyouExpressive {
             if (orderedViews.length < n) {
                 orderedViews = new View[Math.max(n, orderedViews.length * 2)];
             }
+            boolean hasCards = false;
+            for (int i = 0; i < n; i++) {
+                if (isCardCell(parent.getChildAt(i))) { hasCards = true; break; }
+            }
+            if (!hasCards) return;
             sortChildrenByTop(parent, n, orderedViews);
-            int g = AndroidUtilities.dp(1.8f);
-            float R = AndroidUtilities.dp(24), r = AndroidUtilities.dp(5);
+            int g = AndroidUtilities.dp(1f);
+            float R = AndroidUtilities.dp(24), r = AndroidUtilities.dp(4);
             int slop = AndroidUtilities.dp(4);
             int fillCol = cardColor();
             for (int i = 0; i < n; i++) {

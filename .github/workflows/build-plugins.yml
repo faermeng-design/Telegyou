@@ -60,6 +60,9 @@ jobs:
       - name: Apply plugins (exteraGram)
         run: bash plugins/apply.sh
 
+      - name: Verify generated Material 3 UI and settings navigation
+        run: python3 mod/check_ui.py
+
       - name: Rename app to Telegyou
         run: |
           for f in $(grep -rl --include=strings.xml 'name="AppName' TMessagesProj TMessagesProj_App 2>/dev/null); do

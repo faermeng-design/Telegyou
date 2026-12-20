@@ -86,7 +86,7 @@ home = r"""
       <div class="home-section-title">${T('Интерфейс')}</div>
       <div class="home-group">
         ${row('palette','Внешний вид','Цвета, иконки, тема, снег и эффекты',"nativeOpen('appearance')")}
-        ${row('sparkle','Дизайн','Material 3 Expressive',"nativeOpen('design')")}
+        ${row('sparkle','Дизайн',state.designStatus || 'Material 3 Expressive',"nativeOpen('design')")}
         ${row('image','Баннер','Картинка в твоём профиле',"nativeOpen('banner')")}
         ${row('globe','Языки','Язык интерфейса',"nativeOpen('language')")}
       </div>

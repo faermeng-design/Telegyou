@@ -165,16 +165,16 @@ cat > "$M/assets/telegyou/index.html" <<'TGYHTML'
     margin-bottom: 12px;
   }
   body.m3e-mode {
-    --bg: color-mix(in srgb, var(--accent) 5%, #110F17);
-    --card: color-mix(in srgb, var(--accent) 14%, #171420);
+    --bg: var(--native-surface, #141218);
+    --card: var(--native-container, #211F26);
     --card-border: transparent;
     --text: #F2EFF7;
     --text-muted: #C7C2D0;
     --dock-bg: color-mix(in srgb, var(--accent) 20%, #191624);
   }
   body.m3e-mode.m3e-light {
-    --bg: color-mix(in srgb, var(--accent) 13%, #ECE6F7);
-    --card: #FCFBFF;
+    --bg: var(--native-surface, #FFFBFE);
+    --card: var(--native-container, #F3EDF7);
     --card-border: transparent;
     --text: #1D1B20;
     --text-muted: #565064;
@@ -916,6 +916,8 @@ function syncFromNative() {
     state.m3eDark = Boolean(s.m3e_dark);
     state.m3eAccent = s.m3e_accent || '';
     state.m3eAccentRgb = s.m3e_accent_rgb || '';
+    state.m3eSurface = s.m3e_surface || '';
+    state.m3eContainer = s.m3e_container || '';
     state.show_seconds = Boolean(s.show_seconds);
     state.archive_notify = Boolean(s.archive_notify);
     document.body.classList.toggle('m3e-mode', !!state.m3e);
@@ -1008,6 +1010,8 @@ function applyTheme() {
     document.body.classList.remove('light-mode');
     document.documentElement.style.setProperty('--accent', state.m3eAccent || col.hex);
     document.documentElement.style.setProperty('--accent-rgb', state.m3eAccentRgb || col.rgb);
+    if (state.m3eSurface) document.body.style.setProperty('--native-surface',state.m3eSurface);
+    if (state.m3eContainer) document.body.style.setProperty('--native-container',state.m3eContainer);
     document.documentElement.style.removeProperty('--bg');
     return;
   }
@@ -1642,6 +1646,8 @@ public class TelegyouWebFragment extends BaseFragment {
                 o.put("m3e_dark", dark);
                 o.put("m3e_accent", String.format(Locale.US, "#%06X", 0xFFFFFF & m3Acc));
                 o.put("m3e_accent_rgb", Color.red(m3Acc) + ", " + Color.green(m3Acc) + ", " + Color.blue(m3Acc));
+                o.put("m3e_surface", String.format(Locale.US, "#%06X", 0xFFFFFF & org.telegram.messenger.TelegyouExpressive.surface(dark)));
+                o.put("m3e_container", String.format(Locale.US, "#%06X", 0xFFFFFF & org.telegram.messenger.TelegyouExpressive.surfaceContainer(dark)));
                 o.put("show_seconds", TelegyouTheme.showSeconds());
                 o.put("archive_notify", TelegyouDeletedArchive.notifyEnabled());
                 return o.toString();
