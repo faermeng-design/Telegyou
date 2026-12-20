@@ -82,6 +82,7 @@ public class TelegyouGarland extends View {
 
     public static void setOn(boolean on) {
         enabled = on;
+        refreshOverlay();
         synchronized (STRIPS) {
             for (Strip strip : STRIPS.values()) strip.invalidateSelf();
         }
@@ -107,6 +108,7 @@ public class TelegyouGarland extends View {
     public static void setPaletteIndex(int idx) {
         int clamped = Math.max(0, Math.min(PALETTES.length - 1, idx));
         palIdx = clamped;
+        refreshOverlay();
         try {
             prefs().edit().putInt("garland_pal", clamped).apply();
         } catch (Throwable ignored) {
@@ -309,6 +311,7 @@ public class TelegyouGarland extends View {
      * offsetPx — отступ от края (например, высота статус-бара), sagDp — глубина провиса.
      */
     public static void abovePanel(View host, View panel) {
+        tabsRef = new java.lang.ref.WeakReference<>(panel);
         attachStrip(host, EDGE_BOTTOM, 0, 5, .85f, panel);
     }
 
@@ -417,7 +420,11 @@ public class TelegyouGarland extends View {
                 painter.one(c, seg * i, y0 - dp(2), idx++, t, alpha, scale * 0.8f, -1);
             }
             c.restoreToCount(saved);
-            if (motion) scheduleSelf(tick, SystemClock.uptimeMillis() + FRAME);
+            if (motion) {
+                // Other invalidations can redraw the strip before the timer fires.
+                unscheduleSelf(tick);
+                scheduleSelf(tick, SystemClock.uptimeMillis() + FRAME);
+            }
         }
 
         @Override
@@ -447,7 +454,17 @@ public class TelegyouGarland extends View {
 
     private static final java.util.ArrayList<CustomItem> CUSTOM = new java.util.ArrayList<>();
     private static boolean customLoaded;
-    private static CustomOverlay overlayRef;
+    private static java.lang.ref.WeakReference<CustomOverlay> overlayRef = new java.lang.ref.WeakReference<>(null);
+    private static java.lang.ref.WeakReference<View> tabsRef = new java.lang.ref.WeakReference<>(null);
+
+    private static boolean motionEnabled() {
+        return android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled();
+    }
+
+    private static void refreshOverlay() {
+        CustomOverlay overlay = overlayRef.get();
+        if (overlay != null) overlay.postInvalidate();
+    }
 
     private static SharedPreferences customPrefs() {
         return org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("telegyou_garlands", Context.MODE_PRIVATE);
@@ -496,20 +513,21 @@ public class TelegyouGarland extends View {
             customPrefs().edit().putString("items", arr.toString()).apply();
         } catch (Throwable ignored) {
         }
-        if (overlayRef != null) {
-            overlayRef.postInvalidate();
-        }
+        refreshOverlay();
     }
 
     public static View customOverlay(Context c) {
         loadCustom();
-        overlayRef = new CustomOverlay(c);
-        return overlayRef;
+        CustomOverlay overlay = new CustomOverlay(c);
+        overlayRef = new java.lang.ref.WeakReference<>(overlay);
+        return overlay;
     }
 
     private static final class CustomOverlay extends View {
         private final Painter painter = new Painter();
         private final Path path = new Path();
+
+        private final int[] overlayPos = new int[2], tabsPos = new int[2];
 
         CustomOverlay(Context c) {
             super(c);
@@ -536,7 +554,17 @@ public class TelegyouGarland extends View {
                 }
             } catch (Throwable ignored) {
             }
-            float t = now();
+            if (!isShown() || getWindowVisibility() != VISIBLE) return;
+            int saved = c.save();
+            View panel = tabsRef.get();
+            if (panel != null && panel.isShown() && panel.getHeight() > 0 && panel.getAlpha() > .05f
+                    && panel.getRootView() == getRootView()) {
+                getLocationInWindow(overlayPos);
+                panel.getLocationInWindow(tabsPos);
+                c.clipRect(0, 0, w, Math.max(0, tabsPos[1] - overlayPos[1] - dp(3)));
+            }
+            boolean motion = motionEnabled();
+            float t = motion ? now() : 0f;
             boolean drew = false;
             for (int i = 0; i < CUSTOM.size(); i++) {
                 CustomItem it = CUSTOM.get(i);
@@ -555,7 +583,8 @@ public class TelegyouGarland extends View {
                 painter.wire(c, path, 255);
                 painter.bulbs(c, path, i * 17, t, 255, dp(18), 0.9f, it.palIdx);
             }
-            if (drew) {
+            c.restoreToCount(saved);
+            if (drew && motion) {
                 postInvalidateDelayed(FRAME);
             }
         }
@@ -608,7 +637,7 @@ public class TelegyouGarland extends View {
                         c.drawCircle(px2, py2, dp(6), handleP);
                     }
                 }
-                postInvalidateDelayed(FRAME);
+                if (motionEnabled() && !CUSTOM.isEmpty()) postInvalidateDelayed(FRAME);
             }
 
             @Override

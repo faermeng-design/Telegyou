@@ -20,12 +20,12 @@ import java.util.Random;
 /** Telegyou: случайные фигуры Material 3 Expressive вместо обычных точек при вводе скрытого пароля. */
 public class TelegyouPasswordShapes {
 
-    private static final int SHAPE_COUNT = 7;
+    private static final int SHAPE_COUNT = TelegyouContours.RADII.length;
     private static final Random RNG = new Random();
 
-    private static final int POINTS = 24;
+    private static final int POINTS = TelegyouContours.POINTS;
     private static final float[] COS = new float[POINTS], SIN = new float[POINTS];
-    private static final float[][] RADII = new float[SHAPE_COUNT][POINTS];
+    private static final float[][] RADII = TelegyouContours.RADII;
     private static final ThreadLocal<Path> MORPH_PATH = new ThreadLocal<Path>() {
         @Override protected Path initialValue() { return new Path(); }
     };
@@ -34,21 +34,7 @@ public class TelegyouPasswordShapes {
             double angle = 2 * Math.PI * i / POINTS - Math.PI / 2;
             COS[i] = (float) Math.cos(angle);
             SIN[i] = (float) Math.sin(angle);
-            RADII[0][i] = 1f;
-            // Smooth radial shapes derived from the Expressive shape family.
-            RADII[1][i] = (float) (1.0 / Math.pow(Math.pow(Math.abs(COS[i]), 4) + Math.pow(Math.abs(SIN[i]), 4), .25));
-            RADII[2][i] = 1.15f / (Math.abs(COS[i]) + Math.abs(SIN[i]));
-            RADII[3][i] = .78f + .34f * (float) Math.cos(4 * angle);
-            RADII[4][i] = polygonRadius(angle + Math.PI / 2, 3);
-            RADII[5][i] = polygonRadius(angle + Math.PI / 2, 6);
-            RADII[6][i] = .9f + .2f * (float) Math.cos(4 * angle + Math.PI);
         }
-    }
-
-    private static float polygonRadius(double angle, int sides) {
-        double sector = Math.PI * 2 / sides;
-        double offset = ((angle % sector) + sector) % sector - sector * .5;
-        return (float) (1.12 * Math.cos(Math.PI / sides) / Math.cos(offset));
     }
 
     public static void drawShape(Canvas c, float cx, float cy, float r, int type, Paint p) {
@@ -59,18 +45,25 @@ public class TelegyouPasswordShapes {
         int t = ((type % SHAPE_COUNT) + SHAPE_COUNT) % SHAPE_COUNT;
         float v = Math.max(0f, Math.min(1f, progress));
         float k = 1f - (1f - v) * (1f - v) * (1f - v);
+        drawContour(c, cx, cy, r, -1, t, k, p);
+    }
+
+    static void drawContour(Canvas c, float cx, float cy, float r, int from, int to, float k, Paint p) {
+        float[] origin = from < 0 ? null : RADII[from];
+        float[] target = RADII[to];
         Path path = MORPH_PATH.get();
         path.rewind();
-        float prev = r * (1 + (RADII[t][POINTS - 1] - 1) * k);
-        float first = r * (1 + (RADII[t][0] - 1) * k);
-        path.moveTo(cx + (COS[POINTS-1] * prev + COS[0] * first) / 2,
-                    cy + (SIN[POINTS-1] * prev + SIN[0] * first) / 2);
-        for (int i = 0; i < POINTS; i++) {
-            int next = (i + 1) % POINTS;
-            float ri = r * (1 + (RADII[t][i] - 1) * k);
-            float rn = r * (1 + (RADII[t][next] - 1) * k);
-            float x = cx + COS[i] * ri, y = cy + SIN[i] * ri;
-            path.quadTo(x, y, (x + cx + COS[next] * rn) / 2, (y + cy + SIN[next] * rn) / 2);
+        int last = POINTS - 1;
+        float prev = r * ((origin == null ? 1f : origin[last]) * (1f-k) + target[last] * k);
+        float x = cx + COS[last] * prev, y = cy + SIN[last] * prev;
+        for (int i = 0; i <= POINTS; i++) {
+            int j = i == POINTS ? 0 : i;
+            float radius = r * ((origin == null ? 1f : origin[j]) * (1f-k) + target[j] * k);
+            float nx = cx + COS[j] * radius, ny = cy + SIN[j] * radius;
+            if (i == 0) path.moveTo((x+nx)*.5f, (y+ny)*.5f);
+            else path.quadTo(x, y, (x+nx)*.5f, (y+ny)*.5f);
+            x = nx;
+            y = ny;
         }
         path.close();
         c.drawPath(path,p);

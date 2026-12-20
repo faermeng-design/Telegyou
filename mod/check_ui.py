@@ -33,7 +33,11 @@ hooks = {
     "Components/ChatAvatarContainer.java": ["tgMaterialTitle"],
     "SettingsActivity.java": ["tgIconSurface"],
     "TelegyouSettingsFragment.java": ["View whatsNew = tile(", "new TelegyouStreakListFragment()"],
-    "TelegyouDesignFragment.java": ["new TelegyouSlider("],
+    "TelegyouDesignFragment.java": ["new TelegyouSlider(", "addPanelChoice("],
+    "Components/RadialProgressView.java": ["TelegyouExpressive.drawLoadingMorph(canvas, cicleRect, progressPaint)"],
+    "../messenger/TelegyouContours.java": ["float[][] RADII", "Flower", "Soft Burst", "Gem"],
+    "../messenger/TelegyouPasswordShapes.java": ["TelegyouContours.RADII"],
+    "TelegyouGarland.java": ["tabsRef.get()", "tabsPos[1] - overlayPos[1]"],
     "TelegyouUi.java": ["TelegyouM3Icons.PALETTE"],
     "TelegyouSlider.java": ["TelegyouExpressive.drawM3Slider("],
     "../messenger/TelegyouExpressive.java": ["tabsSurface(dark())"],
@@ -98,7 +102,11 @@ for (mockOwner of [false,true]) for (mockDark of [false,true]) {
   for(const tab of [1,2,3,0]){
     switchTab(tab);
     if(!rootScreen.innerHTML.trim()) throw Error('Empty tab '+tab);
-    if(tab===1) for(const sub of ['ghost','deletedView']) {state.subView=sub;render()}
+    if(tab===1){
+      for(const sub of ['ghost','deletedView']) {state.subView=sub;render()}
+      if(!rootScreen.innerHTML.includes('class="tg-range"') ||
+         !rootScreen.innerHTML.includes('id="tg-opacity"')) throw Error('Missing opacity slider');
+    }
   }
 }
 """
@@ -137,6 +145,14 @@ for(const px of [320,360,412,720]) {
   layoutResults.push(px);
 }
 for(const button of [...cards,dashboard.querySelector('.tg-update'),dashboard.querySelector('.tg-find')]) button.click();
+switchTab(1);
+state.subView='deletedView';
+render();
+const range=document.querySelector('.tg-range');
+range.value='73';
+range.dispatchEvent(new Event('input'));
+if(document.getElementById('tg-opacity').textContent!=='73%' ||
+   document.querySelector('.msg-bubble-sample').style.opacity!=='0.73') throw Error('Opacity preview');
 if(layoutResults.length===4 && seenRoutes.join(',')==='appearance,security,streaks,design,archive,plugins,whatsnew,more')
   document.documentElement.dataset.layoutTest='pass';
 </script>"""

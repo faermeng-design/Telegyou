@@ -118,9 +118,9 @@ public final class TelegyouWhatsNew {
         section.addView(divider, dl);
 
         addFeature(context, section, org.telegram.ui.TelegyouM3Icons.GRID_VIEW, "Главный экран в M3 Expressive",
-                "Шесть карточек с быстрым доступом к защите, оформлению, стрикам, архиву и плагинам.", accent);
+                "Шесть карточек открывают внешний вид, защиту, стрики, дизайн, архив и плагины.", accent);
         addFeature(context, section, org.telegram.ui.TelegyouM3Icons.SETTINGS, "Обновлённые экраны Telegram",
-                "Вернулись плашки папок и ползунки с вертикальной ручкой. В настройках стало больше места для текста.", accent);
+                "Обновлены список чатов, переписки и настройки. Вернулись плашки папок и ползунки с вертикальной ручкой.", accent);
         addFeature(context, section, org.telegram.ui.TelegyouM3Icons.PALETTE, "Светлая и тёмная темы",
                 "Поверхности, контраст текста, поля ввода и выделения адаптируются к активной теме.", accent);
         addFeature(context, section, org.telegram.ui.TelegyouM3Icons.SEND, "Полностью обновлённые стрики",
@@ -130,7 +130,7 @@ public final class TelegyouWhatsNew {
         addFeature(context, section, org.telegram.ui.TelegyouM3Icons.FORUM, "Статистика общения",
                 "Показатели за сегодня, 7 дней, месяц и всё время; быстрый ответ и график активности за 14 дней.", accent);
         addFeature(context, section, org.telegram.ui.TelegyouM3Icons.FAVORITE, "Плавные анимации",
-                "Индикаторы загрузки меняют форму в режиме M3. Анимации учитывают системные настройки и видимость экранов.", accent);
+                "Индикатор загрузки плавно меняет форму. При вводе пароля точки превращаются в фигуры Material 3 Expressive.", accent);
         addFeature(context, section, org.telegram.ui.TelegyouM3Icons.NOTIFICATIONS, "Обновлённые уведомления",
                 "Уведомления мода и сообщения о выполнении заданий получили согласованное оформление M3.", accent);
         addFeature(context, section, org.telegram.ui.TelegyouM3Icons.SEARCH, "Поиск настроек",
@@ -138,11 +138,11 @@ public final class TelegyouWhatsNew {
         addFeature(context, section, org.telegram.ui.TelegyouM3Icons.ARCHIVE, "Поиск в архиве",
                 "Ищи удалённые и изменённые сообщения по тексту, имени или чату. Длинные списки загружаются порциями.", accent);
         addFeature(context, section, org.telegram.ui.TelegyouM3Icons.CHECK, "Исправления и стабильность",
-                "Уточнён подсчёт дней серии, обновление её состояния и обработка ошибок при применении модификаций.", accent);
+                "Гирлянда учитывает положение нижней панели. Снег и размытие при прокрутке реже обращаются к настройкам.", accent);
         return section;
     }
 
-    private static final String NOTES_REVISION = "4.0.0-m3-cards";
+    private static final String NOTES_REVISION = "4.0.0-m3-shapes";
     private static boolean showing;
 
     public static void maybeShow(android.app.Activity activity) {

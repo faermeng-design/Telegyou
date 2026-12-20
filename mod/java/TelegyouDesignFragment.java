@@ -33,7 +33,7 @@ public class TelegyouDesignFragment extends TelegyouPage {
     private static void styleSurface(View view) {
         if (view == null || !TelegyouExpressive.design()) return;
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(TelegyouExpressive.surfaceContainerLow(Theme.isCurrentThemeDark()));
+        bg.setColor(TelegyouExpressive.surfaceContainer(Theme.isCurrentThemeDark()));
         bg.setCornerRadius(TelegyouUi.dp(24));
         view.setBackground(bg);
         view.setElevation(0f);
@@ -206,15 +206,10 @@ public class TelegyouDesignFragment extends TelegyouPage {
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Нижняя панель")));
         final LinearLayout tabsCard = TelegyouUi.card(c);
         styleSurface(tabsCard);
-        final int tabStyle = TelegyouExpressive.tabsStyle();
-        tabsCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Стеклянная капсула"), TelegyouLang.t("Плавающая панель с мягким выделением вкладки"), tabStyle == 0,
-                new TelegyouUi.OnBool() { @Override public void on(boolean v) { if (v) { TelegyouExpressive.setTabsStyle(0); refreshTabs(); } } }));
-        tabsCard.addView(TelegyouUi.divider(c));
-        tabsCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Стеклянные карточки"), TelegyouLang.t("Более компактные прямоугольные вкладки"), tabStyle == 1,
-                new TelegyouUi.OnBool() { @Override public void on(boolean v) { if (v) { TelegyouExpressive.setTabsStyle(1); refreshTabs(); } } }));
-        tabsCard.addView(TelegyouUi.divider(c));
-        tabsCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Стандартная панель Telegram"), TelegyouLang.t("Вернуть оформление Telegram"), tabStyle == 2,
-                new TelegyouUi.OnBool() { @Override public void on(boolean v) { if (v) { TelegyouExpressive.setTabsStyle(2); refreshTabs(); } } }));
+        int tabStyle = TelegyouExpressive.tabsStyle();
+        addPanelChoice(c, tabsCard, tabStyle, 0, "Капсула", "Плавающая панель с подвижным выделением");
+        addPanelChoice(c, tabsCard, tabStyle, 1, "Карточки", "Более компактные скруглённые вкладки");
+        addPanelChoice(c, tabsCard, tabStyle, 2, "Стандартная панель Telegram", "Исходное оформление");
         list.addView(tabsCard);
 
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Размытие при движении")));
@@ -262,6 +257,29 @@ public class TelegyouDesignFragment extends TelegyouPage {
         LinearLayout.LayoutParams np = TelegyouUi.matchWrap();
         np.topMargin = TelegyouUi.dp(14);
         list.addView(TelegyouUi.note(c, TelegyouLang.t("Выбранный стиль действует в чатах, списке и вкладках. Экраны мода и плагины всегда в стиле Telegyou.")), np);
+    }
+
+    private void addPanelChoice(Context c, LinearLayout card, int selected, int value, String title, String info) {
+        if (card.getChildCount() > 0) card.addView(TelegyouUi.divider(c));
+        android.widget.RadioButton choice = new android.widget.RadioButton(c);
+        choice.setChecked(selected == value);
+        choice.setText(TelegyouLang.t(title));
+        choice.setTextSize(16);
+        choice.setTextColor(primaryTextColor());
+        choice.setButtonTintList(android.content.res.ColorStateList.valueOf(
+                TelegyouExpressive.design() ? TelegyouExpressive.m3Accent(Theme.isCurrentThemeDark()) : TelegyouTheme.accent()));
+        choice.setMinHeight(TelegyouUi.dp(56));
+        choice.setPaddingRelative(TelegyouUi.dp(10), TelegyouUi.dp(6), TelegyouUi.dp(12), TelegyouUi.dp(6));
+        choice.setContentDescription(TelegyouLang.t(title) + ". " + TelegyouLang.t(info));
+        choice.setOnClickListener(v -> {
+            if (value == TelegyouExpressive.tabsStyle()) return;
+            TelegyouUi.tick(v);
+            TelegyouExpressive.setTabsStyle(value);
+            refreshTabs();
+        });
+        LinearLayout.LayoutParams lp = TelegyouUi.matchWrap();
+        lp.setMarginStart(TelegyouUi.dp(12));
+        card.addView(choice, lp);
     }
 
     private void refreshTabs() {

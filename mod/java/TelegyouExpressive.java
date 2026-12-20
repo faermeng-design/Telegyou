@@ -132,10 +132,7 @@ public class TelegyouExpressive {
     }
 
     public static int inputPanelBg(boolean isDark) {
-        int acc = TelegyouTheme.accent();
-        return isDark
-                ? ColorUtils.blendARGB(0xFF202029, acc, 0.09f)
-                : ColorUtils.blendARGB(0xFFECEAF4, acc, 0.06f);
+        return surfaceContainerHigh(isDark);
     }
 
     public static int inputPanelStroke(boolean isDark) {
@@ -146,10 +143,7 @@ public class TelegyouExpressive {
     }
 
     public static int topPanelBg(boolean isDark) {
-        int acc = TelegyouTheme.accent();
-        return isDark
-                ? ColorUtils.blendARGB(0xFF17171F, acc, 0.08f)
-                : ColorUtils.blendARGB(0xFFF3F1F9, acc, 0.05f);
+        return surfaceContainer(isDark);
     }
 
     public static int topPanelStroke(boolean isDark) {
@@ -181,8 +175,8 @@ public class TelegyouExpressive {
         }
         int acc = TelegyouTheme.accent();
         return isDark
-                ? ColorUtils.blendARGB(0xFF1F1A2E, acc, 0.44f)
-                : ColorUtils.blendARGB(0xFFF3EEFF, acc, 0.26f);
+                ? ColorUtils.blendARGB(0xFF251C38, acc, 0.36f)
+                : ColorUtils.blendARGB(0xFFF3EEFF, acc, 0.32f);
     }
 
     /** Входящий пузырь в стиле Material 3 surfaceContainerHigh (с уважением к TelegyouColors). */
@@ -202,10 +196,7 @@ public class TelegyouExpressive {
         if (custom != 0) {
             return custom;
         }
-        int acc = TelegyouTheme.accent();
-        return isDark
-                ? ColorUtils.blendARGB(0xFF21212A, acc, 0.08f)
-                : ColorUtils.blendARGB(0xFFECEBF3, acc, 0.06f);
+        return surfaceContainer(isDark);
     }
 
     /** В Material 3 тени пузырей заменены чистой тональной глубиной. */
@@ -578,7 +569,7 @@ public class TelegyouExpressive {
         list.addItemDecoration(new Cards());
     }
 
-    private static final float SIDE = 12, GAP = 1.6f, RADIUS = 24, INNER = 5;
+    private static final float SIDE = 12, GAP = 1f, RADIUS = 28, INNER = 6;
 
     private static final int POS_SINGLE = 0, POS_TOP = 1, POS_MID = 2, POS_BOTTOM = 3;
     private static final int TAG_POS = 0x7e1e9002;
@@ -915,7 +906,10 @@ public class TelegyouExpressive {
                     bar.setAlpha((int) (255 * v.getAlpha()));
                     float cy = rect.centerY();
                     float bh = AndroidUtilities.dp(13);
-                    c.drawRoundRect(rect.left + AndroidUtilities.dp(3.5f), cy - bh, rect.left + AndroidUtilities.dp(7f), cy + bh, AndroidUtilities.dp(2), AndroidUtilities.dp(2), bar);
+                    float edge = org.telegram.messenger.LocaleController.isRTL
+                            ? rect.right - AndroidUtilities.dp(7f) : rect.left + AndroidUtilities.dp(3.5f);
+                    c.drawRoundRect(edge, cy - bh, edge + AndroidUtilities.dp(3.5f), cy + bh,
+                            AndroidUtilities.dp(2), AndroidUtilities.dp(2), bar);
                 }
             }
             for (int i = 0; i < n; i++) orderedViews[i] = null;
@@ -1032,48 +1026,30 @@ public class TelegyouExpressive {
     private static final Paint COMP_STROKE = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final RectF COMP_RECT = new RectF();
     private static final android.graphics.Path COMP_PATH = new android.graphics.Path();
-    private static final android.graphics.Path LOADING_PATH = new android.graphics.Path();
-
-    private static final int MORPH_POINTS = 16;
-    private static final float[] MORPH_X = new float[MORPH_POINTS], MORPH_Y = new float[MORPH_POINTS];
-    private static final float[] MORPH_COS = new float[MORPH_POINTS], MORPH_SIN = new float[MORPH_POINTS];
-    static {
-        for (int i = 0; i < MORPH_POINTS; i++) {
-            double angle = 2 * Math.PI * i / MORPH_POINTS - Math.PI / 2;
-            MORPH_COS[i] = (float) Math.cos(angle);
-            MORPH_SIN[i] = (float) Math.sin(angle);
-        }
-    }
-
-    /** Rounded expressive loading shapes, with a continuous soft-burst to rounded diamond morph. */
-    public static boolean drawLoadingMorph(Canvas canvas, RectF bounds, Paint paint, float phase) {
+    // RadialProgressView's arc offset jumps when the growing arc switches ends.
+    // An independent clock keeps the seven Figma contours continuous at that seam.
+    public static boolean drawLoadingMorph(Canvas canvas, RectF bounds, Paint paint) {
         if (!design() || canvas == null || bounds == null || paint == null) return false;
-        if (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled()) phase = 0f;
+        float radius = Math.min(bounds.width(), bounds.height()) * .45f;
+        if (radius <= 0f) return false;
+        boolean animate = android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled();
+        int count = TelegyouContours.RADII.length;
+        long duration = count * 650L;
+        long elapsed = animate ? android.view.animation.AnimationUtils.currentAnimationTimeMillis() % duration : 0;
+        int index = (int) (elapsed / 650L);
+        float t = Math.min(1f, (elapsed % 650L) / 520f);
+        float eased = t * t * (3f - 2f * t);
         float cx = bounds.centerX(), cy = bounds.centerY();
-        float rx = bounds.width() * .49f, ry = bounds.height() * .49f;
-        if (rx <= 0 || ry <= 0) return false;
-        float blend = .5f - .5f * (float) Math.cos(Math.toRadians(phase * 2f));
-        for (int i = 0; i < MORPH_POINTS; i++) {
-            float soft = i % 2 == 0 ? 1f : .64f;
-            float diamond = 1f / Math.max(1f, Math.abs(MORPH_COS[i]) + Math.abs(MORPH_SIN[i]));
-            float r = soft + (diamond - soft) * blend;
-            MORPH_X[i] = cx + rx * MORPH_COS[i] * r;
-            MORPH_Y[i] = cy + ry * MORPH_SIN[i] * r;
-        }
-        LOADING_PATH.rewind();
-        LOADING_PATH.moveTo((MORPH_X[15] + MORPH_X[0]) * .5f, (MORPH_Y[15] + MORPH_Y[0]) * .5f);
-        for (int i = 0; i < MORPH_POINTS; i++) {
-            int next = (i + 1) % MORPH_POINTS;
-            LOADING_PATH.quadTo(MORPH_X[i], MORPH_Y[i], (MORPH_X[i] + MORPH_X[next]) * .5f, (MORPH_Y[i] + MORPH_Y[next]) * .5f);
-        }
-        LOADING_PATH.close();
         Paint.Style original = paint.getStyle();
-        canvas.save();
-        canvas.rotate(phase * .25f, cx, cy);
-        paint.setStyle(Paint.Style.FILL);
-        canvas.drawPath(LOADING_PATH, paint);
-        paint.setStyle(original);
-        canvas.restore();
+        int checkpoint = canvas.save();
+        try {
+            canvas.rotate(720f * elapsed / duration, cx, cy);
+            paint.setStyle(Paint.Style.FILL);
+            TelegyouPasswordShapes.drawContour(canvas, cx, cy, radius, index, (index + 1) % count, eased, paint);
+        } finally {
+            paint.setStyle(original);
+            canvas.restoreToCount(checkpoint);
+        }
         return true;
     }
     private static final float[] COMP_RADII = new float[8];
@@ -1519,16 +1495,24 @@ public class TelegyouExpressive {
                     && ((androidx.recyclerview.widget.LinearLayoutManager) parent.getLayoutManager()).getOrientation() == RecyclerView.VERTICAL;
         }
 
+        // RecyclerView decoration runs on the UI thread. Cache only class keys, never Views.
+        private static final java.util.WeakHashMap<Class<?>, Boolean> CARD_TYPES = new java.util.WeakHashMap<>();
+
         private static boolean isCardCell(View v) {
             if (v == null || v.getVisibility() != View.VISIBLE) {
                 return false;
             }
-            String n = v.getClass().getSimpleName();
-            return n.contains("SettingsCell") || n.contains("CheckCell") || n.contains("TextCell")
+            Class<?> type = v.getClass();
+            Boolean known = CARD_TYPES.get(type);
+            if (known != null) return known;
+            String n = type.getSimpleName();
+            boolean card = n.contains("SettingsCell") || n.contains("CheckCell") || n.contains("TextCell")
                     || n.contains("SettingCell") || n.contains("NotificationsCheckCell")
                     || n.contains("DrawerActionCell") || n.contains("UserCell")
                     || n.contains("AccountSelectCell") || n.contains("TextDetailCell")
                     || n.contains("AboutLinkCell");
+            CARD_TYPES.put(type, card);
+            return card;
         }
 
         @Override

@@ -6,8 +6,10 @@ import json, re, sys
 from pathlib import Path
 sys.path.insert(0, "mod")
 from _ascii import install
+from material_shapes import generate
 
 ui = Path("TMessagesProj/src/main/java/org/telegram/ui")
+generate(ui.parent / "messenger")
 install("TelegyouSlider.java", str(ui) + "/")
 icons = json.loads(Path("mod/assets/m3-icons.json").read_text())
 constants = ["package org.telegram.ui;", "", "public final class TelegyouM3Icons {", "    private TelegyouM3Icons() {}"]

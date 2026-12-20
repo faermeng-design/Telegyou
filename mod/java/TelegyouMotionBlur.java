@@ -27,28 +27,44 @@ public final class TelegyouMotionBlur {
     private static SharedPreferences prefs() {
         return ApplicationLoader.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
-    public static boolean enabled() { return prefs().getBoolean("enabled", false); }
-    public static int scopes() { return prefs().getInt("scopes", LIST | CHATS); }
-    public static int strength() { return prefs().getInt("strength", 5); }
-    public static void setEnabled(boolean v) { prefs().edit().putBoolean("enabled", v).apply(); }
+    // onFastScroll is called even while the effect is off. Read preferences only
+    // on first use and on configuration changes, never per child or per frame.
+    private static volatile Boolean cachedEnabled;
+    private static volatile int cachedScope = -1, cachedStrength;
+    public static boolean enabled() {
+        Boolean current = cachedEnabled;
+        if (current == null) cachedEnabled = current = prefs().getBoolean("enabled", false);
+        return current;
+    }
+    public static int scopes() {
+        if (cachedScope < 0) cachedScope = prefs().getInt("scopes", LIST | CHATS);
+        return cachedScope;
+    }
+    public static int strength() {
+        if (cachedStrength == 0) cachedStrength = Math.max(1, Math.min(10, prefs().getInt("strength", 5)));
+        return cachedStrength;
+    }
+    public static void setEnabled(boolean v) { cachedEnabled = v; prefs().edit().putBoolean("enabled", v).apply(); }
     public static void setScope(int scope, boolean v) {
         int bits = scopes(); bits = v ? bits | scope : bits & ~scope;
+        cachedScope = bits;
         prefs().edit().putInt("scopes", bits).apply();
     }
-    public static void setStrength(int v) { prefs().edit().putInt("strength", Math.max(1, Math.min(10, v))).apply(); }
+    public static void setStrength(int v) {
+        cachedStrength = Math.max(1, Math.min(10, v));
+        prefs().edit().putInt("strength", cachedStrength).apply();
+    }
 
     /** Called for each RecyclerView scroll event; dy-per-frame determines the target blur. */
     public static void onFastScroll(final RecyclerView list, int dy, int scope) {
-        if (list == null || Build.VERSION.SDK_INT < 31) return;
+        if (list == null || Build.VERSION.SDK_INT < 31 || !enabled()) return;
+        if (dy == 0 || (scopes() & scope) == 0) return;
         if (!list.isAttachedToWindow() || !list.isHardwareAccelerated() || !list.isShown()
                 || !android.animation.ValueAnimator.areAnimatorsEnabled()) { clear(list); return; }
-        if (!enabled() || (scopes() & scope) == 0) {
-            clear(list);
-            return;
-        }
         BlurState state = STATES.get(list);
         if (state == null) {
-            state = new BlurState(list);
+            if (Math.abs(dy) < 3) return;
+            state = new BlurState(list, scope);
             STATES.put(list, state);
         }
         // A slow drag remains barely perceptible, while a fast flick ramps toward
@@ -73,6 +89,7 @@ public final class TelegyouMotionBlur {
 
     private static final class BlurState {
         final RecyclerView list;
+        final int scope;
         float intensity;
         float target;
         float maxRadius;
@@ -85,7 +102,7 @@ public final class TelegyouMotionBlur {
         float appliedRadius = -1f;
         final Runnable frame = new Runnable() {
             @Override public void run() {
-                if (!enabled() || !list.isAttachedToWindow() || !list.isShown()) {
+                if (!enabled() || (scopes() & scope) == 0 || !list.isAttachedToWindow() || !list.isShown()) {
                     clear(list);
                     return;
                 }
@@ -135,7 +152,7 @@ public final class TelegyouMotionBlur {
             }
         };
 
-        BlurState(RecyclerView list) { this.list = list; }
+        BlurState(RecyclerView list, int scope) { this.list = list; this.scope = scope; }
 
         void clearChildren() {
             for (View child : children.keySet()) {

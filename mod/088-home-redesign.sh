@@ -44,6 +44,20 @@ for symbol,name in [('🗑️','delete'),('❌','close'),('👻','visibility_off
 for symbol,name in [('👻','visibility_off'),('👁️','visibility')]:
     html = html.replace('>'+symbol+'<', ">${tgSvg('"+name+"')}<")
 html = html.replace('placeholder="🔍 ', 'placeholder="')
+html = html.replace('>←</button>', """>${tgSvg('arrow_back')}</button>""")
+html = html.replace('onclick="state.subView=null;render();"', 'aria-label="${esc(T(\'Назад\'))}" onclick="state.subView=null;render();"')
+html = html.replace('onclick="setMark(', 'aria-label="${esc(T(m.label))}" aria-pressed="${state.deletedMark === m.id}" onclick="setMark(')
+html = html.replace('<span>${state.deletedOpacity}%</span>', '<span id="tg-opacity">${state.deletedOpacity}%</span>')
+html = html.replace('<input type="range" min="10" max="100"', """<input class="tg-range" aria-label="${esc(T('Прозрачность'))}" type="range" min="10" max="100" oninput="tgPreviewOpacity(this)" """)
+html = html.replace('style="width:100%;accent-color:var(--accent);"',
+                    'style="width:100%;accent-color:var(--accent);--fill:${(state.deletedOpacity-10)*100/90}%;"')
+html = html.replace("function setDim(v)", """function tgPreviewOpacity(input) {
+  const value = Number(input.value);
+  input.style.setProperty('--fill', ((value - 10) * 100 / 90)+'%');
+  document.getElementById('tg-opacity').textContent = value+'%';
+  document.querySelector('.msg-bubble-sample').style.opacity = value / 100;
+}
+function setDim(v)""")
 # Preserve status bar contrast for M3 and return to home after a secondary tab.
 for before,after in [
     ("const light = document.body.classList.contains('light-mode');",
@@ -70,6 +84,36 @@ html = html.replace("  const screen = document.getElementById('screen');", """  
   screen.classList.toggle('tg-enter', tgLastTab !== state.tab);
   tgLastTab = state.tab;""",1)
 css = r"""
+  /* Appearance, message markers, privacy switches and archive. */
+  body.m3e-mode .swatch-grid-3,body.m3e-mode .swatch-grid-2 {
+    grid-template-columns:repeat(auto-fit,minmax(min(134px,100%),1fr));gap:6px}
+  body.m3e-mode .swatch-btn {min-height:48px;overflow-wrap:anywhere}
+  body.m3e-mode .avatar-grid {grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+  body.m3e-mode .avatar-item {border-radius:22px;background:var(--card);padding:10px}
+  body.m3e-mode .avatar-item.active,body.m3e-mode .swatch-btn.active {outline:2px solid var(--accent);outline-offset:-2px}
+  body.m3e-mode .mark-row {grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:4px}
+  body.m3e-mode .mark-pill {height:48px;border-radius:14px;padding:0;color:var(--text);background:var(--bg)}
+  body.m3e-mode .mark-pill.active {border-radius:24px;outline:2px solid var(--accent);outline-offset:-2px;background:var(--card)}
+  body.m3e-mode .switch-row {margin-bottom:2px;border-radius:6px;min-height:72px;gap:14px}
+  body.m3e-mode .switch-row:where(:first-of-type,:not(.switch-row + .switch-row)) {border-start-start-radius:24px;border-start-end-radius:24px}
+  body.m3e-mode .switch-row:not(:has(+ .switch-row)) {border-end-start-radius:24px;border-end-end-radius:24px}
+  body.m3e-mode .switch {flex-shrink:0}
+  body.m3e-mode .grid-2 {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  body.m3e-mode .grid-2 .tile-card {min-width:0;overflow-wrap:anywhere;background:var(--card);min-height:136px;padding:16px}
+  body.m3e-mode .grid-2 .tile-card .tg-svg {box-sizing:content-box;padding:10px;border-radius:16px;background:rgba(var(--accent-rgb),.2)}
+  body.m3e-mode .section-label {letter-spacing:.03em;font-size:13px;color:var(--text-muted);margin:24px 12px 8px}
+  body.m3e-mode .dev-input {min-height:52px;user-select:text;-webkit-user-select:text;font-size:16px}
+  body.m3e-mode .bell-btn {min-width:48px;min-height:48px;display:grid;place-items:center;color:var(--text)}
+  body.m3e-mode .tg-range {
+    appearance:none;-webkit-appearance:none;margin:0;height:48px;border:none;cursor:pointer;
+    background:linear-gradient(to right,var(--accent) 0 calc(var(--fill) - 6px),transparent calc(var(--fill) - 6px) calc(var(--fill) + 6px),rgba(var(--accent-rgb),.26) calc(var(--fill) + 6px)) center / 100% 12px no-repeat}
+  body.m3e-mode .tg-range::-webkit-slider-runnable-track {border-radius:10px;height:12px;background:transparent}
+  body.m3e-mode .tg-range::-webkit-slider-thumb {-webkit-appearance:none;width:5px;height:38px;margin-top:-13px;background:var(--accent);border-radius:6px;transition:transform 150ms ease}
+  body.m3e-mode .tg-range:active::-webkit-slider-thumb {transform:scaleX(.66)}
+  @media(prefers-reduced-motion:no-preference) {
+    body.m3e-mode :is(.avatar-item,.mark-pill,.swatch-btn,.tile-card,.switch-row) {transition:transform .2s ease,border-radius .25s ease}
+    body.m3e-mode :is(.avatar-item,.mark-pill,.swatch-btn,.tile-card,.switch-row):active {transform:scale(.96);border-radius:18px}
+  }
   /* Telegyou home refresh — M3 Expressive */
   @supports not (height:100dvh) {html,body,#app {height:100vh}}
   #app {max-width:800px;container-type:inline-size}

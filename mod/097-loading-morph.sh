@@ -14,7 +14,7 @@ old = '''        canvas.drawArc(cicleRect, radOffset, drawingCircleLenght = curr
         updateAnimation();'''
 new = '''        drawingCircleLenght = currentCircleLength;
         boolean morph = noProgress && !toCircle && toCircleProgress == 0f
-                && org.telegram.messenger.TelegyouExpressive.drawLoadingMorph(canvas, cicleRect, progressPaint, radOffset); // telegyou:loading-morph
+                && org.telegram.messenger.TelegyouExpressive.drawLoadingMorph(canvas, cicleRect, progressPaint); // telegyou:loading-morph
         if (!morph) {
             canvas.drawArc(cicleRect, radOffset, drawingCircleLenght, false, progressPaint);
         }
@@ -25,3 +25,4 @@ if source.count(old) != 2:
     raise SystemExit("loading morph: expected both progress drawing methods")
 path.write_text(source.replace(old, new), encoding="utf-8")
 PY
+
