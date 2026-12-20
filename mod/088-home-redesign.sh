@@ -37,13 +37,27 @@ function tgSvg(name,size=24) {
 if html.count("const MARKS = [") != 1:
     raise SystemExit("Missing vector insertion point")
 html = html.replace("const MARKS = [", vectors+"const MARKS = [",1)
-for symbol,name in [('🗑️','delete'),('❌','close'),('👻','visibility_off'),('🚫','cancel'),('⛔','lock')]:
+for symbol,name in [('🗑️','delete'),('❌','close'),('👻','visibility_off'),('🚫','cancel'),('⛔','lock'),
+                    ('💨','cloud'), ('🔥','bolt'), ('🕳','radio_button_unchecked'), ('⚠️','warning'),
+                    ('✖️','close'), ('⌫','delete'), ('∅','remove')]:
     html = html.replace("icon: '"+symbol+"'", "icon: tgSvg('"+name+"')")
 for symbol,name in [('👻','visibility_off'),('👁️','visibility')]:
     html = html.replace('>'+symbol+'<', ">${tgSvg('"+name+"')}<")
 html = html.replace('placeholder="🔍 ', 'placeholder="')
-html = html.replace('  state.tab = idx;', """  state.tab = idx;
-  document.getElementById('screen').scrollTop = 0;""", 1)
+# Preserve status bar contrast for M3 and return to home after a secondary tab.
+for before,after in [
+    ("const light = document.body.classList.contains('light-mode');",
+     "const light = state.m3e ? !state.m3eDark : document.body.classList.contains('light-mode');"),
+    ("NATIVE.chrome(sub, light ? '#F5F5F7' : bg.bg, light);",
+     "NATIVE.chrome(sub || state.tab !== 0, state.m3eSurface || (light ? '#F5F5F7' : bg.bg), light);"),
+    ("if (open) open.classList.remove('open'); else state.subView = null;",
+     """if (open) open.classList.remove('open');
+  else if (state.subView) state.subView = null;
+  else if (state.tab !== 0) { switchTab(0); return; }"""),
+]:
+    if html.count(before) != 1:
+        raise SystemExit("Missing WebView navigation hook: "+before)
+    html = html.replace(before,after,1)
 html = html.replace("function render() {", """let tgLastTab = -1;
 let tgOpenGroups = [];
 function render() {""", 1)
@@ -57,6 +71,9 @@ html = html.replace("  const screen = document.getElementById('screen');", """  
   tgLastTab = state.tab;""",1)
 css = r"""
   /* Telegyou home refresh — M3 Expressive */
+  @supports not (height:100dvh) {html,body,#app {height:100vh}}
+  #app {max-width:800px;container-type:inline-size}
+  .scroll-area {padding-bottom:calc(136px + env(safe-area-inset-bottom,0px))}
   .tg-home {max-width:760px;margin:auto;padding-bottom:16px;--ease:cubic-bezier(.2,0,0,1);--ink:var(--text);color:var(--ink)}
   .tg-home button,.tg-home summary {font:inherit;color:inherit;display:flex;align-items:center;gap:14px;min-height:52px;cursor:pointer;position:relative;border:0;text-align:start;background:var(--card);padding:12px 16px;width:100%;transition:transform 220ms var(--ease),border-radius 260ms var(--ease);-webkit-tap-highlight-color:transparent}
   .tg-home button:focus-visible,.tg-home summary:focus-visible {outline:3px solid var(--accent);outline-offset:-3px}
@@ -106,9 +123,9 @@ css = r"""
     .tg-enter .tg-grid {animation-delay:45ms}
   }
   @media(prefers-reduced-motion:reduce) {.tg-home * {transition:none!important;transform:none!important}}
-  @media(max-width:350px) {.tg-grid .tg-tile {padding:12px}.tg-name {font-size:15px}.tg-hint {font-size:12px}}
-  @media(max-width:295px) {.tg-grid {grid-template-columns:1fr}}
-  @media(min-width:600px) {.tg-grid {grid-template-columns:repeat(3,minmax(0,1fr))}}
+  @container(max-width:350px) {.tg-grid .tg-tile {padding:12px}.tg-name {font-size:15px}.tg-hint {font-size:12px}}
+  @container(max-width:295px) {.tg-grid {grid-template-columns:1fr}}
+  @container(min-width:600px) {.tg-grid {grid-template-columns:repeat(3,minmax(0,1fr))}}
 """
 html = html.replace("</style>", css + "\n</style>", 1)
 home = r"""

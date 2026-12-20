@@ -56,7 +56,11 @@ if node:
         # Execute the complete generated page with a minimal DOM and a local Android bridge.
         harness = r"""
 const element=()=>({
-  style:{setProperty(){},removeProperty(){}}, classList:{add(){},remove(){},toggle(){}},
+  style:{setProperty(){},removeProperty(){}}, classList:{
+    names:new Set(),add(key){this.names.add(key)},remove(key){this.names.delete(key)},
+    contains(key){return this.names.has(key)},toggle(key,on){if(on===undefined) on=!this.contains(key);
+      if(on) this.add(key); else this.remove(key);return on}
+  },
   addEventListener(){},querySelectorAll(){return []},innerHTML:''
 });
 const elements=new Map();
@@ -65,7 +69,7 @@ const document={body:element(),documentElement:element(),addEventListener(){},
   getElementById(id){if (!elements.has(id)) elements.set(id,element());return elements.get(id)}
 };
 let mockOwner=false, mockDark=false;
-const window={TgyNative:{t:s=>s,load:()=>JSON.stringify({isOwner:mockOwner,m3e:true,
+const window={TgyNative:{t:s=>s,chrome(sub,bg,light){window.lastChrome={sub,bg,light}},load:()=>JSON.stringify({isOwner:mockOwner,m3e:true,
   m3e_dark:mockDark, app_version:'4.0.0',petName:'<img src=x>',label:2,dim:50}),loadArchive:()=>'[]'}};
 const localStorage={getItem:()=>JSON.stringify({tab:3,subView:'ghost'}),setItem(){}};
 """ + js + r"""
@@ -73,6 +77,7 @@ if (state.tab!==0 || state.subView) throw Error('Stale tab after cold start');
 const rootScreen = document.getElementById('screen');
 for (mockOwner of [false,true]) for (mockDark of [false,true]) {
   refreshFromNative();
+  if(window.lastChrome.light === mockDark || window.lastChrome.sub) throw Error('Wrong home status bar');
   const home = rootScreen.innerHTML;
   if ((home.match(/class="tg-tile /g)||[]).length !== 6 || !home.includes('viewBox="0 0 96 96"'))
     throw Error('Missing expressive cards or Figma shapes');
@@ -84,6 +89,12 @@ for (mockOwner of [false,true]) for (mockDark of [false,true]) {
   if (home.includes("nativeOpen('badges')") !== mockOwner) throw Error('Owner route visibility');
   toggleSeconds();
   if (!rootScreen.innerHTML.includes('aria-checked="true"')) throw Error('Seconds toggle');
+  switchTab(1);
+  if(!window.lastChrome.sub) throw Error('Wrong back target');
+  state.subView='ghost';goBack();
+  if(state.tab!==1 || state.subView) throw Error('Back from ghost settings');
+  goBack();
+  if(state.tab!==0) throw Error('Back to home');
   for(const tab of [1,2,3,0]){
     switchTab(tab);
     if(!rootScreen.innerHTML.trim()) throw Error('Empty tab '+tab);
@@ -96,3 +107,46 @@ for (mockOwner of [false,true]) for (mockDark of [false,true]) {
 else:
     sys.exit("Node.js required to verify generated settings")
 print(f"Generated UI verified: {len(routes)} HTML routes, {len(hooks)} native sources, both themes and owner states")
+
+# Real CSS layout and button events on the Chrome installed on hosted Linux runners.
+# Use a local fixture only, with no user session, Telegram API or network assets.
+chrome = shutil.which("google-chrome") or shutil.which("google-chrome-stable")
+if chrome:
+    with tempfile.TemporaryDirectory() as directory:
+        page = Path(directory)/"mobile.html"
+        stub = """<script>
+const seenRoutes=[];
+window.TgyNative={t:s=>s,chrome(){},open:s=>seenRoutes.push(s),load:()=>JSON.stringify({
+  m3e:true,m3e_dark:true,designStatus:"Material 3 Expressive",app_version:"4.0.0",label:2,dim:50
+})};
+</script>"""
+        check = """<script>
+const dashboard = document.querySelector('.tg-home');
+const cards=dashboard.querySelectorAll('.tg-tile');
+const layoutResults=[];
+for(const px of [320,360,412,720]) {
+  const app=document.getElementById('app');
+  app.style.width=px+'px';
+  const scroll=document.getElementById('screen');
+  for(const d of dashboard.querySelectorAll('details')) d.open=true;
+  const cols=getComputedStyle(dashboard.querySelector('.tg-grid')).gridTemplateColumns.split(' ').length;
+  if(cols!==(px<600 ? 2 : 3) || scroll.scrollWidth>scroll.clientWidth+1 ||
+     [...cards].some(c=>c.scrollWidth>c.clientWidth+1 || c.clientHeight<48)) {
+    throw Error('Overflow or wrong grid at '+px);
+  }
+  layoutResults.push(px);
+}
+for(const button of [...cards,dashboard.querySelector('.tg-update'),dashboard.querySelector('.tg-find')]) button.click();
+if(layoutResults.length===4 && seenRoutes.join(',')==='appearance,security,streaks,design,archive,plugins,whatsnew,more')
+  document.documentElement.dataset.layoutTest='pass';
+</script>"""
+        page.write_text(html.replace("<script>",stub+"<script>",1).replace("</body>",check+"</body>"),encoding="utf-8")
+        command = [chrome,"--headless=new","--disable-gpu","--disable-background-networking",
+                   "--no-first-run","--disable-dev-shm-usage","--window-size=900,900",
+                   "--user-data-dir="+directory+"/chrome","--dump-dom",page.as_uri()]
+        result=subprocess.run(command,capture_output=True,text=True,timeout=35)
+        if result.returncode or 'data-layout-test="pass"' not in result.stdout:
+            sys.exit("Chrome settings layout/click check failed: "+result.stderr[-800:])
+        print("Chrome: verified 320, 360, 412 and 720 CSS px layouts and 8 button events")
+else:
+    print("Chrome not available locally. Skipped browser-only layout checks.")
