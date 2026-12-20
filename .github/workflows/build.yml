@@ -74,6 +74,11 @@ jobs:
             sed -i 's|\(<string name="AppName[A-Za-z]*"[^>]*>\)[^<]*\(</string>\)|\1Telegyou\2|' "$f"
           done
 
+      - name: Set and test Telegyou APK version
+        run: |
+          python3 -m unittest discover -s mod/tests -p test_version.py
+          python3 mod/version.py apply
+
       - name: Install NDK and accept licenses
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
@@ -110,10 +115,14 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug
 
+      - name: Verify APK version, package and signing certificate
+        run: python3 mod/version.py verify
+
       - uses: actions/upload-artifact@v4
         with:
           name: Telegyou-apk
           path: TMessagesProj_App/build/outputs/apk/**/*.apk
+          if-no-files-found: error
 
   plugins:
     # Second build in parallel: Telegyou + plugins (feature of exteraGram, exteraSquad)

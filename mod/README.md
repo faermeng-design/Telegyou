@@ -106,3 +106,7 @@ without updating references. `late/` runs afterward, in its own lexical order.
 - `late/20-i18n.sh` — generated Telegyou translations
 - `late/25-keys.sh` — translations for resource strings
 - `late/30-i18n-static.sh` — static labels
+
+## Telegyou APK version
+
+For a new release, increase the semantic version in `mod/version.txt` (`M.m.p`, minor and patch 0–99). `mod/098-app-version.sh` derives the Android base version code independently of Telegram's `APP_VERSION_*`. The existing Gradle plugin appends the flavor digit (`afat`: 9). Version 4.0.0 produces 73789, above the installed 3.9.0 code 73779. Both APK build workflows reapply this configuration and reject APKs with the wrong version, package ID, or signing certificate before artifact upload. Never change the package or signing key to work around install errors. Rebuilds of the same semantic version keep the same code; switching to an earlier semantic version is still an Android downgrade.
