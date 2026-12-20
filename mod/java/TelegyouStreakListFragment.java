@@ -52,10 +52,9 @@ public class TelegyouStreakListFragment extends TelegyouPage {
         ArrayList<TelegyouStreak.Entry> entries = TelegyouStreak.all();
         if (entries.isEmpty()) {
             list.addView(TelegyouUi.note(c, TelegyouLang.t("Пока нет стриков. Начните общение — после 3 дней общего общения появится самолёт.")));
-            list.addView(TelegyouUi.note(c, TelegyouLang.t("Стрик работает и с обычными пользователями Telegram: у собеседника самолёт не появится, но стрик ведётся у вас.")));
-            return;
         }
 
+        int animatedPlanes = 0;
         for (TelegyouStreak.Entry item : entries) {
             TelegyouStreak.checkBreak(item.dialogId);
             final TelegyouStreak.Entry e = TelegyouStreak.get(item.dialogId);
@@ -70,8 +69,9 @@ public class TelegyouStreakListFragment extends TelegyouPage {
             row.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(16), TelegyouUi.dp(18), TelegyouUi.dp(16));
 
             TelegyouPlaneView plane = new TelegyouPlaneView(c);
-            plane.setStreakDays(TelegyouStreak.visualState(e).equals("ended") ? 0 : e.days);
-            plane.setState(TelegyouStreak.visualState(e), false);
+            String visual = TelegyouStreak.visualState(e);
+            plane.setStreakDays("ended".equals(visual) ? 0 : e.days);
+            plane.setState(visual, active && animatedPlanes++ < 3);
             row.addView(plane, new LinearLayout.LayoutParams(TelegyouUi.dp(48), TelegyouUi.dp(48)));
 
             LinearLayout mid = new LinearLayout(c);

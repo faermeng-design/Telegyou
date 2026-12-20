@@ -57,11 +57,27 @@ async function run() {
             window.TgyNative = {
                 load: () => '{}',
                 chrome: () => {},
+                setFlag: () => {},
                 open: destination => { window.testDestination = destination; },
             };
         });
         await page.reload();
         await page.evaluate(() => switchTab(0));
+        for (const [selector, target] of [['.streak-entry','streaks'],['.quest-entry','quests']]) {
+            await page.locator(selector).click();
+            assert.equal(await page.evaluate(() => window.testDestination), target);
+            assert.ok(await page.locator(selector).evaluate(node => node.getAnimations().length > 0));
+        }
+        await page.evaluate(() => switchTab(1));
+        const row = page.locator('[data-flag=keep_deleted]');
+        const previous = await row.elementHandle();
+        const checked = await row.getAttribute('aria-checked');
+        await row.click();
+        assert.notEqual(await row.getAttribute('aria-checked'), checked);
+        assert.ok(await previous.evaluate(node => node.isConnected));
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await page.evaluate(() => switchTab(0));
+        assert.equal(await page.locator('.streak-entry').evaluate(node => node.getAnimations().length), 0);
         await page.locator('.m3-shortcut').click();
         assert.equal(await page.evaluate(() => window.testDestination), 'release');
         for (const [query, target] of [['нижняя панель','design'],['ttf','appearance'],['СТРИК','streaks']]) {

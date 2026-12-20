@@ -30,6 +30,21 @@ public class TelegyouSnow extends View {
 
     private static volatile Boolean enabled;
     private static volatile Boolean accumEnabled;
+    private static volatile float speedValue, sizeValue;
+    private static volatile int intensityValue;
+    private static java.lang.ref.WeakReference<TelegyouSnow> snowLayer = new java.lang.ref.WeakReference<>(null);
+    private static long nextPowerCheck;
+    private static boolean powerSave;
+
+    private static boolean motionAllowed(Context c) {
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled()) return false;
+        long now = SystemClock.uptimeMillis();
+        if (now >= nextPowerCheck) {
+            powerSave = isPowerSave(c);
+            nextPowerCheck = now + 1000L;
+        }
+        return !powerSave;
+    }
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float[] x = new float[COUNT];
@@ -60,6 +75,8 @@ public class TelegyouSnow extends View {
 
     public static void setOn(boolean on) {
         enabled = on;
+        TelegyouSnow layer = snowLayer.get();
+        if (layer != null) layer.postInvalidate();
         try { prefs().edit().putBoolean("snow", on).apply(); } catch (Throwable ignored) { }
     }
 
@@ -92,33 +109,45 @@ public class TelegyouSnow extends View {
     }
 
     public static float snowSpeed() {
-        try { return Math.max(0.25f, Math.min(2.5f, prefs().getFloat("snow_speed", 1f))); }
-        catch (Throwable ignored) { return 1f; }
+        float current = speedValue;
+        if (current > 0) return current;
+        try {
+            return speedValue = Math.max(0.25f, Math.min(2.5f, prefs().getFloat("snow_speed", 1f)));
+        } catch (RuntimeException ignored) { return 1f; }
     }
 
     public static void setSnowSpeed(float speed) {
-        try { prefs().edit().putFloat("snow_speed", Math.max(0.25f, Math.min(2.5f, speed))).apply(); }
-        catch (Throwable ignored) { }
+        speedValue = Math.max(0.25f, Math.min(2.5f, speed));
+        try { prefs().edit().putFloat("snow_speed", speedValue).apply(); }
+        catch (RuntimeException ignored) { }
     }
 
     public static float snowSize() {
-        try { return Math.max(0.5f, Math.min(2.2f, prefs().getFloat("snow_size", 1f))); }
-        catch (Throwable ignored) { return 1f; }
+        float current = sizeValue;
+        if (current > 0) return current;
+        try {
+            return sizeValue = Math.max(0.5f, Math.min(2.2f, prefs().getFloat("snow_size", 1f)));
+        } catch (RuntimeException ignored) { return 1f; }
     }
 
     public static void setSnowSize(float size) {
-        try { prefs().edit().putFloat("snow_size", Math.max(0.5f, Math.min(2.2f, size))).apply(); }
-        catch (Throwable ignored) { }
+        sizeValue = Math.max(0.5f, Math.min(2.2f, size));
+        try { prefs().edit().putFloat("snow_size", sizeValue).apply(); }
+        catch (RuntimeException ignored) { }
     }
 
     public static int snowIntensity() {
-        try { return Math.max(15, Math.min(COUNT, prefs().getInt("snow_intensity", 55))); }
-        catch (Throwable ignored) { return 55; }
+        int current = intensityValue;
+        if (current > 0) return current;
+        try {
+            return intensityValue = Math.max(15, Math.min(COUNT, prefs().getInt("snow_intensity", 55)));
+        } catch (RuntimeException ignored) { return 55; }
     }
 
     public static void setSnowIntensity(int count) {
-        try { prefs().edit().putInt("snow_intensity", Math.max(15, Math.min(COUNT, count))).apply(); }
-        catch (Throwable ignored) { }
+        intensityValue = Math.max(15, Math.min(COUNT, count));
+        try { prefs().edit().putInt("snow_intensity", intensityValue).apply(); }
+        catch (RuntimeException ignored) { }
     }
 
     // ---- лёгкое насыпание снега на чаты в списке ----
@@ -175,6 +204,7 @@ public class TelegyouSnow extends View {
 
     public TelegyouSnow(Context c) {
         super(c);
+        snowLayer = new java.lang.ref.WeakReference<>(this);
         setClickable(false);
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -205,9 +235,8 @@ public class TelegyouSnow extends View {
         if (w <= 0 || h <= 0) {
             return;
         }
-        if (!isOn()) {
+        if (!isOn() || !isShown() || getWindowVisibility() != VISIBLE || !motionAllowed(getContext())) {
             last = 0;
-            postInvalidateDelayed(1000);
             return;
         }
         long now = SystemClock.uptimeMillis();
@@ -243,6 +272,16 @@ public class TelegyouSnow extends View {
             canvas.drawCircle(x[i], y[i], rad, paint);
         }
         postInvalidateDelayed(FRAME);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && isOn()) {
+            nextPowerCheck = 0;
+            last = 0;
+            invalidate();
+        }
     }
 
     @Override
@@ -307,6 +346,7 @@ public class TelegyouSnow extends View {
         float tapU = 0.5f;
         float ice;
         int lastTextCount = -1;
+        long nextDraftCheck;
 
         float tapDir(int bin, int n) {
             float u = bin / (float) (n - 1);
@@ -411,9 +451,9 @@ public class TelegyouSnow extends View {
         if (canvas == null || host == null || island == null || island.isEmpty()) {
             return;
         }
-        if (!isOn() || isPowerSave(host.getContext())) {
+        if (!isOn() || !host.isShown() || host.getWindowVisibility() != VISIBLE || !motionAllowed(host.getContext())) {
             InputSnowState st = stateOf(host, false);
-            if (st != null) {
+            if (st != null && st.lastTick != 0) {
                 java.util.Arrays.fill(st.h, 0f);
                 java.util.Arrays.fill(st.lOn, false);
                 java.util.Arrays.fill(st.fa, 0f);
@@ -431,7 +471,11 @@ public class TelegyouSnow extends View {
         st.lastTick = now;
 
         // Набранные буквы понемногу «съедают» снежный край, не сбрасывая его целиком.
-        int chars = draftLength(host);
+        int chars = st.lastTextCount;
+        if (chars < 0 || now >= st.nextDraftCheck) {
+            chars = draftLength(host);
+            st.nextDraftCheck = now + 100L;
+        }
         if (st.lastTextCount < 0) {
             st.lastTextCount = chars;
         } else if (chars > st.lastTextCount) {
@@ -653,7 +697,7 @@ public class TelegyouSnow extends View {
         }
 
         if (anyLand || anyFall || collapsing) {
-            host.postInvalidateDelayed(16);
+            host.postInvalidateDelayed(FRAME);
         } else if (total > 0.2f) {
             // сугроб лежит: редкие искорки и новые хлопья
             host.postInvalidateDelayed(Math.max(60, Math.min(250, st.nextSpawn - now)));
@@ -683,7 +727,7 @@ public class TelegyouSnow extends View {
         if (host == null || island == null || island.isEmpty()) {
             return;
         }
-        if (!isOn() || isPowerSave(host.getContext())) {
+        if (!isOn() || !host.isShown() || host.getWindowVisibility() != VISIBLE || !motionAllowed(host.getContext())) {
             return;
         }
         InputSnowState st = stateOf(host, false);

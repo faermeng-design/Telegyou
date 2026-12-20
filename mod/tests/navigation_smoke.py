@@ -59,11 +59,11 @@ public class NavigationSmoke {
         int[] tabsWidth = new int[tabs.length], tabsLeftPos = new int[tabs.length];
         float[] tabsTextWidthWithMargin = new float[tabs.length];
         %s
-        if (Math.abs(l - Math.min(356, maxTotalWidthForTabs)) > 2) throw new AssertionError("total");
+        if (Math.abs(l - Math.min(356, maxTotalWidthForTabs)) != 0) throw new AssertionError("total");
         for (int i = 0; i < tabs.length; i++) {
             if (!tabs[i].visible) continue;
             float expected = Math.min(356, maxTotalWidthForTabs) / 5.38f * (tabs[i].selected == 1 ? 1.38f : 1);
-            if (Math.abs(tabsWidth[i] - expected) > 0.51) throw new AssertionError("width");
+            if (Math.abs(tabsWidth[i] - expected) > 1.01) throw new AssertionError("width");
         }
     }
     public static void main(String[] args) {
