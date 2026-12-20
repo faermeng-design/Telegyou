@@ -19,7 +19,7 @@ elif s.count(a) != 1:
 else:
     hook = ("        public void run() {\n"
             "            goForeground();\n"
-            "            if (TelegyouStreak.popupsEnabled()) { TelegyouStreak.tickAll(); } // telegyou:streaktick\n"
+            "            TelegyouStreak.tickAll(); // telegyou:streaktick\n"
             "            tickHandler.postDelayed(this, 15 * 60 * 1000L);\n"
             "        }\n")
     s = s.replace(a, hook, 1)

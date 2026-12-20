@@ -22,6 +22,30 @@ public class TelegyouStreakListFragment extends TelegyouPage {
         return TelegyouLang.t("Стрики");
     }
 
+    private boolean m3() {
+        return org.telegram.messenger.TelegyouExpressive.design();
+    }
+
+    private int primaryTextColor() {
+        return m3() ? org.telegram.messenger.TelegyouExpressive.onSurface(
+                org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()) : Color.WHITE;
+    }
+
+    private int secondaryTextColor() {
+        return m3() ? org.telegram.messenger.TelegyouExpressive.onSurfaceVariant(
+                org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()) : 0x99FFFFFF;
+    }
+
+    private void styleSurface(View view) {
+        if (!m3() || view == null) return;
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(org.telegram.messenger.TelegyouExpressive.surfaceContainerLow(
+                org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()));
+        bg.setCornerRadius(TelegyouUi.dp(24));
+        view.setBackground(bg);
+        view.setElevation(0f);
+    }
+
     @Override
     protected void build(Context c, LinearLayout list) {
         TelegyouTheme.touch();
@@ -32,22 +56,27 @@ public class TelegyouStreakListFragment extends TelegyouPage {
             return;
         }
 
-        for (final TelegyouStreak.Entry e : entries) {
+        for (TelegyouStreak.Entry item : entries) {
+            TelegyouStreak.checkBreak(item.dialogId);
+            final TelegyouStreak.Entry e = TelegyouStreak.get(item.dialogId);
+            if (e == null) continue;
             final boolean active = TelegyouStreak.active(e);
             final boolean broken = e.brokenAt != 0;
             LinearLayout card = TelegyouUi.card(c);
+            styleSurface(card);
             LinearLayout row = new LinearLayout(c);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(16), TelegyouUi.dp(18), TelegyouUi.dp(16));
 
-            TelegyouUi.Icon plane = new TelegyouUi.Icon(c, TelegyouUi.SEND,
-                    active ? TelegyouTheme.accent() : (broken ? 0xFFFF6B6B : 0x80FFFFFF));
-            row.addView(plane, new LinearLayout.LayoutParams(TelegyouUi.dp(30), TelegyouUi.dp(30)));
+            TelegyouPlaneView plane = new TelegyouPlaneView(c);
+            plane.setStreakDays(TelegyouStreak.visualState(e).equals("ended") ? 0 : e.days);
+            plane.setState(TelegyouStreak.visualState(e), e.days >= 3 || e.brokenAt != 0 || e.ended);
+            row.addView(plane, new LinearLayout.LayoutParams(TelegyouUi.dp(48), TelegyouUi.dp(48)));
 
             LinearLayout mid = new LinearLayout(c);
             mid.setOrientation(LinearLayout.VERTICAL);
-            TextView name = TelegyouUi.text(c, e.name != null && e.name.length() > 0 ? e.name : "Чат", 17, Color.WHITE, true);
+            TextView name = TelegyouUi.text(c, e.name != null && e.name.length() > 0 ? e.name : "Чат", 17, primaryTextColor(), true);
             mid.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             String sub;
             if (active) {
@@ -55,16 +84,23 @@ public class TelegyouStreakListFragment extends TelegyouPage {
                 if (left < 0) left = 0;
                 sub = TelegyouTheme.daysWord(e.days) + " · " + TelegyouLang.t("До конца дня: ") + TelegyouStreak.formatDuration(left) + " · " + TelegyouLang.t("обменяйтесь сообщениями");
             } else if (broken) {
-                sub = TelegyouLang.t("Серия завершена: ") + TelegyouTheme.daysWord(e.days) + " · " + e.streakMsgs + " " + TelegyouLang.t("сообщений");
+                if (TelegyouStreak.recoverLeft(e) > 0) {
+                    long recoveryLeft = Math.max(0L, 5L * 3600000L - (System.currentTimeMillis() - e.brokenAt));
+                    sub = TelegyouLang.t("Самолёт упал") + " · " + TelegyouStreak.formatDuration(recoveryLeft) + " " + TelegyouLang.t("на восстановление");
+                } else {
+                    sub = TelegyouLang.t("Самолёт упал") + " · " + TelegyouLang.t("восстановления на этот месяц закончились");
+                }
+            } else if (e.ended) {
+                sub = TelegyouLang.t("Серия завершена") + " · " + TelegyouLang.t("Рекорд: ") + TelegyouTheme.daysWord((int) e.bestDays);
             } else if (e.days > 0) {
                 sub = TelegyouLang.t("Серия начинается: ") + TelegyouTheme.daysWord(e.days) + " · " + TelegyouLang.t("напишите друг другу сегодня");
             } else {
                 sub = TelegyouLang.t("Серия пока не началась · напишите друг другу несколько дней подряд");
             }
-            mid.addView(TelegyouUi.text(c, sub, 14, 0x99FFFFFF, false));
+            mid.addView(TelegyouUi.text(c, sub, 14, secondaryTextColor(), false));
             row.addView(mid, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-            TelegyouUi.Icon chev = new TelegyouUi.Icon(c, TelegyouUi.CHEV, 0x55FFFFFF);
+            TelegyouUi.Icon chev = new TelegyouUi.Icon(c, TelegyouUi.CHEV, secondaryTextColor());
             row.addView(chev, new LinearLayout.LayoutParams(TelegyouUi.dp(24), TelegyouUi.dp(24)));
 
             card.addView(row);
@@ -82,6 +118,7 @@ public class TelegyouStreakListFragment extends TelegyouPage {
 
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Настройки стриков")));
         LinearLayout card2 = TelegyouUi.card(c);
+        styleSurface(card2);
         card2.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Попуп за 2 часа"),
                 TelegyouLang.t("Сообщение, когда стрик заканчивается"),
                 TelegyouStreak.popupsEnabled(), new TelegyouUi.OnBool() {

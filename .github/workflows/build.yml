@@ -1,6 +1,8 @@
 name: Build Telegyou
 on:
   push:
+    branches: [master, ui/redesign-mod-home]
+  pull_request:
     branches: [master]
   pull_request:
     branches: [master]
@@ -10,6 +12,10 @@ on:
         description: 'Also build Telegyou + plugins'
         type: boolean
         default: true
+
+concurrency:
+  group: telegyou-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:

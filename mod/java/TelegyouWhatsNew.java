@@ -1,0 +1,156 @@
+package org.telegram.ui.Components;
+
+import android.content.Context;
+import android.content.DialogInterface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.Theme;
+
+/** Shared Telegyou 4.0.0 release notes for update prompts and mod settings. */
+public final class TelegyouWhatsNew {
+    private TelegyouWhatsNew() {}
+
+    private static boolean m3() {
+        return org.telegram.messenger.TelegyouExpressive.design();
+    }
+
+    private static boolean dark() {
+        return Theme.isCurrentThemeDark();
+    }
+
+    private static int surface() {
+        return m3() ? org.telegram.messenger.TelegyouExpressive.surfaceContainerLow(dark())
+                : Theme.getColor(Theme.key_dialogBackground);
+    }
+
+    private static int primaryText() {
+        return m3() ? org.telegram.messenger.TelegyouExpressive.onSurface(dark())
+                : Theme.getColor(Theme.key_dialogTextBlack);
+    }
+
+    private static int secondaryText() {
+        return m3() ? org.telegram.messenger.TelegyouExpressive.onSurfaceVariant(dark())
+                : Theme.getColor(Theme.key_dialogTextGray3);
+    }
+
+    private static int accent() {
+        return m3() ? org.telegram.messenger.TelegyouExpressive.m3Accent(dark())
+                : Theme.getColor(Theme.key_featuredStickers_addButton);
+    }
+
+    private static int dp(float value) {
+        return AndroidUtilities.dp(value);
+    }
+
+    private static TextView text(Context context, String value, int size, int color, boolean bold) {
+        TextView view = new TextView(context);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        if (bold) view.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        return view;
+    }
+
+    private static GradientDrawable shape(int color, int radius) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(radius));
+        return drawable;
+    }
+
+    private static void addFeature(Context context, LinearLayout parent, String symbol, String title, String description, int accent) {
+        LinearLayout card = new LinearLayout(context);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(14), dp(13), dp(14), dp(13));
+        card.setBackground(shape(surface(), 20));
+        card.setElevation(0f);
+
+        TextView icon = text(context, symbol, 19, accent, true);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(shape(m3() ? org.telegram.messenger.TelegyouExpressive.primaryContainer(dark())
+                : (Theme.getColor(Theme.key_dialogTextGray3) & 0x22FFFFFF | 0x22000000), 14));
+        card.addView(icon, new LinearLayout.LayoutParams(dp(42), dp(42)));
+
+        LinearLayout copy = new LinearLayout(context);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        cp.leftMargin = dp(12);
+        copy.addView(text(context, title, 15, primaryText(), true));
+        TextView sub = text(context, description, 13, secondaryText(), false);
+        sub.setPadding(0, dp(3), 0, 0);
+        copy.addView(sub);
+        card.addView(copy, cp);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(9);
+        parent.addView(card, lp);
+    }
+
+    public static View createSection(Context context) {
+        int accent = accent();
+        LinearLayout section = new LinearLayout(context);
+        section.setOrientation(LinearLayout.VERTICAL);
+        section.setPadding(dp(18), dp(18), dp(18), dp(10));
+        section.setBackground(shape(surface(), 26));
+        section.setElevation(0f);
+
+        LinearLayout header = new LinearLayout(context);
+        header.setOrientation(LinearLayout.VERTICAL);
+        TextView overline = text(context, "TELEGYOU  •  RELEASE 4.0.0", 11, accent, true);
+        overline.setLetterSpacing(.08f);
+        header.addView(overline);
+        TextView title = text(context, "Что нового в Telegyou", 22, primaryText(), true);
+        title.setPadding(0, dp(5), 0, dp(5));
+        header.addView(title);
+        header.addView(text(context, "Новый визуальный язык, обновлённые экраны и более плавная работа.", 13, secondaryText(), false));
+        section.addView(header);
+
+        View divider = new View(context);
+        divider.setBackgroundColor(m3() ? org.telegram.messenger.TelegyouExpressive.outlineVariant(dark()) : (Theme.getColor(Theme.key_dialogTextGray3) & 0x33FFFFFF));
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        dl.topMargin = dp(15);
+        dl.bottomMargin = dp(13);
+        section.addView(divider, dl);
+
+        addFeature(context, section, "✦", "Главный экран в M3 Expressive",
+                "Полностью переработан главный экран настроек: выразительные карточки, быстрые переходы и обновлённая подача разделов.", accent);
+        addFeature(context, section, "◈", "Обновлённые экраны Telegram",
+                "Новый визуальный стиль для входа, профилей, списка чатов, переписок, диалогов, меню вложений, архивов и настроек.", accent);
+        addFeature(context, section, "◐", "Светлая и тёмная темы",
+                "Поверхности, контраст текста, поля ввода и выделения адаптируются к активной теме.", accent);
+        addFeature(context, section, "➤", "Полностью обновлённые стрики",
+                "Самолётик с состояниями и анимацией, аккуратный значок в чате и обновлённое оформление серии.", accent);
+        addFeature(context, section, "↻", "Восстановление серии",
+                "5 часов на восстановление после пропуска. Лимит — 3 раза в месяц.", accent);
+        addFeature(context, section, "▥", "Статистика общения",
+                "Показатели за сегодня, 7 дней, месяц и всё время; быстрый ответ и график активности за 14 дней.", accent);
+        addFeature(context, section, "♥", "Плавные анимации",
+                "Анимации привязаны к жизненному циклу экранов, используют кешированные ресурсы и не крутятся без необходимости.", accent);
+        addFeature(context, section, "✧", "Обновлённые уведомления",
+                "Уведомления мода и сообщения о выполнении заданий получили согласованное оформление M3.", accent);
+        addFeature(context, section, "✓", "Исправления и стабильность",
+                "Уточнён подсчёт дней серии, обновление её состояния и обработка ошибок при применении модификаций.", accent);
+        return section;
+    }
+
+    public static void show(Context context) {
+        if (context == null) return;
+        ScrollView scroll = new ScrollView(context);
+        scroll.setClipToPadding(false);
+        scroll.setFillViewport(false);
+        scroll.setPadding(dp(20), dp(8), dp(20), dp(4));
+        scroll.addView(createSection(context));
+        new AlertDialog.Builder(context)
+                .setTitle("Telegyou 4.0.0")
+                .setView(scroll)
+                .setPositiveButton("Понятно", (dialog, which) -> dialog.dismiss())
+                .show();
+    }
+}

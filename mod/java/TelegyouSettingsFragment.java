@@ -2,6 +2,7 @@ package org.telegram.ui;
 
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -38,13 +39,27 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         LinearLayout t = new LinearLayout(c);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18));
-        t.setBackground(TelegyouUi.glass(26));
+        if (org.telegram.messenger.TelegyouExpressive.design()) {
+            GradientDrawable surface = new GradientDrawable();
+            surface.setColor(org.telegram.messenger.TelegyouExpressive.surfaceContainerLow());
+            surface.setCornerRadius(TelegyouUi.dp(26));
+            t.setBackground(surface);
+            t.setElevation(0f);
+        } else {
+            t.setBackground(TelegyouUi.glass(26));
+        }
         t.addView(TelegyouUi.iconBox(c, icon, 46));
-        TextView tt = TelegyouUi.text(c, title, 18, Color.WHITE, true);
+        int titleColor = org.telegram.messenger.TelegyouExpressive.design()
+                ? org.telegram.messenger.TelegyouExpressive.onSurface(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark())
+                : Color.WHITE;
+        int subtitleColor = org.telegram.messenger.TelegyouExpressive.design()
+                ? org.telegram.messenger.TelegyouExpressive.onSurfaceVariant(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark())
+                : 0x99FFFFFF;
+        TextView tt = TelegyouUi.text(c, title, 18, titleColor, true);
         LinearLayout.LayoutParams tl = TelegyouUi.matchWrap();
         tl.topMargin = TelegyouUi.dp(26);
         t.addView(tt, tl);
-        TextView ts = TelegyouUi.text(c, sub, 13.5f, 0x99FFFFFF, false);
+        TextView ts = TelegyouUi.text(c, sub, 13.5f, subtitleColor, false);
         LinearLayout.LayoutParams sl = TelegyouUi.matchWrap();
         sl.topMargin = TelegyouUi.dp(5);
         t.addView(ts, sl);
@@ -90,10 +105,16 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         av.bottomMargin = TelegyouUi.dp(18);
         hero.addView(TelegyouKit.avatar(c), av);
 
-        TextView name = TelegyouUi.text(c, "Telegyou", 38, Color.WHITE, true);
+        int heroTextColor = org.telegram.messenger.TelegyouExpressive.design()
+                ? org.telegram.messenger.TelegyouExpressive.onSurface(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark())
+                : Color.WHITE;
+        int heroSubColor = org.telegram.messenger.TelegyouExpressive.design()
+                ? org.telegram.messenger.TelegyouExpressive.onSurfaceVariant(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark())
+                : 0xA0FFFFFF;
+        TextView name = TelegyouUi.text(c, "Telegyou", 38, heroTextColor, true);
         hero.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        TextView ver = TelegyouUi.text(c, TelegyouTheme.VERSION, 16, 0xA0FFFFFF, false);
+        TextView ver = TelegyouUi.text(c, TelegyouTheme.VERSION, 16, heroSubColor, false);
         ver.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(8), TelegyouUi.dp(18), TelegyouUi.dp(8));
         hero.addView(ver, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 

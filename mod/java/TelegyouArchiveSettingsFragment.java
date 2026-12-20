@@ -2,9 +2,11 @@ package org.telegram.ui;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.TypedValue;
@@ -35,6 +37,25 @@ import java.util.HashSet;
 public class TelegyouArchiveSettingsFragment extends TelegyouPage {
 
     private int seenVer;
+
+    private void styleSurface(View view) {
+        if (view == null || !TelegyouExpressive.design()) return;
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(TelegyouExpressive.surfaceContainerLow());
+        bg.setCornerRadius(TelegyouUi.dp(24));
+        view.setBackground(bg);
+        view.setElevation(0f);
+    }
+
+    private int primaryTextColor() {
+        return TelegyouExpressive.design()
+                ? TelegyouExpressive.onSurface(Theme.isCurrentThemeDark()) : Color.WHITE;
+    }
+
+    private int secondaryTextColor() {
+        return TelegyouExpressive.design()
+                ? TelegyouExpressive.onSurfaceVariant(Theme.isCurrentThemeDark()) : 0x99FFFFFF;
+    }
 
     private interface Get {
         boolean get(boolean edit, int kind);
@@ -136,7 +157,7 @@ public class TelegyouArchiveSettingsFragment extends TelegyouPage {
     }
 
     private TextView colHeader(Context c, String label, final boolean editCol, final Get g, final Set s) {
-        TextView h = TelegyouUi.text(c, label, 13.5f, 0x99FFFFFF, true);
+        TextView h = TelegyouUi.text(c, label, 13.5f, secondaryTextColor(), true);
         h.setGravity(Gravity.CENTER);
         h.setPadding(TelegyouUi.dp(4), TelegyouUi.dp(8), TelegyouUi.dp(4), TelegyouUi.dp(8));
         h.setBackground(TelegyouUi.round(0x00000000, 12));
@@ -157,6 +178,7 @@ public class TelegyouArchiveSettingsFragment extends TelegyouPage {
 
     private View grid(Context c, final Get g, final Set s) {
         LinearLayout card = TelegyouUi.card(c);
+        styleSurface(card);
         LinearLayout head = new LinearLayout(c);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -171,7 +193,7 @@ public class TelegyouArchiveSettingsFragment extends TelegyouPage {
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(TelegyouUi.dp(20), 0, TelegyouUi.dp(8), 0);
-            TextView t = TelegyouUi.text(c, TelegyouLang.t(names[k]), 16, 0xFFFFFFFF, true);
+            TextView t = TelegyouUi.text(c, TelegyouLang.t(names[k]), 16, primaryTextColor(), true);
             t.setSingleLine(true);
             t.setEllipsize(android.text.TextUtils.TruncateAt.END);
             row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.6f));
@@ -188,10 +210,15 @@ public class TelegyouArchiveSettingsFragment extends TelegyouPage {
     private View presetChip(Context c, String label, boolean on, final int mode) {
         boolean dark = Theme.isCurrentThemeDark();
         int onCol = TelegyouExpressive.design() ? TelegyouExpressive.onM3Accent(dark) : TelegyouTheme.onAccent();
-        TextView t = TelegyouUi.text(c, label, 13.5f, 0xFFFFFFFF, on);
+        TextView t = TelegyouUi.text(c, label, 13.5f, on ? (TelegyouExpressive.design() ? TelegyouExpressive.onM3Accent(dark) : TelegyouTheme.onAccent()) : secondaryTextColor(), on);
         if (on) {
             t.setTextColor(onCol);
             t.setBackground(TelegyouUi.accentGrad(999));
+        } else if (TelegyouExpressive.design()) {
+            GradientDrawable idle = new GradientDrawable();
+            idle.setColor(TelegyouExpressive.surfaceContainerHigh());
+            idle.setCornerRadius(TelegyouUi.dp(999));
+            t.setBackground(idle);
         } else {
             t.setBackground(TelegyouUi.glass(999));
         }
@@ -293,6 +320,7 @@ public class TelegyouArchiveSettingsFragment extends TelegyouPage {
         seenVer = TelegyouDeletedArchive.configVersion;
 
         LinearLayout master = TelegyouUi.card(c);
+        styleSurface(master);
         master.addView(new TelegyouUi.SwitchRow(c,
                 TelegyouLang.t("Сообщения об удалённых и изменённых"),
                 TelegyouLang.t("Общий переключатель уведомлений. Чаты из списка ниже присылают уведомления всегда."),
@@ -333,6 +361,7 @@ public class TelegyouArchiveSettingsFragment extends TelegyouPage {
 
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Всегда уведомлять из этих чатов")));
         LinearLayout chats = TelegyouUi.card(c);
+        styleSurface(chats);
         final ArrayList<Long> forced = TelegyouDeletedArchive.forcedChats();
         if (forced.isEmpty()) {
             TextView none = TelegyouUi.text(c, TelegyouLang.t("Чатов нет"), 15, 0x80FFFFFF, false);
@@ -439,7 +468,7 @@ public class TelegyouArchiveSettingsFragment extends TelegyouPage {
             TextView tv = new TextView(c);
             tv.setText(name);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15.5f);
-            tv.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            tv.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
             tv.setSingleLine(true);
             tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
             tv.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));

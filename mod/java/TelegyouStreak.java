@@ -23,7 +23,7 @@ public class TelegyouStreak {
     private static final String PREFS = "telegyou_streak";
     private static final int ACTIVATE_DAYS = 3;
     private static final int MAX_RECOVER = 3;
-    private static final long RECOVER_WINDOW = 8L * 3600 * 1000;
+    private static final long RECOVER_WINDOW = 5L * 3600 * 1000;
 
     /** Запись стрика для одного диалога. */
     public static class Entry {
@@ -42,6 +42,7 @@ public class TelegyouStreak {
         public long meDay = 0;
         public long themDay = 0;
         public boolean test = false;
+        public boolean ended = false;
     }
 
     /** Статистика чата. */
@@ -101,6 +102,15 @@ public class TelegyouStreak {
             e.meDay = o.optLong("me");
             e.themDay = o.optLong("them");
             e.test = o.optBoolean("test");
+            e.ended = o.optBoolean("ended", false);
+            if (e.brokenAt != 0 && System.currentTimeMillis() - e.brokenAt > RECOVER_WINDOW) {
+                e.brokenAt = 0;
+                e.days = 0;
+                e.ended = true;
+                e.test = false;
+                save(e);
+                clearBadges();
+            }
             return e;
         } catch (Throwable t) {
             return null;
@@ -125,6 +135,7 @@ public class TelegyouStreak {
             o.put("me", e.meDay);
             o.put("them", e.themDay);
             o.put("test", e.test);
+            o.put("ended", e.ended);
             prefs().edit().putString(key(e.dialogId), o.toString()).apply();
         } catch (Throwable ignored) {
         }
@@ -157,7 +168,7 @@ public class TelegyouStreak {
 
     /**
      * Обновить стрик при сообщении. День засчитывается, когда за этот день написали ОБА.
-     * Дни подряд складываются; пропуск целого дня обрывает стрик (8 часов на восстановление).
+     * Дни подряд складываются; пропуск целого дня обрывает стрик (5 часов на восстановление).
      */
     public static synchronized boolean onMessage(long dialogId, String name, boolean fromMe) {
         try {
@@ -177,6 +188,7 @@ public class TelegyouStreak {
                 // восстановить уже нельзя: начинаем заново
                 e.brokenAt = 0;
                 e.days = 0;
+                e.ended = true;
                 e.test = false;
             }
             if (fromMe) {
@@ -189,8 +201,10 @@ public class TelegyouStreak {
                     e.days++;
                 } else {
                     e.days = 1;
+                    e.ended = false;
+                    e.brokenAt = 0;
                     e.startTime = now;
-                    e.streakMsgs = 1;
+                    e.streakMsgs = 0;
                 }
                 e.lastDay = day;
                 if (e.days > e.bestDays) {
@@ -212,6 +226,7 @@ public class TelegyouStreak {
         Entry e = get(dialogId);
         if (e == null || e.brokenAt != 0 || e.days < ACTIVATE_DAYS) return false;
         e.brokenAt = System.currentTimeMillis();
+        e.ended = false;
         save(e);
         clearBadges();
         notifyBroken(e);
@@ -233,6 +248,7 @@ public class TelegyouStreak {
         e.meDay = e.lastDay;
         e.themDay = e.lastDay;
         e.brokenAt = 0;
+        e.ended = false;
         e.startTime = now - (e.days - 1) * 86400000L;
         e.lastMsgTime = now;
         e.test = true;
@@ -278,22 +294,131 @@ public class TelegyouStreak {
         }
     }
 
-    /** Самолётик и дни стрика у ника; оттенок постепенно меняется с длиной серии. */
+    /** Статичная M3-плашка с самолётиком для имени в списке чатов и шапке переписки. */
     public static CharSequence decorateName(long dialogId, CharSequence name) {
-        int d = badgeDays(dialogId);
-        if (d <= 0 || name == null) return name;
+        if (name == null) return null;
+        Entry e = get(dialogId);
+        if (e == null || (e.days < ACTIVATE_DAYS && !((e.brokenAt != 0 || e.ended) && e.bestDays >= ACTIVATE_DAYS))) return name;
+        String state = visualState(e);
+        e = get(dialogId);
+        if (e == null) return name;
+        int shownDays = e.ended ? 0 : e.days;
+        int color;
+        if ("warning".equals(state)) color = 0xFFA8A2B2;
+        else if ("crashed".equals(state)) color = 0xFFED8490;
+        else if ("ended".equals(state)) color = 0xFFCAC4D0;
+        else color = TelegyouTheme.accent();
+
         android.text.SpannableStringBuilder out = new android.text.SpannableStringBuilder(name);
+        out.append("  ");
         int start = out.length();
-        out.append(" \u2708\uFE0E").append(String.valueOf(d));
-        int color = d < 7 ? 0xFFB8C7D9 : d < 30 ? 0xFF63B3FF : d < 100 ? 0xFFFFC857 : 0xFFFF7B54;
-        out.setSpan(new android.text.style.ForegroundColorSpan(color), start, out.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        out.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), start, out.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        out.append(String.valueOf(shownDays));
+        out.setSpan(new StreakBadgeSpan(shownDays, color, state), start, out.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         return out;
+    }
+
+    private static final android.graphics.Paint STREAK_SPAN_PAINT = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    private static final android.graphics.Path STREAK_SPAN_PLANE = new android.graphics.Path();
+    private static final android.graphics.RectF STREAK_SPAN_RECT = new android.graphics.RectF();
+
+    static {
+        STREAK_SPAN_PLANE.moveTo(39, 11);
+        STREAK_SPAN_PLANE.lineTo(9, 23.5f);
+        STREAK_SPAN_PLANE.lineTo(21, 27.5f);
+        STREAK_SPAN_PLANE.lineTo(25, 39);
+        STREAK_SPAN_PLANE.close();
+    }
+
+    private static final class StreakBadgeSpan extends android.text.style.ReplacementSpan {
+        private final int days;
+        private final int color;
+        private final String state;
+
+        StreakBadgeSpan(int days, int color, String state) {
+            this.days = days;
+            this.color = color;
+            this.state = state;
+        }
+
+        @Override
+        public int getSize(android.graphics.Paint paint, CharSequence text, int start, int end,
+                           android.graphics.Paint.FontMetricsInt fm) {
+            float h = paint.getTextSize();
+            return (int) (h * 1.9f + paint.measureText(String.valueOf(days)) + h * .45f);
+        }
+
+        @Override
+        public void draw(android.graphics.Canvas canvas, CharSequence text, int start, int end,
+                         float x, int top, int y, int bottom, android.graphics.Paint source) {
+            android.graphics.Paint p = STREAK_SPAN_PAINT;
+            p.set(source);
+            float h = source.getTextSize() * 1.05f;
+            float icon = h * .78f;
+            float width = getSize(source, text, start, end, null);
+            android.graphics.RectF bg = STREAK_SPAN_RECT;
+            bg.set(x, y - h * .82f, x + width, y + h * .2f);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            p.setColor((color & 0x00FFFFFF) | 0x22000000);
+            canvas.drawRoundRect(bg, h * .5f, h * .5f, p);
+
+            canvas.save();
+            canvas.translate(x + h * .22f + icon * .12f, y - h * .68f);
+            canvas.scale(icon / 48f, icon / 48f);
+            float rotation = "warning".equals(state) ? 28f :
+                    ("crashed".equals(state) || "ended".equals(state) ? 112f : -18f);
+            canvas.rotate(rotation, 24f, 24f);
+            if ("crashed".equals(state) || "ended".equals(state)) {
+                canvas.scale(1f, -1f, 24f, 24f);
+            }
+            p.setColor(color);
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            canvas.drawPath(STREAK_SPAN_PLANE, p);
+            p.setStyle(android.graphics.Paint.Style.STROKE);
+            p.setStrokeWidth(4f);
+            p.setStrokeJoin(android.graphics.Paint.Join.ROUND);
+            canvas.drawPath(STREAK_SPAN_PLANE, p);
+            canvas.drawLine(39, 11, 21, 27.5f, p);
+            canvas.restore();
+
+            p.setStyle(android.graphics.Paint.Style.FILL);
+            p.setColor(color);
+            p.setTextSize(h * .72f);
+            p.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+            float textX = x + h * 1.1f;
+            canvas.drawText(String.valueOf(days), textX, y - (p.ascent() + p.descent()) / 2f, p);
+            if ("ended".equals(state)) {
+                p.setColor(0x66CAC4D0);
+                p.setStrokeWidth(1f);
+                canvas.drawLine(x + h * .12f, y - h * .3f, x + width - h * .12f, y - h * .3f, p);
+            }
+        }
     }
 
     /** Активен ли стрик (>= порог). */
     public static boolean active(Entry e) {
-        return e != null && e.days >= ACTIVATE_DAYS && e.brokenAt == 0 && e.lastDay >= today() - 1;
+        return e != null && !e.ended && e.days >= ACTIVATE_DAYS && e.brokenAt == 0 && e.lastDay >= today() - 1;
+    }
+
+    /** Визуальное состояние самолётика для профиля, списка стриков и карточки стрика. */
+    public static String visualState(Entry e) {
+        if (e == null) return "good";
+        if (!e.ended && e.brokenAt == 0 && e.days >= ACTIVATE_DAYS && e.lastDay < today() - 1) {
+            checkBreak(e.dialogId);
+            e = get(e.dialogId);
+            if (e == null) return "good";
+        }
+        if (e.ended) return "ended";
+        if (e.brokenAt != 0) return "crashed";
+        if (active(e) && e.lastDay != today()) return "warning";
+        return "good";
+    }
+
+    /** Можно ли восстановить упавший стрик прямо сейчас. */
+    public static boolean canRecover(Entry e) {
+        return e != null && e.brokenAt != 0 && !e.ended
+                && System.currentTimeMillis() - e.brokenAt <= RECOVER_WINDOW
+                && recoverLeft(e) > 0;
     }
 
     /** Кэшированная проверка для пилл в списке чатов (онDraw): не парсит JSON каждый раз. */
@@ -332,10 +457,18 @@ public class TelegyouStreak {
             long day = today();
             // целый день пропущен (вчера не засчитан) — обрыв; дни сохраняются для восстановления
             if (e.lastDay < day - 1) {
-                e.brokenAt = now;
+                Calendar start = Calendar.getInstance();
+                start.set(Calendar.HOUR_OF_DAY, 0);
+                start.set(Calendar.MINUTE, 0);
+                start.set(Calendar.SECOND, 0);
+                start.set(Calendar.MILLISECOND, 0);
+                e.brokenAt = start.getTimeInMillis();
+                e.ended = false;
                 save(e);
                 clearBadges();
-                notifyBroken(e);
+                if (now - e.brokenAt <= RECOVER_WINDOW) {
+                    notifyBroken(e);
+                }
                 return true;
             }
             return false;
@@ -344,7 +477,7 @@ public class TelegyouStreak {
         }
     }
 
-    /** Восстановить стрик, если прошло не больше 8 часов после обрыва. */
+    /** Восстановить стрик, если прошло не больше пяти часов после обрыва. */
     public static synchronized boolean recover(long dialogId) {
         try {
             Entry e = get(dialogId);
@@ -353,6 +486,12 @@ public class TelegyouStreak {
             }
             long now = System.currentTimeMillis();
             if (now - e.brokenAt > RECOVER_WINDOW) {
+                e.brokenAt = 0;
+                e.days = 0;
+                e.ended = true;
+                e.test = false;
+                save(e);
+                clearBadges();
                 return false;
             }
             long m = month();
@@ -376,7 +515,8 @@ public class TelegyouStreak {
 
     /** Восстановлений осталось в этом месяце. */
     public static int recoverLeft(Entry e) {
-        if (e == null) {
+        if (e == null || e.brokenAt == 0 || e.ended
+                || System.currentTimeMillis() - e.brokenAt > RECOVER_WINDOW) {
             return 0;
         }
         try {
@@ -564,7 +704,7 @@ public class TelegyouStreak {
                     continue;
                 }
                 long left = deadline - now;
-                if (fresh.lastDay != today() && left < twoHours && left >= 0) {
+                if (popupsEnabled() && fresh.lastDay != today() && left < twoHours && left >= 0) {
                     // уже предупреждали? ключ "warn_" + dialogId + "_" + day
                     long day = today();
                     String wk = "warn_" + fresh.dialogId + "_" + day;
@@ -598,8 +738,8 @@ public class TelegyouStreak {
             open.putExtra("currentAccount", UserConfig.selectedAccount);
             android.app.PendingIntent pi = android.app.PendingIntent.getActivity(c, (int) (e.dialogId ^ (e.dialogId >>> 32)), open,
                     android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
-            android.app.Notification n = b.setContentTitle(TelegyouLang.t("Стрик завершён"))
-                    .setContentText(name + ": " + e.days + " дн. · " + e.streakMsgs + " сообщений за серию. Статистика сохранена в профиле чата.")
+            android.app.Notification n = b.setContentTitle(TelegyouLang.t("Самолёт упал"))
+                    .setContentText(name + ": " + e.days + " дн. · " + e.streakMsgs + " сообщений за серию. Восстановить можно в течение 5 часов.")
                     .setSmallIcon(android.R.drawable.ic_dialog_info).setContentIntent(pi).setAutoCancel(true).build();
             nm.notify("telegyou_streak_broken_" + e.dialogId, 700002, n);
         } catch (Throwable ignored) { }

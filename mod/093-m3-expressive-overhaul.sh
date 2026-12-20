@@ -134,6 +134,60 @@ patch_once(
     "LoginActivity стилизован",
 )
 
+# 8b) LoginActivity: unified M3 surfaces and expressive typography for country/phone entry.
+patch_once(
+    "LoginActivity.java",
+    "TelegyouExpressive.styleLoginHeader",
+    "            addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 8, 32, 0));\n",
+    "            addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 8, 32, 0));\n"
+    "            org.telegram.messenger.TelegyouExpressive.styleLoginHeader(titleView, subtitleView); // telegyou:m3e-login\n",
+    "LoginActivity typography",
+)
+patch_once(
+    "LoginActivity.java",
+    "TelegyouExpressive.styleLoginContainer(countryOutlineView)",
+    "            addView(countryOutlineView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 58, 16, 24, 16, 14));\n",
+    "            addView(countryOutlineView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 58, 16, 24, 16, 14));\n"
+    "            org.telegram.messenger.TelegyouExpressive.styleLoginContainer(countryOutlineView); // telegyou:m3e-login\n",
+    "LoginActivity country field",
+)
+patch_once(
+    "LoginActivity.java",
+    "TelegyouExpressive.styleLoginContainer(phoneOutlineView)",
+    "            addView(phoneOutlineView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 58, 16, 8, 16, 8));\n",
+    "            addView(phoneOutlineView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 58, 16, 8, 16, 8));\n"
+    "            org.telegram.messenger.TelegyouExpressive.styleLoginContainer(phoneOutlineView); // telegyou:m3e-login\n",
+    "LoginActivity phone field",
+)
+
+# 8c) Two-step verification: same surface language as phone login.
+patch_once(
+    "TwoStepVerificationActivity.java",
+    "TelegyouExpressive.styleLoginContainer(passwordOutlineView)",
+    "        passwordOutlineView = new OutlineTextContainerView(context);\n",
+    "        passwordOutlineView = new OutlineTextContainerView(context);\n"
+    "        org.telegram.messenger.TelegyouExpressive.styleLoginContainer(passwordOutlineView); // telegyou:m3e-login\n",
+    "Two-step password field",
+)
+
+# 8d) Login password and recovery-email steps share the same M3 field surface.
+patch_once(
+    "LoginActivity.java",
+    "TelegyouExpressive.styleLoginContainer(outlineCodeField)",
+    "            outlineCodeField = new OutlineTextContainerView(context);\n",
+    "            outlineCodeField = new OutlineTextContainerView(context);\n"
+    "            org.telegram.messenger.TelegyouExpressive.styleLoginContainer(outlineCodeField); // telegyou:m3e-login\n",
+    "LoginActivity password field",
+)
+patch_once(
+    "LoginActivity.java",
+    "TelegyouExpressive.styleLoginContainer(emailOutlineView)",
+    "            emailOutlineView = new OutlineTextContainerView(context);\n",
+    "            emailOutlineView = new OutlineTextContainerView(context);\n"
+    "            org.telegram.messenger.TelegyouExpressive.styleLoginContainer(emailOutlineView); // telegyou:m3e-login\n",
+    "LoginActivity recovery email field",
+)
+
 # 9) Switch: переключатели Material 3 с расширяющимся кружком и галочкой внутри
 patch_once(
     "Components/Switch.java",
@@ -148,35 +202,6 @@ patch_once(
     "        }\n"
     "        if (iconDrawable == null && overrideColorProgress == 0 && org.telegram.messenger.TelegyouExpressive.drawM3Switch(this, canvas, getMeasuredWidth(), getMeasuredHeight(), progress, resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark())) { return; } // telegyou:m3e\n",
     "Switch M3 с галочкой подключён",
-)
-
-# 10) SeekBarView: split-track слайдер M3 Expressive с вертикальной ручкой в зазоре
-patch_once(
-    "Components/SeekBarView.java",
-    "TelegyouExpressive.drawM3Slider",
-    "        float centerY = getMeasuredHeight() / 2f;\n"
-    "        float left = selectorWidth / 2f, right = getMeasuredWidth() - selectorWidth / 2;\n",
-    "        float centerY = getMeasuredHeight() / 2f;\n"
-    "        float left = selectorWidth / 2f, right = getMeasuredWidth() - selectorWidth / 2;\n"
-    "        if (!twoSided && bufferedProgress <= 0 && minProgress < 0 && org.telegram.messenger.TelegyouExpressive.drawM3Slider(canvas, left, right, centerY, left + thumbX, pressed)) { return; } // telegyou:m3e\n",
-    "SeekBarView M3 split-track подключён",
-)
-
-# 11) FilterTabsView: индивидуальные таблетки-чипы M3 Expressive для папок чатов
-patch_once(
-    "Components/FilterTabsView.java",
-    "TelegyouExpressive.drawFolderChips",
-    "            final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);\n"
-    "            selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));\n"
-    "            selectorDrawable.setAlpha(31);\n"
-    "            selectorDrawable.draw(canvas);\n",
-    "            if (!org.telegram.messenger.TelegyouExpressive.drawFolderChips(canvas, listView, indicatorX, indicatorWidth, add, dp(TAB_INTERNAL_PADDING))) {\n"
-    "                final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);\n"
-    "                selectorDrawable.setBounds((int) (indicatorX - dp(TAB_INTERNAL_PADDING) - add), y, (int) (indicatorX + indicatorWidth + dp(TAB_INTERNAL_PADDING) + add), y + dp(28));\n"
-    "                selectorDrawable.setAlpha(31);\n"
-    "                selectorDrawable.draw(canvas);\n"
-    "            } // telegyou:m3e\n",
-    "FilterTabsView M3 чипы папок подключены",
 )
 
 # 12) FragmentSearchField: капсула поиска M3 Expressive (Hinted search bar)
@@ -217,4 +242,230 @@ patch_once(
     "            org.telegram.messenger.TelegyouExpressive.stylePasscodeButton(frameLayout, a); // telegyou:m3e\n",
     "PasscodeView кнопки M3 подключены",
 )
+
+# 14) DialogsActivity: rounded M3 cards for the actual chat list (folder navigation itself is untouched).
+patch_once(
+    "DialogsActivity.java",
+    "TelegyouExpressive.attachDialogs(viewPage.listView)",
+    "            viewPage.listView = new DialogsRecyclerView(context, viewPage);\n",
+    "            viewPage.listView = new DialogsRecyclerView(context, viewPage);\n"
+    "            org.telegram.messenger.TelegyouExpressive.attachDialogs(viewPage.listView); // telegyou:m3e-dialogs\n",
+    "DialogsActivity chat cards",
+)
+
+# 15) ChatActivity: tonal conversation canvas and matching top app bar.
+patch_once(
+    "ChatActivity.java",
+    "TelegyouExpressive.styleChatBackground(contentView)",
+    "        fragmentView = contentView = new ChatActivityFragmentView(context, parentLayout);\n",
+    "        fragmentView = contentView = new ChatActivityFragmentView(context, parentLayout);\n"
+    "        org.telegram.messenger.TelegyouExpressive.styleChatBackground(contentView); // telegyou:m3e-chat\n"
+    "        org.telegram.messenger.TelegyouExpressive.styleChatHeader(actionBar); // telegyou:m3e-chat\n",
+    "ChatActivity surfaces",
+)
+
+
+# 16) ChatActivityEnterView: unified M3 Expressive composer surface (keeps all send/attach controls intact).
+patch_once(
+    "Components/ChatActivityEnterView.java",
+    "TelegyouExpressive.styleChatComposer(textFieldContainer)",
+    "        textFieldContainer.setPadding(0, dp(1), 0, 0);\n",
+    "        textFieldContainer.setPadding(0, dp(1), 0, 0);\n"
+    "        org.telegram.messenger.TelegyouExpressive.styleChatComposer(textFieldContainer); // telegyou:m3e-composer\n",
+    "ChatActivityEnterView composer surface",
+)
+
+
+
+# 17) LoginActivity: consistent M3 Expressive typography across every authentication step.
+patch_once(
+    "LoginActivity.java",
+    "telegyou:m3e-login-password-header",
+    "            confirmTextView.setText(getString(R.string.LoginPasswordTextShort));\n"
+    "            addView(confirmTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 12, 8, 12, 0));\n",
+    "            confirmTextView.setText(getString(R.string.LoginPasswordTextShort));\n"
+    "            addView(confirmTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 12, 8, 12, 0));\n"
+    "            org.telegram.messenger.TelegyouExpressive.styleLoginHeader(titleView, confirmTextView); // telegyou:m3e-login-password-header\n",
+    "LoginActivity password typography",
+)
+patch_once(
+    "LoginActivity.java",
+    "telegyou:m3e-login-email-header",
+    "            subtitleView.setText(getString(R.string.AddEmailSubtitle));\n"
+    "            addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 8, 32, 0));\n",
+    "            subtitleView.setText(getString(R.string.AddEmailSubtitle));\n"
+    "            addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 8, 32, 0));\n"
+    "            org.telegram.messenger.TelegyouExpressive.styleLoginHeader(titleView, subtitleView); // telegyou:m3e-login-email-header\n",
+    "LoginActivity email typography",
+)
+patch_once(
+    "LoginActivity.java",
+    "telegyou:m3e-login-email-code-header",
+    "            addView(confirmTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 24, 8, 24, 0));\n",
+    "            addView(confirmTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 24, 8, 24, 0));\n"
+    "            org.telegram.messenger.TelegyouExpressive.styleLoginHeader(titleView, confirmTextView); // telegyou:m3e-login-email-code-header\n",
+    "LoginActivity email code typography",
+)
+patch_once(
+    "LoginActivity.java",
+    "telegyou:m3e-login-restore-code-header",
+    "            confirmTextView.setText(getString(R.string.RestoreEmailSentInfo));\n"
+    "            addView(confirmTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 12, 8, 12, 0));\n",
+    "            confirmTextView.setText(getString(R.string.RestoreEmailSentInfo));\n"
+    "            addView(confirmTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 12, 8, 12, 0));\n"
+    "            org.telegram.messenger.TelegyouExpressive.styleLoginHeader(titleView, confirmTextView); // telegyou:m3e-login-restore-code-header\n",
+    "LoginActivity restore code typography",
+)
+patch_once(
+    "LoginActivity.java",
+    "telegyou:m3e-login-new-password-header",
+    "            addView(confirmTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 8, 6, 8, 16));\n",
+    "            addView(confirmTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 8, 6, 8, 16));\n"
+    "            org.telegram.messenger.TelegyouExpressive.styleLoginHeader(titleTextView, confirmTextView); // telegyou:m3e-login-new-password-header\n",
+    "LoginActivity new password typography",
+)
+patch_once(
+    "LoginActivity.java",
+    "telegyou:m3e-login-register-header",
+    "            addView(descriptionTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 8, 6, 8, 0));\n",
+    "            addView(descriptionTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 8, 6, 8, 0));\n"
+    "            org.telegram.messenger.TelegyouExpressive.styleLoginHeader(titleTextView, descriptionTextView); // telegyou:m3e-login-register-header\n",
+    "LoginActivity registration typography",
+)
+patch_once(
+    "TwoStepVerificationActivity.java",
+    "telegyou:m3e-two-step-header",
+    "        linearLayout.addView(subtitleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 42, 8, 42, 0));\n",
+    "        linearLayout.addView(subtitleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 42, 8, 42, 0));\n"
+    "        org.telegram.messenger.TelegyouExpressive.styleLoginHeader(titleTextView, subtitleTextView); // telegyou:m3e-two-step-header\n",
+    "Two-step verification typography",
+)
+
+# 18) IntroActivity: keep the button shimmer on vsync only while the view is visible.
+patch_once(
+    "IntroActivity.java",
+    "telegyou:m3e-intro-animation",
+    "                cellFlickerDrawable.draw(canvas, AndroidUtilities.rectTmp, getMeasuredHeight() / 2f, null);\n"
+    "                invalidate();\n",
+    "                cellFlickerDrawable.draw(canvas, AndroidUtilities.rectTmp, getMeasuredHeight() / 2f, null);\n"
+    "                if (isShown()) postInvalidateOnAnimation(); // telegyou:m3e-intro-animation\n",
+    "IntroActivity lifecycle-aware shimmer",
+)
+
+
+
+# 19) LoginActivity: M3 surfaces for new-password and registration fields.
+patch_once(
+    "LoginActivity.java",
+    "telegyou:m3e-login-new-password-field",
+    "                OutlineTextContainerView outlineField = new OutlineTextContainerView(context);\n"
+    "                outlineFields[a] = outlineField;\n",
+    "                OutlineTextContainerView outlineField = new OutlineTextContainerView(context);\n"
+    "                outlineFields[a] = outlineField;\n"
+    "                org.telegram.messenger.TelegyouExpressive.styleLoginContainer(outlineField); // telegyou:m3e-login-new-password-field\n",
+    "LoginActivity new password fields",
+)
+patch_once(
+    "LoginActivity.java",
+    "telegyou:m3e-login-first-name-field",
+    "            firstNameOutlineView = new OutlineTextContainerView(context);\n",
+    "            firstNameOutlineView = new OutlineTextContainerView(context);\n"
+    "            org.telegram.messenger.TelegyouExpressive.styleLoginContainer(firstNameOutlineView); // telegyou:m3e-login-first-name-field\n",
+    "LoginActivity first name field",
+)
+patch_once(
+    "LoginActivity.java",
+    "telegyou:m3e-login-last-name-field",
+    "            lastNameOutlineView = new OutlineTextContainerView(context);\n",
+    "            lastNameOutlineView = new OutlineTextContainerView(context);\n"
+    "            org.telegram.messenger.TelegyouExpressive.styleLoginContainer(lastNameOutlineView); // telegyou:m3e-login-last-name-field\n",
+    "LoginActivity last name field",
+)
+patch_once(
+    "LoginActivity.java",
+    "telegyou:m3e-login-reset-header",
+    "            innerLinearLayout.addView(confirmTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 12, 8, 12, 0));\n",
+    "            innerLinearLayout.addView(confirmTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 12, 8, 12, 0));\n"
+    "            org.telegram.messenger.TelegyouExpressive.styleLoginHeader(titleView, confirmTextView); // telegyou:m3e-login-reset-header\n",
+    "LoginActivity reset account typography",
+)
+
+# 20) PasscodeView: expressive digit and dot styling while preserving the native morph state machine.
+patch_once(
+    "Components/PasscodeView.java",
+    "telegyou:m3e-passcode-digits",
+    "                characterTextViews.add(textView);\n",
+    "                characterTextViews.add(textView);\n"
+    "                org.telegram.messenger.TelegyouExpressive.stylePasscodeCharacter(textView, false); // telegyou:m3e-passcode-digits\n",
+    "PasscodeView digit typography",
+)
+patch_once(
+    "Components/PasscodeView.java",
+    "telegyou:m3e-passcode-dots",
+    "                dotTextViews.add(textView);\n",
+    "                dotTextViews.add(textView);\n"
+    "                org.telegram.messenger.TelegyouExpressive.stylePasscodeCharacter(textView, true); // telegyou:m3e-passcode-dots\n",
+    "PasscodeView dot typography",
+)
+
+
+
+# 21) ChatAttachAlert: unify the media picker with the same expressive sheet surface.
+# The picker keeps its own layout, selection, camera and gesture behavior.
+# 22) ProfileActivity: expressive name hierarchy and a tonal status chip.
+# The avatar/story transition, profile actions and scrolling geometry stay untouched.
+patch_once(
+    "ProfileActivity.java",
+    "telegyou:m3e-profile-name",
+    "        nameTextView.setTypeface(AndroidUtilities.bold());\n",
+    "        nameTextView.setTypeface(AndroidUtilities.bold());\n"
+    "        if (org.telegram.messenger.TelegyouExpressive.design()) {\n"
+    "            nameTextView.setTextSizePx(dp(20));\n"
+    "            nameTextView.setTypeface(android.graphics.Typeface.create(\"sans-serif-medium\", android.graphics.Typeface.NORMAL));\n"
+    "        } // telegyou:m3e-profile-name\n",
+    "ProfileActivity expressive name hierarchy",
+)
+patch_once(
+    "ProfileActivity.java",
+    "telegyou:m3e-profile-status",
+    "        onlineTextView.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(2), AndroidUtilities.dp(4), AndroidUtilities.dp(2));\n",
+    "        onlineTextView.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(2), AndroidUtilities.dp(4), AndroidUtilities.dp(2));\n"
+    "        if (org.telegram.messenger.TelegyouExpressive.design()) {\n"
+    "            onlineTextView.setTextSizePx(dp(14));\n"
+    "            android.graphics.drawable.GradientDrawable statusBg = new android.graphics.drawable.GradientDrawable();\n"
+    "            statusBg.setColor(org.telegram.messenger.TelegyouExpressive.surfaceContainerHigh());\n"
+    "            statusBg.setCornerRadius(dp(14));\n"
+    "            onlineTextView.setBackground(statusBg);\n"
+    "            onlineTextView.setPadding(dp(9), dp(4), dp(9), dp(4));\n"
+    "        } // telegyou:m3e-profile-status\n",
+    "ProfileActivity tonal status chip",
+)
+
+patch_once(
+    "Components/ChatAttachAlert.java",
+    "telegyou:m3e-attach-sheet",
+    "        containerView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, 0);\n",
+    "        containerView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, 0);\n"
+    "        org.telegram.messenger.TelegyouExpressive.styleSheet(containerView); // telegyou:m3e-attach-sheet\n",
+    "ChatAttachAlert M3 sheet surface",
+)
+
+
+# 23) HeaderCell: M3 Expressive section-label typography for profile and settings sections.
+# Only the header label is retuned; row geometry, accessibility heading and animated variants stay intact.
+patch_once(
+    "Cells/HeaderCell.java",
+    "telegyou:m3e-section-header",
+    "            ThemeBind.textColor(textView, textColorKey, resourcesProvider);\n"
+    "            textView.setTag(textColorKey);\n",
+    "            ThemeBind.textColor(textView, textColorKey, resourcesProvider);\n"
+    "            if (org.telegram.messenger.TelegyouExpressive.design()) {\n"
+    "                textView.setTextColor(org.telegram.messenger.TelegyouExpressive.onSurfaceVariant(Theme.isCurrentThemeDark()));\n"
+    "                textView.setTypeface(android.graphics.Typeface.create(\"sans-serif-medium\", android.graphics.Typeface.NORMAL));\n"
+    "                textView.setLetterSpacing(0.035f);\n"
+    "            } // telegyou:m3e-section-header\n"
+    "            textView.setTag(textColorKey);\n",
+    "HeaderCell M3 section typography",
+)
+
 PY

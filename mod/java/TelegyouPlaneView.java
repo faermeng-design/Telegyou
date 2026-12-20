@@ -1,0 +1,195 @@
+package org.telegram.ui;
+
+import android.animation.ValueAnimator;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.view.View;
+import android.view.animation.AccelerateDecelerateInterpolator;
+
+import org.telegram.messenger.TelegyouTheme;
+
+/** M3 Expressive streak plane. Animated only on profile, streak list and streak detail screens. */
+public final class TelegyouPlaneView extends View {
+    private static final String GOOD = "good";
+    private static final String WARNING = "warning";
+    private static final String CRASHED = "crashed";
+    private static final String ENDED = "ended";
+
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path plane = new Path();
+    private final ValueAnimator animator;
+    private final RectF ground = new RectF();
+    private String state = GOOD;
+    private int days = -1;
+    private float phase;
+    private boolean animated = false;
+
+    public TelegyouPlaneView(Context context) {
+        super(context);
+        setWillNotDraw(false);
+        plane.moveTo(39, 11);
+        plane.lineTo(9, 23.5f);
+        plane.lineTo(21, 27.5f);
+        plane.lineTo(25, 39);
+        plane.close();
+
+        animator = ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(2200L);
+        animator.setRepeatCount(ValueAnimator.INFINITE);
+        animator.setInterpolator(new AccelerateDecelerateInterpolator());
+        animator.addUpdateListener(a -> {
+            phase = (Float) a.getAnimatedValue();
+            invalidate();
+        });
+    }
+
+    public void setStreakDays(int value) {
+        days = Math.max(0, value);
+        invalidate();
+    }
+
+    public void setState(String value, boolean animate) {
+        if (value == null) value = GOOD;
+        if (!GOOD.equals(value) && !WARNING.equals(value) && !CRASHED.equals(value) && !ENDED.equals(value)) {
+            value = GOOD;
+        }
+        state = value;
+        animated = animate;
+        updateAnimator();
+        invalidate();
+    }
+
+    /** Compatibility for existing callers. */
+    public void setFlying(boolean value) {
+        setState(value ? GOOD : CRASHED, false);
+    }
+
+    /** Compatibility with older mod screens; refresh never enables animation by itself. */
+    public void refresh() {
+        updateAnimator();
+        invalidate();
+    }
+
+    private void updateAnimator() {
+        boolean shouldRun = animated && (GOOD.equals(state) || WARNING.equals(state)) && isAttachedToWindow();
+        if (shouldRun && !animator.isStarted()) {
+            animator.start();
+        } else if (!shouldRun && animator.isStarted()) {
+            animator.cancel();
+            phase = 0f;
+        }
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        updateAnimator();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (animator.isStarted()) animator.cancel();
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        super.onDraw(canvas);
+        float scale = Math.min(getWidth() / 64f, getHeight() / 54f);
+        if (scale <= 0f) return;
+
+        int color = TelegyouTheme.accent();
+        float dx = 0f, dy = 0f, rotation = -18f, scaleY = 1f, alpha = 1f;
+        if (WARNING.equals(state)) {
+            color = 0xFFA8A2B2;
+            dx = (float) Math.sin(phase * Math.PI * 2) * 2f;
+            dy = (float) Math.sin(phase * Math.PI * 2) * 3f;
+            rotation = 28f + (float) Math.sin(phase * Math.PI * 2) * 5f;
+        } else if (CRASHED.equals(state) || ENDED.equals(state)) {
+            color = CRASHED.equals(state) ? 0xFFED8490 : 0xFFCAC4D0;
+            dy = 10f;
+            rotation = 112f;
+            scaleY = -1f;
+            if (ENDED.equals(state)) alpha = .42f;
+        } else {
+            dx = (float) Math.sin(phase * Math.PI * 2) * 2.4f;
+            dy = -2f - (float) Math.sin(phase * Math.PI * 2) * 3f;
+            rotation = -18f + (float) Math.sin(phase * Math.PI * 2) * 4f;
+        }
+
+        canvas.save();
+        canvas.translate(getWidth() / 2f, getHeight() / 2f);
+        canvas.scale(scale, scale);
+        if (CRASHED.equals(state) || ENDED.equals(state)) {
+            paint.setColor(color);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1.5f);
+            paint.setAlpha(Math.round(110 * alpha));
+            canvas.drawLine(-26, 24, 26, 24, paint);
+        }
+
+        canvas.save();
+        canvas.translate(dx, dy);
+        canvas.rotate(rotation);
+        canvas.scale(1f, scaleY);
+
+        if (GOOD.equals(state) || WARNING.equals(state)) {
+            paint.setColor(color);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(1.5f);
+            paint.setAlpha(Math.round((WARNING.equals(state) ? 110 : 165) * alpha));
+            float flow = (phase * 13f) % 10f;
+            canvas.drawLine(-29 - flow, -2, -18 - flow, -2, paint);
+            canvas.drawLine(-27 - flow, 5, -17 - flow, 5, paint);
+        }
+
+        fill.setColor(color);
+        fill.setStyle(Paint.Style.FILL);
+        fill.setAlpha(Math.round(42 * alpha));
+        canvas.drawPath(plane, fill);
+        paint.setColor(color);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(2.1f);
+        paint.setStrokeJoin(Paint.Join.ROUND);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setAlpha(Math.round(255 * alpha));
+        canvas.drawPath(plane, paint);
+        canvas.drawLine(39, 11, 21, 27.5f, paint);
+        canvas.restore();
+        canvas.restore();
+
+        if (days >= 0) {
+            float textSize = Math.max(10f, Math.min(22f, getWidth() * .10f));
+            paint.setStyle(Paint.Style.FILL);
+            paint.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
+            paint.setTextSize(textSize);
+            paint.setColor(color);
+            String label = String.valueOf(days);
+            float textWidth = paint.measureText(label);
+            float padX = textSize * .62f;
+            float padY = textSize * .24f;
+            float pillWidth = textWidth + padX * 2f;
+            float pillHeight = textSize + padY * 2f;
+            float left = (getWidth() - pillWidth) / 2f;
+            float top = getHeight() - pillHeight - Math.max(1f, textSize * .12f);
+            ground.set(left, top, left + pillWidth, top + pillHeight);
+            fill.setColor(color);
+            fill.setAlpha(Math.round(34 * alpha));
+            canvas.drawRoundRect(ground, pillHeight / 2f, pillHeight / 2f, fill);
+            paint.setColor(color);
+            paint.setAlpha(Math.round(255 * alpha));
+            float baseline = top + padY + textSize - (paint.descent() + paint.ascent()) / 2f;
+            canvas.drawText(label, left + padX, baseline, paint);
+            if (ENDED.equals(state)) {
+                paint.setColor(0x66CAC4D0);
+                paint.setStrokeWidth(1f);
+                canvas.drawLine(left + 2f, top + pillHeight / 2f, left + pillWidth - 2f, top + pillHeight / 2f, paint);
+            }
+        }
+    }
+}

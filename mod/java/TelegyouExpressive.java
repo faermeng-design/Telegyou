@@ -507,6 +507,22 @@ public class TelegyouExpressive {
         }
     }
 
+    /** M3 Expressive composer surface; applied once when the chat input is created. */
+    public static void styleChatComposer(View view) {
+        if (!design() || view == null) return;
+        try {
+            boolean isDark = dark();
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setColor(inputPanelBg(isDark));
+            bg.setCornerRadius(AndroidUtilities.dp(28));
+            bg.setStroke(AndroidUtilities.dp(1), inputPanelStroke(isDark));
+            view.setBackground(bg);
+            view.setElevation(0f);
+            view.setClipToOutline(false);
+        } catch (Throwable ignored) {
+        }
+    }
+
     // ---- список чатов ----
 
     private static final int TAG = 0x7e1e9001;
@@ -739,12 +755,27 @@ public class TelegyouExpressive {
         }
     }
 
+    /** Reuses caller-owned storage; no arrays, comparators or iterators are allocated during RecyclerView drawing. */
+    private static void sortChildrenByTop(RecyclerView parent, int count, View[] orderedViews) {
+        for (int i = 0; i < count; i++) {
+            View child = parent.getChildAt(i);
+            float childTop = child.getTop() + child.getTranslationY();
+            int j = i - 1;
+            while (j >= 0 && orderedViews[j].getTop() + orderedViews[j].getTranslationY() > childTop) {
+                orderedViews[j + 1] = orderedViews[j];
+                j--;
+            }
+            orderedViews[j + 1] = child;
+        }
+    }
+
     private static class Cards extends RecyclerView.ItemDecoration {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final android.graphics.Path path = new android.graphics.Path();
         private final float[] radii = new float[8];
+        private View[] orderedViews = new View[16];
         private Boolean lastOn;
 
         @Override
@@ -794,28 +825,22 @@ public class TelegyouExpressive {
                 }
                 return;
             }
-            View[] views = new View[n];
-            for (int i = 0; i < n; i++) {
-                views[i] = parent.getChildAt(i);
+            if (orderedViews.length < n) {
+                orderedViews = new View[Math.max(n, orderedViews.length * 2)];
             }
-            java.util.Arrays.sort(views, new java.util.Comparator<View>() {
-                @Override
-                public int compare(View a, View b) {
-                    return Float.compare(a.getTop() + a.getTranslationY(), b.getTop() + b.getTranslationY());
-                }
-            });
+            sortChildrenByTop(parent, n, orderedViews);
             int g = AndroidUtilities.dp(GAP);
             float R = AndroidUtilities.dp(RADIUS), r = AndroidUtilities.dp(INNER);
             int slop = AndroidUtilities.dp(4);
             boolean d = dark();
             for (int i = 0; i < n; i++) {
-                View v = views[i];
+                View v = orderedViews[i];
                 if (!card(v)) {
                     continue;
                 }
                 float ty = v.getTranslationY();
-                boolean prev = i > 0 && card(views[i - 1]) && Math.abs(views[i - 1].getBottom() + views[i - 1].getTranslationY() - (v.getTop() + ty)) < slop;
-                boolean next = i < n - 1 && card(views[i + 1]) && Math.abs(views[i + 1].getTop() + views[i + 1].getTranslationY() - (v.getBottom() + ty)) < slop;
+                boolean prev = i > 0 && card(orderedViews[i - 1]) && Math.abs(orderedViews[i - 1].getBottom() + orderedViews[i - 1].getTranslationY() - (v.getTop() + ty)) < slop;
+                boolean next = i < n - 1 && card(orderedViews[i + 1]) && Math.abs(orderedViews[i + 1].getTop() + orderedViews[i + 1].getTranslationY() - (v.getBottom() + ty)) < slop;
                 int pos = prev && next ? POS_MID : prev ? POS_BOTTOM : next ? POS_TOP : POS_SINGLE;
                 setClip(v, pos);
                 float top = prev ? r : R, bot = next ? r : R;
@@ -826,7 +851,6 @@ public class TelegyouExpressive {
                 path.addRoundRect(rect, radii, android.graphics.Path.Direction.CW);
                 DialogCell dc = (DialogCell) v;
                 boolean unread = dc.getHasUnread() && !dc.getIsMuted();
-                paint.setStyle(Paint.Style.FILL);
                 paint.setColor(unread ? unreadColor() : dc.getIsPinned() ? pinnedColor() : cardColor());
                 paint.setAlpha((int) (255 * v.getAlpha()));
                 c.drawPath(path, paint);
@@ -838,6 +862,7 @@ public class TelegyouExpressive {
                     c.drawRoundRect(rect.left + AndroidUtilities.dp(3.5f), cy - bh, rect.left + AndroidUtilities.dp(7f), cy + bh, AndroidUtilities.dp(2), AndroidUtilities.dp(2), bar);
                 }
             }
+            for (int i = 0; i < n; i++) orderedViews[i] = null;
         }
     }
 
@@ -1160,7 +1185,7 @@ public class TelegyouExpressive {
     }
 
     /** Material 3 Expressive индивидуальные таблетки-чипы для папок (FilterTabsView). */
-    public static boolean drawFolderChips(Canvas canvas, android.view.ViewGroup listView, int indicatorX, int indicatorW, float addW, int padPx) {
+    public static boolean drawFolderChips(Canvas canvas, android.view.ViewGroup listView, float indicatorX, float indicatorW, float addW, int padPx) {
         if (!design() || canvas == null || listView == null) {
             return false;
         }
@@ -1232,6 +1257,15 @@ public class TelegyouExpressive {
         }
     }
 
+    /** Expressive color/typography for the existing digit-to-dot morph; animation logic remains untouched. */
+    public static void stylePasscodeCharacter(android.widget.TextView view, boolean dot) {
+        if (!design() || view == null) return;
+        boolean d = dark();
+        view.setTextColor(dot ? m3Accent(d) : onSurface(d));
+        view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, dot ? 30 : 34);
+        view.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+    }
+
     public static boolean stylePasscodeButton(android.view.ViewGroup btn, int index) {
         if (!design() || btn == null) {
             return false;
@@ -1278,6 +1312,33 @@ public class TelegyouExpressive {
         }
     }
 
+    /** M3 Expressive login field surface. Called once while the login page is built. */
+    public static void styleLoginContainer(View container) {
+        if (!design() || container == null) return;
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(surfaceContainerLow());
+        bg.setCornerRadius(AndroidUtilities.dp(22));
+        container.setBackground(bg);
+        container.setClipToOutline(true);
+        container.setElevation(0f);
+    }
+
+    /** Shared typography for onboarding and authentication headers. */
+    public static void styleLoginHeader(android.widget.TextView title, android.widget.TextView subtitle) {
+        if (!design()) return;
+        if (title != null) {
+            title.setTextColor(onSurface(dark()));
+            title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 27);
+            title.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            title.setLetterSpacing(-0.015f);
+        }
+        if (subtitle != null) {
+            subtitle.setTextColor(onSurfaceVariant(dark()));
+            subtitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15);
+            subtitle.setLineSpacing(AndroidUtilities.dp(3), 1f);
+        }
+    }
+
     public static void styleIntroButton(android.graphics.drawable.GradientDrawable bg, android.widget.TextView btn) {
         if (!design()) {
             return;
@@ -1315,6 +1376,7 @@ public class TelegyouExpressive {
         private final RectF rect = new RectF();
         private final android.graphics.Path path = new android.graphics.Path();
         private final float[] radii = new float[8];
+        private View[] orderedViews = new View[16];
 
         private static boolean shouldDecorate(RecyclerView parent) {
             if (!design() || parent == null) {
@@ -1336,7 +1398,8 @@ public class TelegyouExpressive {
             return n.contains("SettingsCell") || n.contains("CheckCell") || n.contains("TextCell")
                     || n.contains("SettingCell") || n.contains("NotificationsCheckCell")
                     || n.contains("DrawerActionCell") || n.contains("UserCell")
-                    || n.contains("AccountSelectCell");
+                    || n.contains("AccountSelectCell") || n.contains("TextDetailCell")
+                    || n.contains("AboutLinkCell");
         }
 
         @Override
@@ -1358,41 +1421,35 @@ public class TelegyouExpressive {
             if (n == 0) {
                 return;
             }
-            View[] views = new View[n];
-            for (int i = 0; i < n; i++) {
-                views[i] = parent.getChildAt(i);
+            if (orderedViews.length < n) {
+                orderedViews = new View[Math.max(n, orderedViews.length * 2)];
             }
-            java.util.Arrays.sort(views, new java.util.Comparator<View>() {
-                @Override
-                public int compare(View a, View b) {
-                    return Float.compare(a.getTop() + a.getTranslationY(), b.getTop() + b.getTranslationY());
-                }
-            });
+            sortChildrenByTop(parent, n, orderedViews);
             int g = AndroidUtilities.dp(1.8f);
             float R = AndroidUtilities.dp(24), r = AndroidUtilities.dp(5);
             int slop = AndroidUtilities.dp(4);
             int fillCol = cardColor();
             for (int i = 0; i < n; i++) {
-                View v = views[i];
+                View v = orderedViews[i];
                 if (!isCardCell(v)) {
                     continue;
                 }
                 float ty = v.getTranslationY();
-                boolean prev = i > 0 && isCardCell(views[i - 1])
-                        && Math.abs(views[i - 1].getBottom() + views[i - 1].getTranslationY() - (v.getTop() + ty)) < slop;
-                boolean next = i < n - 1 && isCardCell(views[i + 1])
-                        && Math.abs(views[i + 1].getTop() + views[i + 1].getTranslationY() - (v.getBottom() + ty)) < slop;
+                boolean prev = i > 0 && isCardCell(orderedViews[i - 1])
+                        && Math.abs(orderedViews[i - 1].getBottom() + orderedViews[i - 1].getTranslationY() - (v.getTop() + ty)) < slop;
+                boolean next = i < n - 1 && isCardCell(orderedViews[i + 1])
+                        && Math.abs(orderedViews[i + 1].getTop() + orderedViews[i + 1].getTranslationY() - (v.getBottom() + ty)) < slop;
                 float top = prev ? r : R, bot = next ? r : R;
                 radii[0] = radii[1] = radii[2] = radii[3] = top;
                 radii[4] = radii[5] = radii[6] = radii[7] = bot;
                 rect.set(v.getLeft(), v.getTop() + ty + g, v.getRight(), v.getBottom() + ty - g);
                 path.reset();
                 path.addRoundRect(rect, radii, android.graphics.Path.Direction.CW);
-                paint.setStyle(Paint.Style.FILL);
                 paint.setColor(fillCol);
                 paint.setAlpha((int) (255 * v.getAlpha()));
                 c.drawPath(path, paint);
             }
+            for (int i = 0; i < n; i++) orderedViews[i] = null;
         }
     }
 }

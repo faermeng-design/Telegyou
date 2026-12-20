@@ -263,6 +263,7 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
         linearLayout.addView(subtitleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 42, 8, 42, 0));
 
         passwordOutlineView = new OutlineTextContainerView(context);
+        org.telegram.messenger.TelegyouExpressive.styleLoginContainer(passwordOutlineView); // telegyou:m3e-login
         passwordOutlineView.setText(getString(R.string.EnterPassword));
         passwordOutlineView.animateSelection(1f, false);
         linearLayout.addView(passwordOutlineView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 24, 24, 24, 0));
