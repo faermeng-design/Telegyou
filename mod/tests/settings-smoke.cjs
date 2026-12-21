@@ -18,7 +18,10 @@ async function run() {
                     switchTab(0);
                 }, light);
                 for (let i = 0; i < 4; i++) {
-                    await page.locator('.nav-btn').nth(i).click();
+                    const target = page.locator('.nav-btn').nth(i);
+                    await target.click();
+                    assert.equal(await target.evaluate(el => getComputedStyle(el).outlineStyle), 'none');
+                    assert.equal(await target.evaluate(el => getComputedStyle(el).webkitTapHighlightColor), 'rgba(0, 0, 0, 0)');
                     await page.evaluate(async () => {
                         const bar = document.querySelector('#dock-bar');
                         bar.getBoundingClientRect();

@@ -200,10 +200,23 @@ final class TelegyouVideoView extends LinearLayout {
                 dp(16)+(w==null?0:w.getSystemWindowInsetRight()),dp(compact?4:16)+(w==null?0:w.getSystemWindowInsetBottom()));
     }
 
-    void signal(int count) { bars.level=count; bars.invalidate(); }
+    private boolean initialized;
+    private boolean previousPeerMute, previousInvite;
+    void signal(int count) {
+        if (bars.level != count) { bars.level=count; bars.invalidate(); }
+    }
 
     void update(boolean local,boolean remote,boolean front,boolean mutedHere,boolean peerMuted,
                 boolean canInvite,int signal,String emojis) {
+        signal(signal);
+        if (emojis!=null && !TextUtils.equals(key.getText(), emojis)) key.setText(emojis);
+        if (!preview && initialized && this.local==local && this.remote==remote &&
+                this.front==front && microphoneOff==mutedHere && previousPeerMute==peerMuted &&
+                previousInvite==canInvite) return;
+        if (preview || this.front!=front) flip.image.animate().rotation(front?0:180).setDuration(280).start();
+        initialized=true;
+        previousPeerMute=peerMuted;
+        previousInvite=canInvite;
         this.local=local;
         this.remote=remote;
         this.front=front;
@@ -215,14 +228,10 @@ final class TelegyouVideoView extends LinearLayout {
         invite.setVisibility(canInvite ? VISIBLE : INVISIBLE);
         flip.setEnabled(local);
         flip.setAlpha(local?1f:.45f);
-        flip.image.animate().rotation(front?0:180).setDuration(280).start();
         camera.label.setText(local?"Выкл. видео":"Вкл. видео");
         camera.color(local?primary:button,local?onPrimary:ink,local?19:30);
         mic.label.setText(mutedHere?"Вкл. звук":"Выкл. звук");
         mic.color(mutedHere?coral:button,mutedHere?onCoral:ink,mutedHere?19:30);
-        if (emojis!=null) key.setText(emojis);
-        bars.level=signal;
-        bars.invalidate();
         invalidate();
     }
     private final class Bars extends View {

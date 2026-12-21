@@ -19874,10 +19874,18 @@ public class ChatActivity extends BaseFragment implements
             if (isCompactMode()) {
                 return getCompactBackground();
             }
+            int custom = org.telegram.messenger.TelegyouColors.chatBackground();
+            if (custom != 0) {
+                if (telegyouWallpaper == null || telegyouWallpaper.getColor() != custom) {
+                    telegyouWallpaper = new ColorDrawable(custom);
+                }
+                return telegyouWallpaper;
+            }
             Drawable drawable = themeDelegate.getWallpaperDrawable();
             return drawable != null ? drawable : super.getNewDrawable();
         }
 
+        private ColorDrawable telegyouWallpaper;
         private ColorDrawable compactBackground;
 
         Drawable getCompactBackground() {
@@ -19889,6 +19897,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         protected boolean getNewDrawableMotion() {
+            if (!isCompactMode() && org.telegram.messenger.TelegyouColors.chatBackground() != 0) return false;
             if (themeDelegate.wallpaper == null) {
                 return super.getNewDrawableMotion();
             }
@@ -44799,6 +44808,10 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public int getColor(int key) {
+            if (!ownCompactResources && (chatTheme != null || backgroundDrawable != null)) {
+                Integer color = org.telegram.messenger.TelegyouColors.chatOverride(key, isDark);
+                if (color != null) return color;
+            }
             if (animatingColors != null) {
                 int index = animatingColors.indexOfKey(key);
                 if (index >= 0) {
@@ -44835,6 +44848,10 @@ public class ChatActivity extends BaseFragment implements
         }
 
         public int getCurrentColor(int key, boolean ignoreAnimation) {
+            if (!ownCompactResources && (chatTheme != null || backgroundDrawable != null)) {
+                Integer color = org.telegram.messenger.TelegyouColors.chatOverride(key, isDark);
+                if (color != null) return color;
+            }
             if (chatTheme == null && backgroundDrawable == null) {
                 return Theme.getColor(key);
             }

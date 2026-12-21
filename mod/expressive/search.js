@@ -42,7 +42,11 @@ function openSettingsSearch() {
       }
       nativeOpen(route);
     };
-    return {button, key: normalize([title,button.textContent,tags].join(' '))};
+    const related = title === 'Входящие звонки'
+      ? [T('Предпросмотр звонка'), T('Предпросмотр видеозвонка'), T('Кнопки вместо слайдера')]
+      : title === 'Нижняя панель' ? [T('Размер панели'), T('Компактная'), T('Крупная')]
+      : title === 'Шрифт интерфейса' ? [T('Выбрать шрифт из файлов')] : [];
+    return {button, key: normalize([title, button.textContent, tags, ...related].join(' '))};
   });
   const empty = document.createElement('p');
   empty.textContent = T('Ничего не найдено');

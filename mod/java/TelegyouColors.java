@@ -47,23 +47,73 @@ public class TelegyouColors {
         return ApplicationLoader.applicationContext.getSharedPreferences("telegyou_colors", Context.MODE_PRIVATE);
     }
 
+    // Theme lookups run on the UI and rendering threads. Publish one immutable snapshot.
+    private static volatile int[] chosen;
+    private static synchronized int[] loadColors() {
+        if (chosen != null) return chosen;
+        if (ApplicationLoader.applicationContext == null) return null;
+        SharedPreferences storage = prefs();
+        int[] values = new int[APP_BG + 1];
+        for (int i = 0; i < values.length; i++) values[i] = storage.getInt("g" + i, 0);
+        return chosen = values;
+    }
+
     public static int get(int group) {
-        try {
-            return prefs().getInt("g" + group, 0);
-        } catch (Throwable t) {
-            return 0;
+        int[] values = chosen;
+        if (values == null) values = loadColors();
+        return values != null && group >= 0 && group < values.length ? values[group] : 0;
+    }
+
+    private static synchronized void invalidateColors() {
+        chosen = null;
+        map = null;
+    }
+
+    private static final class ChatPalette {
+        int version;
+        int background;
+        boolean customAccent;
+    }
+    private static volatile ChatPalette chatPalette;
+    private static ChatPalette chatPalette() {
+        ChatPalette p = chatPalette;
+        int version = TelegyouTheme.version;
+        if (p == null || p.version != version) {
+            p = new ChatPalette();
+            p.version = version;
+            p.customAccent = !TelegyouTheme.accentAuto();
+            if (TelegyouTheme.hasCustomBackground()) p.background = TelegyouTheme.bgColor();
+            chatPalette = p;
         }
+        return p;
+    }
+
+    public static int chatBackground() {
+        int explicit = get(CHAT_BG);
+        if (explicit != 0) return explicit;
+        return TelegyouExpressive.design() ? chatPalette().background : 0;
+    }
+
+    // Per-dialog themes have their own table and bypass Theme.getColor.
+    public static Integer chatOverride(int key, boolean dark) {
+        SparseIntArray colors = map();
+        if (colors != null) {
+            int index = colors.indexOfKey(key);
+            if (index >= 0) return colors.valueAt(index);
+        }
+        if (!chatPalette().customAccent || !TelegyouExpressive.design()) return null;
+        return TelegyouExpressive.overrideThemeColor(key, dark);
     }
 
     public static void set(int group, int color) {
         prefs().edit().putInt("g" + group, color).apply();
-        map = null;
+        invalidateColors();
         Theme.refreshThemeColors();
     }
 
     public static void reset() {
         prefs().edit().clear().apply();
-        map = null;
+        invalidateColors();
         Theme.refreshThemeColors();
     }
 
@@ -151,7 +201,10 @@ public class TelegyouColors {
                 return null;
             }
             try {
-                map = m = build();
+                synchronized (TelegyouColors.class) {
+                    m = map;
+                    if (m == null) map = m = build();
+                }
             } catch (Throwable t) {
                 return null;
             }

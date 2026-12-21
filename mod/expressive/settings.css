@@ -125,3 +125,13 @@ body.m3e-light, body.light-mode {
   #settings-search.open .modal-box { animation:settingsEnter .23s var(--spring) }
 }
 @keyframes settingsEnter { from { opacity:0; transform:translateY(-8px) scale(.98) } }
+
+/* Keep keyboard navigation visible, without WebView's default orange tap outline. */
+html body :is(button, a, [role="switch"], [onclick], .nav-btn) {
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+html body :is(button, a, [role="switch"], [onclick], .nav-btn):focus-visible {
+  outline: 2px solid var(--pri);
+  outline-offset: -4px;
+}

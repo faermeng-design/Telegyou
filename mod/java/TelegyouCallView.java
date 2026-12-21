@@ -170,34 +170,10 @@ final class TelegyouCallView extends LinearLayout {
                     (android.view.accessibility.AccessibilityManager)c.getSystemService(Context.ACCESSIBILITY_SERVICE);
             boolean accessible = am != null && am.isTouchExplorationEnabled();
             boolean showButtons = retry || buttons(c) || accessible;
-            LinearLayout replies = row(66);
-            Slide slider = new Slide(c);
-            addView(slider, new LayoutParams(-1,dp(76)));
-            slider.setVisibility(showButtons ? GONE : VISIBLE);
-            replies.setVisibility(showButtons ? VISIBLE : GONE);
-            if (!retry && !accessible && !compact) {
-                LinearLayout modes = new LinearLayout(c);
-                modes.setBackground(TelegyouUi.round(surface,22));
-                modes.setPadding(dp(4),dp(4),dp(4),dp(4));
-                TextView slideMode=label("Слайдер",13,ink);
-                TextView buttonMode=label("Кнопки",13,ink);
-                modes.addView(slideMode,new LayoutParams(dp(86),dp(34)));
-                modes.addView(buttonMode,new LayoutParams(dp(86),dp(34)));
-                center.addView(modes);
-                Runnable paintMode=()->{
-                    boolean enabled=replies.getVisibility()==VISIBLE;
-                    int fill=night?0xff433756:0xffebe1f7;
-                    slideMode.setBackground(enabled?null:TelegyouUi.round(fill,18));
-                    buttonMode.setBackground(enabled?TelegyouUi.round(fill,18):null);
-                    buttonMode.setSelected(enabled);
-                    slideMode.setSelected(!enabled);
-                };
-                paintMode.run();
-                slideMode.setOnClickListener(v->{replies.setVisibility(GONE);slider.setVisibility(VISIBLE);paintMode.run();});
-                buttonMode.setOnClickListener(v->{slider.setVisibility(GONE);replies.setVisibility(VISIBLE);paintMode.run();});
-            }
-            {
-
+            if (!showButtons) {
+                addView(new Slide(c), new LayoutParams(-1,dp(76)));
+            } else {
+                LinearLayout replies = row(66);
                 TextView no = chip(retry ? "Закрыть" : "Отклонить", DECLINE, retry ? "Закрыть" : "Отклонить", () -> actions.answer(false));
                 TextView yes = chip(retry ? "Повторить" : "Ответить", ACCEPT, retry ? "Повторить" : "Ответить", () -> actions.answer(true));
                 tint(no,red,night ? 0xff2d0b10 : Color.WHITE);
@@ -470,6 +446,7 @@ final class TelegyouCallView extends LinearLayout {
         private boolean tracking;
         private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Symbol icon=new Symbol(ACCEPT);
+        private final String declineLabel="Отклонить", answerLabel="Ответить";
         Slide(Context c) {
             super(c);
             setBackground(TelegyouUi.round(surface,38));
@@ -525,10 +502,10 @@ final class TelegyouCallView extends LinearLayout {
             if (getWidth()>=dp(320)) {
                 pen.setColor(red);
                 pen.setAlpha((int)(255*(1-amount)));
-                c.drawText("Отклонить",(x-r)/2+dp(12),base,pen);
+                c.drawText(declineLabel,(x-r)/2+dp(12),base,pen);
                 pen.setColor(green);
                 pen.setAlpha((int)(255*(1-amount)));
-                c.drawText("Ответить",x+(x+r)/2-dp(12),base,pen);
+                c.drawText(answerLabel,x+(x+r)/2-dp(12),base,pen);
             }
             x+=offset*range();
             pen.setColor(androidx.core.graphics.ColorUtils.blendARGB(accent,offset<0?red:green,Math.abs(offset)));

@@ -31,7 +31,7 @@ public class TelegyouTheme {
     };
 
     /** Растёт при любом изменении оформления, чтобы страницы перерисовывались. */
-    public static int version = 0;
+    public static volatile int version = 0;
 
     private static SharedPreferences prefs() {
         return ApplicationLoader.applicationContext.getSharedPreferences("telegyou_theme", Context.MODE_PRIVATE);
@@ -125,6 +125,10 @@ public class TelegyouTheme {
         }
         version++;
         TelegyouDesignSwitch.version++;
+    }
+
+    public static boolean hasCustomBackground() {
+        return prefs().contains("bg");
     }
 
     public static int bgColor() {

@@ -46,7 +46,9 @@ change("function switchTab(idx) {", """function switchTab(idx) {
 change("  updateDockPill(idx);\n  render();", "  updateDockPill(idx);\n  render();\n  enterSettingsPage(direction);")
 change("""onclick="toggleKey('${k}')\"""", """role="switch" aria-checked="${!!state[k]}" data-flag="${k}" onclick="toggleKey('${k}')\"""",2)
 change("  saveState();\n  render();\n}\n\nfunction switchTab", "  saveState();\n  updateSettingsSwitches();\n}\n\nfunction switchTab")
-change("Telegyou · 3.9.2", "Telegyou · 3.9.2 (7388)")
+build = int(next(line.split("=")[1] for line in Path("gradle.properties").read_text().splitlines()
+                 if line.startswith("APP_VERSION_CODE=")))
+change("Telegyou · 3.9.2", f"Telegyou · 3.9.2 ({build})")
 # Avoid repeated synchronous WebView-to-Java calls for the same setting labels.
 change("function T(s) {", """var labelCache;
 function T(s) {""")
