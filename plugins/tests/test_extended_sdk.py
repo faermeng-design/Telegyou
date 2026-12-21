@@ -30,9 +30,19 @@ class ExtendedSDK(unittest.TestCase):
             (root / 'metainfo.json').write_text(json.dumps({'id': name}))
             (root / 'res' / 'test.json').write_text(json.dumps({'id': name}))
             (root / 'strings' / 'en.json').write_text('{"title":"Hi {0}"}')
-            (root / 'helper.py').write_text('name = ' + repr(name))
+            (root / 'helper.py').write_text("""from elyx import metainfo
+name = metainfo['id']
+def late():
+    from .nested import identity
+    return identity()
+""")
+            (root / 'nested').mkdir()
+            (root / 'nested' / '__init__.py').write_text("""def identity():
+    import elyx
+    return elyx.assets.test.content_json()['id']
+""")
             (root / 'entry.py').write_text('''from base_plugin import BasePlugin
-from .helper import name
+from .helper import name, late
 class Plugin(BasePlugin):
     def on_plugin_load(self):
         from elyx import settings
@@ -40,7 +50,7 @@ class Plugin(BasePlugin):
 
     def identify(self):
         from elyx import assets, strings
-        return name, assets.test.content_json()["id"], strings("title",name,locale="fr")
+        return name, late(), strings("title",name,locale="fr")
 ''')
         for count in [1, 2]:
             result = self.load()
@@ -51,6 +61,17 @@ class Plugin(BasePlugin):
                 self.assertEqual(inst.get_setting('count'), count)
                 with self.assertRaises((RuntimeError, ValueError)):
                     module.elyx.assets.read("../entry.py")
+
+        self.assertNotIn("elyx", sys.modules)
+        loader._unload("one")
+        self.assertNotIn(loader._module_name("one") + ".nested", sys.modules)
+        self.assertEqual(loader._loaded["two"][1].identify()[1], "two")
+
+    def test_annotated_metadata_is_literal_only(self):
+        path = self.folder / "typed.py"
+        path.write_text('__id__: str = "typed_id"\n__version__: str = unknown()')
+        self.assertTrue(loader._looks_like_plugin(path))
+        self.assertEqual(loader._read_meta(path), {"id": "typed_id"})
 
     def test_lifecycle_and_settings(self):
         (self.folder / 'demo.plugin').write_text('''from base_plugin import BasePlugin

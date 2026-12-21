@@ -135,3 +135,11 @@ html body :is(button, a, [role="switch"], [onclick], .nav-btn):focus-visible {
   outline: 2px solid var(--pri);
   outline-offset: -4px;
 }
+
+/* Archive controls must keep their intrinsic width under WebView text scaling. */
+#screen .archive-options { flex:0 0 40px; height:40px; padding:0; display:grid; place-items:center; margin-inline-start:8px }
+#screen .archive-filters { display:flex; gap:8px; overflow-x:auto; padding-bottom:10px; scrollbar-width:none }
+#screen .archive-filters .swatch-btn { flex:none; min-width:max-content; white-space:nowrap; font-size:13px; line-height:1.35 }
+#screen .arch-grid-table { grid-template-columns:minmax(72px,1fr) max-content max-content; overflow-x:auto }
+#screen .arch-col-head { white-space:nowrap; font-size:clamp(11px,3.2vw,13px); padding-inline:3px }
+#screen .arch-row-label { font-size:14px; overflow-wrap:anywhere }

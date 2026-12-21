@@ -2,6 +2,7 @@
 # Система плагинов и формат .plugin - функция exteraGram (exteraSquad),
 # https://github.com/exteraSquad/exteraGram (GPL-3.0-or-later).
 import ast
+from importlib.machinery import PathFinder, SourceFileLoader, SourcelessFileLoader
 import json
 import os
 import sys
@@ -26,15 +27,26 @@ def _read_tree(path):
         return ast.parse(f.read(), path)
 
 
+def _metadata_name(node):
+    if isinstance(node, ast.AnnAssign):
+        target = node.target
+    elif isinstance(node, ast.Assign) and len(node.targets) == 1:
+        target = node.targets[0]
+    else:
+        return None
+    if isinstance(target, ast.Name) and target.id in META_KEYS:
+        return target.id.strip("_")
+
+
 def _read_meta(path, tree=None):
     """Читает метаданные без запуска кода (как в exteraGram: __id__, __name__ ...)."""
     meta = {}
     tree = tree or _read_tree(path)
     for node in tree.body:
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 \
-                and isinstance(node.targets[0], ast.Name) and node.targets[0].id in META_KEYS:
+        key = _metadata_name(node)
+        if key:
             try:
-                meta[node.targets[0].id.strip("_")] = ast.literal_eval(node.value)
+                meta[key] = ast.literal_eval(node.value)
             except Exception:
                 pass
     return meta
@@ -44,8 +56,7 @@ def _looks_like_plugin(path, tree=None):
     """Do not mistake helper .py files in plugin bundles for standalone plugins."""
     try:
         tree = tree or _read_tree(path)
-        if any(isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in META_KEYS for t in n.targets)
-               for n in tree.body):
+        if any(_metadata_name(n) for n in tree.body):
             return True
         for node in tree.body:
             if not isinstance(node, ast.ClassDef):
@@ -290,6 +301,40 @@ def _elyx_info(root):
     elif entry.endswith(".py"):
         meta = _read_meta(entry)
     return refmap, meta, entry, root
+
+
+class _BundleLoader:
+    """Supply the owning bundle's imports to helpers, including deferred imports."""
+    def __init__(self, loader, package):
+        self.loader = loader
+        self.package = package
+
+    def __getattr__(self, key):
+        return getattr(self.loader, key)
+
+    def exec_module(self, module):
+        module.__builtins__ = self.package.__builtins__
+        module.elyx = self.package.elyx
+        self.loader.exec_module(module)
+
+
+class _BundleFinder:
+    @staticmethod
+    def find_spec(fullname, path=None, target=None):
+        if not path or not fullname.startswith("telegyou_plugin_"):
+            return None
+        package = sys.modules.get(fullname.partition(".")[0])
+        if package is None or not hasattr(package, "elyx"):
+            return None
+        spec = PathFinder.find_spec(fullname, path, target)
+        if spec and isinstance(spec.loader, (SourceFileLoader, SourcelessFileLoader)):
+            spec.loader = _BundleLoader(spec.loader, package)
+            return spec
+        return None
+
+
+# Install once for the interpreter. No bundle references survive unload here.
+sys.meta_path.insert(sys.meta_path.index(PathFinder) if PathFinder in sys.meta_path else 0, _BundleFinder)
 
 
 def _load_elyx(root, refmap, meta, entry):

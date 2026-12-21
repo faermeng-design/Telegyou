@@ -1421,7 +1421,7 @@ function render() {
           <h2 style="margin:0 0 4px;font-size:22px;">${T('Архив')}</h2>
           <p class="subtext">${T('Удалённые и изменённые сообщения')}</p>
         </div>
-        <button class="bell-btn" onclick="const m=document.getElementById('arch-menu');m.style.display=m.style.display==='block'?'none':'block';">•••</button>
+        <button class="bell-btn archive-options" aria-label="${T('Архив')}" onclick="const m=document.getElementById('arch-menu');m.style.display=m.style.display==='block'?'none':'block';"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
         <div id="arch-menu" style="display:none;position:absolute;right:16px;top:64px;z-index:20;">
           <button class="swatch-btn" onclick="if(NATIVE)NATIVE.open('archive');">${T('Открыть полный архив')}</button>
         </div>
@@ -1438,7 +1438,7 @@ function render() {
       <input class="dev-input" style="margin:0 0 12px;" placeholder="🔍 ${T('Поиск в архиве...')}" value="${esc(state.archiveQuery)}"
              onchange="state.archiveQuery=this.value;render();" />
 
-      <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none;">
+      <div class="archive-filters">
         ${cats.map(c => `
           <button class="swatch-btn ${state.archiveCat === c ? 'active' : ''}" style="padding:8px 14px;border-radius:999px;white-space:nowrap;"
                   onclick="state.archiveCat='${c}';render();">${T(c)}</button>

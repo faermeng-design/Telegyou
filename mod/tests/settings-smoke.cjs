@@ -35,6 +35,36 @@ async function run() {
                     assert.equal(await page.locator('.nav-btn use').count(), 4);
                     assert.ok(await page.locator('.nav-btn use').evaluateAll(icons =>
                         icons.every(el => el.getBBox().width > 0)));
+                    if (i === 3) {
+                        assert.equal(await page.locator('.archive-options svg circle').count(), 3);
+                        await page.locator('.archive-options').click();
+                        assert.ok(await page.locator('#arch-menu').isVisible());
+                        await page.locator('.archive-options').click();
+                        for (const scale of [1, 1.25]) {
+                            const failures = await page.evaluate(scale => {
+                                const issues = [];
+                                const filters = document.querySelector('.archive-filters');
+                                const labels = document.querySelectorAll('.archive-filters button, .arch-col-head');
+                                if (!filters || !document.querySelector('.arch-col-head')) return ['missing controls'];
+                                for (const el of labels) {
+                                    el.style.fontSize = parseFloat(getComputedStyle(el).fontSize) * scale + 'px';
+                                }
+                                for (const el of labels) {
+                                    const range = document.createRange();
+                                    range.selectNodeContents(el);
+                                    if (range.getClientRects().length !== 1 || el.scrollWidth > el.clientWidth)
+                                        issues.push(el.textContent);
+                                    el.style.removeProperty('font-size');
+                                }
+                                filters.scrollLeft = filters.scrollWidth;
+                                if (filters.lastElementChild.getBoundingClientRect().right > filters.getBoundingClientRect().right + 1)
+                                    issues.push('last filter unreachable');
+                                filters.scrollLeft = 0;
+                                return issues;
+                            }, scale);
+                            assert.deepEqual(failures, []);
+                        }
+                    }
                     if (i === 1) {
                         await page.locator('[onclick*="deletedView"]').first().click();
                         assert.equal(await page.locator('.mark-pill use').count(), 12);
