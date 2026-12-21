@@ -1,36 +1,103 @@
--- Run in Supabase SQL Editor after creating a project.
--- Public reads, authenticated anonymous-user uploads, no client updates/deletes.
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('community-banners', 'community-banners', true, 5242880, array['image/jpeg'])
-on conflict (id) do update set public = excluded.public,
-  file_size_limit = excluded.file_size_limit,
-  allowed_mime_types = excluded.allowed_mime_types;
+-- Telegyou: shared banners and private, server-issued badge inventories.
+-- Run in Supabase SQL Editor. The public anon/publishable key is safe in the Android app;
+-- all writes to user_badges remain blocked for anon/authenticated users.
 
-create table if not exists public.community_banners (
-  id bigint generated always as identity primary key,
-  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  object_path text not null unique,
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  username text unique check (char_length(username) between 3 and 24),
+  banner_path text,
+  active_badge_id bigint,
   created_at timestamptz not null default now(),
-  constraint community_banners_path_matches_user check (split_part(object_path, '/', 1) = user_id::text)
+  constraint own_banner check (banner_path is null or starts_with(banner_path, id::text || '/'))
 );
 
-alter table public.community_banners enable row level security;
-grant select, insert on public.community_banners to anon, authenticated;
-grant usage, select on sequence public.community_banners_id_seq to authenticated;
+create table if not exists public.badges (
+  id bigint generated always as identity primary key,
+  name text not null unique,
+  icon_url text not null
+);
 
-drop policy if exists "community banners are readable" on public.community_banners;
-create policy "community banners are readable" on public.community_banners
-  for select to anon, authenticated using (true);
+create table if not exists public.user_badges (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  badge_id bigint not null references public.badges(id) on delete cascade,
+  obtained_at timestamptz not null default now(),
+  primary key (user_id, badge_id)
+);
 
-drop policy if exists "signed-in users publish their own banner rows" on public.community_banners;
-create policy "signed-in users publish their own banner rows" on public.community_banners
-  for insert to authenticated with check (
-    auth.uid() = user_id and split_part(object_path, '/', 1) = auth.uid()::text
-  );
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'owns_active_badge') then
+    alter table public.profiles
+      add constraint owns_active_badge
+      foreign key (id, active_badge_id)
+      references public.user_badges (user_id, badge_id)
+      on delete set null (active_badge_id);
+  end if;
+end $$;
 
-drop policy if exists "users upload banner objects under their id" on storage.objects;
-create policy "users upload banner objects under their id" on storage.objects
-  for insert to authenticated with check (
-    bucket_id = 'community-banners' and (storage.foldername(name))[1] = auth.uid()::text
-  );
+alter table public.profiles enable row level security;
+alter table public.badges enable row level security;
+alter table public.user_badges enable row level security;
 
+revoke all on public.profiles, public.badges, public.user_badges from anon, authenticated;
+grant select on public.profiles, public.badges to anon, authenticated;
+grant select on public.user_badges to authenticated;
+grant insert (id, banner_path) on public.profiles to authenticated;
+grant update (username, banner_path, active_badge_id) on public.profiles to authenticated;
+grant all on public.profiles, public.badges, public.user_badges to service_role;
+
+drop policy if exists "profiles are public" on public.profiles;
+create policy "profiles are public" on public.profiles for select to anon, authenticated using (true);
+
+drop policy if exists "badges are public" on public.badges;
+create policy "badges are public" on public.badges for select to anon, authenticated using (true);
+
+drop policy if exists "inventory is public" on public.user_badges;
+drop policy if exists "read own inventory" on public.user_badges;
+create policy "read own inventory" on public.user_badges
+  for select to authenticated using (user_id = (select auth.uid()));
+
+drop policy if exists "insert own profile" on public.profiles;
+create policy "insert own profile" on public.profiles
+  for insert to authenticated with check (id = (select auth.uid()));
+
+drop policy if exists "update own profile" on public.profiles;
+create policy "update own profile" on public.profiles for update to authenticated
+  using (id = (select auth.uid())) with check (id = (select auth.uid()));
+
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.profiles (id) values (new.id) on conflict (id) do nothing;
+  return new;
+end $$;
+
+do $$
+begin
+  if not exists (select 1 from pg_trigger where tgname = 'on_auth_user_created') then
+    create trigger on_auth_user_created after insert on auth.users
+      for each row execute function public.handle_new_user();
+  end if;
+end $$;
+
+insert into public.profiles (id) select id from auth.users on conflict do nothing;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('banners', 'banners', true, 3145728, array['image/png','image/jpeg','image/webp','image/gif'])
+on conflict (id) do update set public = excluded.public,
+  file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "upload own banner" on storage.objects;
+create policy "upload own banner" on storage.objects for insert to authenticated
+  with check (bucket_id = 'banners' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+drop policy if exists "list own banner" on storage.objects;
+create policy "list own banner" on storage.objects for select to authenticated
+  using (bucket_id = 'banners' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+drop policy if exists "delete own banner" on storage.objects;
+create policy "delete own banner" on storage.objects for delete to authenticated
+  using (bucket_id = 'banners' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- No anon/authenticated INSERT, UPDATE, or DELETE policies exist for user_badges.
+-- Granting rewards must happen on the trusted server, followed by the unique (user_id, badge_id) constraint.
