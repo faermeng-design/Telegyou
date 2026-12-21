@@ -48,7 +48,7 @@ change("""onclick="toggleKey('${k}')\"""", """role="switch" aria-checked="${!!st
 change("  saveState();\n  render();\n}\n\nfunction switchTab", "  saveState();\n  updateSettingsSwitches();\n}\n\nfunction switchTab")
 build = int(next(line.split("=")[1] for line in Path("gradle.properties").read_text().splitlines()
                  if line.startswith("APP_VERSION_CODE=")))
-change("Telegyou · 3.9.2", f"Telegyou · 3.9.2 ({build})")
+change("Telegyou · 3.9.4", f"Telegyou · 3.9.4 ({build})")
 # Avoid repeated synchronous WebView-to-Java calls for the same setting labels.
 change("function T(s) {", """var labelCache;
 function T(s) {""")
@@ -84,3 +84,4 @@ change('''<div class="card row-card" onclick="nativeOpen('proxy')">''', '''<butt
       <div class="card row-card" onclick="nativeOpen('proxy')">''')
 p.write_text(s)
 PY
+

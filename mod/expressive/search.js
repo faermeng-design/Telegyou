@@ -4,7 +4,7 @@ function openSettingsSearch() {
   const input = modal.querySelector('input');
   const list = modal.querySelector('.search-results');
   const entries = [
-    ['Что нового', 'release', 'обновление версия 3.9.2'],
+    ['Что нового', 'release', 'обновление версия 3.9.4'],
     ['Входящие звонки', 'design', 'предпросмотр звонка видеозвонок видеозвонка экран звонка слайдер ответить отклонить кнопки аудиозвонок'],
     ['Нижняя панель', 'design', 'навигация вкладки кнопки папки дизайн размер панели компактная крупная'],
     ['Шрифт интерфейса', 'appearance', 'ttf otf ttc выбрать шрифт из файлов текст стиль и чаты'],
@@ -63,3 +63,4 @@ function openSettingsSearch() {
   reportChrome();
   input.focus();
 }
+
