@@ -17,3 +17,12 @@ TMessagesProj_AppStandalone/afat/
 TMessagesProj_AppHuawei/afat/
 TMessagesProj/jni/ffmpeg/build_android
 mod/__pycache__/
+
+# Android signing material and local signing configuration
+*.keystore
+*.jks
+*.p12
+keystore.properties
+
+# Local generated API credentials
+API_KEYS

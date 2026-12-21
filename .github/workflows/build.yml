@@ -22,7 +22,10 @@ jobs:
           APP_HASH: ${{ secrets.APP_HASH }}
         run: |
           case "$APP_ID" in ''|*[!0-9]*) echo "::error::Секрет APP_ID пустой или в нём не только цифры"; exit 1;; esac
-          if [ -z "$APP_HASH" ]; then echo "::error::Секрет APP_HASH пустой"; exit 1; fi
+          if ! [[ "$APP_HASH" =~ ^[0-9a-fA-F]{32}$ ]]; then
+            echo "::error::Секрет APP_HASH пустой или имеет неверный формат"
+            exit 1
+          fi
 
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL || true
@@ -51,10 +54,28 @@ jobs:
         run: |
           APP_ID=$(echo "$APP_ID" | tr -d '[:space:]')
           APP_HASH=$(echo "$APP_HASH" | tr -d '[:space:]')
-          printf '%s = %s\n' "APP_ID" "$APP_ID" "APP_HASH" "$APP_HASH" > API_KEYS
           F=TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
-          sed -i "s/APP_ID = [0-9]*;/APP_ID = $APP_ID;/" $F || true
-          sed -i "s/APP_HASH = \"[0-9a-f]*\";/APP_HASH = \"$APP_HASH\";/" $F || true
+          python3 - <<'PY'
+          import os, re, sys
+          path = "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java"
+          with open(path, encoding="utf-8") as f:
+              source = f.read()
+          source, id_count = re.subn(
+              r"public static int APP_ID = [0-9]+;",
+              "public static int APP_ID = " + os.environ["APP_ID"].strip() + ";",
+              source, count=1
+          )
+          source, hash_count = re.subn(
+              r'public static String APP_HASH = "[^"]*";',
+              'public static String APP_HASH = "' + os.environ["APP_HASH"].strip() + '";',
+              source, count=1
+          )
+          if id_count != 1 or hash_count != 1:
+              sys.exit("Could not safely inject APP_ID/APP_HASH into BuildVars.java")
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(source)
+          print("APP_ID and APP_HASH injected")
+          PY
 
       - name: Apply Telegyou mod
         run: bash telegyou-mod.sh && bash telegyou-ui.sh
