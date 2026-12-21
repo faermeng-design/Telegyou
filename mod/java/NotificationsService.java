@@ -57,6 +57,7 @@ public class NotificationsService extends Service {
     }
 
     private final Handler tickHandler = new Handler(Looper.getMainLooper());
+    private boolean foregroundStartFailed;
     private final Runnable tick = new Runnable() {
         @Override
         public void run() {
@@ -68,7 +69,11 @@ public class NotificationsService extends Service {
                 stopSelf();
                 return;
             }
-            goForeground();
+            if (!goForeground()) {
+                foregroundStartFailed = true;
+                stopSelf();
+                return;
+            }
             resumeAllAccounts();
             try { if (TelegyouStreak.popupsEnabled()) { Utilities.globalQueue.postRunnable(TelegyouStreak::tickAll); } } catch (Throwable ignore) { } // telegyou:streaktick
             tickHandler.postDelayed(this, 45 * 1000L);
@@ -154,7 +159,11 @@ public class NotificationsService extends Service {
         } catch (Throwable t) {
             FileLog.e(t);
         }
-        goForeground();
+        if (!goForeground()) {
+            foregroundStartFailed = true;
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
         resumeAllAccounts();
         return START_STICKY;
     }
@@ -417,13 +426,14 @@ public class NotificationsService extends Service {
         return n;
     }
 
-    private void goForeground() {
+    private boolean goForeground() {
         try {
             Notification n = buildNotification();
             if (Build.VERSION.SDK_INT >= 34) {
                 try {
                     startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING);
                 } catch (Throwable fallback) {
+                    FileLog.e(fallback);
                     startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
                 }
             } else if (Build.VERSION.SDK_INT >= 29) {
@@ -431,8 +441,10 @@ public class NotificationsService extends Service {
             } else {
                 startForeground(NOTIF_ID, n);
             }
+            return true;
         } catch (Throwable t) {
             FileLog.e(t);
+            return false;
         }
     }
 
@@ -445,7 +457,7 @@ public class NotificationsService extends Service {
     public void onDestroy() {
         super.onDestroy();
         tickHandler.removeCallbacks(tick);
-        if (isEnabled()) {
+        if (isEnabled() && !foregroundStartFailed) {
             Intent intent = new Intent("org.telegram.start");
             intent.setPackage(getPackageName());
             sendBroadcast(intent);

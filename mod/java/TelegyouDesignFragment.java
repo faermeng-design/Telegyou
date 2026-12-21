@@ -165,6 +165,17 @@ public class TelegyouDesignFragment extends TelegyouPage {
         });
         list.addView(themeButton, TelegyouUi.matchWrap());
 
+        TextView dates = TelegyouUi.text(c, TelegyouLang.t("Даты в профилях"), 16, Color.WHITE, true);
+        dates.setBackground(TelegyouUi.glass(20));
+        dates.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(16), TelegyouUi.dp(18), TelegyouUi.dp(16));
+        dates.setOnClickListener(v -> {
+            TelegyouUi.tick(v);
+            presentFragment(new TelegyouDateDisplayFragment());
+        });
+        LinearLayout.LayoutParams datesParams = TelegyouUi.matchWrap();
+        datesParams.topMargin = TelegyouUi.dp(8);
+        list.addView(dates, datesParams);
+
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Нижняя панель")));
         final LinearLayout tabsCard = TelegyouUi.card(c);
         final int tabStyle = TelegyouExpressive.tabsStyle();

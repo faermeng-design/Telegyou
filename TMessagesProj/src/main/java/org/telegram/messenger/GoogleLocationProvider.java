@@ -80,19 +80,27 @@ public class GoogleLocationProvider implements ILocationServiceProvider {
         LocationSettingsRequest.Builder builder = new LocationSettingsRequest.Builder().addLocationRequest(((GoogleLocationRequest) request).request);
 
         settingsClient.checkLocationSettings(builder.build()).addOnCompleteListener(task -> {
+            final int status;
             try {
                 task.getResult(ApiException.class);
-                callback.accept(STATUS_SUCCESS);
+                status = STATUS_SUCCESS;
             } catch (ApiException exception) {
                 switch (exception.getStatusCode()) {
                     case LocationSettingsStatusCodes.RESOLUTION_REQUIRED:
                         callback.accept(STATUS_RESOLUTION_REQUIRED);
-                        break;
+                        return;
                     case LocationSettingsStatusCodes.SETTINGS_CHANGE_UNAVAILABLE:
+                    default:
+                        // Any unrecognized Play Services settings error must let LocationController
+                        // switch to Android's platform LocationManager instead of waiting forever.
                         callback.accept(STATUS_SETTINGS_CHANGE_UNAVAILABLE);
-                        break;
+                        return;
                 }
+            } catch (Exception exception) {
+                callback.accept(STATUS_SETTINGS_CHANGE_UNAVAILABLE);
+                return;
             }
+            callback.accept(status);
         });
     }
 

@@ -23,10 +23,19 @@ public class TelegyouArchiveFragment extends TelegyouPage {
     private ArrayList<JSONObject> items;
     private String filter = "all";
     private int seenArchVer;
+    private final long filteredDialogId;
+
+    public TelegyouArchiveFragment() {
+        this(0);
+    }
+
+    public TelegyouArchiveFragment(long dialogId) {
+        filteredDialogId = dialogId;
+    }
 
     @Override
     protected String pageTitle() {
-        return "Архив удалённых и изменений";
+        return filteredDialogId == 0 ? "Архив удалённых и изменений" : "Архив этого чата";
     }
 
     private void add(LinearLayout list, View v, int topDp) {
@@ -107,7 +116,15 @@ public class TelegyouArchiveFragment extends TelegyouPage {
     @Override
     public boolean onFragmentCreate() {
         Utilities.globalQueue.postRunnable(() -> {
-            final ArrayList<JSONObject> r = TelegyouDeletedArchive.latest(300);
+            // The global archive is capped at 300 rows for startup speed; fetch its full retained
+            // window before filtering so a busy account cannot hide older records for this chat.
+            final ArrayList<JSONObject> all = TelegyouDeletedArchive.latest(filteredDialogId == 0 ? 300 : 5000);
+            final ArrayList<JSONObject> r = new ArrayList<>();
+            for (JSONObject item : all) {
+                if (filteredDialogId == 0 || item.optLong("dialog") == filteredDialogId) {
+                    r.add(item);
+                }
+            }
             org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
                 items = r;
                 rebuild();

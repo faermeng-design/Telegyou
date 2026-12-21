@@ -59,15 +59,18 @@ s = open(f, encoding="utf-8").read()
 if "telegyouShownDeleted" in s:
     print("deletedui: ChatMessageCell уже готов")
 else:
-    a = "            if (telegyouDeleted) {\n                String telegyouLabel"
+    a = "            if (telegyouDeleted) {"
     if s.count(a) != 1:
         print("WARNING deletedui: место в ChatMessageCell не найдено")
     else:
         s = s.replace(a, "            telegyouShownDeleted = telegyouDeleted;\n" + a, 1)
         b = "    public void forceResetMessageObject() {"
-        s = s.replace(b, "    public boolean telegyouShownDeleted;\n\n" + b, 1)
-        open(f, "w", encoding="utf-8").write(s)
-        n += 1
+        if s.count(b) != 1:
+            print("WARNING deletedui: поле ChatMessageCell не установлено")
+        else:
+            s = s.replace(b, "    public boolean telegyouShownDeleted;\n\n" + b, 1)
+            open(f, "w", encoding="utf-8").write(s)
+            n += 1
 
 # 3) ChatActivity: метод обновления клеток
 f = B + "ui/ChatActivity.java"

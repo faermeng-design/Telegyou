@@ -22,6 +22,14 @@ style = '''package org.telegram.messenger;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
+import android.text.Spannable;
+import android.text.SpannableStringBuilder;
+import android.text.style.ImageSpan;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 
 /** Telegyou: настройки вида удалённых сообщений. */
 public class TelegyouStyle {
@@ -29,10 +37,10 @@ public class TelegyouStyle {
     public static boolean dimUsed = false;
 
     private static final String[] LABEL_TEXT = {
-            "", "🗑 удалено", "удалено", "🗑", "❌ удалено", "👻 удалено"
+            "", "Удалено", "Удалено", "Удалено", "Изменено", "Скрыто"
     };
     private static final String[] LABEL_NAMES = {
-            "Выключена", "🗑 удалено", "удалено", "🗑", "❌ удалено", "👻 удалено"
+            "Выключена", "Удалено", "Удалено (компактно)", "Удалено (кратко)", "Изменено", "Скрыто"
     };
     private static final float[] DIM = {1f, 0.85f, 0.7f, 0.5f};
     private static final String[] DIM_NAMES = {"Нет", "Слабое", "Среднее", "Сильное"};
@@ -62,6 +70,35 @@ public class TelegyouStyle {
 
     public static String label() {
         return LABEL_TEXT[labelStyle()];
+    }
+
+    /** Inline SVG mark; text remains available for accessibility and as a renderer fallback. */
+    public static CharSequence labelWithSvg(Context context) {
+        String text = label();
+        if (text.length() == 0 || context == null) {
+            return text;
+        }
+        try {
+            int style = labelStyle();
+            String path = style == 4
+                    ? "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.2c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"
+                    : style == 5
+                    ? "M12 5c-5 0-9 4-10 7 1 3 5 7 10 7s9-4 10-7c-1-3-5-7-10-7zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm-9 13L21 3l1.5 1.5L4.5 22.5z"
+                    : "M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm3 2v7h2v-7H9zm4 0v7h2v-7h-2z";
+            String svg = "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path fill=\"#E1C7FF\" d=\"" + path + "\"/></svg>";
+            Bitmap bitmap = TelegyouSvg.render(new ByteArrayInputStream(svg.getBytes(StandardCharsets.UTF_8)), 48);
+            if (bitmap == null) {
+                return text;
+            }
+            BitmapDrawable icon = new BitmapDrawable(context.getResources(), bitmap);
+            int size = AndroidUtilities.dp(style == 1 ? 13 : style == 2 ? 11 : style == 3 ? 9 : 13);
+            icon.setBounds(0, 0, size, size);
+            SpannableStringBuilder result = new SpannableStringBuilder("\uFFFC " + text);
+            result.setSpan(new ImageSpan(icon, ImageSpan.ALIGN_BOTTOM), 0, 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            return result;
+        } catch (Throwable ignored) {
+            return text;
+        }
     }
 
     public static String labelName() {
@@ -117,9 +154,9 @@ else:
     block = '''try {
             boolean telegyouDeleted = currentMessageObject != null && org.telegram.messenger.GhostMode.isDeleted(currentMessageObject.getChannelId(), currentMessageObject.getId());
             if (telegyouDeleted) {
-                String telegyouLabel = org.telegram.messenger.TelegyouStyle.label();
+                CharSequence telegyouLabel = org.telegram.messenger.TelegyouStyle.labelWithSvg(getContext());
                 if (telegyouLabel.length() > 0) {
-                    currentTimeString = TextUtils.concat(telegyouLabel + "  ", currentTimeString == null ? "" : currentTimeString);
+                    currentTimeString = TextUtils.concat(telegyouLabel, "  ", currentTimeString == null ? "" : currentTimeString);
                 }
                 float telegyouDim = org.telegram.messenger.TelegyouStyle.dim();
                 if (telegyouDim < 1f) {

@@ -78,19 +78,26 @@ public class HuaweiLocationProvider implements ILocationServiceProvider {
         LocationSettingsRequest.Builder builder = new LocationSettingsRequest.Builder().addLocationRequest(((HuaweiLocationRequest) request).request);
 
         settingsClient.checkLocationSettings(builder.build()).addOnCompleteListener(task -> {
+            final int status;
             try {
                 task.getResultThrowException(ApiException.class);
-                callback.accept(STATUS_SUCCESS);
+                status = STATUS_SUCCESS;
             } catch (ApiException exception) {
                 switch (exception.getStatusCode()) {
                     case LocationSettingsStatusCodes.RESOLUTION_REQUIRED:
                         callback.accept(STATUS_RESOLUTION_REQUIRED);
-                        break;
+                        return;
                     case LocationSettingsStatusCodes.SETTINGS_CHANGE_UNAVAILABLE:
+                    default:
+                        // Fall back to Android's platform LocationManager for every unknown HMS error.
                         callback.accept(STATUS_SETTINGS_CHANGE_UNAVAILABLE);
-                        break;
+                        return;
                 }
+            } catch (Exception exception) {
+                callback.accept(STATUS_SETTINGS_CHANGE_UNAVAILABLE);
+                return;
             }
+            callback.accept(status);
         });
     }
 

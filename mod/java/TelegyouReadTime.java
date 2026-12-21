@@ -84,9 +84,10 @@ public class TelegyouReadTime {
             }
             String prefix = account + "_" + dialogId;
             int maxId = p.getInt("max_" + prefix, 0);
-            int prevMax = p.getInt("prev_" + prefix, 0);
             int at = p.getInt("at_" + prefix, 0);
-            if (at > 0 && msg.getId() > prevMax && msg.getId() <= maxId && at >= msg.messageOwner.date) {
+            // A read-max update timestamps only its exact max id. Earlier messages in the same
+            // batch may have been read earlier; don't copy the later timestamp onto them.
+            if (at > 0 && msg.getId() == maxId && at >= msg.messageOwner.date) {
                 p.edit().putInt("m_" + key, at).apply();
                 MEM.put(key, at);
                 return at;
@@ -157,7 +158,7 @@ public class TelegyouReadTime {
             } else {
                 time = LocaleController.getInstance().getFormatterDay().format((long) readAtSec * 1000L);
             }
-            return " · " + TelegyouLang.t("проч.") + " " + time;
+            return " · " + time;
         } catch (Throwable t) {
             return "";
         }

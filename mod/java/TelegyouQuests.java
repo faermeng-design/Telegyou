@@ -260,8 +260,11 @@ public class TelegyouQuests {
         }
     }
 
-    /** Вход в Telegyou (вызывается из LaunchActivity.onResume). */
-    public static void onAppOpen() {
+    /** Вход в Telegyou; LaunchActivity.onResume may also run on every screen unlock. */
+    private static boolean appOpenCountedThisProcess;
+    public static synchronized void onAppOpen() {
+        if (appOpenCountedThisProcess) return;
+        appOpenCountedThisProcess = true;
         try {
             Utilities.globalQueue.postRunnable(new Runnable() {
                 @Override

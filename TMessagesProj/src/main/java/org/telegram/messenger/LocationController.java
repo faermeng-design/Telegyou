@@ -291,8 +291,11 @@ public class LocationController extends BaseController implements NotificationCe
                                 servicesAvailable = false;
                                 try {
                                     apiClient.disconnect();
-                                    start();
                                 } catch (Throwable ignore) {}
+                                // start() is guarded by `started`; clear it so the platform GPS/network
+                                // providers are actually registered after fused settings are unavailable.
+                                started = false;
+                                start();
                             });
                             break;
                     }

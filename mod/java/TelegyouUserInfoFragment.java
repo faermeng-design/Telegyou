@@ -174,11 +174,11 @@ public class TelegyouUserInfoFragment extends TelegyouPage {
             row(c, s, TelegyouLang.t("От вас"), String.valueOf(fromMe), null);
             row(c, s, TelegyouLang.t("С медиа"), String.valueOf(media), null);
             if (firstDate > 0) {
-                row(c, s, TelegyouLang.t("Первое сообщение"), LocaleController.formatDateTime(firstDate, true), null);
+                row(c, s, TelegyouLang.t("Переписка началась"), LocaleController.formatDateTime(firstDate, true), null);
                 row(c, s, TelegyouLang.t("Последнее сообщение"), LocaleController.formatDateTime(lastDate, true), null);
             }
         }
         list.addView(s, TelegyouUi.matchWrap());
-        list.addView(TelegyouUi.note(c, TelegyouLang.t("Счётчики берутся из сообщений, которые уже загружены на этот телефон. Дата регистрации — примерная оценка по номеру ID. Рейтинг пользователей появится, когда у мода будет свой сервер.")));
+        list.addView(TelegyouUi.note(c, TelegyouLang.t("Счётчики и дата начала переписки берутся из сообщений, уже загруженных на этот телефон. Если старых сообщений нет в истории на устройстве, дата может быть позднее реального начала. Дата регистрации — примерная оценка по номеру ID.")));
     }
 }
