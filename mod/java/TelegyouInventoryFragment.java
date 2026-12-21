@@ -23,6 +23,7 @@ import org.telegram.ui.ActionBar.Theme;
 public final class TelegyouInventoryFragment extends BaseFragment {
     private LinearLayout content;
     private TextView status;
+    private long activeBadgeId = -1;
     private boolean destroyed;
 
     @Override
@@ -64,6 +65,11 @@ public final class TelegyouInventoryFragment extends BaseFragment {
                 String path = "/rest/v1/user_badges?select=badge_id,obtained_at,badges(id,name,icon_url)&user_id=eq." + Uri.encode(id) + "&order=obtained_at.desc";
                 HttpURLConnection connection = TelegyouBannerFragment.request(path, "GET", token, null, null);
                 JSONArray rows = new JSONArray(TelegyouBannerFragment.read(connection));
+                String profilePath = "/rest/v1/profiles?select=active_badge_id&id=eq." + Uri.encode(id) + "&limit=1";
+                JSONArray profileRows = new JSONArray(TelegyouBannerFragment.read(
+                        TelegyouBannerFragment.request(profilePath, "GET", token, null, null)));
+                JSONObject profile = profileRows.optJSONObject(0);
+                long selectedId = profile == null || profile.isNull("active_badge_id") ? -1 : profile.optLong("active_badge_id", -1);
                 AndroidUtilities.runOnUIThread(() -> {
                     if (destroyed || content == null) return;
                     if (content.getChildCount() > 2) content.removeViews(2, content.getChildCount() - 2);
@@ -71,6 +77,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
                         status.setText("Инвентарь пока пуст. Награды появятся здесь после выдачи.");
                         return;
                     }
+                    activeBadgeId = selectedId;
                     status.setText("Получено бейджей: " + rows.length());
                     for (int i = 0; i < rows.length(); i++) addBadge(rows.optJSONObject(i));
                 });
@@ -87,6 +94,9 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         if (row == null || content == null) return;
         JSONObject badge = row.optJSONObject("badges");
         if (badge == null) return;
+        long badgeId = badge.optLong("id", row.optLong("badge_id", -1));
+        if (badgeId <= 0) return;
+        boolean equipped = activeBadgeId == badgeId;
         LinearLayout card = new LinearLayout(getParentActivity());
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
@@ -118,8 +128,35 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         LinearLayout labels = new LinearLayout(getParentActivity());
         labels.setOrientation(LinearLayout.VERTICAL);
         labels.addView(text(getParentActivity(), badge.optString("name", "Бейдж"), 16, Theme.key_windowBackgroundWhiteBlackText));
-        labels.addView(text(getParentActivity(), "Получен и сохранён в вашем инвентаре", 13, Theme.key_windowBackgroundWhiteGrayText));
+        labels.addView(text(getParentActivity(), equipped ? "Сейчас установлен в профиле" : "Получен и сохранён в вашем инвентаре", 13, Theme.key_windowBackgroundWhiteGrayText));
         card.addView(labels, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView action = text(getParentActivity(), equipped ? "Снять" : "Надеть", 14, Theme.key_featuredStickers_buttonText);
+        action.setGravity(Gravity.CENTER);
+        action.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(9), AndroidUtilities.dp(12), AndroidUtilities.dp(9));
+        action.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(18), Theme.getColor(Theme.key_featuredStickers_addButton)));
+        action.setOnClickListener(v -> equip(badgeId, equipped));
+        card.addView(action);
+    }
+
+    private void equip(long badgeId, boolean currentlyEquipped) {
+        if (status != null) status.setText("Сохраняю выбор бейджа…");
+        new Thread(() -> {
+            try {
+                Context context = org.telegram.messenger.ApplicationLoader.applicationContext;
+                String token = TelegyouBannerFragment.anonymousAccessToken(context);
+                Object selected = currentlyEquipped ? JSONObject.NULL : badgeId;
+                JSONObject body = new JSONObject().put("p_badge_id", selected);
+                HttpURLConnection request = TelegyouBannerFragment.request(
+                        "/rest/v1/rpc/equip_badge", "POST", token, "application/json", body.toString().getBytes("UTF-8"));
+                TelegyouBannerFragment.read(request);
+                AndroidUtilities.runOnUIThread(() -> { if (!destroyed) load(); });
+            } catch (Throwable e) {
+                FileLog.e(e);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!destroyed && status != null) status.setText("Не удалось изменить бейдж. Проверь настройки Supabase и инвентарь.");
+                });
+            }
+        }, "telegyou-inventory-equip").start();
     }
 
     @Override
