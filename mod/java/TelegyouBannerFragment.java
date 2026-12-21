@@ -175,7 +175,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
         }, "telegyou-banner-upload").start();
     }
 
-    private static String authUser(Context c) throws Exception {
+    static String authUser(Context c) throws Exception {
         android.content.SharedPreferences p = c.getSharedPreferences("telegyou_banner_session", Context.MODE_PRIVATE);
         String refresh = p.getString("refresh", "");
         String access = p.getString("access", "");
@@ -199,7 +199,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
         return (user == null ? new JSONObject() : user).toString();
     }
 
-    private static String anonymousAccessToken(Context c) throws Exception {
+    static String anonymousAccessToken(Context c) throws Exception {
         authUser(c);
         return c.getSharedPreferences("telegyou_banner_session", Context.MODE_PRIVATE).getString("access", "");
     }
@@ -212,7 +212,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
 
     private static String baseUrl() { return TelegyouBannerConfig.PROJECT_URL.trim().replaceAll("/+$", ""); }
 
-    private static HttpURLConnection request(String path, String method, String token, String contentType, byte[] body) throws Exception {
+    static HttpURLConnection request(String path, String method, String token, String contentType, byte[] body) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(baseUrl() + path).openConnection();
         connection.setRequestMethod(method);
         connection.setConnectTimeout(12000);
@@ -235,7 +235,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
         return connection;
     }
 
-    private static String read(HttpURLConnection connection) throws Exception {
+    static String read(HttpURLConnection connection) throws Exception {
         InputStream in;
         try { in = connection.getInputStream(); }
         catch (java.io.IOException e) { in = connection.getErrorStream(); if (in == null) throw e; }
