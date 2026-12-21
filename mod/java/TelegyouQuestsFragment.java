@@ -128,8 +128,7 @@ public class TelegyouQuestsFragment extends TelegyouPage {
         hero.setPadding(TelegyouUi.dp(20), TelegyouUi.dp(18), TelegyouUi.dp(20), TelegyouUi.dp(18));
         hero.addView(TelegyouUi.text(c, TelegyouLang.t("Прогресс и награды"), 19, Color.WHITE, true));
         TextView sub = TelegyouUi.text(c,
-                TelegyouLang.t("Выполнено: ") + doneCount + " / " + qs.size()
-
+                TelegyouLang.t("Выполнено: ") + doneCount + " / " + qs.size(),
                 14, 0xB3FFFFFF, false);
         add(hero, sub, 6);
 
