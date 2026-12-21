@@ -254,10 +254,7 @@ public class TelegyouQuests {
         int cur = progress(q.id);
         if (cur >= q.target) return;
         prefs().edit().putInt(progressKey(q.id), cur + 1).apply();
-        if (cur + 1 >= q.target) {
-            grant(q.rewardId);
-            notifyDone(q);
-        }
+        // Client-side progress never grants an authoritative reward. A trusted server must award it.
     }
 
     /** Вход в Telegyou; LaunchActivity.onResume may also run on every screen unlock. */
@@ -305,23 +302,18 @@ public class TelegyouQuests {
         return false;
     }
 
+    /** Kept for compatibility; client code cannot grant trusted inventory items. */
     public static synchronized void grant(String rewardId) {
-        if (rewardId == null || rewardId.length() == 0) return;
-        if (has(rewardId)) return;
-        prefs().edit().putBoolean(inventoryKey(rewardId), true).apply();
+        // Rewards are issued by a trusted server or administrator only.
     }
 
     public static boolean has(String rewardId) {
-        return prefs().getBoolean(inventoryKey(rewardId), false);
+        return false;
     }
 
+    /** Authoritative inventory is loaded from Supabase by TelegyouInventoryFragment. */
     public static List<Reward> inventory() {
-        refresh();
-        List<Reward> out = new ArrayList<>();
-        for (Reward r : rewards.values()) {
-            if (has(r.id)) out.add(r);
-        }
-        return out;
+        return new ArrayList<>();
     }
 
     public static int activeType() { return prefs().getInt("active_type_stored", 0); }
