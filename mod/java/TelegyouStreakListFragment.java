@@ -54,6 +54,21 @@ public class TelegyouStreakListFragment extends TelegyouPage {
             list.addView(TelegyouUi.note(c, TelegyouLang.t("Пока нет стриков. Начните общение — после 3 дней общего общения появится самолёт.")));
         }
 
+        if (!entries.isEmpty()) {
+            int activeCount = 0;
+            long best = 0;
+            for (TelegyouStreak.Entry entry : entries) {
+                if (TelegyouStreak.active(entry)) activeCount++;
+                best = Math.max(best, Math.max(entry.days, entry.bestDays));
+            }
+            LinearLayout summary = TelegyouUi.card(c);
+            summary.setBackground(TelegyouMotion.panel(28));
+            summary.setPadding(TelegyouUi.dp(20), TelegyouUi.dp(16), TelegyouUi.dp(20), TelegyouUi.dp(16));
+            summary.addView(TelegyouUi.text(c, TelegyouLang.t("Активные серии") + "  ·  " + activeCount, 22, primaryTextColor(), true));
+            summary.addView(TelegyouUi.text(c, TelegyouLang.t("Личный рекорд") + "  ·  " + TelegyouTheme.daysWord((int)best), 15, secondaryTextColor(), false));
+            list.addView(summary);
+            list.addView(TelegyouUi.section(c, TelegyouLang.t("Диалоги")));
+        }
         int animatedPlanes = 0;
         for (TelegyouStreak.Entry item : entries) {
             TelegyouStreak.checkBreak(item.dialogId);
@@ -72,7 +87,7 @@ public class TelegyouStreakListFragment extends TelegyouPage {
             String visual = TelegyouStreak.visualState(e);
             plane.setStreakDays("ended".equals(visual) ? 0 : e.days);
             plane.setState(visual, active && animatedPlanes++ < 3);
-            row.addView(plane, new LinearLayout.LayoutParams(TelegyouUi.dp(48), TelegyouUi.dp(48)));
+            row.addView(plane, new LinearLayout.LayoutParams(TelegyouUi.dp(58), TelegyouUi.dp(58)));
 
             LinearLayout mid = new LinearLayout(c);
             mid.setOrientation(LinearLayout.VERTICAL);
@@ -113,7 +128,7 @@ public class TelegyouStreakListFragment extends TelegyouPage {
                 }
             });
             list.addView(card);
-            list.addView(TelegyouUi.divider(c));
+            ((LinearLayout.LayoutParams)card.getLayoutParams()).bottomMargin = TelegyouUi.dp(6);
         }
 
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Настройки стриков")));

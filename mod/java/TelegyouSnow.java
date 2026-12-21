@@ -199,7 +199,14 @@ public class TelegyouSnow extends View {
         float h = AndroidUtilities.dpf2(2.2f) * (0.4f + 0.6f * level) * Math.min(1.4f, snowSize());
         CHAT_SNOW_PAINT.setColor(dark ? 0xD8FFFFFF : 0xCCDCEAFF);
         int pad = AndroidUtilities.dp(14);
-        canvas.drawRoundRect(pad, 0, w - pad, h, h * 0.5f, h * 0.5f, CHAT_SNOW_PAINT);
+        // Sparse frost stays inside the avatar area, away from row separators.
+        int count = Math.min(7, 2 + (int) (level * 5));
+        for (int i = 0; i < count; i++) {
+            float x = pad + AndroidUtilities.dpf2(8 + i * 5);
+            float y = AndroidUtilities.dpf2(8 + Math.abs((dialogId + i * 7) % 5));
+            canvas.drawCircle(org.telegram.messenger.LocaleController.isRTL ? w - x : x, y,
+                    h * (i % 2 == 0 ? .55f : .35f), CHAT_SNOW_PAINT);
+        }
     }
 
     public TelegyouSnow(Context c) {

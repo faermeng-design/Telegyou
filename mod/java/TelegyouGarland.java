@@ -357,11 +357,14 @@ public class TelegyouGarland extends View {
         private final Runnable tick = new Runnable() {
             @Override
             public void run() {
+                scheduled = false;
                 invalidateSelf();
             }
         };
 
         private final java.lang.ref.WeakReference<View> hostRef, panelRef;
+        private final int[] hostXY = new int[2], panelXY = new int[2];
+        private boolean scheduled;
         Strip(View host, View panel, int edge, int offset, float sagDp, float scale) {
             hostRef = new java.lang.ref.WeakReference<>(host);
             panelRef = panel == null ? null : new java.lang.ref.WeakReference<>(panel);
@@ -393,8 +396,10 @@ public class TelegyouGarland extends View {
                     c.restoreToCount(saved);
                     return;
                 }
-                float panelTop = Math.min(H, panel.getTop() + panel.getTranslationY());
-                float limit = panelTop - dp(3);
+                host.getLocationInWindow(hostXY);
+                panel.getLocationInWindow(panelXY);
+                float panelTop = Math.min(H, panelXY[1] - hostXY[1]);
+                float limit = panelTop - dp(5);
                 if (limit <= dp(16)) {
                     c.restoreToCount(saved);
                     return;
@@ -420,9 +425,8 @@ public class TelegyouGarland extends View {
                 painter.one(c, seg * i, y0 - dp(2), idx++, t, alpha, scale * 0.8f, -1);
             }
             c.restoreToCount(saved);
-            if (motion) {
-                // Other invalidations can redraw the strip before the timer fires.
-                unscheduleSelf(tick);
+            if (motion && !scheduled && host.isAttachedToWindow()) {
+                scheduled = true;
                 scheduleSelf(tick, SystemClock.uptimeMillis() + FRAME);
             }
         }

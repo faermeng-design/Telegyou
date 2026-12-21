@@ -19,10 +19,10 @@ body.m3e-light, body.light-mode {
   transition:flex-grow .42s var(--spring),border-radius .38s var(--spring),
              background-color .28s,color .24s,transform .22s var(--spring);
 }
-#dock-bar .nav-btn:first-of-type { border-radius:28px 10px 10px 28px }
-#dock-bar .nav-btn:last-of-type { border-radius:10px 28px 28px 10px }
+#dock-bar .nav-btn:first-of-type { border-radius:32px 16px 16px 32px }
+#dock-bar .nav-btn:last-of-type { border-radius:16px 32px 32px 16px }
 #dock-bar .nav-btn.active {
-  flex-grow:1.38; background:var(--pri); color:var(--on-pri)!important; border-radius:28px;
+  flex-grow:1.38; background:var(--pri); color:var(--on-pri)!important; border-radius:32px;
 }
 #dock-bar .nav-btn :is(svg,span,use) { color:inherit!important }
 #dock-bar span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }

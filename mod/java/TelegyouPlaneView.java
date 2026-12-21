@@ -50,7 +50,7 @@ public final class TelegyouPlaneView extends View {
     }
 
     public void setStreakDays(int value) {
-        int next = Math.max(0, value);
+        int next = Math.max(-1, value);
         if (days != next) {
             days = next;
             daysLabel = days >= 0 ? String.valueOf(days) : null;
@@ -120,7 +120,8 @@ public final class TelegyouPlaneView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        float scale = Math.min(getWidth() / 64f, getHeight() / 54f);
+        float labelHeight = days >= 0 ? Math.min(getHeight() * .34f, org.telegram.messenger.AndroidUtilities.dp(34)) : 0f;
+        float scale = Math.min(getWidth() / 64f, (getHeight() - labelHeight) / 58f);
         if (scale <= 0f) return;
 
         int color = org.telegram.messenger.TelegyouExpressive.design()
@@ -145,7 +146,7 @@ public final class TelegyouPlaneView extends View {
         }
 
         canvas.save();
-        canvas.translate(getWidth() / 2f, getHeight() / 2f);
+        canvas.translate(getWidth() / 2f, (getHeight() - labelHeight) / 2f);
         canvas.scale(scale, scale);
         if (CRASHED.equals(state) || ENDED.equals(state)) {
             paint.setColor(color);
@@ -187,7 +188,7 @@ public final class TelegyouPlaneView extends View {
         canvas.restore();
 
         if (days >= 0) {
-            float textSize = Math.max(10f, Math.min(22f, getWidth() * .10f));
+            float textSize = labelHeight * .58f;
             paint.setStyle(Paint.Style.FILL);
             paint.setTypeface(DAYS_TYPEFACE);
             paint.setTextSize(textSize);
@@ -206,7 +207,7 @@ public final class TelegyouPlaneView extends View {
             canvas.drawRoundRect(ground, pillHeight / 2f, pillHeight / 2f, fill);
             paint.setColor(color);
             paint.setAlpha(Math.round(255 * alpha));
-            float baseline = top + padY + textSize - (paint.descent() + paint.ascent()) / 2f;
+            float baseline = ground.centerY() - (paint.descent() + paint.ascent()) / 2f;
             canvas.drawText(label, left + padX, baseline, paint);
             if (ENDED.equals(state)) {
                 paint.setColor(0x66CAC4D0);

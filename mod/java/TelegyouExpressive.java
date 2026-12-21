@@ -595,6 +595,11 @@ public class TelegyouExpressive {
 
     // ---- нижняя панель (вкладки) ----
 
+    public static int panelSize() { return prefs().getInt("panel_size", 1); }
+    public static void cyclePanelSize() {
+        prefs().edit().putInt("panel_size", (panelSize() + 1) % 3).apply();
+    }
+
     public static int tabsStyle() { return prefs().getInt("main_navigation_v3", 0); }
 
     public static void setTabsStyle(int style) {
@@ -662,7 +667,7 @@ public class TelegyouExpressive {
 
         @Override
         public void getItemOffsets(Rect out, View view, RecyclerView parent, RecyclerView.State state) {
-            boolean on = cards() && view instanceof DialogCell;
+            boolean on = cards() && card(view);
             if (on) {
                 int s = AndroidUtilities.dp(SIDE);
                 out.set(s, 0, s, 0);
@@ -690,7 +695,7 @@ public class TelegyouExpressive {
         }
 
         private static boolean card(View v) {
-            return v instanceof DialogCell && v.getVisibility() == View.VISIBLE;
+            return v instanceof DialogCell && v.getVisibility() == View.VISIBLE && ((DialogCell) v).supportsTelegyouCard();
         }
 
         @Override
@@ -715,6 +720,7 @@ public class TelegyouExpressive {
             for (int i = 0; i < n; i++) {
                 View v = views[i];
                 if (!card(v)) {
+                    setClip(v, -1);
                     continue;
                 }
                 float ty = v.getTranslationY();
@@ -1086,8 +1092,8 @@ public class TelegyouExpressive {
                                boolean first, boolean last, float progress) {
         float gap = AndroidUtilities.dpf2(1.25f);
         if (r - l <= 2 * gap || b <= t) return;
-        float outer = Math.min(AndroidUtilities.dp(28), (b - t) / 2f);
-        float inner = AndroidUtilities.dp(10) + (outer - AndroidUtilities.dp(10)) * progress;
+        float outer = (b - t) / 2f;
+        float inner = Math.min(outer, AndroidUtilities.dp(16)) * (1f - progress) + outer * progress;
         COMP_RADII[0] = COMP_RADII[1] = COMP_RADII[6] = COMP_RADII[7] = first ? outer : inner;
         COMP_RADII[2] = COMP_RADII[3] = COMP_RADII[4] = COMP_RADII[5] = last ? outer : inner;
         COMP_RECT.set(l + gap, t, r - gap, b);

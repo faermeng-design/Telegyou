@@ -46,7 +46,7 @@ change("function switchTab(idx) {", """function switchTab(idx) {
 change("  updateDockPill(idx);\n  render();", "  updateDockPill(idx);\n  render();\n  enterSettingsPage(direction);")
 change("""onclick="toggleKey('${k}')\"""", """role="switch" aria-checked="${!!state[k]}" data-flag="${k}" onclick="toggleKey('${k}')\"""",2)
 change("  saveState();\n  render();\n}\n\nfunction switchTab", "  saveState();\n  updateSettingsSwitches();\n}\n\nfunction switchTab")
-change("Telegyou · 3.9.2", "Telegyou · 3.9.2 (7381)")
+change("Telegyou · 3.9.2", "Telegyou · 3.9.2 (7382)")
 # Avoid repeated synchronous WebView-to-Java calls for the same setting labels.
 change("function T(s) {", """var labelCache;
 function T(s) {""")
@@ -55,5 +55,30 @@ change("    return (NATIVE && NATIVE.t) ? NATIVE.t(s) : s;", """    if (!NATIVE 
     if (!labelCache.has(s)) labelCache.set(s, NATIVE.t(s));
     return labelCache.get(s);""")
 change("function syncFromNative() {", "function syncFromNative() {\n  if (labelCache) labelCache.clear();")
+change("function applyTheme() {", """function applyTheme() {
+  const palette = COLORS.find(c => c.id === state.color) || COLORS[0];
+  const rgb = (state.m3eAccentRgb || palette.rgb).split(',').map(Number);
+  const light = state.m3e ? !state.m3eDark : Boolean(palette.light);
+  const channels = rgb.map(v => {
+    const x = v / 255;
+    return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4;
+  });
+  const luminance = channels[0]*.2126 + channels[1]*.7152 + channels[2]*.0722;
+  const css = document.body.style;
+  css.setProperty('--pri', 'rgb(' + rgb.join(',') + ')');
+  css.setProperty('--on-pri', luminance > .179 ? '#101014' : '#ffffff');
+  css.setProperty('--secondary', 'rgb(' + rgb.map(v => Math.round(v*.18 + (light ? 207 : 38))).join(',') + ')');
+  css.setProperty('--on-secondary', light ? '#211f26' : '#f4f1fa');""")
+change("  state.color = id;", """  state.color = id;
+  const picked = COLORS.find(c => c.id === id);
+  if (picked) {
+    state.m3eAccent = picked.hex;
+    state.m3eAccentRgb = picked.rgb;
+  }""")
+change('''<div class="card row-card" onclick="nativeOpen('proxy')">''', '''<button class="card row-card panel-entry" onclick="nativeOpen('design')" style="width:100%;text-align:start;font:inherit;color:inherit">
+        <span class="icon-badge"><svg width="22" height="22" fill="currentColor"><use href="#m3-tune"/></svg></span>
+        <span><span class="tile-title">${T('Нижняя панель')}</span><br><span class="subtext">${T('Размер панели')} · ${T('Стиль')}</span></span>
+      </button>
+      <div class="card row-card" onclick="nativeOpen('proxy')">''')
 p.write_text(s)
 PY

@@ -44,7 +44,7 @@ public class NavigationSmoke {
     void setViewVisible(View v, boolean visible, boolean animated) { v.visible = visible; }
     int dp(int px) { return px; }
     %s
-    void verify(int maxTotalWidthForTabs, int active, boolean news) {
+    void verify(int maxTotalWidthForTabs, int active, boolean news, int dest, float progress) {
         newsTabShown = news;
         for (int i = 0; i < tabs.length; i++) tabs[i] = new GlassTabView();
         checkUi_optionalTabsVisible(false);
@@ -52,17 +52,20 @@ public class NavigationSmoke {
         for (int i = 0; i < tabs.length; i++) {
             if (!tabs[i].visible) continue;
             if (indexToPosition(i) != visibleChildCount++) throw new AssertionError("page order");
-            tabs[i].selected = indexToPosition(i) == active ? 1 : 0;
+            tabs[i].selected = (indexToPosition(i) == active ? 1-progress : 0) + (indexToPosition(i) == dest ? progress : 0);
         }
         if (visibleChildCount != 5 || TABS_COUNT != 5 || tabs[INDEX_NEWS].visible != news)
             throw new AssertionError("visibility");
         int[] tabsWidth = new int[tabs.length], tabsLeftPos = new int[tabs.length];
         float[] tabsTextWidthWithMargin = new float[tabs.length];
         %s
+        int edgeCheck = 0;
         if (Math.abs(l - Math.min(356, maxTotalWidthForTabs)) != 0) throw new AssertionError("total");
         for (int i = 0; i < tabs.length; i++) {
             if (!tabs[i].visible) continue;
-            float expected = Math.min(356, maxTotalWidthForTabs) / 5.38f * (tabs[i].selected == 1 ? 1.38f : 1);
+            if (tabsLeftPos[i] != edgeCheck || tabsWidth[i] < 48) throw new AssertionError("overlap or narrow");
+            edgeCheck += tabsWidth[i];
+            float expected = Math.min(356, maxTotalWidthForTabs) / 5.38f * (1f + .38f * tabs[i].selected);
             if (Math.abs(tabsWidth[i] - expected) > 1.01) throw new AssertionError("width");
         }
     }
@@ -70,8 +73,9 @@ public class NavigationSmoke {
         NavigationSmoke test = new NavigationSmoke();
         for (boolean news : new boolean[]{true, false})
             for (int width : new int[]{320, 360, 390, 430})
-                for (int i = 0; i < 5; i++) test.verify(width - 12, i, news);
-        System.out.println("40 navigation cases passed");
+                for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++)
+                    for (int f = 0; f <= 40; f++) test.verify(width - 12, i, news, j, f/40f);
+        System.out.println("8200 navigation cases passed");
     }
 }
 """ % (mapping, visibility, sizes)

@@ -305,11 +305,36 @@ public class TelegyouStreak {
         }
     }
 
+    public static CharSequence profileName(long id, CharSequence name, android.view.View owner) {
+        CharSequence decorated = decorateName(id, name);
+        if (decorated instanceof android.text.Spanned) {
+            for (StreakBadgeSpan badge : ((android.text.Spanned)decorated).getSpans(0, decorated.length(), StreakBadgeSpan.class)) {
+                badge.profile = new java.lang.ref.WeakReference<>(owner);
+            }
+        }
+        return decorated;
+    }
+
+    public static CharSequence fitName(CharSequence text, android.text.TextPaint paint, int width) {
+        if (!(text instanceof android.text.Spanned) || width <= 0) return text;
+        android.text.Spanned styled = (android.text.Spanned)text;
+        StreakBadgeSpan[] badges = styled.getSpans(0, text.length(), StreakBadgeSpan.class);
+        if (badges.length == 0) return text;
+        int at = styled.getSpanStart(badges[0]);
+        int remaining = width - badges[0].getSize(paint,text,at,text.length(),null) - (int)Math.ceil(paint.measureText("  "));
+        if (remaining < paint.getTextSize() * 2) return text.subSequence(0, Math.max(0, at-2));
+        CharSequence shortName = android.text.TextUtils.ellipsize(text.subSequence(0, Math.max(0, at-2)),
+                paint, remaining, android.text.TextUtils.TruncateAt.END);
+        return new android.text.SpannableStringBuilder(shortName).append("  ").append(text, at, text.length());
+    }
+
     private static CharSequence decorateNameInternal(long dialogId, CharSequence name) {
+        if (dialogId <= 0 || name.length() == 0 || (name instanceof android.text.Spanned &&
+                ((android.text.Spanned)name).getSpans(0, name.length(), StreakBadgeSpan.class).length > 0)) return name;
         Entry e = get(dialogId);
         if (e == null || (e.days < ACTIVATE_DAYS && !((e.brokenAt != 0 || e.ended) && e.bestDays >= ACTIVATE_DAYS))) return name;
         String state = visualState(e);
-        e = get(dialogId);
+        if (e.brokenAt == 0 && !e.ended && (state.equals("crashed") || state.equals("ended"))) e = get(dialogId);
         if (e == null) return name;
         int shownDays = e.ended ? 0 : e.days;
         int color;
@@ -341,12 +366,13 @@ public class TelegyouStreak {
     }
 
     private static final class StreakBadgeSpan extends android.text.style.ReplacementSpan {
-        private final int days;
+        private java.lang.ref.WeakReference<android.view.View> profile;
+        private final String label;
         private final int color;
         private final String state;
 
         StreakBadgeSpan(int days, int color, String state) {
-            this.days = days;
+            this.label = String.valueOf(days);
             this.color = color;
             this.state = state;
         }
@@ -355,7 +381,7 @@ public class TelegyouStreak {
         public int getSize(android.graphics.Paint paint, CharSequence text, int start, int end,
                            android.graphics.Paint.FontMetricsInt fm) {
             float h = paint.getTextSize();
-            return (int) (h * 1.9f + paint.measureText(String.valueOf(days)) + h * .45f);
+            return (int) Math.ceil(h * (1.53f + label.length() * .48f));
         }
 
         @Override
@@ -364,7 +390,7 @@ public class TelegyouStreak {
             android.graphics.Paint p = STREAK_SPAN_PAINT;
             p.set(source);
             float h = source.getTextSize() * 1.05f;
-            float icon = h * .78f;
+            float icon = h * 1.02f;
             float width = getSize(source, text, start, end, null);
             android.graphics.RectF bg = STREAK_SPAN_RECT;
             bg.set(x, y - h * .82f, x + width, y + h * .2f);
@@ -373,7 +399,14 @@ public class TelegyouStreak {
             canvas.drawRoundRect(bg, h * .5f, h * .5f, p);
 
             canvas.save();
-            canvas.translate(x + h * .22f + icon * .12f, y - h * .68f);
+            canvas.translate(x + h * .08f, bg.centerY() - icon * .5f);
+            android.view.View owner = profile == null ? null : profile.get();
+            if (owner != null && owner.isShown() && owner.hasWindowFocus()
+                    && ("good".equals(state) || "warning".equals(state))
+                    && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())) {
+                canvas.translate(0, (float)Math.sin(android.os.SystemClock.uptimeMillis() * .003) * h * .08f);
+                owner.postInvalidateDelayed(40);
+            }
             canvas.scale(icon / 48f, icon / 48f);
             float rotation = "warning".equals(state) ? 28f :
                     ("crashed".equals(state) || "ended".equals(state) ? 112f : -18f);
@@ -396,7 +429,7 @@ public class TelegyouStreak {
             p.setTextSize(h * .72f);
             p.setTypeface(STREAK_SPAN_TYPEFACE);
             float textX = x + h * 1.1f;
-            canvas.drawText(String.valueOf(days), textX, y - (p.ascent() + p.descent()) / 2f, p);
+            canvas.drawText(label, textX, bg.centerY() - (p.ascent() + p.descent()) / 2f, p);
             if ("ended".equals(state)) {
                 p.setColor(0x66CAC4D0);
                 p.setStrokeWidth(1f);

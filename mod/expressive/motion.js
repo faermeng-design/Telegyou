@@ -14,9 +14,12 @@ document.addEventListener('pointerdown', event => {
   if (!event.isPrimary || event.button !== 0 || reducedMotion.matches) return;
   const item = event.target.closest('button, a, [onclick]');
   if (!item || item.matches('.modal-backdrop') || event.target.matches('input')) return;
+  const shape = item.classList.contains('nav-btn') ? {} : {
+    borderRadius:'15px', boxShadow:'inset 0 0 0 200px rgba(var(--accent-rgb),.16)'
+  };
   moveControl(item, [
-    {transform:'scale(1)'}, {transform:'scale(.945)',offset:.26},
-    {transform:'scale(1.015)',offset:.7}, {transform:'scale(1)'}
+    {transform:'scale(1)'}, {transform:'scale(.945)',offset:.26,...shape},
+    {transform:'scale(1)',offset:.7}, {transform:'scale(1)'}
   ], 375);
   const icon = item.querySelector('.icon-badge, svg');
   if (icon && !item.matches('.nav-btn')) {

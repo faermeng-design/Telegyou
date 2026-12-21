@@ -128,10 +128,12 @@ public class TelegyouStreakFragment extends TelegyouPage {
         LinearLayout hero = new LinearLayout(c);
         hero.setOrientation(LinearLayout.VERTICAL);
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        hero.setBackground(TelegyouMotion.panel(28));
+        hero.setPadding(TelegyouUi.dp(16), TelegyouUi.dp(14), TelegyouUi.dp(16), TelegyouUi.dp(24));
         TelegyouPlaneView plane = new TelegyouPlaneView(c);
-        plane.setStreakDays(entry.ended ? 0 : entry.days);
+        plane.setStreakDays(-1);
         plane.setState(TelegyouStreak.visualState(entry), entry.days >= 3 || entry.brokenAt != 0 || entry.ended);
-        hero.addView(plane, new LinearLayout.LayoutParams(TelegyouUi.dp(240), TelegyouUi.dp(180)));
+        hero.addView(plane, new LinearLayout.LayoutParams(TelegyouUi.dp(164), TelegyouUi.dp(118)));
 
         if (active && !broken) {
             hero.addView(TelegyouUi.text(c, TelegyouTheme.daysWord(entry.days), 34, primaryTextColor(), true));
@@ -150,7 +152,9 @@ public class TelegyouStreakFragment extends TelegyouPage {
             hero.addView(TelegyouUi.text(c, TelegyouLang.t("Начинаем"), 30, primaryTextColor(), true));
             hero.addView(TelegyouUi.text(c, TelegyouLang.t("самолёт поднимется после 3 дней общего общения"), 15, secondaryTextColor(), false));
         }
-        list.addView(hero, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams heroLayout = TelegyouUi.matchWrap();
+        heroLayout.setMargins(TelegyouUi.dp(16), 0, TelegyouUi.dp(16), TelegyouUi.dp(14));
+        list.addView(hero, heroLayout);
 
         // ----恢复 / разорвать ----
         if (broken) {

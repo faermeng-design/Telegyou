@@ -63,7 +63,7 @@ async function run() {
         });
         await page.reload();
         await page.evaluate(() => switchTab(0));
-        for (const [selector, target] of [['.streak-entry','streaks'],['.quest-entry','quests']]) {
+        for (const [selector, target] of [['.streak-entry','streaks'],['.quest-entry','quests'],['.panel-entry','design']]) {
             await page.locator(selector).click();
             assert.equal(await page.evaluate(() => window.testDestination), target);
             assert.ok(await page.locator(selector).evaluate(node => node.getAnimations().length > 0));
@@ -80,7 +80,7 @@ async function run() {
         assert.equal(await page.locator('.streak-entry').evaluate(node => node.getAnimations().length), 0);
         await page.locator('.m3-shortcut').click();
         assert.equal(await page.evaluate(() => window.testDestination), 'release');
-        for (const [query, target] of [['нижняя панель','design'],['ttf','appearance'],['СТРИК','streaks']]) {
+        for (const [query, target] of [['нижняя панель','design'],['ttf','appearance'],['СТРИК','streaks'],['размер панели','design']]) {
             await page.locator('#screen .bell-btn').click();
             await page.locator('#settings-search input').fill(query);
             await page.locator('.search-results button:visible').click();

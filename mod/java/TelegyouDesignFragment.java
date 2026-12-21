@@ -176,6 +176,13 @@ public class TelegyouDesignFragment extends TelegyouPage {
         tabsCard.addView(TelegyouUi.divider(c));
         tabsCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Стандартная панель Telegram"), TelegyouLang.t("Вернуть оформление Telegram"), tabStyle == 2,
                 new TelegyouUi.OnBool() { @Override public void on(boolean v) { if (v) { TelegyouExpressive.setTabsStyle(2); refreshTabs(); } } }));
+        if (tabStyle == 0) {
+            tabsCard.addView(TelegyouUi.divider(c));
+            int size = TelegyouExpressive.panelSize();
+            tabsCard.addView(TelegyouUi.arrowRow(c, TelegyouLang.t("Размер панели"),
+                    TelegyouLang.t(size == 0 ? "Компактная" : size == 1 ? "Обычная" : "Крупная"),
+                    () -> { TelegyouExpressive.cyclePanelSize(); refreshTabs(); }));
+        }
         list.addView(tabsCard);
 
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Размытие при движении")));

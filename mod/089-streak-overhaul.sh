@@ -16,31 +16,15 @@ for name in (
     install(name, B + "ui/")
 install("TelegyouStreakPill.java", B + "messenger/")
 
-# The profile of a person with a streak gets the animated M3 plane.
+# Keep the animated plane attached to the actual text baseline during profile expansion.
 p = B + "ui/ProfileActivity.java"
 s = open(p, encoding="utf-8").read()
-anchor = "        avatarContainer2.addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 109, -6, 0, 0));\n"
-if "telegyou:profile-streak-plane" not in s:
-    if s.count(anchor) != 1:
-        raise SystemExit("streak 3.9.0: ProfileActivity header anchor missing")
-    addition = anchor + to_ascii("""        try { // telegyou:profile-streak-plane
-            if (userId != 0 && userId != getUserConfig().getClientUserId()) {
-                org.telegram.messenger.TelegyouStreak.Entry _streak = org.telegram.messenger.TelegyouStreak.get(userId);
-                if (_streak != null && (_streak.days >= 3 || ((_streak.brokenAt != 0 || _streak.ended) && _streak.bestDays >= 3))) {
-                    String _streakState = org.telegram.messenger.TelegyouStreak.visualState(_streak);
-                    _streak = org.telegram.messenger.TelegyouStreak.get(userId);
-                    if (_streak != null) {
-                        TelegyouPlaneView _streakPlane = new TelegyouPlaneView(context);
-                        _streakPlane.setStreakDays(_streak.ended ? 0 : _streak.days);
-                        _streakPlane.setState(_streakState, true);
-                        _streakPlane.setContentDescription(org.telegram.messenger.TelegyouLang.t("Стрик"));
-                        avatarContainer2.addView(_streakPlane, LayoutHelper.createFrame(42, 42, Gravity.RIGHT | Gravity.TOP, 0, 20, 14, 0));
-                    }
-                }
-            }
-        } catch (Throwable ignored) {}
-""")
-    s = s.replace(anchor, addition, 1)
+if "TelegyouStreak.profileName(" not in s:
+    old = "nameTextView.setText(newString);"
+    if s.count(old) != 1: raise SystemExit("profile name anchor missing")
+    s = s.replace(old, "nameTextView.setText(org.telegram.messenger.TelegyouStreak.profileName(userId, newString, nameTextView));")
+    s = s.replace("simpleActionBar.setTitle(newString);",
+                  "simpleActionBar.setTitle(org.telegram.messenger.TelegyouStreak.decorateName(userId, newString));")
     open(p, "w", encoding="utf-8").write(s)
 
 # Conversation header: static state-aware plane badge (never animated in chat).
@@ -59,6 +43,10 @@ if "telegyou:streak-chat-title-2" not in s:
     if s.count(old2) != 1:
         raise SystemExit("streak 3.9.0: ChatActivity current user title anchor missing")
     s = s.replace(old2, new2, 1)
+for who in ("user", "currentUser"):
+    name = "AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(" + who + ")))"
+    s = s.replace("avatarContainer.setTitle(" + name,
+                  "avatarContainer.setTitle(org.telegram.messenger.TelegyouStreak.decorateName(dialog_id, " + name + ")")
 open(p, "w", encoding="utf-8").write(s)
 
 print("streak 3.9.0: animated profile/list/detail and static chat badge installed")

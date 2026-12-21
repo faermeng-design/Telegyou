@@ -21,7 +21,8 @@ patch(tabs, "    private void drawTelegyouPill(Canvas canvas) {", """
 
     public void enableSegments() {
         telegyouSegments = true;
-        setPadding(dp(6), dp(6), dp(6), dp(6));
+        int inset = 10 - 4 * org.telegram.messenger.TelegyouExpressive.panelSize();
+        setPadding(dp(6), dp(inset), dp(6), dp(inset));
         setMaxWidth(dp(368));
         setBackground(null);
         requestLayout();
