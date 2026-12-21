@@ -165,7 +165,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
                 if (userId.isEmpty()) throw new IllegalStateException("Не удалось создать анонимный профиль");
                 String path = userId + "/" + UUID.randomUUID().toString() + ".jpg";
                 read(request("/storage/v1/object/" + TelegyouBannerConfig.BUCKET + "/" + Uri.encode(path, "/"), "POST", token, "image/jpeg", bytes));
-                JSONObject row = new JSONObject().put("id", userId).put("banner_path", path);
+                JSONArray row = new JSONArray().put(new JSONObject().put("id", userId).put("banner_path", path));
                 request("/rest/v1/profiles?on_conflict=id", "POST", token, "application/json", row.toString().getBytes("UTF-8"));
                 AndroidUtilities.runOnUIThread(() -> { if (!destroyed && status != null) { status.setText("Баннер опубликован для сообщества."); loadBanners(); } });
             } catch (Throwable t) {
