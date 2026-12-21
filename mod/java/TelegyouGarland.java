@@ -594,17 +594,21 @@ public class TelegyouGarland extends View {
         }
     }
 
+    private static final Object HANG_EDITOR_TAG = new Object();
+
     public static void openHangEditor(final org.telegram.ui.ActionBar.BaseFragment fragment) {
         android.app.Activity a = LaunchActivity.instance;
         if (a == null || a.getWindow() == null) {
             return;
         }
         final ViewGroup decor = (ViewGroup) a.getWindow().getDecorView();
-        if (decor == null) {
+        if (decor == null || decor.findViewWithTag(HANG_EDITOR_TAG) != null) {
             return;
         }
         loadCustom();
         final android.widget.FrameLayout editor = new android.widget.FrameLayout(a);
+        editor.setTag(HANG_EDITOR_TAG);
+        editor.setClickable(true);
         editor.setBackgroundColor(0x55000000);
         final int[] sel = {CUSTOM.isEmpty() ? -1 : CUSTOM.size() - 1};
         final Painter ep = new Painter();
@@ -665,7 +669,7 @@ public class TelegyouGarland extends View {
                             }
                         }
                         invalidate();
-                        return dragIdx >= 0;
+                        return true; // Consume taps between handles so settings underneath stay inactive.
                     case android.view.MotionEvent.ACTION_MOVE:
                         if (dragIdx >= 0 && dragIdx < CUSTOM.size()) {
                             CustomItem it = CUSTOM.get(dragIdx);

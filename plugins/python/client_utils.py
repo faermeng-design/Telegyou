@@ -1,5 +1,6 @@
 # Telegyou: доступ к клиенту Telegram для плагинов (совместимо с SDK exteraGram, exteraSquad, GPL-3.0).
 import android_utils
+from android_utils import run_on_ui_thread
 
 
 def _cls(name):
@@ -52,6 +53,9 @@ class AccountClient:
 
     def get_account_instance(self):
         return get_account_instance(self.account)
+
+    def send_document(self, peer, file_path, caption="", **kwargs):
+        return send_document(peer, file_path, caption, account=self.account, **kwargs)
 
     def send_text(self, peer, text, **kwargs):
         return send_text(peer, text, account=self.account, **kwargs)
@@ -193,3 +197,21 @@ def get_client(account=None):
 
 def get_media_controller():
     return _cls("org.telegram.messenger.MediaController").getInstance()
+
+def send_document(peer, file_path, caption="", *, account=None, parse_mode=None, **kwargs):
+    """Use Telegram's standard local document upload and reply handling."""
+    import os
+    path = os.path.abspath(os.fspath(file_path))
+    if not os.path.isfile(path):
+        raise FileNotFoundError(path)
+    account = resolve_account(account)
+    helper = _cls("org.telegram.messenger.SendMessagesHelper")
+    dialog = int(peer)
+
+    def prepare():
+        helper.prepareSendingDocument(
+            get_account_instance(account), path, path, None, caption, kwargs.get("mime_type"),
+            dialog, kwargs.get("replyToMsg"), kwargs.get("replyToTopMsg"), None, None, None,
+            bool(kwargs.get("notify", True)), int(kwargs.get("scheduleDate", 0)), None, None, False)
+
+    run_on_ui_thread(prepare)

@@ -32,16 +32,20 @@ public class TelegyouPython {
         return module(c).callAttr("engine_info").toString();
     }
 
-    public static String settings(Context c, String id) {
-        return module(c).callAttr("settings_json", id).toString();
+    public static String settings(Context c, String id, String path) {
+        return module(c).callAttr("settings_json", id, path).toString();
     }
 
-    public static void setSetting(Context c, String id, String key, String json) {
-        module(c).callAttr("set_setting", id, key, json);
+    public static void setSetting(Context c, String id, String path, String key, String json) {
+        module(c).callAttr("set_setting", id, key, json, path);
     }
 
-    public static void click(Context c, String id, int index) {
-        module(c).callAttr("click_setting", id, index);
+    public static void click(Context c, String id, String path, int index) {
+        module(c).callAttr("click_setting", id, index, path);
+    }
+
+    public static boolean openCatalogItem(Context c, String engine, String id) {
+        return module(c).callAttr("open_catalog_item", engine, id).toBoolean();
     }
 
     public static String logs(Context c) {

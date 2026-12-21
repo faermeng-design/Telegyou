@@ -111,7 +111,7 @@ class Strings:
     def get_with_locale(self, key, default=None, locale=None):
         code = locale or self.get_current_language()
         for lang in (code, re.split('[-_]', code)[0], 'en'):
-            values = self.all_strings.get(lang, {})
+            values = self.all_strings.get(lang, self.all_strings.get("strings_" + lang, {}))
             if key in values:
                 return values[key]
         return key if default is None else default

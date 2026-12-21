@@ -116,6 +116,8 @@ class BasePlugin:
         self._send_message_hooks: List[int] = []
         self._menu_items: Dict[str, MenuItemData] = {}
         self._next_item = 0
+        if self.id:
+            self._load_settings()
 
     # --- жизненный цикл
     @property

@@ -429,20 +429,29 @@ public class TelegyouPluginsFragment extends TelegyouPage {
     public static class Settings extends TelegyouPage {
         private final TelegyouPlugins.Info p;
 
+        private final String path;
+        private final String title;
+
         public Settings(TelegyouPlugins.Info p) {
+            this(p, "", p.name);
+        }
+
+        private Settings(TelegyouPlugins.Info p, String path, String title) {
             this.p = p;
+            this.path = path;
+            this.title = title;
         }
 
         @Override
         protected String pageTitle() {
-            return p.name;
+            return title;
         }
 
         @Override
         protected void build(final Context c, LinearLayout list) {
             org.json.JSONArray a;
             try {
-                a = new org.json.JSONArray(TelegyouPlugins.settingsJson(p.id));
+                a = new org.json.JSONArray(TelegyouPlugins.settingsJson(p.id, path));
             } catch (Throwable t) {
                 a = new org.json.JSONArray();
             }
@@ -485,7 +494,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                     card.addView(new TelegyouUi.SwitchRow(c, o.optString("text"), o.optString("subtext"), o.optBoolean("value"), new TelegyouUi.OnBool() {
                         @Override
                         public void on(boolean v) {
-                            TelegyouPlugins.setSetting(p.id, key, v ? "true" : "false");
+                            TelegyouPlugins.setSetting(p.id, path, key, v ? "true" : "false");
                         }
                     }), TelegyouUi.matchWrap());
                 } else if ("selector".equals(type)) {
@@ -505,7 +514,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                             org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity());
                             b.setTitle(o.optString("text"));
                             b.setItems(arr, (dialog, which) -> {
-                                TelegyouPlugins.setSetting(p.id, key, String.valueOf(which));
+                                TelegyouPlugins.setSetting(p.id, path, key, String.valueOf(which));
                                 rebuild();
                             });
                             showDialog(b.create());
@@ -536,7 +545,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                             b.setTitle(o.optString("text"));
                             b.setView(e);
                             b.setPositiveButton("OK", (dialog, which) -> {
-                                TelegyouPlugins.setSetting(p.id, key, org.json.JSONObject.quote(e.getText().toString()));
+                                TelegyouPlugins.setSetting(p.id, path, key, org.json.JSONObject.quote(e.getText().toString()));
                                 rebuild();
                             });
                             b.setNegativeButton("Отмена", null);
@@ -545,11 +554,16 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                     }));
                 } else {
                     final int idx = o.optInt("i");
-                    if (o.optBoolean("clickable")) {
+                    if (o.optBoolean("nested")) {
+                        String child = path.isEmpty() ? String.valueOf(idx) : path + "." + idx;
+                        String label = o.optString("text");
+                        card.addView(TelegyouUi.arrowRow(c, label, o.optString("subtext"),
+                                () -> presentFragment(new Settings(p, child, label))));
+                    } else if (o.optBoolean("clickable")) {
                         card.addView(TelegyouUi.arrowRow(c, o.optString("text"), null, new TelegyouUi.OnClick() {
                             @Override
                             public void run() {
-                                TelegyouPlugins.clickSetting(p.id, idx);
+                                TelegyouPlugins.clickSetting(p.id, path, idx);
                             }
                         }));
                     } else {

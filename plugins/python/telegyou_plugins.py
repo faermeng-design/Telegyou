@@ -138,6 +138,8 @@ def _finish(module, meta, pid):
         raise RuntimeError("no BasePlugin subclass in plugin (expected class derived from BasePlugin)")
     if pid in _loaded:
         _unload(pid)
+    # SDK clients may read their saved settings in __init__.
+    cls.id = pid
     inst = cls()
     if not hasattr(inst, "_stop_event"):
         base_plugin.BasePlugin.__init__(inst)
@@ -153,7 +155,6 @@ def _finish(module, meta, pid):
     inst.requirements = meta.get("requirements") or []
     inst.metadata = base_plugin.PluginMetadata(inst.id, inst.name, inst.description, inst.author,
                                                inst.version, inst.icon, inst.min_version, inst.requirements)
-    inst._load_settings()
     plugin_settings._instances[pid] = inst
     try:
         inst.on_plugin_load()
@@ -300,6 +301,12 @@ def _elyx_info(root):
             meta[str(k).strip("_")] = v
     elif entry.endswith(".py"):
         meta = _read_meta(entry)
+    # Resolve Elyx metadata placeholders (for example "{description}") as data.
+    for key in ("name", "description"):
+        value = meta.get(key)
+        if isinstance(value, str) and value.startswith("{") and value.endswith("}"):
+            strings = Strings(_safe_join(root, refmap.get("strings") or "strings"))
+            meta[key] = strings.get(value[1:-1], value)
     return refmap, meta, entry, root
 
 
@@ -449,7 +456,7 @@ def load_all(folder, disabled_json="[]"):
             if not meta.get("id"):
                 meta["id"] = info["id"]
             info.update({k: str(meta.get(k, info.get(k, ""))) for k in
-                         ("id", "name", "author", "version", "description")})
+                         ("id", "name", "author", "version", "description", "icon")})
             if not info["id"].strip() or any(c in info["id"] for c in ("/", "\\", "\0")):
                 raise RuntimeError("invalid plugin id")
             if info["id"] in seen_ids:
@@ -477,7 +484,7 @@ def load_all(folder, disabled_json="[]"):
                 if not meta.get("id"):
                     meta["id"] = d
                 info.update({k: str(meta.get(k, info.get(k, ""))) for k in
-                             ("id", "name", "author", "version", "description")})
+                             ("id", "name", "author", "version", "description", "icon")})
                 if not info["id"].strip() or any(c in info["id"] for c in ("/", "\\", "\0")):
                     raise RuntimeError("invalid plugin id")
                 if info["id"] in seen_ids:
@@ -503,20 +510,28 @@ def logs():
 
 # ---------- настройки плагинов (create_settings) ----------
 
-def _items(pid):
+def _items(pid, path):
     item = _loaded.get(pid)
     if not item:
         return None, []
     inst = item[1]
     try:
-        return inst, list(inst.create_settings() or [])
+        items = list(inst.create_settings() or [])
+        for step in path.split(".") if path else ():
+            if not step.isdecimal() or int(step) >= len(items):
+                return inst, []
+            create = getattr(items[int(step)], "create_sub_fragment", None)
+            if not callable(create):
+                return inst, []
+            items = list(create() or [])
+        return inst, items
     except Exception:
         android_utils.log(traceback.format_exc())
         return inst, []
 
 
-def settings_json(pid):
-    inst, items = _items(pid)
+def settings_json(pid, path=""):
+    inst, items = _items(pid, path)
     out = []
     for i, it in enumerate(items):
         t = getattr(it, "type", it.__class__.__name__.lower())
@@ -528,8 +543,7 @@ def settings_json(pid):
             d["supported"] = False
             d["reason"] = "Custom settings require exteraGram-only UI classes"
         elif getattr(it, "create_sub_fragment", None):
-            d["supported"] = False
-            d["reason"] = "Nested plugin settings screens are not supported"
+            d["nested"] = True
         if hasattr(it, "icon"):
             d["icon"] = getattr(it, "icon", None)
         if hasattr(it, "link_alias"):
@@ -556,8 +570,8 @@ def settings_json(pid):
     return json.dumps(out, ensure_ascii=False)
 
 
-def set_setting(pid, key, value_json):
-    inst, items = _items(pid)
+def set_setting(pid, key, value_json, path=""):
+    inst, items = _items(pid, path)
     if inst is None:
         return
     value = json.loads(value_json)
@@ -570,8 +584,8 @@ def set_setting(pid, key, value_json):
                 android_utils.log(traceback.format_exc())
 
 
-def click_setting(pid, index):
-    inst, items = _items(pid)
+def click_setting(pid, index, path=""):
+    inst, items = _items(pid, path)
     if 0 <= index < len(items):
         cb = getattr(items[index], "on_click", None)
         if cb:
@@ -747,3 +761,13 @@ def invoke_menu_item(plugin_id, item_id, context_json="{}"):
     except Exception as e:
         android_utils.log("[%s] menu item %s error:\n%s" % (plugin_id, item_id, traceback.format_exc()))
         return json.dumps({"ok": False, "error": "%s: %s" % (type(e).__name__, e)})
+
+
+def open_catalog_item(engine, plugin_id):
+    """Open the manager's own details flow on an explicit tap, without ART hooks."""
+    item = _loaded.get(engine)
+    show = getattr(item[1], "show_plugin_info_and_install", None) if item else None
+    if not callable(show):
+        return False
+    show(plugin_id)
+    return True

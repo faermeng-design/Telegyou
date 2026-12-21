@@ -26,7 +26,7 @@ public class TelegyouPlugins {
     public static final String CREDIT = "Плагины — функция exteraGram (exteraSquad), github.com/exteraSquad/exteraGram";
 
     public static class Info {
-        public String file, id, name, author, version, description, error;
+        public String file, id, name, author, version, description, icon, error;
         public boolean enabled;
     }
 
@@ -167,6 +167,7 @@ public class TelegyouPlugins {
                 p.author = o.optString("author");
                 p.version = o.optString("version");
                 p.description = o.optString("description");
+                p.icon = o.optString("icon");
                 p.error = o.optString("error");
                 p.enabled = o.optBoolean("enabled");
                 out.add(p);
@@ -187,6 +188,7 @@ public class TelegyouPlugins {
             list.clear();
             list.addAll(out);
             hasActivePlugins = active;
+            com.exteragram.messenger.plugins.PluginsController.getInstance().refresh();
         }
     }
 
@@ -716,27 +718,38 @@ public class TelegyouPlugins {
     }
 
     /** Настройки плагина (create_settings) в виде JSON. */
-    public static String settingsJson(String id) {
+    public static String settingsJson(String id, String path) {
         try {
-            return (String) bridge("settings", Context.class, String.class).invoke(null, ApplicationLoader.applicationContext, id);
+            return (String) bridge("settings", Context.class, String.class, String.class).invoke(null, ApplicationLoader.applicationContext, id, path);
         } catch (Throwable t) {
             return "[]";
         }
     }
 
-    public static void setSetting(String id, String key, String jsonValue) {
+    public static void setSetting(String id, String path, String key, String jsonValue) {
         try {
-            bridge("setSetting", Context.class, String.class, String.class, String.class).invoke(null, ApplicationLoader.applicationContext, id, key, jsonValue);
+            bridge("setSetting", Context.class, String.class, String.class, String.class, String.class).invoke(null, ApplicationLoader.applicationContext, id, path, key, jsonValue);
         } catch (Throwable t) {
             FileLog.e(t);
         }
     }
 
-    public static void clickSetting(String id, int index) {
+    public static void clickSetting(String id, String path, int index) {
         try {
-            bridge("click", Context.class, String.class, int.class).invoke(null, ApplicationLoader.applicationContext, id, index);
+            bridge("click", Context.class, String.class, String.class, int.class).invoke(null, ApplicationLoader.applicationContext, id, path, index);
         } catch (Throwable t) {
             FileLog.e(t);
+        }
+    }
+
+    public static boolean openCatalogItem(String engine, String id) {
+        if (engine == null || !masterOn()) return false;
+        try {
+            return Boolean.TRUE.equals(bridge("openCatalogItem", Context.class, String.class, String.class)
+                    .invoke(null, ApplicationLoader.applicationContext, engine, id));
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return false;
         }
     }
 

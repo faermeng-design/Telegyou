@@ -54,3 +54,17 @@ def R(fn):
 def copy_to_clipboard(text):
     from org.telegram.messenger import AndroidUtilities
     return AndroidUtilities.addToClipboard(str(text))
+
+
+def OnClickListener(callback):
+    from android.view import View
+    from java import dynamic_proxy
+
+    class Click(dynamic_proxy(View.OnClickListener)):
+        def onClick(self, view):
+            try:
+                callback(view)
+            except Exception:
+                log(traceback.format_exc())
+
+    return Click()
