@@ -221,7 +221,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
         connection.setRequestProperty("apikey", TelegyouBannerConfig.PUBLISHABLE_KEY);
         if (token != null) connection.setRequestProperty("Authorization", "Bearer " + token);
         if (contentType != null) connection.setRequestProperty("Content-Type", contentType);
-        if ("POST".equals(method)) connection.setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal");
+        if ("POST".equals(method) && path.startsWith("/rest/v1/profiles")) connection.setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal");
         if (body != null) {
             connection.setDoOutput(true);
             try (java.io.OutputStream out = connection.getOutputStream()) { out.write(body); }
