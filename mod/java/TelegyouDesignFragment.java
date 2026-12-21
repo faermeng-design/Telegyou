@@ -182,6 +182,24 @@ public class TelegyouDesignFragment extends TelegyouPage {
                 TelegyouLang.t("По умолчанию смахните вправо для ответа или влево для отказа"),
                 TelegyouCallView.buttons(c), enabled -> c.getSharedPreferences("telegyou_calls", 0)
                         .edit().putBoolean("buttons", enabled).apply()));
+        TextView preview = TelegyouUi.text(c, TelegyouLang.t("Предпросмотр звонка"), 16, Color.WHITE, true);
+        preview.setGravity(Gravity.CENTER);
+        preview.setPadding(0, TelegyouUi.dp(14), 0, TelegyouUi.dp(14));
+        preview.setBackground(TelegyouUi.round(TelegyouExpressive.primaryContainer(Theme.isCurrentThemeDark()), 24));
+        preview.setTextColor(TelegyouExpressive.onSurface(Theme.isCurrentThemeDark()));
+        preview.setOnClickListener(v -> TelegyouCallView.showPreview(this));
+        TelegyouUi.press(preview);
+        calls.addView(preview, TelegyouUi.matchWrap());
+        TextView videoPreview = TelegyouUi.text(c, TelegyouLang.t("Предпросмотр видеозвонка"), 16, Color.WHITE, true);
+        videoPreview.setGravity(Gravity.CENTER);
+        videoPreview.setPadding(0, TelegyouUi.dp(14), 0, TelegyouUi.dp(14));
+        videoPreview.setBackground(TelegyouUi.round(TelegyouExpressive.primaryContainer(Theme.isCurrentThemeDark()), 24));
+        videoPreview.setTextColor(TelegyouExpressive.onSurface(Theme.isCurrentThemeDark()));
+        videoPreview.setOnClickListener(v -> TelegyouVideoView.preview(this));
+        TelegyouUi.press(videoPreview);
+        LinearLayout.LayoutParams videoLp = TelegyouUi.matchWrap();
+        videoLp.topMargin = TelegyouUi.dp(6);
+        calls.addView(videoPreview, videoLp);
         list.addView(calls, TelegyouUi.matchWrap());
 
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Нижняя панель")));

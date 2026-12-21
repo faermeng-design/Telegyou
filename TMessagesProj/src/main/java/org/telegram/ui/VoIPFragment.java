@@ -206,19 +206,100 @@ public class VoIPFragment implements
     private AcceptDeclineView acceptDeclineView;
     private AcceptDeclineView.Listener replyActions;
     private TelegyouCallView callPanel;
+    private TelegyouVideoView videoPanel;
+    private int panelSignal;
+
+    private boolean videoPanelVisible() {
+        return videoPanel != null && videoPanel.getVisibility() == View.VISIBLE;
+    }
+
+    private void refreshVideoPanel() {
+        VoIPService s = VoIPService.getSharedInstance();
+        if (s == null || !videoPanelVisible()) return;
+        videoPanel.update(currentUserIsVideo, callingUserIsVideo, s.isFrontFaceCamera(), s.isMicMute(),
+                s.getRemoteAudioState() == Instance.AUDIO_STATE_MUTED,
+                !deviceIsLocked && s.privateCall != null && s.privateCall.conference_supported,
+                panelSignal, callKey);
+    }
+
+    private void showVideoPanel() {
+        if (videoPanel == null) {
+            videoPanel = new TelegyouVideoView(activity, callingUser, new TelegyouVideoView.Actions() {
+                public void minimize() { onBackPressed(); }
+                public void invite() { if (!deviceIsLocked) addIcon.performClick(); }
+                public void key() { emojiLayout.performClick(); }
+                public void flip() {
+                    VoIPService s = VoIPService.getSharedInstance();
+                    if (s != null && currentUserIsVideo && !s.isSwitchingCamera() && !s.isScreencast()) s.switchCamera();
+                }
+                public void camera() {
+                    if (previewDialog != null || VoIPService.getSharedInstance() == null) return;
+                    openSharePage = false;
+                    if (!currentUserIsVideo && Build.VERSION.SDK_INT >= 23 &&
+                            activity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                        activity.requestPermissions(new String[]{Manifest.permission.CAMERA}, 102);
+                    } else toggleCameraInput();
+                }
+                public void mute() {
+                    VoIPService s = VoIPService.getSharedInstance();
+                    if (s == null) return;
+                    s.setMicMute(!s.isMicMute(),false,true);
+                    refreshVideoPanel();
+                }
+                public void end() {
+                    VoIPService s = VoIPService.getSharedInstance();
+                    if (s != null && !s.isConference()) s.hangUp();
+                }
+            },false);
+            videoPanel.insets(lastInsets);
+            fragmentView.addView(videoPanel,new FrameLayout.LayoutParams(-1,-1));
+        }
+        videoPanel.setVisibility(View.VISIBLE);
+        refreshVideoPanel();
+    }
+
+    private boolean endScheduled;
     private String callKey;
     private boolean openSharePage;
+
+    // Availability means the peer supports upgrading to video, not that a camera is on.
+    private static boolean showAudioPanel(int phase, boolean conference, boolean video,
+                                          boolean keyOpen, boolean hasService) {
+        if (conference || video || keyOpen) return false;
+        if (phase == VoIPService.STATE_WAITING_INCOMING) return true;
+        if (!hasService) return false;
+        switch (phase) {
+            case VoIPService.STATE_CREATING:
+            case VoIPService.STATE_REQUESTING:
+            case VoIPService.STATE_WAITING:
+            case VoIPService.STATE_RINGING:
+            case VoIPService.STATE_EXCHANGING_KEYS:
+            case VoIPService.STATE_WAIT_INIT:
+            case VoIPService.STATE_WAIT_INIT_ACK:
+            case VoIPService.STATE_ESTABLISHED:
+            case VoIPService.STATE_RECONNECTING:
+                return true;
+            default:
+                return false;
+        }
+    }
 
     private void updateCallPanel() {
         if (fragmentView == null || replyActions == null) return;
         VoIPServiceState state = VoIPService.getSharedState();
         boolean incoming = currentState == VoIPService.STATE_WAITING_INCOMING;
-        boolean audio = state != null && callingUser != null && !state.isConference()
-                && !state.isCallingVideo() && !currentUserIsVideo && !callingUserIsVideo
-                && !isVideoCall && !emojiExpanded
-                && (incoming || (currentState == VoIPService.STATE_ESTABLISHED && VoIPService.getSharedInstance()!=null))
-                && activity.getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
-                && activity.getResources().getConfiguration().screenHeightDp >= 410;
+        VoIPService service = VoIPService.getSharedInstance();
+        boolean video = state != null && (state.isCallingVideo() || currentUserIsVideo || callingUserIsVideo);
+        boolean personal = state != null && callingUser != null && !state.isConference();
+        boolean liveView = personal && service != null && !service.isScreencast()
+                && !cameraForceExpanded && !emojiExpanded && !switchingToPip
+                && !AndroidUtilities.isInPictureInPictureMode(activity);
+        boolean cameraScreen = liveView && video && !incoming &&
+                showAudioPanel(currentState, false, false, false, true);
+        if (cameraScreen) showVideoPanel();
+        else if (videoPanelVisible()) videoPanel.setVisibility(View.GONE);
+        boolean audio = personal && showAudioPanel(currentState, false, video && !incoming,
+                emojiExpanded, service != null);
         if (!audio) {
             if (callPanel != null) callPanel.setVisibility(View.GONE);
             return;
@@ -249,7 +330,10 @@ public class VoIPFragment implements
                 }
                 public void minimize() { onBackPressed(); }
                 public void key() { emojiLayout.performClick(); }
-                public void hangUp() { bottomEndCallBtn.performClick(); }
+                public void hangUp() {
+                    VoIPService service = VoIPService.getSharedInstance();
+                    if (service != null && !service.isConference()) service.hangUp();
+                }
                 public void speaker() {
                     VoIPService s = VoIPService.getSharedInstance();
                     if (s == null) return;
@@ -261,6 +345,8 @@ public class VoIPFragment implements
             fragmentView.addView(callPanel, new FrameLayout.LayoutParams(-1, -1));
         }
         callPanel.setVisibility(View.VISIBLE);
+        callPanel.setVideoInvitation(video);
+        callPanel.setPhase(currentState);
         callPanel.setKey(callKey);
         callPanel.refresh();
     }
@@ -566,6 +652,7 @@ public class VoIPFragment implements
     private void setInsets(WindowInsets windowInsets) {
         lastInsets = windowInsets;
         if (callPanel != null) callPanel.insets(lastInsets);
+        if (videoPanel != null) videoPanel.insets(lastInsets);
         ((FrameLayout.LayoutParams) buttonsLayout.getLayoutParams()).bottomMargin = lastInsets.getSystemWindowInsetBottom();
         ((FrameLayout.LayoutParams) acceptDeclineView.getLayoutParams()).bottomMargin = lastInsets.getSystemWindowInsetBottom();
         ((FrameLayout.LayoutParams) backIcon.getLayoutParams()).topMargin = lastInsets.getSystemWindowInsetTop();
@@ -661,6 +748,8 @@ public class VoIPFragment implements
 
     @Override
     public void onSignalBarsCountChanged(int count) {
+        panelSignal = count;
+        if (videoPanelVisible()) videoPanel.signal(count);
         if (count > 0) {
             signalBarWasReceived = true;
         }
@@ -682,6 +771,7 @@ public class VoIPFragment implements
     public void onAudioSettingsChanged() {
         updateButtons(true);
         if (callPanel != null) callPanel.refresh();
+        refreshVideoPanel();
     }
 
     @Override
@@ -703,9 +793,7 @@ public class VoIPFragment implements
     @Override
     public void onVideoAvailableChange(boolean isAvailable) {
         previousState = currentState;
-        if (isAvailable && !isVideoCall) {
-            isVideoCall = true;
-        }
+        // Refresh the camera controls without converting an audio call to video.
         updateViewState();
     }
 
@@ -865,7 +953,24 @@ public class VoIPFragment implements
             }
 
             @Override
+            protected void dispatchDraw(Canvas canvas) {
+                if (videoPanelVisible() && !switchingToPip) canvas.drawColor(videoPanel.backgroundColor());
+                super.dispatchDraw(canvas);
+            }
+
+            @Override
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+                if (videoPanelVisible() && !switchingToPip) {
+                    if (child == videoPanel || child == previewDialog) return super.drawChild(canvas, child, drawingTime);
+                    if (child != callingUserTextureView && child != currentUserCameraFloatingLayout) return false;
+                    int save = canvas.save();
+                    try {
+                        return videoPanel.place(canvas,child,child == currentUserCameraFloatingLayout)
+                                && super.drawChild(canvas,child,drawingTime);
+                    } finally {
+                        canvas.restoreToCount(save);
+                    }
+                }
                 if (callPanel != null && callPanel.getVisibility() == View.VISIBLE && previewDialog == null
                         && (child == gradientLayout || child == callingUserPhotoViewMini)) return false;
                 if (child == gradientLayout && (currentUserIsVideo || callingUserIsVideo)) {
@@ -1983,7 +2088,28 @@ public class VoIPFragment implements
                     }
                     notificationsLayout.animate().alpha(0f).setDuration(250).start();
                 } else {
-                    AndroidUtilities.runOnUIThread(() -> windowView.finish(), 200);
+                    if (!endScheduled) {
+                        endScheduled = true;
+                        boolean videoEnded = videoPanelVisible();
+                        boolean showSummary = wasEstablished && !deviceIsLocked && callingUser != null &&
+                                (videoEnded || (callPanel != null && callPanel.getVisibility() == View.VISIBLE));
+                        long duration = service == null ? 0 : service.getCallDuration();
+                        Activity host = activity;
+                        TLRPC.User peer = callingUser;
+                        int account = currentAccount;
+                        AndroidUtilities.runOnUIThread(() -> {
+                            boolean foreground = !isFinished && windowView.hasWindowFocus();
+                            windowView.finish();
+                            if (showSummary && foreground && !org.telegram.messenger.ApplicationLoader.mainInterfacePaused) {
+                                TelegyouVideoView.summary(host, videoEnded, duration, null, () -> {
+                                    if (VoIPService.getSharedState() != null || UserConfig.selectedAccount != account) return;
+                                    TLRPC.UserFull full = MessagesController.getInstance(account).getUserFull(peer.id);
+                                    VoIPHelper.startCall(peer, videoEnded, full != null && full.video_calls_available,
+                                            host, full, org.telegram.messenger.AccountInstance.getInstance(account));
+                                });
+                            }
+                        }, 200);
+                    }
                 }
                 break;
             case VoIPService.STATE_FAILED:
@@ -2106,7 +2232,7 @@ public class VoIPFragment implements
         statusLayoutOffset = callingUserPhotoViewMini.getTag() == null ? 0 : AndroidUtilities.dp(135) + AndroidUtilities.dp(12);
         showAcceptDeclineView(showAcceptDeclineView, animated);
         windowView.setLockOnScreen(lockOnScreen || deviceIsLocked);
-        canHideUI = (currentState == VoIPService.STATE_ESTABLISHED) && (currentUserIsVideo || callingUserIsVideo);
+        canHideUI = (service == null || service.isScreencast() || service.isConference()) && (currentState == VoIPService.STATE_ESTABLISHED) && (currentUserIsVideo || callingUserIsVideo);
         if (!canHideUI && !uiVisible) {
             showUi(true);
         }
@@ -2535,6 +2661,7 @@ public class VoIPFragment implements
         String[] emoji = EncryptionKeyEmojifier.emojifyForCall(sha256);
         callKey = TextUtils.join("", emoji);
         if (callPanel != null) callPanel.setKey(callKey);
+        refreshVideoPanel();
 
         for (int i = 0; i < 4; i++) {
             Emoji.preloadEmoji(emoji[i]);
