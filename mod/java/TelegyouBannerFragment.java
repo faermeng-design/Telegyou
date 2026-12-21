@@ -28,7 +28,7 @@ import org.telegram.ui.ActionBar.Theme;
 /** Community banner gallery backed by Supabase Storage and RLS-protected metadata. */
 public final class TelegyouBannerFragment extends BaseFragment {
     private static final int PICK_IMAGE = 7314;
-    private static final int MAX_BYTES = 5 * 1024 * 1024;
+    private static final int MAX_BYTES = 3 * 1024 * 1024;
     private LinearLayout content;
     private TextView status;
     private boolean destroyed;
@@ -95,7 +95,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
         new Thread(() -> {
             try {
                 requireConfigured();
-                HttpURLConnection connection = request("/rest/v1/community_banners?select=object_path,created_at&order=created_at.desc&limit=30", "GET", null, null, null);
+                HttpURLConnection connection = request("/rest/v1/profiles?select=banner_path,created_at&banner_path=not.is.null&order=created_at.desc&limit=30", "GET", null, null, null);
                 JSONArray rows = new JSONArray(read(connection));
                 AndroidUtilities.runOnUIThread(() -> {
                     if (destroyed || content == null) return;
@@ -112,7 +112,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
 
     private void addBanner(JSONObject row) {
         if (row == null || content == null) return;
-        String path = row.optString("object_path", "");
+        String path = row.optString("banner_path", "");
         if (path.isEmpty()) return;
         String url = baseUrl() + "/storage/v1/object/public/" + TelegyouBannerConfig.BUCKET + "/" + Uri.encode(path, "/");
         ImageView image = new ImageView(getParentActivity());
@@ -159,14 +159,14 @@ public final class TelegyouBannerFragment extends BaseFragment {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 84, out);
                 byte[] bytes = out.toByteArray();
-                if (bytes.length > MAX_BYTES) throw new IllegalArgumentException("Изображение должно быть меньше 5 МБ");
+                if (bytes.length > MAX_BYTES) throw new IllegalArgumentException("Изображение должно быть не больше 3 МБ");
                 String token = anonymousAccessToken(context);
                 String userId = new JSONObject(authUser(context)).optString("id");
                 if (userId.isEmpty()) throw new IllegalStateException("Не удалось создать анонимный профиль");
                 String path = userId + "/" + UUID.randomUUID().toString() + ".jpg";
                 read(request("/storage/v1/object/" + TelegyouBannerConfig.BUCKET + "/" + Uri.encode(path, "/"), "POST", token, "image/jpeg", bytes));
-                JSONArray row = new JSONArray().put(new JSONObject().put("object_path", path));
-                request("/rest/v1/community_banners", "POST", token, "application/json", row.toString().getBytes("UTF-8"));
+                JSONObject row = new JSONObject().put("id", userId).put("banner_path", path);
+                request("/rest/v1/profiles?on_conflict=id", "POST", token, "application/json", row.toString().getBytes("UTF-8"));
                 AndroidUtilities.runOnUIThread(() -> { if (!destroyed && status != null) { status.setText("Баннер опубликован для сообщества."); loadBanners(); } });
             } catch (Throwable t) {
                 FileLog.e(t);
@@ -221,7 +221,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
         connection.setRequestProperty("apikey", TelegyouBannerConfig.PUBLISHABLE_KEY);
         if (token != null) connection.setRequestProperty("Authorization", "Bearer " + token);
         if (contentType != null) connection.setRequestProperty("Content-Type", contentType);
-        if ("POST".equals(method)) connection.setRequestProperty("Prefer", "return=minimal");
+        if ("POST".equals(method)) connection.setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal");
         if (body != null) {
             connection.setDoOutput(true);
             try (java.io.OutputStream out = connection.getOutputStream()) { out.write(body); }
