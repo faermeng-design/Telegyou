@@ -80,7 +80,7 @@ async function run() {
         assert.equal(await page.locator('.streak-entry').evaluate(node => node.getAnimations().length), 0);
         await page.locator('.m3-shortcut').click();
         assert.equal(await page.evaluate(() => window.testDestination), 'release');
-        for (const [query, target] of [['нижняя панель','design'],['ttf','appearance'],['СТРИК','streaks'],['размер панели','design']]) {
+        for (const [query, target] of [['входящие звонки','design'],['нижняя панель','design'],['ttf','appearance'],['СТРИК','streaks'],['размер панели','design']]) {
             await page.locator('#screen .bell-btn').click();
             await page.locator('#settings-search input').fill(query);
             await page.locator('.search-results button:visible').click();

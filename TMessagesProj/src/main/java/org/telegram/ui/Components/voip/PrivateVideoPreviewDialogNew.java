@@ -408,6 +408,10 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
 
     private ValueAnimator scrollAnimator;
 
+    public void showScreenPage() {
+        setCurrentPage(0, true);
+    }
+
     private void setCurrentPage(int position, boolean animate) {
         if (strangeCurrentPage == position || realCurrentPage == position) return;
 

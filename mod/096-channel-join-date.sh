@@ -25,7 +25,7 @@ if MARK not in s:
         "    private TLRPC.ChannelParticipant currentChannelParticipant;",
         "    private TLRPC.ChannelParticipant currentChannelParticipant;\n"
         "    private CharSequence telegyouDateLine; // " + MARK + "\n"
-        "    private boolean telegyouDateRequestStarted;",
+        "    private int conversationDateRow, conversationDateDivider, conversationDate;\n    private boolean telegyouDateRequestStarted;",
         "date fields",
     )
 
@@ -70,7 +70,8 @@ if MARK not in s:
             final long directDialogId = arguments.getLong("dialog_id", userId);
             getMessagesStorage().getTelegyouOldestMessageDate(directDialogId, date -> {
                 if (date > 0 && getParentActivity() != null) {
-                    setTelegyouDateLine("Начало переписки", date);
+                    conversationDate = date;
+                    updateListAnimated(false);
                 }
             });
             return;
@@ -142,6 +143,23 @@ if MARK not in s:
         if (onlineTextView.setTextAnimated(text, animated && !openAnimationInProgress) && fragmentView != null) {""",
         "append date under status",
     )
+    patch("        birthdayRow = -1;", """        birthdayRow = -1;
+        conversationDateRow = conversationDateDivider = -1;""", "reset conversation date")
+    patch("                infoStartRow = rowCount;", """                if (conversationDate > 0 && org.telegram.messenger.TelegyouDateDisplay.showPrivate()) {
+                    conversationDateRow = rowCount++;
+                    conversationDateDivider = rowCount++;
+                }
+                infoStartRow = rowCount;""", "conversation date card")
+    patch("position == locationRow || position == numberRow || position == birthdayRow)", "position == locationRow || position == numberRow || position == birthdayRow || position == conversationDateRow)", "date type")
+    patch("position == channelBalanceSectionRow || position == unofficialSecurityRiskDividerRow", "position == channelBalanceSectionRow || position == conversationDateDivider || position == unofficialSecurityRiskDividerRow", "date divider")
+    patch("            put(++pointer, birthdayRow, sparseIntArray);", """            put(++pointer, birthdayRow, sparseIntArray);
+            put(++pointer, conversationDateRow, sparseIntArray);
+            put(++pointer, conversationDateDivider, sparseIntArray);""", "date diff")
+    patch("                    boolean containsGift = false;\n                    if (position == birthdayRow) {", """                    boolean containsGift = false;
+                    if (position == conversationDateRow) {
+                        detailCell.setTextAndValue(LocaleController.formatDateTime(conversationDate, true),
+                                org.telegram.messenger.TelegyouLang.t("Начало переписки"), false);
+                    } else if (position == birthdayRow) {""", "date content")
     open(profile_path, "w", encoding="utf-8").write(s)
     print("profile-date: subtitle data installed; calendar row removed")
 else:

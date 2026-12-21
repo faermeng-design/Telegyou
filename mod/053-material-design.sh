@@ -8,6 +8,7 @@ B = "TMessagesProj/src/main/java/org/telegram/"
 install("TelegyouExpressive.java", B + "messenger/")
 install("TelegyouMotionBlur.java", B + "messenger/")
 install("TelegyouDesignFragment.java", B + "ui/")
+install("TelegyouCallView.java", B + "ui/")
 
 # поле ввода: цвет мода только при включённом дизайне
 p = B + "ui/Components/ChatActivityEnterView.java"

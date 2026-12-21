@@ -56,6 +56,7 @@ public final class TelegyouPlaneView extends View {
         int next = Math.max(-1, value);
         if (days != next) {
             days = next;
+            planeTint = org.telegram.messenger.TelegyouStreak.planeColor(days);
             daysLabel = days >= 0 ? String.valueOf(days) : null;
             invalidate();
         }
@@ -139,7 +140,7 @@ public final class TelegyouPlaneView extends View {
             rotation = 28f + (float) Math.sin(phase * Math.PI * 2) * 5f;
         } else if (CRASHED.equals(state) || ENDED.equals(state)) {
             color = CRASHED.equals(state) ? 0xFFED8490 : 0xFFCAC4D0;
-            dy = 10f;
+            dy = 3f;
             rotation = 112f;
             scaleY = -1f;
             if (ENDED.equals(state)) alpha = .42f;
@@ -171,14 +172,20 @@ public final class TelegyouPlaneView extends View {
             paint.setStrokeCap(Paint.Cap.ROUND);
             paint.setStrokeWidth(1.5f);
             paint.setAlpha(Math.round((WARNING.equals(state) ? 110 : 165) * alpha));
-            float flow = (phase * 13f) % 10f;
-            canvas.drawLine(-29 - flow, -2, -18 - flow, -2, paint);
-            canvas.drawLine(-27 - flow, 5, -17 - flow, 5, paint);
+            float flow = phase * 3f;
+            canvas.drawLine(-25 - flow, -2, -18 - flow, -2, paint);
+            canvas.drawLine(-24 - flow, 5, -17 - flow, 5, paint);
         }
 
+        canvas.translate(-24f, -25f);
+        paint.setColor(0x80241D34);
+        paint.setStyle(Paint.Style.STROKE);
+        paint.setStrokeWidth(3.5f);
+        paint.setStrokeJoin(Paint.Join.ROUND);
+        canvas.drawPath(plane, paint);
         fill.setColor(color);
         fill.setStyle(Paint.Style.FILL);
-        fill.setAlpha(Math.round(42 * alpha));
+        fill.setAlpha(Math.round(145 * alpha));
         canvas.drawPath(plane, fill);
         paint.setColor(color);
         paint.setStyle(Paint.Style.STROKE);
@@ -207,7 +214,7 @@ public final class TelegyouPlaneView extends View {
             float top = getHeight() - pillHeight - Math.max(1f, textSize * .12f);
             ground.set(left, top, left + pillWidth, top + pillHeight);
             fill.setColor(color);
-            fill.setAlpha(Math.round(34 * alpha));
+            fill.setColor(0xCC272332);
             canvas.drawRoundRect(ground, pillHeight / 2f, pillHeight / 2f, fill);
             paint.setColor(color);
             paint.setAlpha(Math.round(255 * alpha));

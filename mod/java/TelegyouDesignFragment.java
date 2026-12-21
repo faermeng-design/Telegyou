@@ -176,6 +176,14 @@ public class TelegyouDesignFragment extends TelegyouPage {
         datesParams.topMargin = TelegyouUi.dp(8);
         list.addView(dates, datesParams);
 
+        list.addView(TelegyouUi.section(c, TelegyouLang.t("Входящие звонки")));
+        LinearLayout calls = TelegyouUi.card(c);
+        calls.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Кнопки вместо слайдера"),
+                TelegyouLang.t("По умолчанию смахните вправо для ответа или влево для отказа"),
+                TelegyouCallView.buttons(c), enabled -> c.getSharedPreferences("telegyou_calls", 0)
+                        .edit().putBoolean("buttons", enabled).apply()));
+        list.addView(calls, TelegyouUi.matchWrap());
+
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Нижняя панель")));
         final LinearLayout tabsCard = TelegyouUi.card(c);
         final int tabStyle = TelegyouExpressive.tabsStyle();

@@ -204,6 +204,66 @@ public class VoIPFragment implements
     private VoIPTextureView currentUserTextureView;
 
     private AcceptDeclineView acceptDeclineView;
+    private AcceptDeclineView.Listener replyActions;
+    private TelegyouCallView callPanel;
+    private String callKey;
+    private boolean openSharePage;
+
+    private void updateCallPanel() {
+        if (fragmentView == null || replyActions == null) return;
+        VoIPServiceState state = VoIPService.getSharedState();
+        boolean incoming = currentState == VoIPService.STATE_WAITING_INCOMING;
+        boolean audio = state != null && callingUser != null && !state.isConference()
+                && !state.isCallingVideo() && !currentUserIsVideo && !callingUserIsVideo
+                && !isVideoCall && !emojiExpanded
+                && (incoming || (currentState == VoIPService.STATE_ESTABLISHED && VoIPService.getSharedInstance()!=null))
+                && activity.getResources().getConfiguration().orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                && activity.getResources().getConfiguration().screenHeightDp >= 410;
+        if (!audio) {
+            if (callPanel != null) callPanel.setVisibility(View.GONE);
+            return;
+        }
+        if (callPanel == null || callPanel.incoming != incoming) {
+            if (callPanel != null) fragmentView.removeView(callPanel);
+            callPanel = new TelegyouCallView(activity, callingUser, incoming, deviceIsLocked, new TelegyouCallView.Actions() {
+                public void answer(boolean accept) {
+                    if (currentState != VoIPService.STATE_WAITING_INCOMING) return;
+                    if (accept) replyActions.onAccept(); else replyActions.onDecline();
+                }
+                public void openChat() {
+                    if (deviceIsLocked || ((KeyguardManager)activity.getSystemService(Context.KEYGUARD_SERVICE)).isKeyguardLocked()) return;
+                    Intent open = new Intent(activity, LaunchActivity.class);
+                    open.setAction("com.tmessages.openchat.call." + callingUser.id);
+                    open.putExtra("userId", callingUser.id);
+                    open.putExtra("currentAccount", currentAccount);
+                    open.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    activity.startActivity(open);
+                    windowView.finish();
+                }
+                public void camera(boolean share) {
+                    if (previewDialog != null || currentState != VoIPService.STATE_ESTABLISHED) return;
+                    openSharePage = share;
+                    if (Build.VERSION.SDK_INT >= 23 && activity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                        activity.requestPermissions(new String[]{Manifest.permission.CAMERA}, 102);
+                    } else toggleCameraInput();
+                }
+                public void minimize() { onBackPressed(); }
+                public void key() { emojiLayout.performClick(); }
+                public void hangUp() { bottomEndCallBtn.performClick(); }
+                public void speaker() {
+                    VoIPService s = VoIPService.getSharedInstance();
+                    if (s == null) return;
+                    s.toggleSpeakerphoneOrShowRouteSheet(activity, false, s.isBluetoothOn() ? 2 : s.isSpeakerphoneOn() ? 0 : 1);
+                    callPanel.refresh();
+                }
+            });
+            callPanel.insets(lastInsets);
+            fragmentView.addView(callPanel, new FrameLayout.LayoutParams(-1, -1));
+        }
+        callPanel.setVisibility(View.VISIBLE);
+        callPanel.setKey(callKey);
+        callPanel.refresh();
+    }
     private boolean isNearEar;
 
 
@@ -505,6 +565,7 @@ public class VoIPFragment implements
 
     private void setInsets(WindowInsets windowInsets) {
         lastInsets = windowInsets;
+        if (callPanel != null) callPanel.insets(lastInsets);
         ((FrameLayout.LayoutParams) buttonsLayout.getLayoutParams()).bottomMargin = lastInsets.getSystemWindowInsetBottom();
         ((FrameLayout.LayoutParams) acceptDeclineView.getLayoutParams()).bottomMargin = lastInsets.getSystemWindowInsetBottom();
         ((FrameLayout.LayoutParams) backIcon.getLayoutParams()).topMargin = lastInsets.getSystemWindowInsetTop();
@@ -586,7 +647,8 @@ public class VoIPFragment implements
         } else if (id == NotificationCenter.closeInCallActivity) {
             windowView.finish();
         } else if (id == NotificationCenter.webRtcSpeakerAmplitudeEvent) {
-            callingUserPhotoViewMini.setAmplitude((float) args[0] * 15.0f);
+            if (callPanel != null && callPanel.getVisibility() == View.VISIBLE) callPanel.voice((float) args[0] * 15f);
+            else callingUserPhotoViewMini.setAmplitude((float) args[0] * 15.0f);
         } else if (id == NotificationCenter.nearEarEvent) {
             isNearEar = (boolean) args[0];
             if (isNearEar) {
@@ -619,6 +681,7 @@ public class VoIPFragment implements
     @Override
     public void onAudioSettingsChanged() {
         updateButtons(true);
+        if (callPanel != null) callPanel.refresh();
     }
 
     @Override
@@ -803,6 +866,8 @@ public class VoIPFragment implements
 
             @Override
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+                if (callPanel != null && callPanel.getVisibility() == View.VISIBLE && previewDialog == null
+                        && (child == gradientLayout || child == callingUserPhotoViewMini)) return false;
                 if (child == gradientLayout && (currentUserIsVideo || callingUserIsVideo)) {
                     return false;
                 }
@@ -1093,7 +1158,7 @@ public class VoIPFragment implements
         buttonsLayout.addView(bottomEndCallBtn);
 
         acceptDeclineView = new AcceptDeclineView(context);
-        acceptDeclineView.setListener(new AcceptDeclineView.Listener() {
+        replyActions = new AcceptDeclineView.Listener() {
 
             @Override
             public void onAccept() {
@@ -1140,7 +1205,8 @@ public class VoIPFragment implements
                     }
                 }
             }
-        });
+        };
+        acceptDeclineView.setListener(replyActions);
         acceptDeclineView.setScaleX(1.15f);
         acceptDeclineView.setScaleY(1.15f);
 
@@ -1679,6 +1745,7 @@ public class VoIPFragment implements
             return;
         }
         emojiExpanded = expanded;
+        updateCallPanel();
         voIpCoverView.onEmojiExpanded(expanded);
         if (expanded) {
             if (SharedConfig.callEncryptionHintDisplayedCount < 2) {
@@ -2083,6 +2150,7 @@ public class VoIPFragment implements
             updateButtons(animated);
         }
 
+        updateCallPanel();
         if (showTimer) {
             statusTextView.showTimer(animated);
         }
@@ -2465,6 +2533,8 @@ public class VoIPFragment implements
         }
         byte[] sha256 = Utilities.computeSHA256(auth_key, 0, auth_key.length);
         String[] emoji = EncryptionKeyEmojifier.emojifyForCall(sha256);
+        callKey = TextUtils.join("", emoji);
+        if (callPanel != null) callPanel.setKey(callKey);
 
         for (int i = 0; i < 4; i++) {
             Emoji.preloadEmoji(emoji[i]);
@@ -2912,6 +2982,8 @@ public class VoIPFragment implements
                         previewDialog.setBottomPadding(lastInsets.getSystemWindowInsetBottom());
                     }
                     fragmentView.addView(previewDialog);
+                    if (openSharePage) previewDialog.showScreenPage();
+                    openSharePage = false;
                 }
                 return;
             } else {

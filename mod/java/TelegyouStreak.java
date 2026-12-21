@@ -285,6 +285,14 @@ public class TelegyouStreak {
     }
 
     /** Сколько дней показать у имени в списке чатов (0 — не показывать). Кэш 5 секунд. */
+    public static int planeColor(int days) {
+        if (days >= 100) return 0xFF70CCFF;
+        if (days >= 50) return 0xFFAE80FF;
+        if (days >= 20) return 0xFFFF525F;
+        if (days >= 10) return 0xFFFFD54F;
+        return 0xFFFFFFFF;
+    }
+
     public static int badgeDays(long dialogId) {
         try {
             if (dialogId <= 0) {
@@ -351,11 +359,7 @@ public class TelegyouStreak {
         if (e.brokenAt == 0 && !e.ended && (state.equals("crashed") || state.equals("ended"))) e = get(dialogId);
         if (e == null) return name;
         int shownDays = e.ended ? 0 : e.days;
-        int color;
-        if ("warning".equals(state)) color = 0xFFA8A2B2;
-        else if ("crashed".equals(state)) color = 0xFFED8490;
-        else if ("ended".equals(state)) color = 0xFFCAC4D0;
-        else color = TelegyouTheme.accent();
+        int color = planeColor(shownDays);
 
         android.text.SpannableStringBuilder out = new android.text.SpannableStringBuilder(name);
         out.append("  ");
@@ -395,7 +399,7 @@ public class TelegyouStreak {
         public int getSize(android.graphics.Paint paint, CharSequence text, int start, int end,
                            android.graphics.Paint.FontMetricsInt fm) {
             float h = paint.getTextSize();
-            return (int) Math.ceil(h * (1.53f + label.length() * .48f));
+            return (int) Math.ceil(h * (1.59f + label.length() * .51f));
         }
 
         @Override
@@ -407,9 +411,10 @@ public class TelegyouStreak {
             float icon = h * 1.02f;
             float width = getSize(source, text, start, end, null);
             android.graphics.RectF bg = STREAK_SPAN_RECT;
-            bg.set(x, y - h * .82f, x + width, y + h * .2f);
+            float mid = y + (source.ascent() + source.descent()) * .5f;
+            bg.set(x, mid - h * .51f, x + width, mid + h * .51f);
             p.setStyle(android.graphics.Paint.Style.FILL);
-            p.setColor((color & 0x00FFFFFF) | 0x22000000);
+            p.setColor(0xCC272332);
             canvas.drawRoundRect(bg, h * .5f, h * .5f, p);
 
             canvas.save();

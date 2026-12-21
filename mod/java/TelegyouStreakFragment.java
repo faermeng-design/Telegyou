@@ -143,7 +143,7 @@ public class TelegyouStreakFragment extends TelegyouPage {
         peer.setPadding(0,0,0,TelegyouUi.dp(8));
         summary.addView(peer);
         TelegyouPlaneView plane = new TelegyouPlaneView(c);
-        plane.setPlaneTint(accent());
+        plane.setPlaneTint(TelegyouStreak.planeColor(entry.days));
         plane.setState(TelegyouStreak.visualState(entry), true);
         plane.setBackground(TelegyouUi.round(tone(.04f), 44));
         hero.addView(plane, new LinearLayout.LayoutParams(TelegyouUi.dp(88), TelegyouUi.dp(88)));
