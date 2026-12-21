@@ -155,7 +155,12 @@ public class TelegyouSnow extends View {
     private static final Paint CHAT_SNOW_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static long lastChatSnowTick;
 
+    private static long busyUntil;
+    public static void deferEffects() { busyUntil = SystemClock.uptimeMillis() + 140; }
+    public static boolean busy() { return SystemClock.uptimeMillis() < busyUntil; }
     public static void shedAllChats() {
+        if (busy()) { deferEffects(); return; }
+        deferEffects();
         synchronized (CHAT_SNOW) {
             CHAT_SNOW.clear();
         }
@@ -168,7 +173,7 @@ public class TelegyouSnow extends View {
     }
 
     public static void drawChatSnow(Canvas canvas, View cell, long dialogId) {
-        if (!isOn() || !snowAccumulate() || canvas == null || cell == null || dialogId == 0) {
+        if (busy() || !isOn() || !snowAccumulate() || canvas == null || cell == null || dialogId == 0) {
             return;
         }
         int w = cell.getWidth();
@@ -278,7 +283,7 @@ public class TelegyouSnow extends View {
             paint.setAlpha(i % 3 == 0 ? 200 : 125);
             canvas.drawCircle(x[i], y[i], rad, paint);
         }
-        postInvalidateDelayed(FRAME);
+        postInvalidateDelayed(busy() ? 130L : FRAME);
     }
 
     @Override

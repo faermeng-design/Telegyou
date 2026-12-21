@@ -300,7 +300,7 @@ public class TelegyouGarland extends View {
         }
         painter.wire(c, front, alpha);
         painter.bulbs(c, front, 0, t, alpha, dp(12), 0.6f);
-        if (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()) postInvalidateDelayed(FRAME);
+        if (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()) postInvalidateDelayed(TelegyouSnow.busy() ? 180L : FRAME);
     }
 
     // ---------- 2. провисающая гирлянда вдоль края ----------
@@ -427,7 +427,7 @@ public class TelegyouGarland extends View {
             c.restoreToCount(saved);
             if (motion && !scheduled && host.isAttachedToWindow()) {
                 scheduled = true;
-                scheduleSelf(tick, SystemClock.uptimeMillis() + FRAME);
+                scheduleSelf(tick, SystemClock.uptimeMillis() + (TelegyouSnow.busy() ? 180L : FRAME));
             }
         }
 
@@ -589,7 +589,7 @@ public class TelegyouGarland extends View {
             }
             c.restoreToCount(saved);
             if (drew && motion) {
-                postInvalidateDelayed(FRAME);
+                postInvalidateDelayed(TelegyouSnow.busy() ? 180L : FRAME);
             }
         }
     }
@@ -641,7 +641,7 @@ public class TelegyouGarland extends View {
                         c.drawCircle(px2, py2, dp(6), handleP);
                     }
                 }
-                if (motionEnabled() && !CUSTOM.isEmpty()) postInvalidateDelayed(FRAME);
+                if (motionEnabled() && !CUSTOM.isEmpty()) postInvalidateDelayed(TelegyouSnow.busy() ? 180L : FRAME);
             }
 
             @Override

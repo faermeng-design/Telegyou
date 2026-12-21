@@ -168,7 +168,7 @@ public class TelegyouDesignFragment extends TelegyouPage {
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Нижняя панель")));
         final LinearLayout tabsCard = TelegyouUi.card(c);
         final int tabStyle = TelegyouExpressive.tabsStyle();
-        tabsCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Сегменты Material 3"), TelegyouLang.t("Выбранная вкладка расширяется"), tabStyle == 0,
+        tabsCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Сегменты Material 3"), TelegyouLang.t("Выбранная вкладка выделяется цветом и формой"), tabStyle == 0,
                 new TelegyouUi.OnBool() { @Override public void on(boolean v) { if (v) { TelegyouExpressive.setTabsStyle(0); refreshTabs(); } } }));
         tabsCard.addView(TelegyouUi.divider(c));
         tabsCard.addView(new TelegyouUi.SwitchRow(c, TelegyouLang.t("Стеклянные карточки"), TelegyouLang.t("Более компактные прямоугольные вкладки"), tabStyle == 1,

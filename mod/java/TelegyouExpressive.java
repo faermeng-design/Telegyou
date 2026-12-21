@@ -717,6 +717,8 @@ public class TelegyouExpressive {
             float R = AndroidUtilities.dp(RADIUS), r = AndroidUtilities.dp(INNER);
             int slop = AndroidUtilities.dp(4);
             boolean d = dark();
+            final int normalFill = cardColor(), pinnedFill = pinnedColor(), unreadFill = unreadColor();
+            final int accent = m3Accent(d);
             for (int i = 0; i < n; i++) {
                 View v = views[i];
                 if (!card(v)) {
@@ -737,11 +739,11 @@ public class TelegyouExpressive {
                 DialogCell dc = (DialogCell) v;
                 boolean unread = dc.getHasUnread() && !dc.getIsMuted();
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(unread ? unreadColor() : dc.getIsPinned() ? pinnedColor() : cardColor());
+                paint.setColor(unread ? unreadFill : dc.getIsPinned() ? pinnedFill : normalFill);
                 paint.setAlpha((int) (255 * v.getAlpha()));
                 c.drawPath(path, paint);
                 if (unread) {
-                    bar.setColor(m3Accent(d));
+                    bar.setColor(accent);
                     bar.setAlpha((int) (255 * v.getAlpha()));
                     float cy = rect.centerY();
                     float bh = AndroidUtilities.dp(17);

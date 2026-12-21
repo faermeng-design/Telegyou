@@ -79,11 +79,23 @@ public class TelegyouStreak {
         return c.get(Calendar.YEAR) * 12L + c.get(Calendar.MONTH);
     }
 
-    public static synchronized Entry get(long dialogId) {
+    // Only name decoration may share a snapshot. Writers always get a fresh Entry.
+    private static final android.util.LruCache<String, Entry> nameSnapshots =
+            new android.util.LruCache<>(128);
+
+    public static Entry get(long dialogId) {
+        return readEntry(dialogId, false);
+    }
+
+    private static synchronized Entry readEntry(long dialogId, boolean forName) {
         try {
             String raw = prefs().getString(key(dialogId), null);
             if (raw == null) {
                 return null;
+            }
+            if (forName) {
+                Entry cached = nameSnapshots.get(raw);
+                if (cached != null) return cached;
             }
             JSONObject o = new JSONObject(raw);
             Entry e = new Entry();
@@ -103,6 +115,8 @@ public class TelegyouStreak {
             e.themDay = o.optLong("them");
             e.test = o.optBoolean("test");
             e.ended = o.optBoolean("ended", false);
+            // Broken streaks must re-evaluate their recovery deadline on every read.
+            if (forName && e.brokenAt == 0) nameSnapshots.put(raw, e);
             if (e.brokenAt != 0 && System.currentTimeMillis() - e.brokenAt > RECOVER_WINDOW) {
                 e.brokenAt = 0;
                 e.days = 0;
@@ -331,7 +345,7 @@ public class TelegyouStreak {
     private static CharSequence decorateNameInternal(long dialogId, CharSequence name) {
         if (dialogId <= 0 || name.length() == 0 || (name instanceof android.text.Spanned &&
                 ((android.text.Spanned)name).getSpans(0, name.length(), StreakBadgeSpan.class).length > 0)) return name;
-        Entry e = get(dialogId);
+        Entry e = readEntry(dialogId, true);
         if (e == null || (e.days < ACTIVATE_DAYS && !((e.brokenAt != 0 || e.ended) && e.bestDays >= ACTIVATE_DAYS))) return name;
         String state = visualState(e);
         if (e.brokenAt == 0 && !e.ended && (state.equals("crashed") || state.equals("ended"))) e = get(dialogId);

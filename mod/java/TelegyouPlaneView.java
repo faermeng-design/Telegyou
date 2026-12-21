@@ -49,6 +49,9 @@ public final class TelegyouPlaneView extends View {
         });
     }
 
+    private int planeTint;
+    public void setPlaneTint(int color) { planeTint = color; invalidate(); }
+
     public void setStreakDays(int value) {
         int next = Math.max(-1, value);
         if (days != next) {
@@ -127,9 +130,10 @@ public final class TelegyouPlaneView extends View {
         int color = org.telegram.messenger.TelegyouExpressive.design()
                 ? org.telegram.messenger.TelegyouExpressive.m3Accent(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark())
                 : TelegyouTheme.accent();
+        if (planeTint != 0) color = planeTint;
         float dx = 0f, dy = 0f, rotation = -18f, scaleY = 1f, alpha = 1f;
         if (WARNING.equals(state)) {
-            color = 0xFFA8A2B2;
+            color = planeTint != 0 ? planeTint : 0xFFA8A2B2;
             dx = (float) Math.sin(phase * Math.PI * 2) * 2f;
             dy = (float) Math.sin(phase * Math.PI * 2) * 3f;
             rotation = 28f + (float) Math.sin(phase * Math.PI * 2) * 5f;

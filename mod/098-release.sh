@@ -17,7 +17,6 @@ def patch(file, old, new):
 build = int(next(line.split("=",1)[1] for line in Path("gradle.properties").read_text().splitlines()
                  if line.startswith("APP_VERSION_CODE=")))
 patch("TelegyouRelease", "BUILD = 0; // filled by 098-release", f"BUILD = {build};")
-patch("SettingsActivity", "7777, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom", "7777, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom")
 patch("SettingsActivity", "R.drawable.settings_telegyou,", "R.drawable.settings_sounds, /* Telegyou */")
 patch("MainTabsActivity", "        showAccountChangeHint();", """        showAccountChangeHint();
         if (TelegyouRelease.pending(getParentActivity())) {
@@ -36,10 +35,9 @@ patch("TelegyouWebFragment", 'if ("colors".equals(page)) {', '''if ("release".eq
                 } else if ("colors".equals(page)) {''')
 glass = "Components/glass/GlassTabView"
 patch(glass, "ANIMATOR_ID_IS_SELECTED, this, AnimatorUtils.DECELERATE_INTERPOLATOR, 320",
-      "ANIMATOR_ID_IS_SELECTED, this, new android.view.animation.PathInterpolator(0.27f, 0.08f, 0.17f, 1f), 410")
+      "ANIMATOR_ID_IS_SELECTED, this, new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f), 235")
 patch(glass, "        this.gestureSelectedOverride = gestureSelectedOverride;", """        if (hasGestureSelectedOverride == allow && (!allow || this.gestureSelectedOverride == gestureSelectedOverride)) return;
         this.gestureSelectedOverride = gestureSelectedOverride;""")
-patch(glass, "if (inSegments()) requestLayout();", "if (inSegments() && !hasGestureSelectedOverride) requestLayout();")
 patch("TelegyouUi", "    public static TextView text(Context c,", """    public static TextView textRaw(Context c, String s, float sp, int color, boolean bold) {
         TextView view = text(c, s, sp, color, bold);
         view.setTextColor(color);
@@ -79,4 +77,24 @@ patch(glass, "            imageView.setScaleX(1 + 0.12f * f);\n            image
             imageView.setScaleY(scale);
             textView.setTranslationY(dp(9) - dp(2) * lift);""")
 patch(glass, "            textView.setTranslationY(dp(9));", "            // Label follows the selection curve above.")
+# A solid segmented bar has no glass to capture. Keep the original sources
+# available for a later switch to a glass theme.
+for method in ("blur3_updateFragmentsGlass", "blur3_invalidateBlur", "blur3_onFragmentGlassCaptured"):
+    sig = "    private void " + method + "() {"
+    patch("MainTabsActivity", sig, sig + "\n        if (tabsView != null && tabsView.hasSegments()) return;")
+patch("MainTabsActivity", "            tab.setSelected(indexToPosition(a) == position, animated);",
+"""            boolean selected = indexToPosition(a) == position;
+            if (!animated || !tabsView.hasSegments() || tab.isTabSelected() != selected) {
+                tab.setSelected(selected, animated);
+            }""")
+patch("MainTabsActivity", "                selectTab(Math.round(position), true);",
+      "                if (!tabsView.hasSegments()) selectTab(Math.round(position), true);")
+patch("MainTabsActivity", "            selectTab(viewPager.getCurrentPosition(), true);",
+      "            selectTab(viewPager.getCurrentPosition(), !tabsView.hasSegments() || !segmentDragging);")
+patch("MainTabsActivity", "    public void setGestureSelectedOverride(float animatedPosition, boolean allow) {",
+"""    private boolean segmentDragging;
+    public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
+        TelegyouSnow.deferEffects();
+        if (tabsView.hasSegments() && !allow && !segmentDragging) return;
+        segmentDragging = allow;""")
 PY

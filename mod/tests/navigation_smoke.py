@@ -21,6 +21,10 @@ mapping = block(activity, "public static final int TABS_COUNT", "private boolean
 visibility = block(activity, "private void checkUi_optionalTabsVisible", "private NotificationCenter.ObserversGroup")
 sizes = block(layout, "if (telegyouSegments && visibleChildCount", "setMeasuredDimension(l +")
 assert "tabsView.enableSegments();" in activity
+glass = (ui / "Components/glass/GlassTabView.java").read_text()
+for start, end in [("public void onFactorChanged", "protected void onLayout"), ("public void setGestureSelectedOverride", "public float getTelegyouSelectedFactor")]:
+    assert "requestLayout(" not in block(glass, start, end)
+assert "getTelegyouSelectedFactor" not in sizes
 assert 'getInt("main_navigation_v3", 0)' in (ui.parent / "messenger/TelegyouExpressive.java").read_text()
 for page, fragment in [('CALLS', 'CallLogActivity'), ('SETTINGS', 'SettingsActivity'),
                        ('CHATS', 'DialogsActivity'), ('PROFILE', 'ProfileActivity')]:
@@ -65,7 +69,7 @@ public class NavigationSmoke {
             if (!tabs[i].visible) continue;
             if (tabsLeftPos[i] != edgeCheck || tabsWidth[i] < 48) throw new AssertionError("overlap or narrow");
             edgeCheck += tabsWidth[i];
-            float expected = Math.min(356, maxTotalWidthForTabs) / 5.38f * (1f + .38f * tabs[i].selected);
+            float expected = Math.min(356, maxTotalWidthForTabs) / 5f;
             if (Math.abs(tabsWidth[i] - expected) > 1.01) throw new AssertionError("width");
         }
     }

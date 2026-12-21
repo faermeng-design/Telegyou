@@ -40,9 +40,12 @@ patch(tabs, "    private void drawTelegyouPill(Canvas canvas) {", """
                 if (!(v instanceof GlassTabView) || !isViewVisible(v)) continue;
                 GlassTabView tab = (GlassTabView) v;
                 tab.setSkipDrawSelector(true);
+                float progress = tab.getTelegyouSelectedFactor();
+                float inset = dp(3) * (1f - progress);
                 org.telegram.messenger.TelegyouExpressive.segment(canvas,
-                        v.getX(), v.getY(), v.getX() + v.getWidth(), v.getY() + v.getHeight(),
-                        remaining == visibleChildCount, remaining == 1, tab.getTelegyouSelectedFactor());
+                        v.getX() + inset * .5f, v.getY() + inset,
+                        v.getX() + v.getWidth() - inset * .5f, v.getY() + v.getHeight() - inset,
+                        remaining == visibleChildCount, remaining == 1, progress);
                 remaining--;
             }
             return;
@@ -50,24 +53,13 @@ patch(tabs, "    private void drawTelegyouPill(Canvas canvas) {", """
 patch(tabs, "        int l = 0;\n        for (int a = 0, N = getChildCount(); a < N; a++) {",
 """        if (telegyouSegments && visibleChildCount > 0) {
             float available = Math.min(dp(356), maxTotalWidthForTabs);
-            float weight = 0;
+            float slot = available / visibleChildCount;
             for (int i = 0; i < getChildCount(); i++) {
-                View v = getChildAt(i);
-                if (!isViewVisible(v)) continue;
-                float f = v instanceof GlassTabView ? ((GlassTabView) v).getTelegyouSelectedFactor() : 0;
-                tabsTextWidthWithMargin[i] = 1f + 0.38f * f;
-                weight += tabsTextWidthWithMargin[i];
-            }
-            for (int i = 0; i < getChildCount(); i++) {
-                tabsTextWidthWithMargin[i] *= available / weight;
+                tabsTextWidthWithMargin[i] = isViewVisible(getChildAt(i)) ? slot : 0;
             }
         }
         int l = 0;
         for (int a = 0, N = getChildCount(); a < N; a++) {""")
-patch(glass, "        if (id == ANIMATOR_ID_IS_SELECTED) {\n            applyColors();",
-"""        if (id == ANIMATOR_ID_IS_SELECTED) {
-            if (inSegments()) requestLayout();
-            applyColors();""")
 patch(glass, "    private void applyColors() {", """    private boolean inSegments() {
         return getParent() instanceof MainTabsLayout && ((MainTabsLayout) getParent()).hasSegments();
     }
@@ -103,7 +95,6 @@ patch(glass, "        this.hasGestureSelectedOverride = allow;",
 """        this.hasGestureSelectedOverride = allow;
         if (inSegments() && (allow || textView.getCurrentTextColor() != org.telegram.messenger.TelegyouExpressive.segmentInk(getTelegyouSelectedFactor()))) {
             applyColors();
-            requestLayout();
         }""")
 patch(tabs, "        applyPassTextSize(chosenPass);",
 """        applyPassTextSize(chosenPass);

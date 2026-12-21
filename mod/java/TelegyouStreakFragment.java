@@ -32,42 +32,39 @@ public class TelegyouStreakFragment extends TelegyouPage {
         this.dialogId = dialogId;
     }
 
-    private boolean m3() {
-        return org.telegram.messenger.TelegyouExpressive.design();
+    private static boolean dark() { return org.telegram.ui.ActionBar.Theme.isCurrentThemeDark(); }
+    private static int accent() { return dark() ? 0xFFD2BCFF : 0xFF5D369D; }
+    private static int primaryTextColor() { return dark() ? 0xFFF7F1FF : 0xFF211B30; }
+    private static int secondaryTextColor() { return dark() ? 0xFFD1C7DF : 0xFF544C65; }
+    private static void styleSurface(View view) {
+        view.setBackground(TelegyouUi.round(dark() ? 0xFF231F2D : 0xFFF1ECFB, 24));
+        view.setElevation(0);
     }
 
-    private int primaryTextColor() {
-        return m3() ? org.telegram.messenger.TelegyouExpressive.onSurface(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()) : Color.WHITE;
+    private static LinearLayout.LayoutParams inset(int top) {
+        LinearLayout.LayoutParams lp = TelegyouUi.matchWrap();
+        lp.setMargins(TelegyouUi.dp(16), TelegyouUi.dp(top), TelegyouUi.dp(16), 0);
+        return lp;
     }
 
-    private int secondaryTextColor() {
-        return m3() ? org.telegram.messenger.TelegyouExpressive.onSurfaceVariant(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()) : 0xFFB8B2C2;
+    private static TextView heading(Context c, String text) {
+        TextView title = TelegyouUi.textRaw(c, text, 18, primaryTextColor(), true);
+        title.setPadding(TelegyouUi.dp(22), TelegyouUi.dp(20), TelegyouUi.dp(16), TelegyouUi.dp(10));
+        return title;
     }
 
-    private void styleSurface(View view) {
-        if (view == null || !m3()) return;
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(org.telegram.messenger.TelegyouExpressive.surfaceContainerLow());
-        bg.setCornerRadius(TelegyouUi.dp(24));
-        view.setBackground(bg);
-        view.setElevation(0f);
-    }
-
-    @Override
-    protected String pageTitle() {
-        String n = entry != null && entry.name != null && entry.name.length() > 0 ? entry.name : "Стрик";
-        return n;
-    }
+    @Override protected String pageTitle() { return null; }
 
     private View metricTile(Context c, String label, String value, boolean featured) {
         LinearLayout tile = TelegyouUi.card(c);
-        styleSurface(tile);
+        tile.setBackground(TelegyouUi.round(featured ? (dark() ? 0xFF453264 : 0xFFE9DBFF)
+                : (dark() ? 0xFF262330 : 0xFFF2EEFA), 22));
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setPadding(TelegyouUi.dp(16), TelegyouUi.dp(15), TelegyouUi.dp(16), TelegyouUi.dp(15));
-        TextView number = TelegyouUi.text(c, value, featured ? 28 : 24,
-                featured ? (m3() ? org.telegram.messenger.TelegyouExpressive.m3Accent(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()) : TelegyouTheme.accent()) : primaryTextColor(), true);
+        TextView number = TelegyouUi.text(c, value, 28,
+                featured ? accent() : primaryTextColor(), true);
         tile.addView(number);
-        TextView caption = TelegyouUi.text(c, label, 12, secondaryTextColor(), false);
+        TextView caption = TelegyouUi.text(c, label, 14, secondaryTextColor(), false);
         caption.setPadding(0, TelegyouUi.dp(5), 0, 0);
         tile.addView(caption);
         return tile;
@@ -89,12 +86,14 @@ public class TelegyouStreakFragment extends TelegyouPage {
     }
 
     private View button(Context c, String label, int bgColor, final Runnable click) {
-        int buttonText = m3() ? org.telegram.messenger.TelegyouExpressive.onM3Accent(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()) : Color.WHITE;
-        TextView t = TelegyouUi.text(c, label, 17, buttonText, true);
+        boolean destructive = bgColor == 0xFFE64A3A;
+        int buttonText = destructive ? (dark() ? 0xFFFFB4AB : 0xFF8C1D18) : 0xFFFFFFFF;
+        bgColor = destructive ? (dark() ? 0xFF45272C : 0xFFFFDAD6) : 0xFF6444A2;
+        TextView t = TelegyouUi.textRaw(c, label, 16, buttonText, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(TelegyouUi.dp(20), TelegyouUi.dp(16), TelegyouUi.dp(20), TelegyouUi.dp(16));
-        t.setBackground(TelegyouUi.round(bgColor, m3() ? 20 : 16));
-        if (m3()) t.setElevation(0f);
+        t.setBackground(TelegyouUi.round(bgColor, 26));
+        t.setElevation(0f);
         TelegyouUi.press(t);
         t.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -116,7 +115,7 @@ public class TelegyouStreakFragment extends TelegyouPage {
         }
         if (entry == null) {
             list.addView(TelegyouUi.note(c, TelegyouLang.t("Стрик ещё не начался. Начните общение, чтобы самолёт поднялся.")));
-            list.addView(TelegyouUi.section(c, TelegyouLang.t("Статистика чата")));
+            list.addView(heading(c, TelegyouLang.t("Сообщения")));
             addStats(c, list);
             return;
         }
@@ -124,44 +123,59 @@ public class TelegyouStreakFragment extends TelegyouPage {
         final boolean active = TelegyouStreak.active(entry);
         final boolean broken = entry.brokenAt != 0;
 
-        // ---- hero: большой самолёт + дни + время до конца ----
         LinearLayout hero = new LinearLayout(c);
-        hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setGravity(Gravity.CENTER_HORIZONTAL);
-        hero.setBackground(TelegyouMotion.panel(28));
-        hero.setPadding(TelegyouUi.dp(16), TelegyouUi.dp(14), TelegyouUi.dp(16), TelegyouUi.dp(24));
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        hero.setOrientation(LinearLayout.HORIZONTAL);
+        android.graphics.drawable.GradientDrawable panel = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                dark() ? new int[]{0xFF453266, 0xFF292443} : new int[]{0xFFEADDFF, 0xFFDCE5FF});
+        panel.setCornerRadius(TelegyouUi.dp(32));
+        hero.setBackground(panel);
+        hero.setPadding(TelegyouUi.dp(20), TelegyouUi.dp(20), TelegyouUi.dp(10), TelegyouUi.dp(20));
+        LinearLayout summary = new LinearLayout(c);
+        summary.setOrientation(LinearLayout.VERTICAL);
+        hero.addView(summary, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        String name = entry.name == null || entry.name.isEmpty() ? TelegyouLang.t("Стрик") : entry.name;
+        TextView peer = TelegyouUi.textRaw(c, name, 15, accent(), true);
+        peer.setMaxLines(1);
+        peer.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        peer.setPadding(0,0,0,TelegyouUi.dp(8));
+        summary.addView(peer);
         TelegyouPlaneView plane = new TelegyouPlaneView(c);
-        plane.setStreakDays(-1);
-        plane.setState(TelegyouStreak.visualState(entry), entry.days >= 3 || entry.brokenAt != 0 || entry.ended);
-        hero.addView(plane, new LinearLayout.LayoutParams(TelegyouUi.dp(164), TelegyouUi.dp(118)));
+        plane.setPlaneTint(accent());
+        plane.setState(TelegyouStreak.visualState(entry), true);
+        plane.setBackground(TelegyouUi.round(dark() ? 0xFF514076 : 0xFFF9F5FF, 44));
+        hero.addView(plane, new LinearLayout.LayoutParams(TelegyouUi.dp(88), TelegyouUi.dp(88)));
 
         if (active && !broken) {
-            hero.addView(TelegyouUi.text(c, TelegyouTheme.daysWord(entry.days), 34, primaryTextColor(), true));
+            summary.addView(TelegyouUi.text(c, TelegyouTheme.daysWord(entry.days), 36, primaryTextColor(), true));
             long left = TelegyouStreak.deadlineMs() - System.currentTimeMillis();
             if (left < 0) left = 0;
-            hero.addView(TelegyouUi.text(c, TelegyouLang.t("до конца: ") + TelegyouStreak.formatDuration(left), 15, secondaryTextColor(), false));
+            summary.addView(TelegyouUi.text(c, TelegyouLang.t("Осталось ") + TelegyouStreak.formatDuration(left), 15, secondaryTextColor(), false));
         } else if (broken) {
-            hero.addView(TelegyouUi.text(c, TelegyouLang.t("Самолёт упал"), 30, 0xFFED8490, true));
-            hero.addView(TelegyouUi.text(c, TelegyouLang.t("Держано: ") + TelegyouTheme.daysWord(entry.days), 15, secondaryTextColor(), false));
+            summary.addView(TelegyouUi.text(c, TelegyouLang.t("Самолёт упал"), 23, 0xFFED8490, true));
+            summary.addView(TelegyouUi.text(c, TelegyouLang.t("Держано: ") + TelegyouTheme.daysWord(entry.days), 15, secondaryTextColor(), false));
             long restoreLeft = Math.max(0L, 5L * 3600000L - (System.currentTimeMillis() - entry.brokenAt));
-            hero.addView(TelegyouUi.text(c, TelegyouLang.t("На восстановление: ") + TelegyouStreak.formatDuration(restoreLeft), 14, secondaryTextColor(), false));
+            summary.addView(TelegyouUi.text(c, TelegyouLang.t("На восстановление: ") + TelegyouStreak.formatDuration(restoreLeft), 14, secondaryTextColor(), false));
         } else if (entry.ended) {
-            hero.addView(TelegyouUi.text(c, TelegyouLang.t("Стрик завершён"), 30, primaryTextColor(), true));
-            hero.addView(TelegyouUi.text(c, TelegyouLang.t("Лучший результат: ") + TelegyouTheme.daysWord((int) entry.bestDays), 15, secondaryTextColor(), false));
+            summary.addView(TelegyouUi.text(c, TelegyouLang.t("Стрик завершён"), 23, primaryTextColor(), true));
+            summary.addView(TelegyouUi.text(c, TelegyouLang.t("Лучший результат: ") + TelegyouTheme.daysWord((int) entry.bestDays), 15, secondaryTextColor(), false));
         } else {
-            hero.addView(TelegyouUi.text(c, TelegyouLang.t("Начинаем"), 30, primaryTextColor(), true));
-            hero.addView(TelegyouUi.text(c, TelegyouLang.t("самолёт поднимется после 3 дней общего общения"), 15, secondaryTextColor(), false));
+            summary.addView(TelegyouUi.text(c, TelegyouLang.t("Начинаем"), 23, primaryTextColor(), true));
+            summary.addView(TelegyouUi.text(c, TelegyouLang.t("самолёт поднимется после 3 дней общего общения"), 15, secondaryTextColor(), false));
         }
         LinearLayout.LayoutParams heroLayout = TelegyouUi.matchWrap();
         heroLayout.setMargins(TelegyouUi.dp(16), 0, TelegyouUi.dp(16), TelegyouUi.dp(14));
         list.addView(hero, heroLayout);
 
-        // ----恢复 / разорвать ----
+        list.addView(heading(c, TelegyouLang.t("Сообщения")));
+        addStats(c, list);
+
         if (broken) {
             int left = TelegyouStreak.recoverLeft(entry);
             if (left > 0) {
                 LinearLayout card = TelegyouUi.card(c);
-                styleSurface(card);
+                card.setBackground(null);
                 card.addView(button(c, TelegyouLang.t("Восстановить стрик") + " (" + left + "/3)",
                         0xFF3B6FD6, new Runnable() {
                             @Override
@@ -176,10 +190,10 @@ public class TelegyouStreakFragment extends TelegyouPage {
                 list.addView(TelegyouUi.note(c, TelegyouLang.t("Восстановления за месяц исчерпаны. Начните новое общение, чтобы самолёт снова поднялся.")));
             }
         } else if (active) {
-            list.addView(TelegyouUi.section(c, TelegyouLang.t("Управление стриком")));
+            list.addView(heading(c, TelegyouLang.t("Управление стриком")));
             LinearLayout card = TelegyouUi.card(c);
-            styleSurface(card);
-            card.addView(button(c, TelegyouLang.t("Разорвать стрик"), 0xE64A3A, new Runnable() {
+            card.setBackground(null);
+            card.addView(button(c, TelegyouLang.t("Разорвать стрик"), 0xFFE64A3A, new Runnable() {
                 @Override
                 public void run() {
                     confirmBreak(c, list);
@@ -188,10 +202,6 @@ public class TelegyouStreakFragment extends TelegyouPage {
             list.addView(card);
             list.addView(TelegyouUi.note(c, TelegyouLang.t("При разрыве статистика чата сохраняется. Вы можете оставить её на память или удалить.")));
         }
-
-        // ---- статистика чата ----
-        list.addView(TelegyouUi.section(c, TelegyouLang.t("Статистика чата")));
-        addStats(c, list);
 
         // ---- хранение ----
         list.addView(TelegyouUi.note(c, TelegyouLang.t("Статистика хранится только на вашем устройстве и не отправляется куда-либо. Сообщения не читаются — фиксируются только время и количество.")));
@@ -219,21 +229,18 @@ public class TelegyouStreakFragment extends TelegyouPage {
 
     private void addStats(Context c, LinearLayout list) {
         TelegyouStreak.Stats stats = TelegyouStreak.stats(dialogId);
-        list.addView(TelegyouUi.section(c, TelegyouLang.t("Активность общения")));
+
 
         LinearLayout metrics = new LinearLayout(c);
         metrics.setOrientation(LinearLayout.VERTICAL);
         addMetricRow(c, metrics,
                 TelegyouLang.t("Сегодня"), String.valueOf(stats.todayMsgs),
                 TelegyouLang.t("За 7 дней"), String.valueOf(stats.weekMsgs), true);
-        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        gap.topMargin = TelegyouUi.dp(10);
         addMetricRow(c, metrics,
                 TelegyouLang.t("За месяц"), String.valueOf(stats.monthMsgs),
                 TelegyouLang.t("Всего в чате"), String.valueOf(stats.totalMsgs), false);
         ((LinearLayout.LayoutParams) metrics.getChildAt(1).getLayoutParams()).topMargin = TelegyouUi.dp(10);
-        list.addView(metrics);
+        list.addView(metrics, inset(0));
 
         LinearLayout streakStats = TelegyouUi.card(c);
         styleSurface(streakStats);
@@ -243,7 +250,7 @@ public class TelegyouStreakFragment extends TelegyouPage {
         LinearLayout copy = new LinearLayout(c);
         copy.setOrientation(LinearLayout.VERTICAL);
         copy.addView(TelegyouUi.text(c, TelegyouLang.t("Сообщений за этот стрик"), 13, secondaryTextColor(), false));
-        copy.addView(TelegyouUi.text(c, String.valueOf(entry == null ? 0 : entry.streakMsgs), 25, m3() ? org.telegram.messenger.TelegyouExpressive.m3Accent(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()) : TelegyouTheme.accent(), true));
+        copy.addView(TelegyouUi.text(c, String.valueOf(entry == null ? 0 : entry.streakMsgs), 25, accent(), true));
         streakStats.addView(copy, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         if (stats.fastestReplyMs >= 0) {
             LinearLayout reply = new LinearLayout(c);
@@ -253,13 +260,10 @@ public class TelegyouStreakFragment extends TelegyouPage {
             reply.addView(TelegyouUi.text(c, formatMs(stats.fastestReplyMs), 19, primaryTextColor(), true));
             streakStats.addView(reply);
         }
-        LinearLayout.LayoutParams streakLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        streakLp.topMargin = TelegyouUi.dp(10);
-        list.addView(streakStats, streakLp);
+        list.addView(streakStats, inset(10));
 
         int[] counts = TelegyouStreak.dailyCounts(dialogId, 14);
-        list.addView(TelegyouUi.section(c, TelegyouLang.t("Ритм общения · 14 дней")));
+        list.addView(heading(c, TelegyouLang.t("Активность за 14 дней")));
         LinearLayout chartCard = TelegyouUi.card(c);
         styleSurface(chartCard);
         chartCard.setOrientation(LinearLayout.VERTICAL);
@@ -268,9 +272,9 @@ public class TelegyouStreakFragment extends TelegyouPage {
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, TelegyouUi.dp(132)));
         LinearLayout legend = new LinearLayout(c);
         legend.setGravity(Gravity.CENTER_VERTICAL);
-        legend.addView(TelegyouUi.text(c, TelegyouLang.t("14 дней назад"), 11, secondaryTextColor(), false),
+        legend.addView(TelegyouUi.text(c, TelegyouLang.t("13 дней назад"), 11, secondaryTextColor(), false),
                 new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView today = TelegyouUi.text(c, TelegyouLang.t("Сегодня"), 11, m3() ? org.telegram.messenger.TelegyouExpressive.m3Accent(org.telegram.ui.ActionBar.Theme.isCurrentThemeDark()) : TelegyouTheme.accent(), true);
+        TextView today = TelegyouUi.text(c, TelegyouLang.t("Сегодня"), 11, accent(), true);
         today.setGravity(Gravity.RIGHT);
         legend.addView(today);
         chartCard.addView(legend);
@@ -280,6 +284,7 @@ public class TelegyouStreakFragment extends TelegyouPage {
     /** Лёгкий нативный график без сторонних библиотек и тяжёлых зависимостей. */
     private static final class ActivityChart extends View {
         private final int[] values;
+        private final String[] labels;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF bar = new RectF();
         private static final Typeface CHART_TYPEFACE = Typeface.create("sans-serif-medium", Typeface.NORMAL);
@@ -287,6 +292,8 @@ public class TelegyouStreakFragment extends TelegyouPage {
         ActivityChart(Context context, int[] values) {
             super(context);
             this.values = values == null ? new int[0] : values.clone();
+            labels = new String[this.values.length];
+            for (int i=0; i<labels.length; i++) labels[i] = String.valueOf(this.values[i]);
         }
 
         @Override
@@ -296,18 +303,17 @@ public class TelegyouStreakFragment extends TelegyouPage {
             float density = getResources().getDisplayMetrics().density;
             float left = 2f * density;
             float right = getWidth() - 2f * density;
-            float top = 10f * density;
+            float top = 21f * density;
             float bottom = getHeight() - 12f * density;
             float chartHeight = bottom - top;
             int max = 1;
             for (int value : values) max = Math.max(max, value);
 
-            boolean dark = org.telegram.ui.ActionBar.Theme.isCurrentThemeDark();
-            boolean m3 = org.telegram.messenger.TelegyouExpressive.design();
-            int accent = m3 ? org.telegram.messenger.TelegyouExpressive.m3Accent(dark) : TelegyouTheme.accent();
-            int grid = m3 ? (dark ? 0x26FFFFFF : 0x26000000) : 0x1FFFFFFF;
-            int inactive = m3 ? org.telegram.messenger.TelegyouExpressive.surfaceContainerHigh(dark) : 0x665F5A68;
-            int label = m3 ? org.telegram.messenger.TelegyouExpressive.onSurfaceVariant(dark) : 0xFFB8B2C2;
+            boolean dark = dark();
+            int accent = dark ? 0xFF7CE1CE : 0xFF00695C;
+            int grid = dark ? 0x28FFFFFF : 0x20000000;
+            int inactive = dark ? 0xFFAF92E4 : 0xFF7753B2;
+            int label = secondaryTextColor();
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(1f * density);
             paint.setColor(grid);
@@ -330,8 +336,8 @@ public class TelegyouStreakFragment extends TelegyouPage {
                     paint.setTextSize(9f * density);
                     paint.setTypeface(CHART_TYPEFACE);
                     paint.setTextAlign(Paint.Align.CENTER);
-                    canvas.drawText(String.valueOf(values[i]), x + barWidth / 2f,
-                            Math.max(top + 9f * density, bottom - height - 4f * density), paint);
+                    if (paint.measureText(labels[i]) <= slot - density) canvas.drawText(labels[i], x + barWidth / 2f,
+                            Math.max(12f * density, bottom - height - 4f * density), paint);
                 }
             }
         }
