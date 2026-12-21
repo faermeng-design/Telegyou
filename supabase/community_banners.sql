@@ -99,5 +99,34 @@ drop policy if exists "delete own banner" on storage.objects;
 create policy "delete own banner" on storage.objects for delete to authenticated
   using (bucket_id = 'banners' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
+
+-- Equip or remove one of the caller's own badges. RLS and ownership checks remain active.
+create or replace function public.equip_badge(p_badge_id bigint)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $
+begin
+  if auth.uid() is null then
+    raise exception 'authentication required' using errcode = '42501';
+  end if;
+  if p_badge_id is not null and not exists (
+    select 1 from public.user_badges ub
+    where ub.user_id = (select auth.uid()) and ub.badge_id = p_badge_id
+  ) then
+    raise exception 'badge is not in caller inventory' using errcode = '42501';
+  end if;
+  update public.profiles
+    set active_badge_id = p_badge_id
+    where id = (select auth.uid());
+  if not found then
+    raise exception 'profile not found';
+  end if;
+end $;
+
+revoke all on function public.equip_badge(bigint) from public, anon;
+grant execute on function public.equip_badge(bigint) to authenticated;
+
 -- No anon/authenticated INSERT, UPDATE, or DELETE policies exist for user_badges.
 -- Granting rewards must happen on the trusted server, followed by the unique (user_id, badge_id) constraint.
