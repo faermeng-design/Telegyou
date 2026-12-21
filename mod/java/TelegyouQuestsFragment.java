@@ -116,7 +116,6 @@ public class TelegyouQuestsFragment extends TelegyouPage {
         int progressTrack = m3 ? TelegyouExpressive.surfaceContainerHigh(dark) : 0x22FFFFFF;
 
         List<TelegyouQuests.Quest> qs = TelegyouQuests.all();
-        List<TelegyouQuests.Reward> inv = TelegyouQuests.inventory();
         int doneCount = 0;
         for (TelegyouQuests.Quest q : qs) {
             if (TelegyouQuests.progress(q.id) >= q.target) {
@@ -130,7 +129,7 @@ public class TelegyouQuestsFragment extends TelegyouPage {
         hero.addView(TelegyouUi.text(c, TelegyouLang.t("Прогресс и награды"), 19, Color.WHITE, true));
         TextView sub = TelegyouUi.text(c,
                 TelegyouLang.t("Выполнено: ") + doneCount + " / " + qs.size()
-                        + "  •  " + TelegyouLang.t("В инвентаре: ") + inv.size(),
+
                 14, 0xB3FFFFFF, false);
         add(hero, sub, 6);
 
@@ -165,54 +164,6 @@ public class TelegyouQuestsFragment extends TelegyouPage {
             }
         }));
         add(list, st, 12);
-
-        // Инвентарь
-        list.addView(TelegyouUi.section(c, TelegyouLang.t("Инвентарь")));
-        if (inv.isEmpty()) {
-            list.addView(TelegyouUi.note(c, TelegyouLang.t("Пока нет наград. Выполняй квесты ниже — и награды появятся здесь.")));
-        } else {
-            LinearLayout invCard = TelegyouUi.card(c);
-            final long uid = myId();
-            for (int i = 0; i < inv.size(); i++) {
-                final TelegyouQuests.Reward r = inv.get(i);
-                final boolean active = isActive(r, uid);
-                if (i > 0) {
-                    invCard.addView(TelegyouUi.divider(c));
-                }
-                LinearLayout row = new LinearLayout(c);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(16), TelegyouUi.dp(14));
-
-                TextView ic = TelegyouUi.text(c, r.icon + " ", 22, Color.WHITE, false);
-                row.addView(ic);
-
-                LinearLayout col = new LinearLayout(c);
-                col.setOrientation(LinearLayout.VERTICAL);
-                col.addView(TelegyouUi.text(c, r.label, 15.5f, Color.WHITE, true));
-                col.addView(TelegyouUi.text(c, typeLabel(r.type) + (active ? " • " + TelegyouLang.t("выбрано") : ""),
-                        13, 0x99FFFFFF, false));
-                row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-                TextView pill = active
-                        ? TelegyouUi.textRaw(c, TelegyouLang.t("Снять"), 13, onAccent, true)
-                        : TelegyouUi.text(c, TelegyouLang.t("Надеть"), 13, Color.WHITE, true);
-                pill.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(8), TelegyouUi.dp(14), TelegyouUi.dp(8));
-                pill.setBackground(active ? TelegyouUi.accentGrad(18) : TelegyouUi.glass(18));
-                pill.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        TelegyouUi.tick(v);
-                        activate(r, uid, !active);
-                        rebuild();
-                    }
-                });
-                TelegyouUi.press(pill);
-                row.addView(pill);
-                invCard.addView(row);
-            }
-            list.addView(invCard);
-        }
 
         // Список квестов
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Квесты")));
