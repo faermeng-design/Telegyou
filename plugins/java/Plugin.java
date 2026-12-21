@@ -30,6 +30,7 @@ public final class Plugin {
         this.info.enabled = info.enabled;
     }
 
+    public TelegyouPlugins.Info getInfo() { return info; }
     public String getId() { return info.id; }
     public String getName() { return info.name; }
     public String getVersion() { return info.version; }

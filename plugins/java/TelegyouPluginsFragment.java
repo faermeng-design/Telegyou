@@ -3,18 +3,33 @@ package org.telegram.ui;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.util.Base64;
+import android.util.LruCache;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import org.telegram.messenger.TelegyouPlugins;
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.browser.Browser;
 
 import java.util.ArrayList;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Telegyou + плагины: страница «Плагины».
@@ -23,6 +38,10 @@ import java.util.ArrayList;
 public class TelegyouPluginsFragment extends TelegyouPage {
 
     private static final int PICK = 7311;
+    private static final ExecutorService iconLoader = Executors.newFixedThreadPool(2, r -> new Thread(r, "telegyou-plugin-icons"));
+    private static final LruCache<String, Bitmap> iconCache = new LruCache<String, Bitmap>(12 * 1024 * 1024) {
+        @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
+    };
 
     private boolean betaShown;
 
@@ -51,6 +70,98 @@ public class TelegyouPluginsFragment extends TelegyouPage {
             Toast.makeText(getParentActivity(), s, Toast.LENGTH_LONG).show();
         } catch (Throwable ignored) {
         }
+    }
+
+    private View pluginIcon(Context c, TelegyouPlugins.Info plugin, int sizeDp) {
+        FrameLayout frame = new FrameLayout(c);
+        int size = TelegyouUi.dp(sizeDp);
+        frame.setLayoutParams(new LinearLayout.LayoutParams(size, size));
+        View fallback = TelegyouUi.iconBox(c, TelegyouUi.PLUGIN, sizeDp);
+        frame.addView(fallback, new FrameLayout.LayoutParams(size, size));
+        String source = plugin.icon == null ? "" : plugin.icon.trim();
+        if (source.isEmpty()) return frame;
+        String cacheKey = (source.startsWith("https://") || source.startsWith("data:image/"))
+                ? source : plugin.file + "|" + source;
+
+        ImageView image = new ImageView(c);
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(0xFF342C48);
+        shape.setCornerRadius(TelegyouUi.dp(12));
+        image.setBackground(shape);
+        image.setClipToOutline(true);
+        image.setTag(source);
+        frame.addView(image, new FrameLayout.LayoutParams(size, size));
+        Bitmap cached = iconCache.get(cacheKey);
+        if (cached != null) {
+            image.setImageBitmap(cached);
+            fallback.setVisibility(View.GONE);
+            return frame;
+        }
+        iconLoader.execute(() -> {
+            Bitmap bitmap = loadPluginIcon(source, plugin.file);
+            if (bitmap == null) return;
+            iconCache.put(cacheKey, bitmap);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (image.getTag() == source) {
+                    image.setImageBitmap(bitmap);
+                    fallback.setVisibility(View.GONE);
+                }
+            });
+        });
+        return frame;
+    }
+
+    private Bitmap loadPluginIcon(String source, String pluginFile) {
+        try {
+            byte[] data;
+            if (source.startsWith("data:image/") && source.length() <= 90000) {
+                int comma = source.indexOf(',');
+                if (comma < 0 || !source.substring(0, comma).endsWith(";base64")) return null;
+                data = Base64.decode(source.substring(comma + 1), Base64.DEFAULT);
+            } else if (source.startsWith("https://")) {
+                HttpURLConnection connection = (HttpURLConnection) new URL(source).openConnection();
+                connection.setConnectTimeout(3000);
+                connection.setReadTimeout(3000);
+                connection.setInstanceFollowRedirects(false);
+                connection.setRequestProperty("Accept", "image/png,image/jpeg,image/webp,image/gif");
+                try {
+                    int status = connection.getResponseCode();
+                    int length = connection.getContentLength();
+                    if (status != HttpURLConnection.HTTP_OK || (length > 1024 * 1024)) return null;
+                    data = readBounded(connection.getInputStream(), 1024 * 1024);
+                } finally {
+                    connection.disconnect();
+                }
+            } else {
+                File installed = new File(TelegyouPlugins.folder(), pluginFile);
+                File root = (installed.isDirectory() ? installed : installed.getParentFile()).getCanonicalFile();
+                File local = new File(root, source).getCanonicalFile();
+                if (!local.getPath().startsWith(root.getPath() + File.separator) || !local.isFile() || local.length() > 1024 * 1024) return null;
+                java.io.FileInputStream in = new java.io.FileInputStream(local);
+                try { data = readBounded(in, 1024 * 1024); } finally { in.close(); }
+            }
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || bounds.outWidth > 4096 || bounds.outHeight > 4096) return null;
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = Math.max(1, Math.max(bounds.outWidth, bounds.outHeight) / 256);
+            return BitmapFactory.decodeByteArray(data, 0, data.length, options);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private byte[] readBounded(InputStream input, int maxBytes) throws Exception {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int count;
+        while ((count = input.read(buffer)) != -1) {
+            if (output.size() + count > maxBytes) return null;
+            output.write(buffer, 0, count);
+        }
+        return output.toByteArray();
     }
 
     private void reload() {
@@ -208,6 +319,17 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                 reload();
             }
         }), TelegyouUi.matchWrap());
+        master.addView(TelegyouUi.divider(c));
+        master.addView(new TelegyouUi.SwitchRow(c, "Безопасный режим",
+                TelegyouPlugins.safeMode() ? "Плагины и их настройки сохранены. Выключите режим, чтобы попробовать запуск снова."
+                        : "При сбое движка плагины будут остановлены до ручного выхода из режима.",
+                TelegyouPlugins.safeMode(), new TelegyouUi.OnBool() {
+            @Override
+            public void on(boolean enabled) {
+                TelegyouPlugins.setSafeMode(enabled);
+                reload();
+            }
+        }), TelegyouUi.matchWrap());
         add(list, master, 16);
         LinearLayout top = TelegyouUi.card(c);
         try {
@@ -311,7 +433,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
         head0.setOrientation(LinearLayout.HORIZONTAL);
         head0.setGravity(android.view.Gravity.CENTER_VERTICAL);
         head0.setPadding(TelegyouUi.dp(16), TelegyouUi.dp(14), TelegyouUi.dp(16), 0);
-        head0.addView(TelegyouUi.iconBox(c, TelegyouUi.PLUGIN, 34));
+        head0.addView(pluginIcon(c, p, 34));
         boolean failed = p.error != null && p.error.length() > 0;
         int badgeColor = failed ? 0xFFFF8A80 : (p.enabled ? 0xFF6EDB8F : 0x99FFFFFF);
         String badgeText = failed ? "Ошибка загрузки" : (p.enabled ? "Включён" : "Выключен");

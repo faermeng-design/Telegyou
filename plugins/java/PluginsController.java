@@ -41,6 +41,22 @@ public final class PluginsController {
         return plugin == null ? null : new File(getPluginsDir(), plugin.info.file).getAbsolutePath();
     }
 
+    public static PluginsController getPluginEngine(File file) {
+        return file != null && TelegyouPlugins.isSupported(file.getName()) ? INSTANCE : null;
+    }
+
+    /** Reloads only an installed plugin; temporary downloads are never executed here. */
+    public void loadPluginFromFile(String path, Plugin plugin, Utilities.Callback<String> done, Object options) {
+        if (plugin == null || !plugins.containsKey(plugin.getId()) || !TelegyouPlugins.canRun()) {
+            if (done != null) done.run("Plugin inactive");
+            return;
+        }
+        TelegyouPlugins.reloadAsync(() -> {
+            Plugin updated = plugins.get(plugin.getId());
+            if (done != null) done.run(updated == null ? "Plugin missing" : updated.info.error);
+        });
+    }
+
     public static void openPluginSettings(String id) {
         AndroidUtilities.runOnUIThread(() -> {
             BaseFragment host = LaunchActivity.getLastFragment();
@@ -60,16 +76,18 @@ public final class PluginsController {
         if (path == null || host == null) return;
         File file = new File(path);
         if (!TelegyouPlugins.isSupported(file.getName())) return;
+        boolean staged = TelegyouPlugins.folder().equals(file.getParentFile()) && file.getName().startsWith(".temp_");
+        String target = staged ? file.getName().substring(6).replaceFirst("[.]plugin$", ".py") : file.getName();
         AndroidUtilities.runOnUIThread(() -> {
             if (host.getParentActivity() == null || !TelegyouPlugins.masterOn()) return;
             AlertDialog.Builder dialog = new AlertDialog.Builder(host.getParentActivity());
             dialog.setTitle(TelegyouLang.t("Установить"));
-            dialog.setMessage(file.getName() + "\n\n" + TelegyouLang.t("Ставь плагины только от тех, кому доверяешь: плагин видит твои чаты. Файл .plugin можно установить и прямо из чата."));
+            dialog.setMessage(target + "\n\n" + TelegyouLang.t("Ставь плагины только от тех, кому доверяешь: плагин видит твои чаты. Файл .plugin можно установить и прямо из чата."));
             dialog.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
             dialog.setPositiveButton(TelegyouLang.t("Установить"), (d, which) ->
                 Utilities.globalQueue.postRunnable(() -> {
                     if (!TelegyouPlugins.masterOn()) return;
-                    String name = TelegyouPlugins.install(ApplicationLoader.applicationContext, null, file, "plugin");
+                    String name = TelegyouPlugins.install(ApplicationLoader.applicationContext, null, file, "plugin", target);
                     if (name != null) TelegyouPlugins.reloadAsync(null);
                     AndroidUtilities.runOnUIThread(() -> Toast.makeText(ApplicationLoader.applicationContext,
                             name == null ? LocaleController.getString(R.string.ErrorOccurred) : name,
