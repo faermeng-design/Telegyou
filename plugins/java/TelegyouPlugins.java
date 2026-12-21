@@ -639,10 +639,13 @@ public class TelegyouPlugins {
                     }
                     out.close();
                     in.close();
-                    result = install(c, null, tmp, TelegyouLang.t("По ссылке"));
-                    if (result == null) {
-                        err = TelegyouLang.t("Не удалось установить");
-                    }
+                    // Keep the download inert until the user confirms installation.
+                    File stagedDir = folder();
+                    File staged = new File(stagedDir, ".temp_" + tmp.getName());
+                    if (staged.exists()) staged.delete();
+                    if (!tmp.renameTo(staged)) throw new java.io.IOException("Cannot stage plugin download");
+                    result = staged.getName();
+                    tmp = null;
                 } catch (Throwable t) {
                     err = t.getMessage();
                     FileLog.e(t);
@@ -656,15 +659,28 @@ public class TelegyouPlugins {
                 AndroidUtilities.runOnUIThread(new Runnable() {
                     @Override
                     public void run() {
-                        try {
-                            android.widget.Toast.makeText(c, fr != null ? TelegyouLang.t("Установлен: ") + fr : TelegyouLang.t("Ошибка: ") + fe, android.widget.Toast.LENGTH_LONG).show();
-                        } catch (Throwable ignored) {
+                        if (fr == null) {
+                            try { android.widget.Toast.makeText(c, TelegyouLang.t("Ошибка: ") + fe, android.widget.Toast.LENGTH_LONG).show(); } catch (Throwable ignored) {}
+                            if (done != null) done.run();
+                            return;
                         }
-                        if (fr != null && masterOn()) {
-                            reloadAsync(done);
-                        } else if (done != null) {
-                            done.run();
-                        }
+                        final File staged = new File(folder(), fr);
+                        org.telegram.ui.ActionBar.AlertDialog.Builder confirm = new org.telegram.ui.ActionBar.AlertDialog.Builder(c);
+                        confirm.setTitle(TelegyouLang.t("Подтвердите установку"));
+                        confirm.setMessage(staged.getName().replaceFirst("^\\.temp_", "") + "\n\n"
+                                + TelegyouLang.t("Плагин получит доступ к данным приложения. Установить и запустить его?"));
+                        confirm.setNegativeButton(LocaleController.getString(R.string.Cancel), (d, which) -> {
+                            staged.delete();
+                            if (done != null) done.run();
+                        });
+                        confirm.setPositiveButton(TelegyouLang.t("Установить"), (d, which) -> {
+                            String displayName = staged.getName().replaceFirst("^\\.temp_", "");
+                            String installed = install(c, null, staged, TelegyouLang.t("По ссылке"), displayName);
+                            staged.delete();
+                            if (installed != null && masterOn()) reloadAsync(done);
+                            else if (done != null) done.run();
+                        });
+                        confirm.show();
                     }
                 });
             }
@@ -968,3 +984,4 @@ public class TelegyouPlugins {
         }
     }
 }
+
