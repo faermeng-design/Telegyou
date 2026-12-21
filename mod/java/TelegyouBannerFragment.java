@@ -185,8 +185,8 @@ public final class TelegyouBannerFragment extends BaseFragment {
         if (!refresh.isEmpty()) {
             try {
                 data = new JSONObject(read(request("/auth/v1/token?grant_type=refresh_token", "POST", null, "application/json", new JSONObject().put("refresh_token", refresh).toString().getBytes("UTF-8"))));
-            } catch (Throwable expired) {
-                data = new JSONObject(read(request("/auth/v1/signup", "POST", null, "application/json", "{}".getBytes("UTF-8"))));
+            } catch (Throwable refreshError) {
+                throw new java.io.IOException("Не удалось восстановить Supabase-сессию. Повтори попытку при стабильном подключении.", refreshError);
             }
         } else {
             data = new JSONObject(read(request("/auth/v1/signup", "POST", null, "application/json", "{}".getBytes("UTF-8"))));
