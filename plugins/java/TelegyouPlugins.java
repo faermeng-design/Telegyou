@@ -673,7 +673,7 @@ public class TelegyouPlugins {
             } else {
                 out = new File(dir, src.getName());
                 InputStream in = new java.io.FileInputStream(src);
-                try (OutputStream o = new FileOutputStream(out)) {
+                OutputStream o = new FileOutputStream(out);
                 byte[] b = new byte[8192];
                 int n;
                 while ((n = in.read(b)) > 0) {
