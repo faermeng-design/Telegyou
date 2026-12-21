@@ -110,8 +110,8 @@ final class TelegyouVideoView extends LinearLayout {
         FrameLayout.LayoutParams note=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
         note.bottomMargin=dp(14);
         stage.addView(muted,note);
-        LinearLayout dock=line(compact?72:96);
-        dock.setPadding(dp(6),dp(6),dp(6),dp(6));
+        LinearLayout dock=line(compact?72:100);
+        dock.setPadding(dp(6),dp(compact?4:10),dp(6),dp(compact?4:10));
         dock.setBackground(TelegyouUi.round(surface,34));
         flip=new Control(FLIP,"Повернуть",actions::flip);
         camera=new Control(VIDEO,"Выкл. видео",actions::camera);
@@ -168,14 +168,17 @@ final class TelegyouVideoView extends LinearLayout {
             image.setOnTouchListener(null);
             shape=TelegyouUi.round(button,30);
             image.setBackground(shape);
-            addView(image,new LayoutParams(dp(compact?44:58),dp(compact?38:56)));
-            label=text(title,11);
-            label.setPadding(0,dp(4),0,0);
+            addView(image,new LayoutParams(dp(compact?44:64),dp(compact?38:58)));
+            label=text(title,10);
+            label.setTextSize(10.5f);
+            label.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            label.setPadding(0,dp(compact?3:6),0,0);
             addView(label,new LayoutParams(-1,-2));
             setOnClickListener(v -> action.run());
-            TelegyouUi.press(this);
+            TelegyouCallView.press(this,image);
         }
         void color(int background,int foreground,int next) {
+            image.setSelected(next==19);
             shape.setColor(background);
             TelegyouCallView.Symbol glyph=(TelegyouCallView.Symbol)image.getDrawable();
             glyph.color=foreground;

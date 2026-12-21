@@ -207,6 +207,54 @@ public class VoIPFragment implements
     private AcceptDeclineView.Listener replyActions;
     private TelegyouCallView callPanel;
     private TelegyouVideoView videoPanel;
+    private FrameLayout telegramControls;
+    private View verification;
+    private boolean rating;
+    private boolean closing;
+
+    // The media renderers stay attached. Only one set of controls belongs to the window.
+    private void useTelegramControls(boolean use) {
+        if (use == (telegramControls.getParent() != null)) return;
+        if (use) {
+            fragmentView.addView(gradientLayout, 0);
+            fragmentView.addView(voIpCoverView, 1);
+            fragmentView.addView(voIpSnowView, 2);
+            fragmentView.addView(telegramControls);
+        } else {
+            fragmentView.removeView(telegramControls);
+            fragmentView.removeView(gradientLayout);
+            fragmentView.removeView(voIpCoverView);
+            fragmentView.removeView(voIpSnowView);
+        }
+    }
+
+    private void hideVerification() {
+        if (verification == null) return;
+        fragmentView.removeView(verification);
+        verification = null;
+    }
+
+    private void verifyPeer() {
+        if (callKey == null || verification != null || currentState != VoIPService.STATE_ESTABLISHED) return;
+        FrameLayout sheet = new FrameLayout(activity);
+        sheet.setBackgroundColor(0x99000000);
+        android.widget.TextView card = new android.widget.TextView(activity);
+        card.setText(callKey + "\n\n" + LocaleController.formatString("CallEmojiKeyTooltip",
+                R.string.CallEmojiKeyTooltip, UserObject.getFirstName(callingUser)));
+        card.setGravity(Gravity.CENTER);
+        card.setTextSize(18);
+        card.setPadding(dp(24),dp(32),dp(24),dp(32));
+        boolean night = org.telegram.ui.ActionBar.Theme.isCurrentThemeDark();
+        card.setTextColor(night ? 0xffe8e1ee : 0xff3a3342);
+        card.setBackground(TelegyouUi.round(night ? 0xff312a3d : 0xfffaf7fc, 32));
+        sheet.addView(card, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
+                Gravity.CENTER, 24, 0, 24, 0));
+        sheet.setOnClickListener(v -> hideVerification());
+        verification = sheet;
+        fragmentView.addView(sheet, new FrameLayout.LayoutParams(-1,-1));
+        card.announceForAccessibility(card.getText());
+    }
+
     private int panelSignal;
 
     private boolean videoPanelVisible() {
@@ -227,7 +275,7 @@ public class VoIPFragment implements
             videoPanel = new TelegyouVideoView(activity, callingUser, new TelegyouVideoView.Actions() {
                 public void minimize() { onBackPressed(); }
                 public void invite() { if (!deviceIsLocked) addIcon.performClick(); }
-                public void key() { emojiLayout.performClick(); }
+                public void key() { verifyPeer(); }
                 public void flip() {
                     VoIPService s = VoIPService.getSharedInstance();
                     if (s != null && currentUserIsVideo && !s.isSwitchingCamera() && !s.isScreencast()) s.switchCamera();
@@ -253,6 +301,7 @@ public class VoIPFragment implements
             },false);
             videoPanel.insets(lastInsets);
             fragmentView.addView(videoPanel,new FrameLayout.LayoutParams(-1,-1));
+            if (verification != null) verification.bringToFront();
         }
         videoPanel.setVisibility(View.VISIBLE);
         refreshVideoPanel();
@@ -263,52 +312,35 @@ public class VoIPFragment implements
     private boolean openSharePage;
 
     // Availability means the peer supports upgrading to video, not that a camera is on.
-    private static boolean showAudioPanel(int phase, boolean conference, boolean video,
-                                          boolean keyOpen, boolean hasService) {
-        if (conference || video || keyOpen) return false;
-        if (phase == VoIPService.STATE_WAITING_INCOMING) return true;
-        if (!hasService) return false;
-        switch (phase) {
-            case VoIPService.STATE_CREATING:
-            case VoIPService.STATE_REQUESTING:
-            case VoIPService.STATE_WAITING:
-            case VoIPService.STATE_RINGING:
-            case VoIPService.STATE_EXCHANGING_KEYS:
-            case VoIPService.STATE_WAIT_INIT:
-            case VoIPService.STATE_WAIT_INIT_ACK:
-            case VoIPService.STATE_ESTABLISHED:
-            case VoIPService.STATE_RECONNECTING:
-                return true;
-            default:
-                return false;
-        }
-    }
-
     private void updateCallPanel() {
         if (fragmentView == null || replyActions == null) return;
         VoIPServiceState state = VoIPService.getSharedState();
-        boolean incoming = currentState == VoIPService.STATE_WAITING_INCOMING;
+        boolean retry = currentState == VoIPService.STATE_BUSY;
+        boolean incoming = currentState == VoIPService.STATE_WAITING_INCOMING || retry;
         VoIPService service = VoIPService.getSharedInstance();
         boolean video = state != null && (state.isCallingVideo() || currentUserIsVideo || callingUserIsVideo);
-        boolean personal = state != null && callingUser != null && !state.isConference();
-        boolean liveView = personal && service != null && !service.isScreencast()
-                && !cameraForceExpanded && !emojiExpanded && !switchingToPip
-                && !AndroidUtilities.isInPictureInPictureMode(activity);
-        boolean cameraScreen = liveView && video && !incoming &&
-                showAudioPanel(currentState, false, false, false, true);
+        boolean special = rating || callingUser == null || (state != null && state.isConference())
+                || (service != null && service.isScreencast());
+        closing = !special && (currentState == VoIPService.STATE_ENDED ||
+                currentState == VoIPService.STATE_HANGING_UP || currentState == VoIPService.STATE_FAILED);
+        if (currentState != VoIPService.STATE_ESTABLISHED || special) hideVerification();
+        // Retain the last private screen through service handoff, teardown and PiP transitions.
+        if (closing || switchingToPip || AndroidUtilities.isInPictureInPictureMode(activity)) return;
+        if (!special && !retry && (state == null || (!incoming && service == null))) return;
+        boolean cameraScreen = !special && video && !incoming;
+        boolean audio = !special && !cameraScreen;
+        useTelegramControls(special);
         if (cameraScreen) showVideoPanel();
         else if (videoPanelVisible()) videoPanel.setVisibility(View.GONE);
-        boolean audio = personal && showAudioPanel(currentState, false, video && !incoming,
-                emojiExpanded, service != null);
         if (!audio) {
             if (callPanel != null) callPanel.setVisibility(View.GONE);
             return;
         }
-        if (callPanel == null || callPanel.incoming != incoming) {
+        if (callPanel == null || callPanel.incoming != incoming || callPanel.retry != retry) {
             if (callPanel != null) fragmentView.removeView(callPanel);
-            callPanel = new TelegyouCallView(activity, callingUser, incoming, deviceIsLocked, new TelegyouCallView.Actions() {
+            callPanel = new TelegyouCallView(activity, callingUser, incoming, deviceIsLocked, retry, new TelegyouCallView.Actions() {
                 public void answer(boolean accept) {
-                    if (currentState != VoIPService.STATE_WAITING_INCOMING) return;
+                    if (currentState != VoIPService.STATE_WAITING_INCOMING && currentState != VoIPService.STATE_BUSY) return;
                     if (accept) replyActions.onAccept(); else replyActions.onDecline();
                 }
                 public void openChat() {
@@ -329,7 +361,7 @@ public class VoIPFragment implements
                     } else toggleCameraInput();
                 }
                 public void minimize() { onBackPressed(); }
-                public void key() { emojiLayout.performClick(); }
+                public void key() { verifyPeer(); }
                 public void hangUp() {
                     VoIPService service = VoIPService.getSharedInstance();
                     if (service != null && !service.isConference()) service.hangUp();
@@ -343,6 +375,7 @@ public class VoIPFragment implements
             });
             callPanel.insets(lastInsets);
             fragmentView.addView(callPanel, new FrameLayout.LayoutParams(-1, -1));
+            if (verification != null) verification.bringToFront();
         }
         callPanel.setVisibility(View.VISIBLE);
         callPanel.setVideoInvitation(video);
@@ -590,6 +623,7 @@ public class VoIPFragment implements
     }
 
     private void onBackPressed() {
+        if (verification != null) { hideVerification(); return; }
         if (isFinished || switchingToPip) {
             return;
         }
@@ -815,6 +849,7 @@ public class VoIPFragment implements
 
             @Override
             public boolean onInterceptTouchEvent(MotionEvent ev) {
+                if (closing) return true;
                 if (ev.getActionMasked() == MotionEvent.ACTION_UP) {
                     callingUserPhotoViewMini.setMute(false, false);
                     gradientLayout.resume();
@@ -828,6 +863,7 @@ public class VoIPFragment implements
 
             @Override
             public boolean onTouchEvent(MotionEvent ev) {
+                if (closing) return true;
                 if (ev.getActionMasked() == MotionEvent.ACTION_UP) {
                     callingUserPhotoViewMini.setMute(false, false);
                     gradientLayout.resume();
@@ -961,7 +997,7 @@ public class VoIPFragment implements
             @Override
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
                 if (videoPanelVisible() && !switchingToPip) {
-                    if (child == videoPanel || child == previewDialog) return super.drawChild(canvas, child, drawingTime);
+                    if (child == videoPanel || child == previewDialog || child == verification) return super.drawChild(canvas, child, drawingTime);
                     if (child != callingUserTextureView && child != currentUserCameraFloatingLayout) return false;
                     int save = canvas.save();
                     try {
@@ -971,8 +1007,7 @@ public class VoIPFragment implements
                         canvas.restoreToCount(save);
                     }
                 }
-                if (callPanel != null && callPanel.getVisibility() == View.VISIBLE && previewDialog == null
-                        && (child == gradientLayout || child == callingUserPhotoViewMini)) return false;
+
                 if (child == gradientLayout && (currentUserIsVideo || callingUserIsVideo)) {
                     return false;
                 }
@@ -1076,11 +1111,14 @@ public class VoIPFragment implements
 
         bottomShadow = new View(context);
         bottomShadow.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Color.TRANSPARENT, ColorUtils.setAlphaComponent(Color.BLACK, (int) (255 * 0.5f))}));
-        frameLayout.addView(bottomShadow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 160, Gravity.BOTTOM));
+        telegramControls = new FrameLayout(context);
+        telegramControls.setClipChildren(false);
+        frameLayout.addView(telegramControls, new FrameLayout.LayoutParams(-1,-1));
+        telegramControls.addView(bottomShadow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 160, Gravity.BOTTOM));
 
         topShadow = new View(context);
         topShadow.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{ColorUtils.setAlphaComponent(Color.BLACK, (int) (255 * 0.4f)), Color.TRANSPARENT}));
-        frameLayout.addView(topShadow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 160, Gravity.TOP));
+        telegramControls.addView(topShadow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 160, Gravity.TOP));
 
         emojiLayout = new LinearLayout(context) {
             @Override
@@ -1220,13 +1258,13 @@ public class VoIPFragment implements
         endCloseLayout.setAlpha(0f);
         rateCallLayout.setVisibility(View.GONE);
 
-        frameLayout.addView(callingUserPhotoViewMini, LayoutHelper.createFrame(204, 204, Gravity.CENTER_HORIZONTAL, 0, 93, 0, 0));
-        frameLayout.addView(statusLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 135, 0, 0));
-        frameLayout.addView(hideEmojiLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
-        frameLayout.addView(emojiRationalLayout, LayoutHelper.createFrame(304, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 118, 0, 0));
-        frameLayout.addView(emojiLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
-        frameLayout.addView(endCloseLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 52, Gravity.RIGHT, 0, 0, 0, 0));
-        frameLayout.addView(rateCallLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT, 0, 380, 0, 0));
+        telegramControls.addView(callingUserPhotoViewMini, LayoutHelper.createFrame(204, 204, Gravity.CENTER_HORIZONTAL, 0, 93, 0, 0));
+        telegramControls.addView(statusLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 135, 0, 0));
+        telegramControls.addView(hideEmojiLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
+        telegramControls.addView(emojiRationalLayout, LayoutHelper.createFrame(304, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 118, 0, 0));
+        telegramControls.addView(emojiLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
+        telegramControls.addView(endCloseLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 52, Gravity.RIGHT, 0, 0, 0, 0));
+        telegramControls.addView(rateCallLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT, 0, 380, 0, 0));
 
         buttonsLayout = new VoIPButtonsLayout(context);
         bottomSpeakerBtn = new VoIpSwitchLayout(context, backgroundProvider);
@@ -1315,15 +1353,15 @@ public class VoIPFragment implements
         acceptDeclineView.setScaleX(1.15f);
         acceptDeclineView.setScaleY(1.15f);
 
-        frameLayout.addView(buttonsLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
+        telegramControls.addView(buttonsLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
         int horizontalMargin = isTablet() ? 100 : 27;
-        frameLayout.addView(acceptDeclineView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 186, Gravity.BOTTOM, horizontalMargin, 0, horizontalMargin, 0));
+        telegramControls.addView(acceptDeclineView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 186, Gravity.BOTTOM, horizontalMargin, 0, horizontalMargin, 0));
 
         addIcon = new ImageView(context);
         addIcon.setBackground(Theme.createSelectorDrawable(ColorUtils.setAlphaComponent(Color.WHITE, (int) (255 * 0.3f))));
         addIcon.setImageResource(R.drawable.msg_addcontact);
         addIcon.setPadding(dp(16), dp(16), dp(16), dp(16));
-        frameLayout.addView(addIcon, LayoutHelper.createFrame(56, 56, Gravity.TOP | Gravity.RIGHT));
+        telegramControls.addView(addIcon, LayoutHelper.createFrame(56, 56, Gravity.TOP | Gravity.RIGHT));
         ScaleStateListAnimator.apply(addIcon);
 
         backIcon = new ImageView(context);
@@ -1331,7 +1369,7 @@ public class VoIPFragment implements
         backIcon.setImageResource(R.drawable.msg_call_minimize_shadow);
         backIcon.setPadding(dp(16), dp(16), dp(16), dp(16));
         backIcon.setContentDescription(LocaleController.getString(R.string.Back));
-        frameLayout.addView(backIcon, LayoutHelper.createFrame(56, 56, Gravity.TOP | Gravity.LEFT));
+        telegramControls.addView(backIcon, LayoutHelper.createFrame(56, 56, Gravity.TOP | Gravity.LEFT));
         ScaleStateListAnimator.apply(backIcon);
 
         speakerPhoneIcon = new ImageView(context) {
@@ -1349,7 +1387,7 @@ public class VoIPFragment implements
         speakerPhoneIcon.setContentDescription(LocaleController.getString(R.string.VoipSpeaker));
         speakerPhoneIcon.setBackground(Theme.createSelectorDrawable(ColorUtils.setAlphaComponent(Color.WHITE, (int) (255 * 0.3f))));
         speakerPhoneIcon.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12));
-        frameLayout.addView(speakerPhoneIcon, LayoutHelper.createFrame(56, 56, Gravity.TOP | Gravity.RIGHT, 0, 56, 0, 0));
+        telegramControls.addView(speakerPhoneIcon, LayoutHelper.createFrame(56, 56, Gravity.TOP | Gravity.RIGHT, 0, 56, 0, 0));
         speakerPhoneIcon.setAlpha(0f);
         speakerPhoneIcon.setOnClickListener(view -> {
             if (speakerPhoneIcon.getTag() == null) {
@@ -1401,7 +1439,7 @@ public class VoIPFragment implements
             previousState = currentState;
             updateViewState();
         });
-        frameLayout.addView(notificationsLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 200, Gravity.BOTTOM, 16, 0, 16, 0));
+        telegramControls.addView(notificationsLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 200, Gravity.BOTTOM, 16, 0, 16, 0));
 
         tapToVideoTooltip = new VoIpHintView(context, HintView2.DIRECTION_BOTTOM, backgroundProvider, true)
                 .setMultilineText(true)
@@ -1414,7 +1452,7 @@ public class VoIPFragment implements
                 .setInnerPadding(10, 6, 10, 6)
                 .setRounding(8);
         tapToVideoTooltip.setText(LocaleController.getString(R.string.TapToTurnCamera));
-        frameLayout.addView(tapToVideoTooltip, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 19, 0, 19, 0));
+        telegramControls.addView(tapToVideoTooltip, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 19, 0, 19, 0));
 
         encryptionTooltip = new VoIpHintView(context, HintView2.DIRECTION_TOP, backgroundProvider, false)
                 .setMultilineText(true)
@@ -1426,7 +1464,7 @@ public class VoIPFragment implements
                 .setInnerPadding(10, 6, 10, 6)
                 .setRounding(8);
         encryptionTooltip.setText(LocaleController.getString(R.string.VoipHintEncryptionKey));
-        frameLayout.addView(encryptionTooltip, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
+        telegramControls.addView(encryptionTooltip, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
 
         updateViewState();
 
@@ -1442,6 +1480,10 @@ public class VoIPFragment implements
     }
 
     private void runAcceptCallAnimation(final Runnable after) {
+        if (telegramControls.getParent() == null) {
+            after.run();
+            return;
+        }
         if (bottomVideoBtn.getVisibility() == View.VISIBLE) {
             int[] loc = new int[2];
             acceptDeclineView.getLocationOnScreen(loc);
@@ -2011,7 +2053,8 @@ public class VoIPFragment implements
                 }
                 break;
             case VoIPService.STATE_ENDED:
-                boolean hasRate = service != null && service.hasRate();
+                boolean hasRate = rating || (service != null && service.hasRate());
+                rating = hasRate;
                 currentUserTextureView.saveCameraLastBitmap();
                 if (hasRate && !isFinished) {
                     final boolean uiVisibleLocal = uiVisible;

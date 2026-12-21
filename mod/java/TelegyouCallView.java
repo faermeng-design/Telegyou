@@ -51,7 +51,7 @@ final class TelegyouCallView extends LinearLayout {
     private final int red = night ? 0xffdf747e : 0xffc85662;
     private final int green = night ? 0xff8cc9a7 : 0xff4f8a6b;
     private final Actions actions;
-    final boolean incoming;
+    final boolean incoming, retry;
     private final Orb orb;
     private final TextView status;
     private TextView timer, key, mic, speaker, video, share;
@@ -59,7 +59,8 @@ final class TelegyouCallView extends LinearLayout {
     private boolean talking;
     private boolean silent;
     void setVideoInvitation(boolean video) {
-        if (incoming) status.setText(video ? "Видеозвонок Telegyou" : "Аудиозвонок Telegyou");
+        if (retry) status.setText(LocaleController.getString(R.string.VoipBusy));
+        else if (incoming) status.setText(video ? "Видеозвонок Telegyou" : "Аудиозвонок Telegyou");
     }
 
     private int phase = -1;
@@ -96,11 +97,12 @@ final class TelegyouCallView extends LinearLayout {
         return c.getSharedPreferences("telegyou_calls", 0).getBoolean("buttons", false);
     }
 
-    TelegyouCallView(Context c, TLRPC.User user, boolean incoming, boolean locked, Actions actions) {
+    TelegyouCallView(Context c, TLRPC.User user, boolean incoming, boolean locked, boolean retry, Actions actions) {
         super(c);
         this.actions = actions;
         preview = actions.preview();
         this.incoming = incoming;
+        this.retry = retry;
         setClickable(true);
         setOrientation(VERTICAL);
         setGravity(Gravity.CENTER_HORIZONTAL);
@@ -144,6 +146,7 @@ final class TelegyouCallView extends LinearLayout {
         center.addView(status);
         if (incoming) {
             LinearLayout quick = row(44);
+            if (retry) quick.setVisibility(GONE);
             ((LayoutParams)quick.getLayoutParams()).width = Math.min(dp(284),getResources().getDisplayMetrics().widthPixels-dp(40));
             if (!locked) quick.addView(chip("Сообщение", MESSAGE, "Сообщение", actions::openChat),weighted());
             TextView mute = chip("Без звука", MUTERING, "Выключить звонок", null);
@@ -166,13 +169,13 @@ final class TelegyouCallView extends LinearLayout {
             android.view.accessibility.AccessibilityManager am =
                     (android.view.accessibility.AccessibilityManager)c.getSystemService(Context.ACCESSIBILITY_SERVICE);
             boolean accessible = am != null && am.isTouchExplorationEnabled();
-            boolean showButtons = buttons(c) || accessible;
+            boolean showButtons = retry || buttons(c) || accessible;
             LinearLayout replies = row(66);
             Slide slider = new Slide(c);
             addView(slider, new LayoutParams(-1,dp(76)));
             slider.setVisibility(showButtons ? GONE : VISIBLE);
             replies.setVisibility(showButtons ? VISIBLE : GONE);
-            if (!accessible && !compact) {
+            if (!retry && !accessible && !compact) {
                 LinearLayout modes = new LinearLayout(c);
                 modes.setBackground(TelegyouUi.round(surface,22));
                 modes.setPadding(dp(4),dp(4),dp(4),dp(4));
@@ -195,16 +198,16 @@ final class TelegyouCallView extends LinearLayout {
             }
             {
 
-                TextView no = chip("Отклонить", DECLINE, "Отклонить", () -> actions.answer(false));
-                TextView yes = chip("Ответить", ACCEPT, "Ответить", () -> actions.answer(true));
-                tint(no,red,night ? 0xff370b17 : Color.WHITE);
+                TextView no = chip(retry ? "Закрыть" : "Отклонить", DECLINE, retry ? "Закрыть" : "Отклонить", () -> actions.answer(false));
+                TextView yes = chip(retry ? "Повторить" : "Ответить", ACCEPT, retry ? "Повторить" : "Ответить", () -> actions.answer(true));
+                tint(no,red,night ? 0xff2d0b10 : Color.WHITE);
                 tint(yes,green,night ? 0xff122e20 : Color.WHITE);
                 replies.addView(no,weighted());
                 replies.addView(yes,weighted());
             }
         } else {
-            LinearLayout dock = row(shortScreen ? 58 : 78);
-            dock.setBackground(TelegyouUi.round(surface, 36));
+            LinearLayout dock = row(shortScreen ? 58 : 82);
+            dock.setBackground(TelegyouUi.round(night ? 0xff1f1b26 : 0xfff2ecf6, 36));
             dock.setPadding(dp(6),dp(shortScreen ? 4:10),dp(6),dp(shortScreen ? 4:10));
             mic = chip("", MIC, "Микрофон", () -> {
                 if (preview) { mark(mic, !mic.isSelected()); return; }
@@ -222,16 +225,16 @@ final class TelegyouCallView extends LinearLayout {
                 b.setBackground(null);
                 sym.setBounds(0,0,dp(22),dp(22));
                 b.setCompoundDrawables(null,sym,null,null);
-                b.setCompoundDrawablePadding(dp(3));
+                b.setCompoundDrawablePadding(dp(4));
                 b.setText(b.getContentDescription());
-                b.setTextSize(10);
+                b.setTextSize(10.5f);
                 mark(b,false);
                 dock.addView(b,weighted());
             }
             space(shortScreen ? 5 : 14);
             TextView end = chip("Завершить звонок", ENDCALL, "Завершить звонок", actions::hangUp);
-            tint(end,red,night ? 0xff370b17 : Color.WHITE);
-            addView(end,new LayoutParams(-1,dp(shortScreen ? 48 : 64)));
+            tint(end,red,night ? 0xff2d0b10 : Color.WHITE);
+            addView(end,new LayoutParams(-1,dp(shortScreen ? 48 : 60)));
         }
     }
 
@@ -256,9 +259,10 @@ final class TelegyouCallView extends LinearLayout {
         if (v.getTag()!=null && v.isSelected()==on) return;
         if (v.getTag()==null) v.setTag(Boolean.TRUE);
         v.setSelected(on);
-        int neutral = night ? 0xff352e42 : 0xffe6dcee;
-        int color = on ? (v==mic ? red : accent) : neutral;
-        int fg = on ? onAccent : ink;
+        int neutral = night ? 0xff312a3d : 0xffe6dcee;
+        int color = on ? (v==mic ? (night ? 0xff4a2227 : 0xfffbe6e9) :
+                (night ? 0xffd8c6f2 : 0xff725f8e)) : neutral;
+        int fg = on ? (v==mic ? (night ? 0xffffdadf : 0xff6e222b) : onAccent) : ink;
         if (v==mic) v.setText(on?"Вкл. звук":"Микрофон");
         if (v.getTag() instanceof android.animation.ValueAnimator)
             ((android.animation.ValueAnimator)v.getTag()).cancel();
@@ -328,7 +332,7 @@ final class TelegyouCallView extends LinearLayout {
             public boolean preview() { return true; }
             public void answer(boolean accepted) {
                 if (!accepted) { dialog.dismiss(); return; }
-                TelegyouCallView connected = new TelegyouCallView(activity, demo, false, false, this);
+                TelegyouCallView connected = new TelegyouCallView(activity, demo, false, false, false, this);
                 connectedAt = android.os.SystemClock.elapsedRealtime();
                 connected.insets(null);
                 connected.setPhase(VoIPService.STATE_ESTABLISHED);
@@ -349,7 +353,7 @@ final class TelegyouCallView extends LinearLayout {
                 Toast.makeText(activity, "Предпросмотр без звонка", Toast.LENGTH_SHORT).show();
             }
         };
-        TelegyouCallView ringing = new TelegyouCallView(activity, demo, true, false, previewActions);
+        TelegyouCallView ringing = new TelegyouCallView(activity, demo, true, false, false, previewActions);
         ringing.insets(null);
         dialog.setContentView(ringing);
         host.showDialog(dialog);
@@ -388,16 +392,38 @@ final class TelegyouCallView extends LinearLayout {
             else {
                 icon.setBounds(0,0,dp(21),dp(21));
                 v.setCompoundDrawables(icon,null,null,null);
-                v.setCompoundDrawablePadding(dp(3));
+                v.setCompoundDrawablePadding(dp(svg==ENDCALL ? 10 : incoming && (svg==ACCEPT || svg==DECLINE) ? 9 : 4));
+                if (svg==ENDCALL || svg==DECLINE || svg==ACCEPT) v.setTextSize(15);
                 int pad = svg==ENDCALL ? Math.max(dp(12), (Math.min(dp(480),getResources().getDisplayMetrics().widthPixels-dp(32))-dp(198))/2) : dp(9);
                 v.setPadding(pad,0,pad,0);
             }
         }
         if (!(v.getBackground() instanceof Symbol)) v.setBackground(TelegyouUi.round(surface,36));
         if (action!=null) v.setOnClickListener(ignored -> action.run());
-        TelegyouUi.press(v);
+        press(v,v);
         return v;
     }
+    static void press(View target, View face) {
+        target.setOnTouchListener((v,e) -> {
+            int event=e.getActionMasked();
+            boolean down=event==MotionEvent.ACTION_DOWN;
+            if (!down && event!=MotionEvent.ACTION_UP && event!=MotionEvent.ACTION_CANCEL) return false;
+            float scale=down ? .94f : 1f;
+            face.animate().scaleX(scale).scaleY(scale).setDuration(down ? 110 : 260)
+                    .setInterpolator(down ? new android.view.animation.DecelerateInterpolator() :
+                            new android.view.animation.OvershootInterpolator(1.5f)).start();
+            if (face.getBackground() instanceof android.graphics.drawable.GradientDrawable) {
+                android.graphics.drawable.GradientDrawable shape=(android.graphics.drawable.GradientDrawable)face.getBackground();
+                float rest=face.isSelected() ? 19 : 34;
+                android.animation.ValueAnimator a=android.animation.ValueAnimator.ofFloat(down ? rest : 16, down ? 16 : rest);
+                a.setDuration(down ? 110 : 250);
+                a.addUpdateListener(frame -> shape.setCornerRadius(dp((float)frame.getAnimatedValue())));
+                a.start();
+            }
+            return false;
+        });
+    }
+
     private void tint(TextView v,int bg,int fg) {
         v.setTextColor(fg);
         if (v.getBackground() instanceof Symbol) {
@@ -416,7 +442,7 @@ final class TelegyouCallView extends LinearLayout {
         Symbol(String svg) { path=PathParser.createPathFromPathData(svg); }
         @Override public void draw(Canvas c) {
             Rect b=getBounds();
-            int size=Math.min(dp(26),Math.min(b.width(),b.height()));
+            int size=Math.min(dp(22),Math.min(b.width(),b.height()));
             c.save();
             c.translate(b.exactCenterX(), b.exactCenterY());
             if (bg!=0) {
