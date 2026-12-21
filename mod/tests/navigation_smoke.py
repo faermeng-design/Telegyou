@@ -31,12 +31,18 @@ for page, fragment in [('CALLS', 'CallLogActivity'), ('SETTINGS', 'SettingsActiv
     segment = activity.split('else if (position == POSITION_' + page + ') {', 1)[1].split('} else if', 1)[0]
     assert 'new ' + fragment + '(' in segment, page
 
+weight = block(layout, "private static float segmentWeight", "// Shift only")
+paint = block(layout, "float weight = 0;", "            return;\n        }\n        float sum =")
+paint = paint[paint.rindex("float weight = 0;"):]
+paint = paint[:paint.index("float press =")] + "left = right; remaining--; }"
+
 java = """
 public class NavigationSmoke {
     %s
     static class View { boolean visible = true; }
     static class GlassTabView extends View {
-        float selected;
+        float selected, segmentLeft, segmentRight;
+        void setSkipDrawSelector(boolean skip) {}
         float getTelegyouSelectedFactor() { return selected; }
     }
     final GlassTabView[] tabs = new GlassTabView[INDEX_PROFILE + 1];
@@ -46,6 +52,12 @@ public class NavigationSmoke {
     View getChildAt(int i) { return tabs[i]; }
     boolean isViewVisible(View v) { return v.visible; }
     void setViewVisible(View v, boolean visible, boolean animated) { v.visible = visible; }
+    int width;
+    int getWidth() { return width; }
+    int getPaddingLeft() { return 6; }
+    int getPaddingRight() { return 6; }
+    %s
+    void draw() { %s }
     int dp(int px) { return px; }
     %s
     void verify(int maxTotalWidthForTabs, int active, boolean news, int dest, float progress) {
@@ -63,6 +75,18 @@ public class NavigationSmoke {
         int[] tabsWidth = new int[tabs.length], tabsLeftPos = new int[tabs.length];
         float[] tabsTextWidthWithMargin = new float[tabs.length];
         %s
+        width = l + 12;
+        draw();
+        float previous = 6;
+        for (GlassTabView tab : tabs) {
+            if (!tab.visible) continue;
+            float drawn = tab.segmentRight - tab.segmentLeft;
+            float expected = l * (1f + .38f * tab.selected) / 5.38f;
+            if (tab.segmentLeft != previous || drawn < 48 || Math.abs(drawn - expected) > .001f)
+                throw new AssertionError("animated segment bounds");
+            previous = tab.segmentRight;
+        }
+        if (previous != width - 6) throw new AssertionError("right edge");
         int edgeCheck = 0;
         if (Math.abs(l - Math.min(356, maxTotalWidthForTabs)) != 0) throw new AssertionError("total");
         for (int i = 0; i < tabs.length; i++) {
@@ -82,7 +106,7 @@ public class NavigationSmoke {
         System.out.println("8200 navigation cases passed");
     }
 }
-""" % (mapping, visibility, sizes)
+""" % (mapping, weight, paint, visibility, sizes)
 with tempfile.TemporaryDirectory() as folder:
     source = Path(folder) / "NavigationSmoke.java"
     source.write_text(java)

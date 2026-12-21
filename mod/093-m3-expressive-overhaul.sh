@@ -163,6 +163,11 @@ patch_once(
 )
 
 # Paint inside the actual tab, including when the selected folder is off-screen.
+patch_once("Components/FilterTabsView.java", "folderInkFilter",
+    "    public class TabView extends View {",
+    """    public class TabView extends View {
+        private PorterDuffColorFilter folderInkFilter;
+        private int folderInkColor;""", "Folder ink cache")
 patch_once("Components/FilterTabsView.java", "TelegyouExpressive.segmentInk",
     "            emojiColorFilter = new PorterDuffColorFilter(textPaint.getColor(), PorterDuff.Mode.SRC_IN);",
     """            if (org.telegram.messenger.TelegyouExpressive.design()) {
@@ -171,12 +176,18 @@ patch_once("Components/FilterTabsView.java", "TelegyouExpressive.segmentInk",
                     f = currentTab.id == id1 ? animatingIndicatorProgress : 1f - animatingIndicatorProgress;
                 }
                 float cy = getHeight() / 2f;
-                float h = Math.min(cy, dp(17));
-                org.telegram.messenger.TelegyouExpressive.segment(canvas, 0, cy - h, getWidth(), cy + h,
-                        currentPosition == 0, currentPosition == listView.getAdapter().getItemCount() - 1, f);
+                float h = Math.min(cy, dp(19));
+                float inset = Math.min(dp(3), getWidth() * .045f) * (1f - f);
+                org.telegram.messenger.TelegyouExpressive.segment(canvas, inset, cy - h, getWidth() - inset, cy + h,
+                        currentPosition == (org.telegram.messenger.LocaleController.isRTL ? listView.getAdapter().getItemCount() - 1 : 0),
+                        currentPosition == (org.telegram.messenger.LocaleController.isRTL ? 0 : listView.getAdapter().getItemCount() - 1), f);
                 textPaint.setColor(org.telegram.messenger.TelegyouExpressive.segmentInk(f));
             }
-            emojiColorFilter = new PorterDuffColorFilter(textPaint.getColor(), PorterDuff.Mode.SRC_IN);""", "Folder segments")
+            if (folderInkFilter == null || folderInkColor != textPaint.getColor()) {
+                folderInkColor = textPaint.getColor();
+                folderInkFilter = new PorterDuffColorFilter(folderInkColor, PorterDuff.Mode.SRC_IN);
+            }
+            emojiColorFilter = folderInkFilter;""", "Folder segments")
 patch_once("Components/FilterTabsView.java", "if (!org.telegram.messenger.TelegyouExpressive.design()) drawSelector",
     "\n            drawSelector(canvas);",
     "\n            if (!org.telegram.messenger.TelegyouExpressive.design()) drawSelector(canvas);", "Folder indicator")

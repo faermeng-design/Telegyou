@@ -82,9 +82,17 @@ public class TelegyouExpressive {
     }
 
     /** Карточки Material 3 Expressive в списке чатов. */
+    private static int cardsVersion = Integer.MIN_VALUE;
+    private static boolean cardsEnabled;
     public static boolean cards() {
         try {
-            return design() && prefs().getBoolean("m3_cards", true);
+            if (!design()) return false;
+            int version = TelegyouDesignSwitch.version;
+            if (cardsVersion != version) {
+                cardsEnabled = prefs().getBoolean("m3_cards", true);
+                cardsVersion = version;
+            }
+            return cardsEnabled;
         } catch (Throwable t) {
             return design();
         }
@@ -121,28 +129,28 @@ public class TelegyouExpressive {
     }
 
     public static int inputPanelBg(boolean isDark) {
-        int acc = TelegyouTheme.accent();
+        int acc = palette(isDark).raw;
         return isDark
                 ? ColorUtils.blendARGB(0xFF202029, acc, 0.09f)
                 : ColorUtils.blendARGB(0xFFECEAF4, acc, 0.06f);
     }
 
     public static int inputPanelStroke(boolean isDark) {
-        int acc = TelegyouTheme.accent();
+        int acc = palette(isDark).raw;
         return isDark
                 ? ColorUtils.setAlphaComponent(ColorUtils.blendARGB(0xFF424250, acc, 0.18f), 90)
                 : ColorUtils.setAlphaComponent(ColorUtils.blendARGB(0xFFBDBAD0, acc, 0.16f), 90);
     }
 
     public static int topPanelBg(boolean isDark) {
-        int acc = TelegyouTheme.accent();
+        int acc = palette(isDark).raw;
         return isDark
                 ? ColorUtils.blendARGB(0xFF17171F, acc, 0.08f)
                 : ColorUtils.blendARGB(0xFFF3F1F9, acc, 0.05f);
     }
 
     public static int topPanelStroke(boolean isDark) {
-        int acc = TelegyouTheme.accent();
+        int acc = palette(isDark).raw;
         return isDark
                 ? ColorUtils.setAlphaComponent(ColorUtils.blendARGB(0xFF3A3A48, acc, 0.16f), 80)
                 : ColorUtils.setAlphaComponent(ColorUtils.blendARGB(0xFFC8C5D8, acc, 0.14f), 85);
@@ -168,7 +176,7 @@ public class TelegyouExpressive {
         if (custom != 0) {
             return custom;
         }
-        int acc = TelegyouTheme.accent();
+        int acc = palette(isDark).raw;
         return isDark
                 ? ColorUtils.blendARGB(0xFF35265D, acc, 0.28f)
                 : ColorUtils.blendARGB(0xFFEADDFF, acc, 0.16f);
@@ -191,7 +199,7 @@ public class TelegyouExpressive {
         if (custom != 0) {
             return custom;
         }
-        int acc = TelegyouTheme.accent();
+        int acc = palette(isDark).raw;
         return isDark
                 ? ColorUtils.blendARGB(0xFF24212C, acc, 0.10f)
                 : ColorUtils.blendARGB(0xFFFFFBFF, acc, 0.035f);
@@ -223,17 +231,38 @@ public class TelegyouExpressive {
 
     // ---- цвета ролей Material 3 для всего приложения и чатов ----
 
-    public static int m3Accent(boolean isDark) {
-        int acc = TelegyouTheme.accent();
-        if (!isDark && ColorUtils.calculateLuminance(acc) > 0.82) {
-            return 0xFF6750A4;
+    // Per-thread because theme lookups also run on background renderers.
+    private static final class Palette {
+        int version, mode, raw, primary, onPrimary, secondary, ink;
+        boolean ready, night;
+    }
+    private static final ThreadLocal<Palette> PALETTE = new ThreadLocal<>();
+    private static Palette palette(boolean night) {
+        Palette p = PALETTE.get();
+        if (p == null) {
+            p = new Palette();
+            PALETTE.set(p);
         }
-        return acc;
+        int version = TelegyouTheme.version;
+        int mode = android.content.res.Resources.getSystem().getConfiguration().uiMode;
+        if (p.ready && version == p.version && night == p.night && mode == p.mode) return p;
+        p.raw = TelegyouTheme.accent();
+        p.version = version;
+        p.mode = mode;
+        p.night = night;
+        p.primary = ColorUtils.blendARGB(p.raw, night ? 0xFFFFFFFF : 0xFF201B28, night ? .55f : .20f);
+        int target = night ? 0xFFFFFFFF : 0xFF17121F;
+        p.onPrimary = night ? ColorUtils.blendARGB(p.raw, 0xFF140F1B, .82f) : 0xFFFFFFFF;
+        for (int i = 0; i < 12 && ColorUtils.calculateContrast(p.onPrimary, p.primary) < 4.6; i++)
+            p.primary = ColorUtils.blendARGB(p.primary, target, .12f);
+        p.secondary = ColorUtils.blendARGB(night ? 0xFF39363F : 0xFFF6F3FB, p.raw, night ? .21f : .15f);
+        p.ink = night ? 0xFFF5F1FC : 0xFF201C25;
+        p.ready = ApplicationLoader.applicationContext != null;
+        return p;
     }
 
-    public static int onM3Accent(boolean isDark) {
-        return ColorUtils.calculateLuminance(m3Accent(isDark)) > 0.45 ? 0xFF111111 : 0xFFFFFFFF;
-    }
+    public static int m3Accent(boolean isDark) { return palette(isDark).primary; }
+    public static int onM3Accent(boolean isDark) { return palette(isDark).onPrimary; }
 
     private static int primaryReadable(boolean isDark) {
         int acc = m3Accent(isDark);
@@ -1095,21 +1124,21 @@ public class TelegyouExpressive {
         float gap = AndroidUtilities.dpf2(1.25f);
         if (r - l <= 2 * gap || b <= t) return;
         float outer = (b - t) / 2f;
-        float inner = Math.min(outer, AndroidUtilities.dp(16)) * (1f - progress) + outer * progress;
+        float inner = Math.min(outer, AndroidUtilities.dp(10)) * (1f - progress) + outer * progress;
         COMP_RADII[0] = COMP_RADII[1] = COMP_RADII[6] = COMP_RADII[7] = first ? outer : inner;
         COMP_RADII[2] = COMP_RADII[3] = COMP_RADII[4] = COMP_RADII[5] = last ? outer : inner;
         COMP_RECT.set(l + gap, t, r - gap, b);
         COMP_PATH.rewind();
         COMP_PATH.addRoundRect(COMP_RECT, COMP_RADII, android.graphics.Path.Direction.CW);
         COMP_PAINT.setStyle(Paint.Style.FILL);
-        COMP_PAINT.setColor(dark() ? ColorUtils.blendARGB(0xff4a4458, 0xffd0bcff, progress)
-                                   : ColorUtils.blendARGB(0xffe8def8, 0xff6750a4, progress));
+        Palette p = palette(dark());
+        COMP_PAINT.setColor(ColorUtils.blendARGB(p.secondary, p.primary, progress));
         canvas.drawPath(COMP_PATH, COMP_PAINT);
     }
 
     public static int segmentInk(float progress) {
-        return dark() ? ColorUtils.blendARGB(0xffe8def8, 0xff381e72, progress)
-                      : ColorUtils.blendARGB(0xff1d192b, 0xffffffff, progress);
+        Palette p = palette(dark());
+        return ColorUtils.blendARGB(p.ink, p.onPrimary, progress);
     }
 
     /** Поле поиска в виде капсулы M3 Expressive (Hinted search bar). */

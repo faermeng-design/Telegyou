@@ -32,20 +32,53 @@ patch(tabs, "    private void drawTelegyouPill(Canvas canvas) {", """
         return telegyouSegments;
     }
 
+    private static float segmentWeight(float progress) {
+        return 1f + .38f * progress;
+    }
+
+    // Shift only the display list. The pager never has to remeasure during a swipe.
+    @Override protected boolean drawChild(Canvas canvas, View child, long time) {
+        if (!telegyouSegments || !(child instanceof GlassTabView) || !isViewVisible(child))
+            return super.drawChild(canvas, child, time);
+        GlassTabView tab = (GlassTabView) child;
+        int saved = canvas.save();
+        canvas.clipRect(tab.segmentLeft, 0, tab.segmentRight, getHeight());
+        canvas.translate((tab.segmentLeft + tab.segmentRight - child.getWidth()) * .5f - child.getX(), 0);
+        boolean result = super.drawChild(canvas, child, time);
+        canvas.restoreToCount(saved);
+        return result;
+    }
+
+    private float segmentTouchOffset;
+
     private void drawTelegyouPill(Canvas canvas) {
         if (telegyouSegments) {
-            int remaining = visibleChildCount;
+            float weight = 0;
+            int remaining = 0;
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                if (child instanceof GlassTabView && isViewVisible(child)) {
+                    weight += segmentWeight(((GlassTabView) child).getTelegyouSelectedFactor());
+                    remaining++;
+                }
+            }
+            if (remaining == 0) return;
+            float unit = (getWidth() - getPaddingLeft() - getPaddingRight()) / weight;
+            float left = getPaddingLeft();
             for (int i = 0; i < getChildCount(); i++) {
                 View v = getChildAt(i);
                 if (!(v instanceof GlassTabView) || !isViewVisible(v)) continue;
                 GlassTabView tab = (GlassTabView) v;
                 tab.setSkipDrawSelector(true);
                 float progress = tab.getTelegyouSelectedFactor();
-                float inset = dp(3) * (1f - progress);
+                float right = remaining == 1 ? getWidth() - getPaddingRight() : left + unit * segmentWeight(progress);
+                tab.segmentLeft = left;
+                tab.segmentRight = right;
+                float press = v.isPressed() ? dp(1.5f) : 0;
                 org.telegram.messenger.TelegyouExpressive.segment(canvas,
-                        v.getX() + inset * .5f, v.getY() + inset,
-                        v.getX() + v.getWidth() - inset * .5f, v.getY() + v.getHeight() - inset,
-                        remaining == visibleChildCount, remaining == 1, progress);
+                        left + press, v.getY() + press, right - press, v.getY() + v.getHeight() - press,
+                        left == getPaddingLeft(), remaining == 1, progress);
+                left = right;
                 remaining--;
             }
             return;
@@ -60,6 +93,31 @@ patch(tabs, "        int l = 0;\n        for (int a = 0, N = getChildCount(); a 
         }
         int l = 0;
         for (int a = 0, N = getChildCount(); a < N; a++) {""")
+patch(glass, "    public float getTelegyouSelectedFactor() {", """    public float segmentLeft, segmentRight;
+
+    public float getTelegyouSelectedFactor() {""")
+patch(tabs, "            if (x >= child.getLeft() && x <= child.getRight()", """            if (parent instanceof MainTabsLayout && ((MainTabsLayout) parent).hasSegments()
+                    && child instanceof GlassTabView) {
+                GlassTabView tab = (GlassTabView) child;
+                if (((MainTabsLayout) parent).isViewVisible(tab) && x >= tab.segmentLeft && x < tab.segmentRight
+                        && y >= tab.getY() && y < tab.getY() + tab.getHeight()) return tab;
+                continue;
+            }
+            if (x >= child.getLeft() && x <= child.getRight()""")
+patch(tabs, """        clickHelper.onTouchEvent(this, ev);
+        return super.dispatchTouchEvent(ev);""", """        clickHelper.onTouchEvent(this, ev);
+        if (telegyouSegments) {
+            if (action == MotionEvent.ACTION_DOWN) {
+                View target = findChildUnder(this, ev.getX(), ev.getY());
+                segmentTouchOffset = target == null ? 0 : target.getX() + target.getWidth() * .5f - ev.getX();
+            }
+            ev.offsetLocation(segmentTouchOffset, 0);
+            try { return super.dispatchTouchEvent(ev); }
+            finally { ev.offsetLocation(-segmentTouchOffset, 0); }
+        }
+        return super.dispatchTouchEvent(ev);""")
+patch(glass, "        textView.setTypeface(selected ? AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD) : AndroidUtilities.bold());",
+      "        if (!inSegments()) textView.setTypeface(selected ? AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD) : AndroidUtilities.bold());")
 patch(glass, "    private void applyColors() {", """    private boolean inSegments() {
         return getParent() instanceof MainTabsLayout && ((MainTabsLayout) getParent()).hasSegments();
     }

@@ -35,7 +35,7 @@ patch("TelegyouWebFragment", 'if ("colors".equals(page)) {', '''if ("release".eq
                 } else if ("colors".equals(page)) {''')
 glass = "Components/glass/GlassTabView"
 patch(glass, "ANIMATOR_ID_IS_SELECTED, this, AnimatorUtils.DECELERATE_INTERPOLATOR, 320",
-      "ANIMATOR_ID_IS_SELECTED, this, new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f), 235")
+      "ANIMATOR_ID_IS_SELECTED, this, new android.view.animation.PathInterpolator(0.2f, 0.85f, 0.25f, 1f), 300")
 patch(glass, "        this.gestureSelectedOverride = gestureSelectedOverride;", """        if (hasGestureSelectedOverride == allow && (!allow || this.gestureSelectedOverride == gestureSelectedOverride)) return;
         this.gestureSelectedOverride = gestureSelectedOverride;""")
 patch("TelegyouUi", "    public static TextView text(Context c,", """    public static TextView textRaw(Context c, String s, float sp, int color, boolean bold) {
@@ -55,7 +55,7 @@ if "// Segment fast path" not in src:
     after = src[src.index("        final int tabPadding =",start):end]
     legacy = "".join("    "+line if line.strip() else line for line in (before+after).splitlines(True))
     src = src[:start] + """        if (telegyouSegments) { // Segment fast path
-            float size = maxTotalWidthForTabs < dp(330) ? 9f : 10.5f;
+            float size = maxTotalWidthForTabs < dp(330) ? 9f : 11f;
             measureTabTexts(size);
             for (int i = 0; i < getChildCount(); i++) {
                 View child = getChildAt(i);

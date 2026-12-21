@@ -1,8 +1,8 @@
 package org.telegram.ui;
 
-import android.app.AlertDialog;
+import org.telegram.messenger.TelegyouExpressive;
 import android.content.Context;
-import android.content.DialogInterface;
+import android.view.MotionEvent;
 import android.graphics.Color;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -33,11 +33,14 @@ public class TelegyouStreakFragment extends TelegyouPage {
     }
 
     private static boolean dark() { return org.telegram.ui.ActionBar.Theme.isCurrentThemeDark(); }
-    private static int accent() { return dark() ? 0xFFD2BCFF : 0xFF5D369D; }
+    private static int accent() { return TelegyouExpressive.m3Accent(dark()); }
+    private static int tone(float weight) {
+        return androidx.core.graphics.ColorUtils.blendARGB(dark() ? 0xFF1A191E : 0xFFFAF9FC, accent(), weight);
+    }
     private static int primaryTextColor() { return dark() ? 0xFFF7F1FF : 0xFF211B30; }
     private static int secondaryTextColor() { return dark() ? 0xFFD1C7DF : 0xFF544C65; }
     private static void styleSurface(View view) {
-        view.setBackground(TelegyouUi.round(dark() ? 0xFF231F2D : 0xFFF1ECFB, 24));
+        view.setBackground(TelegyouUi.round(tone(.07f), 24));
         view.setElevation(0);
     }
 
@@ -57,8 +60,8 @@ public class TelegyouStreakFragment extends TelegyouPage {
 
     private View metricTile(Context c, String label, String value, boolean featured) {
         LinearLayout tile = TelegyouUi.card(c);
-        tile.setBackground(TelegyouUi.round(featured ? (dark() ? 0xFF453264 : 0xFFE9DBFF)
-                : (dark() ? 0xFF262330 : 0xFFF2EEFA), 22));
+        tile.setBackground(TelegyouUi.round(featured ? (tone(.16f))
+                : (tone(.065f)), 22));
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setPadding(TelegyouUi.dp(16), TelegyouUi.dp(15), TelegyouUi.dp(16), TelegyouUi.dp(15));
         TextView number = TelegyouUi.text(c, value, 28,
@@ -85,11 +88,9 @@ public class TelegyouStreakFragment extends TelegyouPage {
         parent.addView(row);
     }
 
-    private View button(Context c, String label, int bgColor, final Runnable click) {
-        boolean destructive = bgColor == 0xFFE64A3A;
-        int buttonText = destructive ? (dark() ? 0xFFFFB4AB : 0xFF8C1D18) : 0xFFFFFFFF;
-        bgColor = destructive ? (dark() ? 0xFF45272C : 0xFFFFDAD6) : 0xFF6444A2;
-        TextView t = TelegyouUi.textRaw(c, label, 16, buttonText, true);
+    private View button(Context c, String label, final Runnable click) {
+        int bgColor = accent();
+        TextView t = TelegyouUi.textRaw(c, label, 16, TelegyouExpressive.onM3Accent(dark()), true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(TelegyouUi.dp(20), TelegyouUi.dp(16), TelegyouUi.dp(20), TelegyouUi.dp(16));
         t.setBackground(TelegyouUi.round(bgColor, 26));
@@ -128,7 +129,7 @@ public class TelegyouStreakFragment extends TelegyouPage {
         hero.setOrientation(LinearLayout.HORIZONTAL);
         android.graphics.drawable.GradientDrawable panel = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                dark() ? new int[]{0xFF453266, 0xFF292443} : new int[]{0xFFEADDFF, 0xFFDCE5FF});
+                new int[]{tone(.19f), tone(.06f)});
         panel.setCornerRadius(TelegyouUi.dp(32));
         hero.setBackground(panel);
         hero.setPadding(TelegyouUi.dp(20), TelegyouUi.dp(20), TelegyouUi.dp(10), TelegyouUi.dp(20));
@@ -144,7 +145,7 @@ public class TelegyouStreakFragment extends TelegyouPage {
         TelegyouPlaneView plane = new TelegyouPlaneView(c);
         plane.setPlaneTint(accent());
         plane.setState(TelegyouStreak.visualState(entry), true);
-        plane.setBackground(TelegyouUi.round(dark() ? 0xFF514076 : 0xFFF9F5FF, 44));
+        plane.setBackground(TelegyouUi.round(tone(.04f), 44));
         hero.addView(plane, new LinearLayout.LayoutParams(TelegyouUi.dp(88), TelegyouUi.dp(88)));
 
         if (active && !broken) {
@@ -153,7 +154,7 @@ public class TelegyouStreakFragment extends TelegyouPage {
             if (left < 0) left = 0;
             summary.addView(TelegyouUi.text(c, TelegyouLang.t("Осталось ") + TelegyouStreak.formatDuration(left), 15, secondaryTextColor(), false));
         } else if (broken) {
-            summary.addView(TelegyouUi.text(c, TelegyouLang.t("Самолёт упал"), 23, 0xFFED8490, true));
+            summary.addView(TelegyouUi.text(c, TelegyouLang.t("Самолёт упал"), 23, accent(), true));
             summary.addView(TelegyouUi.text(c, TelegyouLang.t("Держано: ") + TelegyouTheme.daysWord(entry.days), 15, secondaryTextColor(), false));
             long restoreLeft = Math.max(0L, 5L * 3600000L - (System.currentTimeMillis() - entry.brokenAt));
             summary.addView(TelegyouUi.text(c, TelegyouLang.t("На восстановление: ") + TelegyouStreak.formatDuration(restoreLeft), 14, secondaryTextColor(), false));
@@ -177,7 +178,7 @@ public class TelegyouStreakFragment extends TelegyouPage {
                 LinearLayout card = TelegyouUi.card(c);
                 card.setBackground(null);
                 card.addView(button(c, TelegyouLang.t("Восстановить стрик") + " (" + left + "/3)",
-                        0xFF3B6FD6, new Runnable() {
+                        new Runnable() {
                             @Override
                             public void run() {
                                 TelegyouStreak.recover(dialogId);
@@ -193,14 +194,10 @@ public class TelegyouStreakFragment extends TelegyouPage {
             list.addView(heading(c, TelegyouLang.t("Управление стриком")));
             LinearLayout card = TelegyouUi.card(c);
             card.setBackground(null);
-            card.addView(button(c, TelegyouLang.t("Разорвать стрик"), 0xFFE64A3A, new Runnable() {
-                @Override
-                public void run() {
-                    confirmBreak(c, list);
-                }
-            }));
+            holdButton = new HoldButton(c);
+            card.addView(holdButton);
             list.addView(card);
-            list.addView(TelegyouUi.note(c, TelegyouLang.t("При разрыве статистика чата сохраняется. Вы можете оставить её на память или удалить.")));
+            list.addView(TelegyouUi.note(c, TelegyouLang.t("Удерживайте 5 секунд. Отпустите раньше, чтобы отменить. Статистика сохранится.")));
         }
 
         // ---- хранение ----
@@ -209,22 +206,84 @@ public class TelegyouStreakFragment extends TelegyouPage {
 
     }
 
-    private void confirmBreak(Context c, final LinearLayout list) {
-        AlertDialog.Builder b = new AlertDialog.Builder(c);
-        b.setTitle(TelegyouLang.t("Разорвать стрик?"));
-        b.setMessage(TelegyouLang.t("Самолёт упадёт. Вы потеряете текущие дни, но статистика чата останется. Восстановить можно в течение 5 часов (3 раза в месяц)."));
-        b.setPositiveButton(TelegyouLang.t("Разорвать"), new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                TelegyouStreak.Entry e = TelegyouStreak.get(dialogId);
-                if (e != null) {
-                    TelegyouStreak.endByUser(dialogId);
-                    rebuild();
-                }
+    private HoldButton holdButton;
+
+    @Override public void onPause() {
+        if (holdButton != null) holdButton.cancelHold();
+        super.onPause();
+    }
+
+    private final class HoldButton extends TextView {
+        private static final long HOLD_MS = 5000L;
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private long started;
+        private boolean holding;
+
+        HoldButton(Context context) {
+            super(context);
+            setText(TelegyouLang.t("Разорвать стрик · 5 с"));
+            setTextSize(16);
+            setTypeface(Typeface.DEFAULT_BOLD);
+            setGravity(Gravity.CENTER);
+            setPadding(TelegyouUi.dp(16), TelegyouUi.dp(17), TelegyouUi.dp(16), TelegyouUi.dp(17));
+            setTextColor(primaryTextColor());
+            setBackground(TelegyouUi.round(tone(.14f), 28));
+            setClipToOutline(true);
+            fill.setColor(tone(.35f));
+        }
+
+        private final Runnable finish = () -> {
+            if (!holding || !isAttachedToWindow() || !isShown() || !hasWindowFocus()) {
+                cancelHold();
+                return;
             }
-        });
-        b.setNegativeButton(TelegyouLang.t("Отмена"), null);
-        b.show();
+            cancelHold();
+            if (TelegyouStreak.active(TelegyouStreak.get(dialogId)) && TelegyouStreak.endByUser(dialogId)) {
+                TelegyouUi.tick(this);
+                rebuild();
+            }
+        };
+
+        void cancelHold() {
+            holding = false;
+            removeCallbacks(finish);
+            invalidate();
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            int action = e.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                cancelHold();
+                started = android.os.SystemClock.uptimeMillis();
+                holding = true;
+                postDelayed(finish, HOLD_MS);
+            } else if (action != MotionEvent.ACTION_MOVE || e.getPointerCount() != 1 ||
+                    e.getX() < 0 || e.getY() < 0 || e.getX() >= getWidth() || e.getY() >= getHeight()) {
+                cancelHold();
+            }
+            return true;
+        }
+
+        @Override public void onWindowFocusChanged(boolean focused) {
+            super.onWindowFocusChanged(focused);
+            if (!focused) cancelHold();
+        }
+        @Override protected void onDetachedFromWindow() {
+            cancelHold();
+            super.onDetachedFromWindow();
+        }
+        @Override protected void onDraw(Canvas canvas) {
+            if (holding) {
+                float progress = Math.min(1f, (android.os.SystemClock.uptimeMillis() - started) / (float) HOLD_MS);
+                canvas.drawRect(0, 0, getWidth() * progress, getHeight(), fill);
+                float h = TelegyouUi.dp(3);
+                fill.setColor(accent());
+                canvas.drawRect(0, getHeight() - h, getWidth() * progress, getHeight(), fill);
+                fill.setColor(tone(.35f));
+                postInvalidateOnAnimation();
+            }
+            super.onDraw(canvas);
+        }
     }
 
     private void addStats(Context c, LinearLayout list) {
@@ -310,9 +369,9 @@ public class TelegyouStreakFragment extends TelegyouPage {
             for (int value : values) max = Math.max(max, value);
 
             boolean dark = dark();
-            int accent = dark ? 0xFF7CE1CE : 0xFF00695C;
+            int accent = accent();
             int grid = dark ? 0x28FFFFFF : 0x20000000;
-            int inactive = dark ? 0xFFAF92E4 : 0xFF7753B2;
+            int inactive = tone(.63f);
             int label = secondaryTextColor();
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(1f * density);
