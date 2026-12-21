@@ -36,3 +36,21 @@ def run_on_ui_thread(func, delay=0):
 
 def get_logs():
     return "\n".join(_LOG)
+
+
+def R(fn):
+    from java.lang import Runnable
+    from java import dynamic_proxy
+    if not callable(fn):
+        raise TypeError("fn must be callable")
+
+    class Callback(dynamic_proxy(Runnable)):
+        def run(self):
+            fn()
+
+    return Callback()
+
+
+def copy_to_clipboard(text):
+    from org.telegram.messenger import AndroidUtilities
+    return AndroidUtilities.addToClipboard(str(text))

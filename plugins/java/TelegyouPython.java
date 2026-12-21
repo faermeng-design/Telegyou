@@ -24,6 +24,10 @@ public class TelegyouPython {
         return module(c).callAttr("load_all", folder, disabledJson).toString();
     }
 
+    public static void appEvent(Context c, String event) {
+        module(c).callAttr("dispatch_app_event", event);
+    }
+
     public static String engineInfo(Context c) {
         return module(c).callAttr("engine_info").toString();
     }

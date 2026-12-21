@@ -38,11 +38,23 @@ else:
     if s.count(a) != 1:
         a = "        super.onCreate();\n"
     if s.count(a) != 1:
-        print("WARNING plugins-java: место автозапуска не найдено")
+        raise RuntimeError("plugins-java: место автозапуска не найдено")
     else:
         s = s.replace(a, a + "        try { org.telegram.messenger.TelegyouPlugins.startAsync(); } catch (Throwable ignore) { }\n", 1)
         open(f, "w", encoding="utf-8").write(s)
         print("plugins-java: автозапуск добавлен")
+
+# Forward host lifecycle changes only in the plugin variant.
+f = M + "ui/LaunchActivity.java"
+s = open(f, encoding="utf-8").read()
+for event in ("Pause", "Resume"):
+    marker = "    protected void on%s() {" % event
+    callback = 'org.telegram.messenger.TelegyouPlugins.onAppEvent("%s");' % event.upper()
+    if callback not in s:
+        if s.count(marker) != 1:
+            raise RuntimeError("LaunchActivity lifecycle anchor missing: " + event)
+        s = s.replace(marker, marker + "\n        " + callback)
+open(f, "w", encoding="utf-8").write(s)
 
 # пункт «Плагины» в начале списка настроек Telegram.
 import os
@@ -61,7 +73,7 @@ else:
     click = r'(?m)(^[ \t]*case 10:\s*\n[ \t]*presentSettingFragment\(new LanguageSelectActivity\(\)\);\s*\n[ \t]*break;)'
     s, clicks = re.subn(click, lambda m: m.group(1) + "\n            case 7778:\n                presentSettingFragment(new TelegyouPluginsFragment());\n                break;", s, count=1)
     if rows != 1 or clicks != 1:
-        print("WARNING plugins-java: SettingsActivity structure changed (rows=%d clicks=%d); plugin settings entry not injected" % (rows, clicks))
+        raise RuntimeError("plugins-java: SettingsActivity structure changed (rows=%d clicks=%d); plugin settings entry not injected" % (rows, clicks))
     else:
         open(f, "w", encoding="utf-8").write(s)
         print("plugins-java: пункт «Плагины» добавлен в настройки Telegram")
@@ -78,7 +90,7 @@ else:
         open(f, "w", encoding="utf-8").write(s)
         print("plugins-java: SendMessagesHelper.sendMessage подключён")
     else:
-        print("WARNING plugins-java: SendMessagesHelper.sendMessage anchor not found")
+        raise RuntimeError("plugins-java: SendMessagesHelper.sendMessage anchor not found")
 
 # пункты меню плагинов в контекстном меню сообщения ChatActivity
 f = M + "ui/ChatActivity.java"
@@ -92,5 +104,5 @@ else:
         open(f, "w", encoding="utf-8").write(s)
         print("plugins-java: ChatActivity меню плагинов подключено")
     else:
-        print("WARNING plugins-java: ChatActivity popup anchor not found")
+        raise RuntimeError("plugins-java: ChatActivity popup anchor not found")
 PY

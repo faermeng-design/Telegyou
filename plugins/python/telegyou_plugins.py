@@ -10,11 +10,15 @@ import types
 
 import android_utils
 import base_plugin
+import client_utils
+import plugin_settings
+import builtins
+from elyx_resources import Assets, Strings
 
 _loaded = {}  # id -> (module, instance)
 _managed_paths = set()
 META_KEYS = ("__id__", "__name__", "__description__", "__author__", "__version__",
-             "__icon__", "__min_version__")
+             "__icon__", "__min_version__", "__requirements__")
 
 
 def _read_tree(path):
@@ -69,6 +73,7 @@ def _unload(pid):
     if not item:
         return
     module, inst = item
+    inst.stop_event.set()
     try:
         inst.on_app_event(base_plugin.AppEvent.STOP)
     except BaseException:
@@ -88,7 +93,14 @@ def _unload(pid):
         inst._menu_items.clear()
     except Exception:
         pass
-    sys.modules.pop(getattr(module, "__name__", ""), None)
+    plugin_settings._instances.pop(pid, None)
+    # __name__ is a user-visible metadata field in .plugin files.
+    name = _module_name(pid)
+    if sys.modules.get(name) is module:
+        sys.modules.pop(name)
+    for key in tuple(sys.modules):
+        if key.startswith(name + "."):
+            sys.modules.pop(key, None)
     for imported in reversed(getattr(module, "__telegyou_imports__", [])):
         sys.modules.pop(imported, None)
 
@@ -116,17 +128,28 @@ def _finish(module, meta, pid):
     if pid in _loaded:
         _unload(pid)
     inst = cls()
+    if not hasattr(inst, "_stop_event"):
+        base_plugin.BasePlugin.__init__(inst)
     inst.id = pid
+    from log_utils import get_logger
+    inst.logger = get_logger(pid)
     inst.name = str(meta.get("name", pid))
     inst.description = str(meta.get("description", ""))
     inst.author = str(meta.get("author", ""))
     inst.version = str(meta.get("version", ""))
     inst.min_version = str(meta.get("min_version", ""))
+    inst.icon = str(meta.get("icon", ""))
+    inst.requirements = meta.get("requirements") or []
+    inst.metadata = base_plugin.PluginMetadata(inst.id, inst.name, inst.description, inst.author,
+                                               inst.version, inst.icon, inst.min_version, inst.requirements)
     inst._load_settings()
+    plugin_settings._instances[pid] = inst
     try:
         inst.on_plugin_load()
         inst.on_app_event(base_plugin.AppEvent.START)
     except BaseException:
+        plugin_settings._instances.pop(pid, None)
+        inst.stop_event.set()
         for cleanup in reversed(getattr(inst, "_cleanups", [])):
             try:
                 cleanup()
@@ -134,6 +157,20 @@ def _finish(module, meta, pid):
                 android_utils.log(traceback.format_exc())
         raise
     _loaded[pid] = (module, inst)
+
+
+def dispatch_app_event(event):
+    event = base_plugin.AppEvent[event]
+    if event not in (base_plugin.AppEvent.RESUME, base_plugin.AppEvent.PAUSE):
+        raise ValueError("START and STOP are managed by the loader")
+    for pid, (_, inst) in list(_loaded.items()):
+        if inst.stop_event.is_set() or getattr(inst, "_last_event", None) == event:
+            continue
+        inst._last_event = event
+        try:
+            inst.on_app_event(event)
+        except BaseException:
+            android_utils.log("[%s] lifecycle error: %s" % (pid, traceback.format_exc()))
 
 
 def _add_path(path):
@@ -161,6 +198,7 @@ def _load(path, meta):
     try:
         # Add the plugin directory for sibling imports, without permanently
         # accumulating duplicate entries across reloads.
+        module.__path__ = [plugin_dir]
         _add_path(plugin_dir)
         with open(path, encoding="utf-8-sig") as f:
             code = compile(f.read(), path, "exec")
@@ -223,7 +261,6 @@ def _safe_join(root, rel):
     return p
 
 
-_ROOTS = {}
 
 
 def _elyx_info(root):
@@ -252,39 +289,37 @@ def _elyx_info(root):
             meta[str(k).strip("_")] = v
     elif entry.endswith(".py"):
         meta = _read_meta(entry)
-    _ROOTS[entry] = root
-    return refmap, meta, entry
-
-
-class _Assets(object):
-    def __init__(self, folder):
-        self.path = folder
-
-    def get_path(self, name):
-        return _safe_join(self.path, name)
-
-    def read(self, name, mode="rb"):
-        with open(self.get_path(name), mode) as f:
-            return f.read()
-
-    def __truediv__(self, name):
-        return self.get_path(name)
+    return refmap, meta, entry, root
 
 
 def _load_elyx(root, refmap, meta, entry):
-    root = _ROOTS.get(entry, root)
-    pid = str(meta.get("id"))
-    assets_dir = _safe_join(root, refmap.get("assets", "assets"))
+    pid = str(meta["id"])
     elyx = types.ModuleType("elyx")
-    elyx.assets = _Assets(assets_dir)
+    elyx.assets = Assets(_safe_join(root, refmap.get("assets") or "assets"))
+    elyx.strings = Strings(_safe_join(root, refmap.get("strings") or "strings"))
     elyx.refmap = dict(refmap)
+    elyx.metainfo = dict(meta)
+    elyx.settings = plugin_settings.SettingsController(pid)
     elyx.root = root
-    sys.modules["elyx"] = elyx
+
+    # A module-level alias in sys.modules would point every late import at the last package.
+    def package_import(name, globals=None, locals=None, fromlist=(), level=0):
+        if not level and name == "elyx":
+            return elyx
+        return builtins.__import__(name, globals, locals, fromlist, level)
+
+    def bind(module):
+        module.__package__ = name
+        module.__path__ = list(dict.fromkeys((os.path.dirname(entry), root)))
+        module.__builtins__ = dict(vars(builtins), __import__=package_import)
+        module.elyx = elyx
+
     paths = [root]
     wheels = _safe_join(root, refmap.get("wheels", "wheels"))
     if os.path.isdir(wheels):
         paths += [os.path.join(wheels, w) for w in sorted(os.listdir(wheels)) if w.endswith(".whl")]
-    for p in reversed(paths):
+    added = [os.path.realpath(p) for p in paths if os.path.realpath(p) not in sys.path]
+    for p in reversed(added):
         _add_path(p)
     name = _module_name(pid)
     module = None
@@ -297,13 +332,14 @@ def _load_elyx(root, refmap, meta, entry):
             spec = importlib.util.spec_from_loader(name, loader)
             module = importlib.util.module_from_spec(spec)
             sys.modules[name] = module
+            bind(module)
             loader.exec_module(module)
         else:
             with open(entry, encoding="utf-8-sig") as f:
                 code = compile(f.read(), entry, "exec")
             module = types.ModuleType(name)
             module.__file__ = entry
-            module.__package__ = name
+            bind(module)
             sys.modules[name] = module
             exec(code, module.__dict__)
         _finish(module, meta, pid)
@@ -312,6 +348,10 @@ def _load_elyx(root, refmap, meta, entry):
         for imported in _module_imports_since(before, paths):
             sys.modules.pop(imported, None)
         sys.modules.pop(name, None)
+        for path in added:
+            if path in sys.path:
+                sys.path.remove(path)
+            _managed_paths.discard(path)
         raise
 
 
@@ -365,8 +405,8 @@ def load_all(folder, disabled_json="[]"):
                 meta["id"] = info["id"]
             info.update({k: str(meta.get(k, info.get(k, ""))) for k in
                          ("id", "name", "author", "version", "description")})
-            if not info["id"].strip():
-                raise RuntimeError("plugin id is empty")
+            if not info["id"].strip() or any(c in info["id"] for c in ("/", "\\", "\0")):
+                raise RuntimeError("invalid plugin id")
             if info["id"] in seen_ids:
                 raise RuntimeError("duplicate plugin id: %s" % info["id"])
             seen_ids.add(info["id"])
@@ -375,7 +415,7 @@ def load_all(folder, disabled_json="[]"):
             else:
                 _load(path, meta)
                 info["enabled"] = True
-        except Exception as e:
+        except (Exception, SystemExit) as e:
             info["error"] = "%s: %s" % (type(e).__name__, e)
             android_utils.log(traceback.format_exc())
         result.append(info)
@@ -388,20 +428,20 @@ def load_all(folder, disabled_json="[]"):
             info = {"file": "ElyxPlugins/" + d, "id": d, "name": d, "author": "",
                     "version": "", "description": "", "enabled": False, "error": ""}
             try:
-                refmap, meta, entry = _elyx_info(root)
+                refmap, meta, entry, root = _elyx_info(root)
                 if not meta.get("id"):
                     meta["id"] = d
                 info.update({k: str(meta.get(k, info.get(k, ""))) for k in
                              ("id", "name", "author", "version", "description")})
-                if not info["id"].strip():
-                    raise RuntimeError("plugin id is empty")
+                if not info["id"].strip() or any(c in info["id"] for c in ("/", "\\", "\0")):
+                    raise RuntimeError("invalid plugin id")
                 if info["id"] in seen_ids:
                     raise RuntimeError("duplicate plugin id: %s" % info["id"])
                 seen_ids.add(info["id"])
                 if not (all_off or info["id"] in disabled):
                     _load_elyx(root, refmap, meta, entry)
                     info["enabled"] = True
-            except Exception as e:
+            except (Exception, SystemExit) as e:
                 info["error"] = "%s: %s" % (type(e).__name__, e)
                 android_utils.log(traceback.format_exc())
             result.append(info)
@@ -515,6 +555,11 @@ class _HookParams:
 
 
 def dispatch_send_message(account, params_json="{}"):
+    with client_utils.account_scope(account):
+        return _dispatch_send_message(account, params_json)
+
+
+def _dispatch_send_message(account, params_json):
     try:
         raw = json.loads(params_json) if params_json else {}
     except Exception:
@@ -566,6 +611,11 @@ def dispatch_send_message(account, params_json="{}"):
 
 
 def dispatch_hook(kind, name, account, payload_json="{}"):
+    with client_utils.account_scope(account):
+        return _dispatch_hook(kind, name, account, payload_json)
+
+
+def _dispatch_hook(kind, name, account, payload_json):
     try:
         raw = json.loads(payload_json) if payload_json else {}
     except Exception:

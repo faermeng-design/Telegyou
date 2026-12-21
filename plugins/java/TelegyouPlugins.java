@@ -32,6 +32,8 @@ public class TelegyouPlugins {
 
     private static final ArrayList<Info> list = new ArrayList<>();
     private static volatile boolean loading;
+    private static volatile boolean hasActivePlugins;
+    private static int pendingReloads;
     private static String engine = "";
     private static String lastError = "";
 
@@ -107,25 +109,47 @@ public class TelegyouPlugins {
         AndroidUtilities.runOnUIThread(() -> reloadAsync(null), 1500);
     }
 
-    public static void reloadAsync(final Runnable done) {
-        if (loading) {
-            return;
+    // Serialize lifecycle callbacks with loading and teardown, off the UI thread.
+    private static final java.util.concurrent.ExecutorService worker =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "telegyou-plugins"));
+    private static volatile String currentEvent;
+
+    public static void onAppEvent(String event) {
+        currentEvent = event;
+        if (!loading && !hasActivePlugins) return;
+        worker.execute(() -> deliverEvent(event));
+    }
+
+    private static void deliverEvent(String event) {
+        if (event == null || !hasActivePlugins || !masterOn()) return;
+        try {
+            bridge("appEvent", Context.class, String.class)
+                    .invoke(null, ApplicationLoader.applicationContext, event);
+        } catch (Throwable t) {
+            FileLog.e(t);
         }
+    }
+
+    public static synchronized void reloadAsync(final Runnable done) {
         loading = true;
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
+        pendingReloads++;
+        worker.execute(() -> {
+            try {
                 reloadNow();
-                loading = false;
-                if (done != null) {
-                    AndroidUtilities.runOnUIThread(done);
+                deliverEvent(currentEvent);
+            } finally {
+                synchronized (TelegyouPlugins.class) {
+                    loading = --pendingReloads > 0;
                 }
+                if (done != null) AndroidUtilities.runOnUIThread(done);
             }
-        }, "telegyou-plugins").start();
+        });
     }
 
     private static void reloadNow() {
         ArrayList<Info> out = new ArrayList<>();
+        boolean active = false;
+        hasActivePlugins = false;
         try {
             prefs().edit().putBoolean("loading_crash_guard", true).commit();
             Context c = ApplicationLoader.applicationContext;
@@ -146,6 +170,7 @@ public class TelegyouPlugins {
                 p.error = o.optString("error");
                 p.enabled = o.optBoolean("enabled");
                 out.add(p);
+                active |= p.enabled;
             }
             lastError = "";
         } catch (Throwable t) {
@@ -161,6 +186,7 @@ public class TelegyouPlugins {
         synchronized (TelegyouPlugins.class) {
             list.clear();
             list.addAll(out);
+            hasActivePlugins = active;
         }
     }
 
@@ -292,36 +318,35 @@ public class TelegyouPlugins {
         long total = 0;
         try {
             String root = dst.getCanonicalPath() + File.separator;
-            java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new java.io.FileInputStream(zip));
-            java.util.zip.ZipEntry e;
-            byte[] buf = new byte[8192];
-            int count = 0;
-            while ((e = z.getNextEntry()) != null) {
-                if (++count > 2000) {
-                    throw new java.io.IOException("too many files");
-                }
-                File out = new File(dst, e.getName());
-                if (!out.getCanonicalPath().startsWith(root)) {
-                    throw new java.io.IOException("bad path " + e.getName());
-                }
-                if (e.isDirectory()) {
-                    out.mkdirs();
-                    continue;
-                }
-                out.getParentFile().mkdirs();
-                OutputStream o = new FileOutputStream(out);
-                int n;
-                while ((n = z.read(buf)) > 0) {
-                    total += n;
-                    if (total > 64L * 1024 * 1024) {
-                        o.close();
-                        throw new java.io.IOException("archive too big");
+            try (java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new java.io.FileInputStream(zip))) {
+                java.util.zip.ZipEntry e;
+                byte[] buf = new byte[8192];
+                int count = 0;
+                while ((e = z.getNextEntry()) != null) {
+                    if (++count > 2000) {
+                        throw new java.io.IOException("too many files");
                     }
-                    o.write(buf, 0, n);
+                    File out = new File(dst, e.getName());
+                    if (!out.getCanonicalPath().startsWith(root)) {
+                        throw new java.io.IOException("bad path " + e.getName());
+                    }
+                    if (e.isDirectory()) {
+                        out.mkdirs();
+                        continue;
+                    }
+                    out.getParentFile().mkdirs();
+                    try (OutputStream o = new FileOutputStream(out)) {
+                        int n;
+                        while ((n = z.read(buf)) > 0) {
+                            total += n;
+                            if (total > 64L * 1024 * 1024) {
+                                throw new java.io.IOException("archive too big");
+                            }
+                            o.write(buf, 0, n);
+                        }
+                    }
                 }
-                o.close();
             }
-            z.close();
             return true;
         } catch (Throwable t) {
             FileLog.e(t);
@@ -341,7 +366,7 @@ public class TelegyouPlugins {
     }
 
     /** displayName — настоящее имя файла (в кэше Telegram файл может называться иначе). */
-    public static String install(Context c, Uri uri, File file, String source, String displayName) {
+    public static synchronized String install(Context c, Uri uri, File file, String source, String displayName) {
         String name = displayName != null && displayName.length() > 0 ? displayName : (file != null ? file.getName() : null);
         if (uri != null) try {
             Cursor cur = c.getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
@@ -369,10 +394,17 @@ public class TelegyouPlugins {
             return null;
         }
         final boolean archive = isArchive(name);
-        File target = archive ? new File(ApplicationLoader.applicationContext.getCacheDir(), "plugin_upload.zip") : new File(folder(), name);
+        File target;
+        try {
+            target = File.createTempFile("incoming-", ".tmp", folder());
+        } catch (java.io.IOException e) {
+            FileLog.e(e);
+            return null;
+        }
         try (InputStream in = file != null ? new java.io.FileInputStream(file) : c.getContentResolver().openInputStream(uri);
              OutputStream out = new FileOutputStream(target)) {
             if (in == null) {
+                target.delete();
                 return null;
             }
             byte[] buf = new byte[8192];
@@ -388,15 +420,33 @@ public class TelegyouPlugins {
             out.close();
             if (archive) {
                 String dir = name.replaceAll("(\\.zip)$", "").replaceAll("\\.(elyx|eaf)$", "");
-                File dst = new File(new File(folder(), "ElyxPlugins"), dir);
-                deleteTree(dst);
-                dst.mkdirs();
+                if (dir.isEmpty() || dir.equals(".") || dir.equals("..")) {
+                    throw new java.io.IOException("Invalid bundle name");
+                }
+                File dst = new File(folder(), "unpack-" + java.util.UUID.randomUUID());
+                if (!dst.mkdir()) throw new java.io.IOException("Cannot stage bundle");
                 boolean ok = unzip(target, dst);
                 target.delete();
                 if (!ok) {
                     return null;
                 }
                 if (hasEntry(dst, 2)) {
+                    File bundles = new File(folder(), "ElyxPlugins");
+                    bundles.mkdirs();
+                    File installed = new File(bundles, dir);
+                    File backup = new File(folder(), "backup-" + java.util.UUID.randomUUID());
+                    if (installed.exists() && !installed.renameTo(backup)) {
+                        deleteTree(dst);
+                        return null;
+                    }
+                    if (!dst.renameTo(installed)) {
+                        if (backup.exists() && !backup.renameTo(installed)) {
+                            FileLog.e("Failed to restore plugin " + dir);
+                        }
+                        deleteTree(dst);
+                        return null;
+                    }
+                    deleteTree(backup);
                     remember("ElyxPlugins/" + dir, source);
                     return "ElyxPlugins/" + dir;
                 }
@@ -407,7 +457,6 @@ public class TelegyouPlugins {
                 for (File pf : found) {
                     String pn = pf.getName().replaceAll("[^A-Za-z0-9._-]", "_");
                     File to = new File(folder(), pn);
-                    to.delete();
                     if (pf.renameTo(to)) {
                         stripBom(to);
                         remember(pn, source);
@@ -420,6 +469,7 @@ public class TelegyouPlugins {
                 return first;
             }
             stripBom(target);
+            if (!target.renameTo(new File(folder(), name))) throw new java.io.IOException("Cannot install plugin");
             remember(name, source);
             return name;
         } catch (Throwable t) {
@@ -623,7 +673,7 @@ public class TelegyouPlugins {
             } else {
                 out = new File(dir, src.getName());
                 InputStream in = new java.io.FileInputStream(src);
-                OutputStream o = new FileOutputStream(out);
+                try (OutputStream o = new FileOutputStream(out)) {
                 byte[] b = new byte[8192];
                 int n;
                 while ((n = in.read(b)) > 0) {
@@ -709,7 +759,7 @@ public class TelegyouPlugins {
 
     /** Перехват отправки сообщения для плагинов. Возвращает true, если отправка отменена плагином. */
     public static boolean onSendMessage(int account, SendMessagesHelper.SendMessageParams params) {
-        if (!masterOn() || params == null) {
+        if (!hasActivePlugins || !masterOn() || params == null) {
             return false;
         }
         try {
@@ -808,7 +858,7 @@ public class TelegyouPlugins {
             final org.telegram.ui.ActionBar.Theme.ResourcesProvider resourceProvider,
             final MessageObject selectedObject,
             final Runnable closeMenu) {
-        if (!masterOn() || c == null || popupLayout == null || selectedObject == null) {
+        if (!hasActivePlugins || !masterOn() || c == null || popupLayout == null || selectedObject == null) {
             return;
         }
         try {

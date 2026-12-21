@@ -1,13 +1,26 @@
 # Telegyou: совместимый слой для плагинов exteraGram.
 # Система плагинов и их API - функция exteraGram (exteraSquad),
 # https://github.com/exteraSquad/exteraGram (GPL-3.0-or-later).
-# Этап 1: базовые классы и загрузка. Хуки и перехват методов будут на следующих этапах.
+
 
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Callable, Dict, List, Optional
 
 import android_utils
+import threading
+
+
+@dataclass
+class PluginMetadata:
+    id: str
+    name: str
+    description: str
+    author: str
+    version: str
+    icon: str
+    min_version: str
+    requirements: List[str]
 
 
 class HookStrategy(Enum):
@@ -24,6 +37,7 @@ class HookResult:
     response: Any = None
     update: Any = None
     updates: Any = None
+    error: Any = None
     params: Any = None
 
 
@@ -43,6 +57,7 @@ class AppEvent(Enum):
 class MenuItemType(Enum):
     MESSAGE_CONTEXT_MENU = "MESSAGE_CONTEXT_MENU"
     DRAWER_MENU = "DRAWER_MENU"
+    MAIN_MENU = "MAIN_MENU"
     CHAT_ACTION_MENU = "CHAT_ACTION_MENU"
     PROFILE_ACTION_MENU = "PROFILE_ACTION_MENU"
 
@@ -94,13 +109,23 @@ class BasePlugin:
     name: str = ""
 
     def __init__(self):
+        self._stop_event = threading.Event()
         self._settings = {}
         self._cleanups: List[Callable] = []
         self._registered_hooks: List[Dict[str, Any]] = []
         self._send_message_hooks: List[int] = []
         self._menu_items: Dict[str, MenuItemData] = {}
+        self._next_item = 0
 
     # --- жизненный цикл
+    @property
+    def stop_event(self):
+        return self._stop_event
+
+    def client(self, account=None):
+        import client_utils
+        return client_utils.get_client(account)
+
     def on_plugin_load(self):
         pass
 
@@ -186,7 +211,9 @@ class BasePlugin:
             return None
         item_id = getattr(data, "item_id", None)
         if not item_id:
-            item_id = "item_%d" % (len(self._menu_items) + 1)
+            while not item_id or item_id in self._menu_items:
+                self._next_item += 1
+                item_id = "item_%d" % self._next_item
             data.item_id = item_id
         self._menu_items[str(item_id)] = data
         return item_id
@@ -201,7 +228,10 @@ class BasePlugin:
         import os
         d = os.path.join(SETTINGS_DIR or ".", "settings")
         os.makedirs(d, exist_ok=True)
-        return os.path.join(d, "%s.json" % (self.id or self.__class__.__name__))
+        name = self.id or self.__class__.__name__
+        if "/" in name or "\\" in name or name in (".", ".."):
+            raise ValueError("Invalid plugin id")
+        return os.path.join(d, name + ".json")
 
     def _load_settings(self):
         import json
@@ -215,16 +245,31 @@ class BasePlugin:
         return self._settings.get(key, default)
 
     def set_setting(self, key, value, reload_settings=False):
-        import json
-        self._settings[key] = value
-        try:
-            with open(self._settings_path(), "w", encoding="utf-8") as f:
-                json.dump(self._settings, f, ensure_ascii=False)
-        except Exception as e:
-            android_utils.log("settings save: %s" % e)
+        self.import_settings({**self._settings, key: value}, reload_settings)
 
     def get_all_settings(self):
-        return dict(self._settings)
+        return self.export_settings()
+
+    def export_settings(self):
+        import copy
+        return copy.deepcopy(self._settings)
+
+    def import_settings(self, settings, reload_settings=True):
+        import json, os, tempfile
+        if not isinstance(settings, dict):
+            raise TypeError("Settings must be a dictionary")
+        path = self._settings_path()
+        data = json.dumps(settings, ensure_ascii=False, allow_nan=False)
+        temp = tempfile.NamedTemporaryFile(mode="w", encoding="utf-8",
+                                           dir=os.path.dirname(path), delete=False)
+        try:
+            with temp:
+                temp.write(data)
+            os.replace(temp.name, path)
+            self._settings = json.loads(data)
+        finally:
+            if os.path.exists(temp.name):
+                os.unlink(temp.name)
 
     def log(self, message):
         android_utils.log("[%s] %s" % (self.id or self.__class__.__name__, message))
