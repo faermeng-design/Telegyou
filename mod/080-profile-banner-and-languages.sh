@@ -9,9 +9,12 @@ B = "TMessagesProj/src/main/java/org/telegram/"
 
 for n in ("TelegyouProfileBanner.java", "TelegyouBannerNet.java", "TelegyouBannerVideo.java", "TelegyouTranslate.java"):
     install(n, B + "messenger/")
-for n in ("TelegyouKit.java", "TelegyouBannerFragment.java", "TelegyouTyping.java",
+for n in ("TelegyouKit.java", "TelegyouBannerFragment.java", "TelegyouInventoryFragment.java", "TelegyouTyping.java",
           "TelegyouTypingFragment.java", "TelegyouLanguageFragment.java"):
     install(n, B + "ui/")
+
+os.makedirs("TMessagesProj/src/main/res/drawable", exist_ok=True)
+open("TMessagesProj/src/main/res/drawable/telegyou_backpack.xml", "w", encoding="utf-8").write(open("mod/res/telegyou_backpack.xml", encoding="utf-8").read())
 
 def edit(path, old, new, what, count=1):
     s = open(B + path, encoding="utf-8").read()
@@ -192,6 +195,19 @@ if "static synchronized void remove(" not in s:
 '''
     open(B + "messenger/EditHistory.java", "w", encoding="utf-8").write(s)
     print("v2: удаление истории изменений")
+
+# ---------- Personal inventory shortcut ----------
+edit("ui/ProfileActivity.java", "    private ActionBarMenuItem otherItem;",
+     "    private ActionBarMenuItem otherItem;\n    private ActionBarMenuItem inventoryItem;", "inventory action item")
+edit("ui/ProfileActivity.java", "        otherItem = menu.addItem(10, R.drawable.ic_ab_other, resourcesProvider);",
+     "        inventoryItem = myProfile ? menu.addItem(0x7e20, R.drawable.telegyou_backpack) : null;\n        otherItem = menu.addItem(10, R.drawable.ic_ab_other, resourcesProvider);",
+     "backpack button in own profile")
+edit("ui/ProfileActivity.java", "        setHeaderItemShown(editItem, profile && editItemVisible, animated);",
+     "        setHeaderItemShown(editItem, profile && editItemVisible, animated);\n        setHeaderItemShown(inventoryItem, profile && myProfile, animated);",
+     "show inventory button in own profile")
+edit("ui/ProfileActivity.java", "                } else if (id == block_contact) {",
+     "                } else if (id == 0x7e20 && myProfile) {\n                    presentFragment(new TelegyouInventoryFragment());\n                } else if (id == block_contact) {",
+     "open personal inventory")
 
 # ---------- 4. Баннер профиля ----------
 edit("ui/ProfileActivity.java", "                    canvas.drawRect(0, 0, getMeasuredWidth(), y1, backgroundPaint);\n                }\n                if (hasEmoji && !capturing) {",
