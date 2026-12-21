@@ -16,7 +16,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.net.URLEncoder;
 import java.util.UUID;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -115,7 +114,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
         if (row == null || content == null) return;
         String path = row.optString("object_path", "");
         if (path.isEmpty()) return;
-        String url = baseUrl() + "/storage/v1/object/public/" + TelegyouBannerConfig.BUCKET + "/" + encodePath(path);
+        String url = baseUrl() + "/storage/v1/object/public/" + TelegyouBannerConfig.BUCKET + "/" + Uri.encode(path, "/");
         ImageView image = new ImageView(getParentActivity());
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         image.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(20), Theme.getColor(Theme.key_windowBackgroundWhiteGrayText)));
@@ -247,13 +246,6 @@ public final class TelegyouBannerFragment extends BaseFragment {
         in.close();
         connection.disconnect();
         return out.toString("UTF-8");
-    }
-
-    private static String encodePath(String path) throws Exception {
-        String[] parts = path.split("/");
-        StringBuilder result = new StringBuilder();
-        for (String part : parts) { if (result.length() > 0) result.append('/'); result.append(URLEncoder.encode(part, "UTF-8").replace("+", "%20")); }
-        return result.toString();
     }
 
     @Override
