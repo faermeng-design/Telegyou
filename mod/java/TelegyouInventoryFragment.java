@@ -1,0 +1,130 @@
+package org.telegram.ui;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+
+/** Личный инвентарь бейджей текущего Supabase-профиля. */
+public final class TelegyouInventoryFragment extends BaseFragment {
+    private LinearLayout content;
+    private TextView status;
+    private boolean destroyed;
+
+    @Override
+    public View createView(Context context) {
+        actionBar.setTitle("Мой инвентарь");
+        ScrollView scroll = new ScrollView(context);
+        scroll.setFillViewport(true);
+        content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(28));
+        scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
+
+        TextView intro = text(context, "Только ваши полученные награды. Бейджи добавляются после подтверждения владельцем или сервером.", 15, Theme.key_windowBackgroundWhiteBlackText);
+        intro.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
+        content.addView(intro, new LinearLayout.LayoutParams(-1, -2));
+        status = text(context, "Загружаю инвентарь…", 14, Theme.key_windowBackgroundWhiteGrayText);
+        status.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(14), AndroidUtilities.dp(4), AndroidUtilities.dp(8));
+        content.addView(status, new LinearLayout.LayoutParams(-1, -2));
+        fragmentView = scroll;
+        load();
+        return scroll;
+    }
+
+    private static TextView text(Context c, String value, int size, int colorKey) {
+        TextView t = new TextView(c);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(Theme.getColor(colorKey));
+        return t;
+    }
+
+    private void load() {
+        new Thread(() -> {
+            try {
+                Context context = org.telegram.messenger.ApplicationLoader.applicationContext;
+                String token = TelegyouBannerFragment.anonymousAccessToken(context);
+                String id = new JSONObject(TelegyouBannerFragment.authUser(context)).optString("id");
+                if (id.isEmpty() || token.isEmpty()) throw new IllegalStateException("Не удалось открыть личный профиль Supabase");
+                String path = "/rest/v1/user_badges?select=badge_id,obtained_at,badges(id,name,icon_url)&user_id=eq." + Uri.encode(id) + "&order=obtained_at.desc";
+                HttpURLConnection connection = TelegyouBannerFragment.request(path, "GET", token, null, null);
+                JSONArray rows = new JSONArray(TelegyouBannerFragment.read(connection));
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (destroyed || content == null) return;
+                    if (content.getChildCount() > 2) content.removeViews(2, content.getChildCount() - 2);
+                    if (rows.length() == 0) {
+                        status.setText("Инвентарь пока пуст. Награды появятся здесь после выдачи.");
+                        return;
+                    }
+                    status.setText("Получено бейджей: " + rows.length());
+                    for (int i = 0; i < rows.length(); i++) addBadge(rows.optJSONObject(i));
+                });
+            } catch (Throwable e) {
+                FileLog.e(e);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!destroyed && status != null) status.setText("Не удалось загрузить инвентарь. Проверь соединение и настройки Supabase.");
+                });
+            }
+        }, "telegyou-inventory-load").start();
+    }
+
+    private void addBadge(JSONObject row) {
+        if (row == null || content == null) return;
+        JSONObject badge = row.optJSONObject("badges");
+        if (badge == null) return;
+        LinearLayout card = new LinearLayout(getParentActivity());
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(14), AndroidUtilities.dp(16), AndroidUtilities.dp(14));
+        card.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(18), Theme.getColor(Theme.key_windowBackgroundWhite)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = AndroidUtilities.dp(10);
+        content.addView(card, lp);
+
+        ImageView icon = new ImageView(getParentActivity());
+        icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(AndroidUtilities.dp(44), AndroidUtilities.dp(44));
+        ip.rightMargin = AndroidUtilities.dp(14);
+        card.addView(icon, ip);
+        String iconUrl = badge.optString("icon_url", "");
+        if (iconUrl.startsWith("https://")) {
+            new Thread(() -> {
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL(iconUrl).openConnection();
+                    c.setConnectTimeout(8000);
+                    c.setReadTimeout(10000);
+                    Bitmap bitmap = BitmapFactory.decodeStream(c.getInputStream());
+                    c.disconnect();
+                    AndroidUtilities.runOnUIThread(() -> { if (!destroyed) icon.setImageBitmap(bitmap); });
+                } catch (Throwable e) { FileLog.e(e); }
+            }, "telegyou-inventory-icon").start();
+        }
+
+        LinearLayout labels = new LinearLayout(getParentActivity());
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.addView(text(getParentActivity(), badge.optString("name", "Бейдж"), 16, Theme.key_windowBackgroundWhiteBlackText));
+        labels.addView(text(getParentActivity(), "Получен и сохранён в вашем инвентаре", 13, Theme.key_windowBackgroundWhiteGrayText));
+        card.addView(labels, new LinearLayout.LayoutParams(0, -2, 1f));
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        destroyed = true;
+        super.onFragmentDestroy();
+    }
+}
