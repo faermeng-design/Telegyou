@@ -11,6 +11,7 @@ install("TelegyouBannerConfig.java", str(ui) + "/")
 install("TelegyouBannerFragment.java", str(ui) + "/")
 install("TelegyouTestQuest.java", str(ui) + "/")
 install("TelegyouQuestsFragment.java", str(ui) + "/")
+install("TelegyouOwnerFragment.java", str(ui) + "/")
 p = ui / "TelegyouWebFragment.java"
 s = p.read_text()
 old = '                if ("more".equals(page)) {'
