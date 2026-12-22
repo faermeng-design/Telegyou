@@ -23,6 +23,7 @@ public final class TelegyouOwnerFragment extends BaseFragment {
     private TextView status;
     private JSONArray users = new JSONArray();
     private JSONArray badges = new JSONArray();
+    private int nextOffset = -1;
     private boolean destroyed;
 
     @Override
@@ -50,7 +51,8 @@ public final class TelegyouOwnerFragment extends BaseFragment {
             badges = result.optJSONArray("badges");
             if (users == null) users = new JSONArray();
             if (badges == null) badges = new JSONArray();
-            status.setText("Аккаунтов: " + users.length() + " • бейджей: " + badges.length());
+            nextOffset = result.isNull("next_offset") ? -1 : result.optInt("next_offset", -1);
+            status.setText("Аккаунтов загружено: " + users.length() + " • бейджей: " + badges.length());
             render();
         });
         return scroll;
@@ -145,6 +147,28 @@ public final class TelegyouOwnerFragment extends BaseFragment {
             card.addView(button(getParentActivity(), "Выдать бейдж", () -> chooseBadge(id, title)), lp(8));
             content.addView(card, lp(8));
         }
+        if (nextOffset >= 0) content.addView(button(getParentActivity(), "Загрузить ещё", this::loadMore), lp(10));
+    }
+
+    private void loadMore() {
+        final int requestedOffset = nextOffset;
+        if (requestedOffset < 0) return;
+        status.setText("Загружаю следующие аккаунты…");
+        try {
+            TelegyouTestQuest.call("admin_users", new JSONObject().put("offset", requestedOffset), (result, error) -> {
+                if (destroyed || result == null) {
+                    if (status != null) status.setText("Не удалось загрузить список.");
+                    return;
+                }
+                JSONArray page = result.optJSONArray("users");
+                if (page != null) for (int i = 0; i < page.length(); i++) users.put(page.optJSONObject(i));
+                nextOffset = result.isNull("next_offset") ? -1 : result.optInt("next_offset", -1);
+                status.setText("Аккаунтов загружено: " + users.length() + " • бейджей: " + badges.length());
+                render();
+            });
+        } catch (Throwable e) {
+            status.setText("Не удалось загрузить список.");
+        }
     }
 
     private String shortId(String id) {
@@ -187,7 +211,8 @@ public final class TelegyouOwnerFragment extends BaseFragment {
             badges = result.optJSONArray("badges");
             if (users == null) users = new JSONArray();
             if (badges == null) badges = new JSONArray();
-            status.setText("Аккаунтов: " + users.length() + " • бейджей: " + badges.length());
+            nextOffset = result.isNull("next_offset") ? -1 : result.optInt("next_offset", -1);
+            status.setText("Аккаунтов загружено: " + users.length() + " • бейджей: " + badges.length());
             render();
         });
     }
