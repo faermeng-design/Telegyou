@@ -36,11 +36,11 @@ public final class TelegyouTestQuest {
     }
 
     public static void profileBadge(long telegramUserId, Callback callback) {
-        if (!TelegyouDataConsent.isPaired(ApplicationLoader.applicationContext)) {
-            callback.done(new JSONObject().put("badge", JSONObject.NULL), null);
-            return;
-        }
         try {
+            if (!TelegyouDataConsent.isPaired(ApplicationLoader.applicationContext)) {
+                callback.done(new JSONObject().put("badge", JSONObject.NULL), null);
+                return;
+            }
             call("profile_badge", new JSONObject().put("telegram_user_id", telegramUserId), callback);
         } catch (Throwable t) { callback.done(null, t); }
     }
