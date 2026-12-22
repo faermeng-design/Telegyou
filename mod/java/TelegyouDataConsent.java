@@ -1,6 +1,8 @@
 package org.telegram.ui;
 
-import android.app.AlertDialog;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.messenger.TelegyouExpressive;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -71,14 +73,85 @@ public final class TelegyouDataConsent {
     }
 
     private static void showConsent(Context c, Runnable accepted) {
+        LinearLayout panel = new LinearLayout(c);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(8), AndroidUtilities.dp(20), AndroidUtilities.dp(4));
+
+        TextView symbol = new TextView(c);
+        symbol.setText("✦");
+        symbol.setTextSize(30);
+        symbol.setGravity(Gravity.CENTER);
+        symbol.setTextColor(TelegyouExpressive.primary());
+        symbol.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(28), TelegyouExpressive.primaryContainer()));
+        LinearLayout.LayoutParams symbolParams = new LinearLayout.LayoutParams(AndroidUtilities.dp(64), AndroidUtilities.dp(64));
+        symbolParams.gravity = Gravity.CENTER_HORIZONTAL;
+        symbolParams.bottomMargin = AndroidUtilities.dp(16);
+        panel.addView(symbol, symbolParams);
+
+        TextView heading = new TextView(c);
+        heading.setText("Сохраняй прогресс и награды");
+        heading.setTextSize(20);
+        heading.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+        heading.setGravity(Gravity.CENTER);
+        heading.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        panel.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView message = new TextView(c);
+        message.setText("С согласия Telegram ID будет передан Supabase и привязан к профилю. Так сохраняются бейджи, квесты, уведомления и награды; после переустановки сервер сможет найти прежние данные, когда ты снова подтвердишь Telegram.");
+        message.setTextSize(14);
+        message.setLineSpacing(AndroidUtilities.dp(3), 1f);
+        message.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        LinearLayout.LayoutParams messageParams = new LinearLayout.LayoutParams(-1, -2);
+        messageParams.topMargin = AndroidUtilities.dp(12);
+        panel.addView(message, messageParams);
+
+        LinearLayout detail = new LinearLayout(c);
+        detail.setOrientation(LinearLayout.VERTICAL);
+        detail.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
+        detail.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(22), TelegyouExpressive.surfaceContainerHigh()));
+        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(-1, -2);
+        detailParams.topMargin = AndroidUtilities.dp(16);
+        panel.addView(detail, detailParams);
+        addConsentPoint(c, detail, "✓", "Подключение только после твоего согласия");
+        addConsentPoint(c, detail, "↻", "Подтверждение в официальном боте Telegyou");
+        addConsentPoint(c, detail, "◇", "Квесты и инвентарь откроются после привязки");
+
+        TextView footer = new TextView(c);
+        footer.setText("Можно отказаться сейчас и подключить позже из Квестов или Инвентаря.");
+        footer.setTextSize(12);
+        footer.setTextColor(Theme.getColor(Theme.key_dialogTextGray));
+        LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(-1, -2);
+        footerParams.topMargin = AndroidUtilities.dp(12);
+        panel.addView(footer, footerParams);
+
         new AlertDialog.Builder(c)
-                .setTitle("Сохранение прогресса Telegyou")
-                .setMessage("С вашего согласия приложение передаст Telegram ID в Supabase и свяжет его с текущим профилем. Это нужно для сохранения бейджей, квестов, уведомлений и наград и для попытки восстановить их после переустановки. Подтвердить ID нужно в официальном боте Telegyou. Без согласия Квесты и Инвентарь останутся закрыты.")
-                .setNegativeButton("Отказаться", null)
-                .setPositiveButton("Согласен и продолжить", (dialog, which) -> {
+                .setTitle("Подключение к Telegyou")
+                .setView(panel)
+                .setNegativeButton("Пока нет", null)
+                .setPositiveButton("Подключить", (dialog, which) -> {
                     prefs(c).edit().putBoolean("consent", true).apply();
                     accepted.run();
                 }).show();
+    }
+
+    private static void addConsentPoint(Context c, LinearLayout list, String icon, String label) {
+        LinearLayout row = new LinearLayout(c);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView mark = new TextView(c);
+        mark.setText(icon);
+        mark.setTextSize(17);
+        mark.setGravity(Gravity.CENTER);
+        mark.setTextColor(TelegyouExpressive.primary());
+        row.addView(mark, new LinearLayout.LayoutParams(AndroidUtilities.dp(30), AndroidUtilities.dp(30)));
+        TextView text = new TextView(c);
+        text.setText(label);
+        text.setTextSize(13);
+        text.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        textParams.leftMargin = AndroidUtilities.dp(8);
+        row.addView(text, textParams);
+        list.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private static void start(Context c) {
