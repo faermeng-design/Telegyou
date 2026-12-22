@@ -6,7 +6,6 @@ import android.os.Looper;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.telegram.ui.TelegyouTestQuest;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -104,7 +103,7 @@ public class TelegyouQuests {
         if (loading) return;
         loading = true;
         try {
-            TelegyouTestQuest.call("quest_sync", (result, error) -> {
+            org.telegram.ui.TelegyouTestQuest.call("quest_sync", (result, error) -> {
                 try { if (error == null && result != null) applyServerSnapshot(result); }
                 finally { loading = false; if (onDone != null) AndroidUtilities.runOnUIThread(onDone); }
             });
@@ -241,7 +240,7 @@ public class TelegyouQuests {
 
     private static void recordServerEvent(String eventType, String eventKey) {
         try {
-            TelegyouTestQuest.call("quest_event", new JSONObject().put("event_type", eventType).put("event_key", eventKey),
+            org.telegram.ui.TelegyouTestQuest.call("quest_event", new JSONObject().put("event_type", eventType).put("event_key", eventKey),
                     (result, error) -> {
                         if (error != null || result == null) return;
                         JSONArray completed = result.optJSONArray("completed");
@@ -279,7 +278,7 @@ public class TelegyouQuests {
 
     private static void syncServer() {
         try {
-            TelegyouTestQuest.call("quest_sync", (result, error) -> {
+            org.telegram.ui.TelegyouTestQuest.call("quest_sync", (result, error) -> {
                 if (error == null && result != null) applyServerSnapshot(result);
             });
         } catch (Throwable ignored) {}
@@ -331,7 +330,7 @@ public class TelegyouQuests {
                 if (id > 0) ids.put(id);
             }
             try {
-                if (ids.length() > 0) TelegyouTestQuest.call("quest_ack", new JSONObject().put("notification_ids", ids), (a, e) -> {});
+                if (ids.length() > 0) org.telegram.ui.TelegyouTestQuest.call("quest_ack", new JSONObject().put("notification_ids", ids), (a, e) -> {});
             } catch (Throwable ignored) {}
         }
     }

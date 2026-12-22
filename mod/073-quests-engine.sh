@@ -8,6 +8,7 @@ from _ascii import install
 
 B = "TMessagesProj/src/main/java/org/telegram/"
 install("TelegyouQuests.java", B + "messenger/")
+install("TelegyouTestQuest.java", B + "ui/")
 print("quests: server-backed engine installed")
 
 # Send events use the retry message id when available, so retries are deduplicated on the server.
