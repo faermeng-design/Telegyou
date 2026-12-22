@@ -44,6 +44,7 @@ public class TelegyouQuests {
         public String info;
         public String value;
         public String icon;
+        public String iconUrl;
     }
 
     public static class Quest {
@@ -312,6 +313,7 @@ public class TelegyouQuests {
                 r.type = "color".equals(rt) ? TYPE_COLOR : "bg".equals(rt) ? TYPE_BG : "fx".equals(rt) ? TYPE_FX : TYPE_BADGE;
                 r.label = reward.optString("label", q.rewardId);
                 r.icon = reward.optString("icon", "🏅");
+                r.iconUrl = reward.optString("icon_url", "");
                 r.info = "";
                 freshRewards.put(r.id, r);
             }

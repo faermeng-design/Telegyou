@@ -8,6 +8,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import org.telegram.messenger.TelegyouExpressive;
@@ -220,7 +221,7 @@ public class TelegyouQuestsFragment extends TelegyouPage {
                 int cur = Math.min(TelegyouQuests.progress(q.id), q.target);
                 boolean done = cur >= q.target;
                 TelegyouQuests.Reward rw = TelegyouQuests.reward(q.rewardId);
-                String rwText = rw != null ? (rw.icon + " " + rw.label) : "";
+                String rwText = rw != null ? rw.label : "";
 
                 LinearLayout row = new LinearLayout(c);
                 row.setOrientation(LinearLayout.VERTICAL);
@@ -233,6 +234,23 @@ public class TelegyouQuestsFragment extends TelegyouPage {
                         done ? accent : Color.WHITE, true),
                         new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                 top.addView(TelegyouUi.text(c, cur + " / " + q.target, 13, 0xCCFFFFFF, true));
+                if (rw != null) {
+                    if (rw.iconUrl != null && rw.iconUrl.startsWith("https://")) {
+                        ImageView rewardIcon = new ImageView(c);
+                        rewardIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                        rewardIcon.setContentDescription(TelegyouLang.t("Награда: ") + rw.label);
+                        LinearLayout.LayoutParams rewardIconParams = new LinearLayout.LayoutParams(TelegyouUi.dp(32), TelegyouUi.dp(32));
+                        rewardIconParams.leftMargin = TelegyouUi.dp(8);
+                        rewardIconParams.rightMargin = TelegyouUi.dp(8);
+                        top.addView(rewardIcon, rewardIconParams);
+                        TelegyouBadgeImage.load(c, rw.id, rw.iconUrl, rewardIcon, TelegyouUi.dp(128));
+                    } else {
+                        TextView rewardEmoji = TelegyouUi.text(c, rw.icon, 21, Color.WHITE, false);
+                        LinearLayout.LayoutParams rewardEmojiParams = new LinearLayout.LayoutParams(TelegyouUi.dp(32), TelegyouUi.dp(32));
+                        rewardEmojiParams.leftMargin = TelegyouUi.dp(8);
+                        top.addView(rewardEmoji, rewardEmojiParams);
+                    }
+                }
                 row.addView(top);
 
                 TextView d = TelegyouUi.text(c, q.desc + (rwText.length() > 0 ? " • " + TelegyouLang.t("Награда: ") + rwText : ""),

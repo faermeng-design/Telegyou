@@ -1,0 +1,105 @@
+package org.telegram.ui;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.widget.ImageView;
+import android.util.LruCache;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** Small memory and disk cache for public badge and banner thumbnails. */
+public final class TelegyouBadgeImage {
+    private static final LruCache<String, Bitmap> MEMORY = new LruCache<String, Bitmap>(8 * 1024) { @Override protected int sizeOf(String key, Bitmap value) { return Math.max(1, value.getByteCount() / 1024); } };
+    private static final ConcurrentHashMap<String, Boolean> LOADING = new ConcurrentHashMap<>();
+    private TelegyouBadgeImage() {}
+
+    public static void load(Context context, String key, String url, ImageView target, int maxPixels) {
+        if (context == null || target == null || url == null || !url.startsWith("https://")) return;
+        final String cacheKey = url + ":" + Math.max(96, maxPixels);
+        target.setTag(cacheKey);
+        Bitmap bitmap = MEMORY.get(cacheKey);
+        if (bitmap != null && !bitmap.isRecycled()) {
+            target.setImageBitmap(bitmap);
+            return;
+        }
+        File file = cacheFile(context, cacheKey);
+        if (file.exists()) {
+            Bitmap local = decode(file, maxPixels);
+            if (local != null) {
+                MEMORY.put(cacheKey, local);
+                target.setImageBitmap(local);
+                return;
+            }
+        }
+        if (LOADING.putIfAbsent(cacheKey, Boolean.TRUE) != null) return;
+        final int targetPixels = Math.max(96, maxPixels);
+        new Thread(() -> {
+            HttpURLConnection connection = null;
+            Bitmap loaded = null;
+            File temp = new File(file.getAbsolutePath() + ".tmp");
+            try {
+                connection = (HttpURLConnection) new URL(url).openConnection();
+                connection.setConnectTimeout(8000);
+                connection.setReadTimeout(12000);
+                connection.setUseCaches(true);
+                connection.setRequestProperty("Accept", "image/*");
+                int code = connection.getResponseCode();
+                if (code < 200 || code >= 300) throw new java.io.IOException("Badge image HTTP " + code);
+                try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(temp)) {
+                    byte[] buffer = new byte[8192];
+                    int count, total = 0;
+                    while ((count = in.read(buffer)) > 0) {
+                        total += count;
+                        if (total > 8 * 1024 * 1024) throw new java.io.IOException("Badge image too large");
+                        out.write(buffer, 0, count);
+                    }
+                    out.flush();
+                }
+                if (!temp.renameTo(file)) {
+                    temp.delete();
+                    throw new java.io.IOException("Unable to cache image");
+                }
+                loaded = decode(file, targetPixels);
+                if (loaded != null) MEMORY.put(cacheKey, loaded);
+            } catch (Throwable ignored) {
+                temp.delete();
+            } finally {
+                if (connection != null) connection.disconnect();
+                LOADING.remove(cacheKey);
+            }
+            final Bitmap result = loaded;
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
+                if (result != null && cacheKey.equals(target.getTag())) target.setImageBitmap(result);
+            });
+        }, "telegyou-image-cache").start();
+    }
+
+    private static File cacheFile(Context context, String key) {
+        File dir = new File(context.getCacheDir(), "telegyou_public_images");
+        if (!dir.exists()) dir.mkdirs();
+        return new File(dir, Integer.toHexString(key.hashCode()) + ".img");
+    }
+
+    private static Bitmap decode(File file, int maxPixels) {
+        try {
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(file.getAbsolutePath(), options);
+            if (options.outWidth <= 0 || options.outHeight <= 0) return null;
+            int sample = 1;
+            int max = Math.max(options.outWidth, options.outHeight);
+            while (max / sample > maxPixels) sample *= 2;
+            options.inJustDecodeBounds = false;
+            options.inSampleSize = sample;
+            options.inPreferredConfig = Bitmap.Config.RGB_565;
+            return BitmapFactory.decodeFile(file.getAbsolutePath(), options);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+}

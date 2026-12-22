@@ -33,7 +33,7 @@ public class TelegyouBannerNet {
         long until;
     }
 
-    private static final LruCache<Long, Entry> CACHE = new LruCache<>(32);
+    private static final LruCache<Long, Entry> CACHE = new LruCache<>(12);
     private static final HashSet<Long> LOADING = new HashSet<>();
     private static final HashSet<Long> VIDEO_LOADING = new HashSet<>();
     private static final ExecutorService NET = Executors.newFixedThreadPool(4);
@@ -50,6 +50,8 @@ public class TelegyouBannerNet {
 
     public static void invalidateUser(long userId) {
         CACHE.remove(userId);
+        try { posterCacheFile(userId).delete(); } catch (Throwable ignored) {}
+        prefs().edit().remove("video_" + userId).apply();
         TelegyouBannerVideo.invalidate(userId);
     }
 
@@ -58,9 +60,8 @@ public class TelegyouBannerNet {
             return;
         }
         Entry e = CACHE.get(userId);
-        if (e == null || e.until < System.currentTimeMillis()) {
-            load(null, userId);
-        }
+        if (e == null) { e = readCachedEntry(userId); if (e != null) CACHE.put(userId, e); }
+        if (e == null || e.until < System.currentTimeMillis()) load(null, userId);
     }
 
     public static boolean published(int account) {
@@ -81,9 +82,9 @@ public class TelegyouBannerNet {
             return;
         }
         Entry e = CACHE.get(userId);
-        if (e == null || e.until < System.currentTimeMillis()) {
-            load(view, userId);
-        }
+        if (e == null) { e = readCachedEntry(userId); if (e != null) CACHE.put(userId, e); }
+        if (e == null || e.until < System.currentTimeMillis()) load(view, userId);
+        if (e == null) e = CACHE.get(userId);
         if (e != null && e.hasVideo) {
             TelegyouBannerVideo.Anim anim = TelegyouBannerVideo.get(userId);
             if (anim == null) {
@@ -108,7 +109,9 @@ public class TelegyouBannerNet {
         if (!LOADING.add(userId)) {
             return;
         }
-        final Entry old = CACHE.get(userId);
+        Entry prior = CACHE.get(userId);
+        if (prior == null) { prior = readCachedEntry(userId); if (prior != null) CACHE.put(userId, prior); }
+        final Entry old = prior;
         NET.execute(() -> {
             final Entry e = new Entry();
             long ttl = 20 * 1000L;
@@ -122,8 +125,11 @@ public class TelegyouBannerNet {
                     byte[] data = read(c.getInputStream(), MAX_DOWNLOAD);
                     e.bitmap = decode(data);
                     e.hasVideo = "1".equals(c.getHeaderField("X-Telegyou-Has-Video"));
+                    cachePoster(userId, data, e.hasVideo);
                     ttl = 2 * 60 * 1000L;
                 } else if (code == 404) {
+                    try { posterCacheFile(userId).delete(); } catch (Throwable ignored) {}
+                    prefs().edit().remove("video_" + userId).apply();
                     ttl = 20 * 1000L;
                 } else if (old != null) {
                     e.bitmap = old.bitmap;
@@ -149,6 +155,36 @@ public class TelegyouBannerNet {
                 }
             });
         });
+    }
+
+    private static File posterCacheFile(long userId) {
+        File dir = new File(ApplicationLoader.applicationContext.getCacheDir(), "telegyou_banners");
+        if (!dir.exists()) dir.mkdirs();
+        return new File(dir, userId + ".jpg");
+    }
+
+    private static Entry readCachedEntry(long userId) {
+        File f = posterCacheFile(userId);
+        if (!f.exists() || f.length() <= 0 || f.length() > MAX_DOWNLOAD) return null;
+        try {
+            byte[] data;
+            try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { data = read(in, MAX_DOWNLOAD); }
+            Bitmap bitmap = decode(data);
+            if (bitmap == null) return null;
+            Entry e = new Entry(); e.bitmap = bitmap; e.hasVideo = prefs().getBoolean("video_" + userId, false);
+            e.until = System.currentTimeMillis() + 20000L;
+            return e;
+        } catch (Throwable ignored) { return null; }
+    }
+
+    private static void cachePoster(long userId, byte[] data, boolean hasVideo) {
+        File target = posterCacheFile(userId);
+        File temp = new File(target.getAbsolutePath() + ".tmp");
+        try (OutputStream out = new java.io.FileOutputStream(temp)) {
+            out.write(data); out.flush();
+            if (!temp.renameTo(target)) temp.delete();
+            prefs().edit().putBoolean("video_" + userId, hasVideo).apply();
+        } catch (Throwable ignored) { temp.delete(); }
     }
 
     private static File videoCacheFile(long userId) {
@@ -207,7 +243,7 @@ public class TelegyouBannerNet {
             return null;
         }
         int sample = 1;
-        while (o.outWidth / sample > 1600 || o.outHeight / sample > 1600) {
+        while (o.outWidth / sample > 1200 || o.outHeight / sample > 1200) {
             sample *= 2;
         }
         o.inJustDecodeBounds = false;
@@ -218,8 +254,8 @@ public class TelegyouBannerNet {
     private static HttpURLConnection open(String path, String method) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(SERVER + path).openConnection();
         c.setRequestMethod(method);
-        c.setConnectTimeout(5000);
-        c.setReadTimeout(12000);
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(20000);
         return c;
     }
 

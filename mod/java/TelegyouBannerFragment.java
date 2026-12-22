@@ -122,17 +122,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
         lp.height = AndroidUtilities.dp(190);
         lp.topMargin = AndroidUtilities.dp(12);
         content.addView(image, lp);
-        new Thread(() -> {
-            try {
-                HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
-                connection.setConnectTimeout(8000);
-                connection.setReadTimeout(10000);
-                connection.setInstanceFollowRedirects(false);
-                Bitmap bitmap = BitmapFactory.decodeStream(connection.getInputStream());
-                connection.disconnect();
-                AndroidUtilities.runOnUIThread(() -> { if (!destroyed) image.setImageBitmap(bitmap); });
-            } catch (Throwable t) { FileLog.e(t); }
-        }, "telegyou-banner-image").start();
+        TelegyouBadgeImage.load(getParentActivity(), path, url, image, AndroidUtilities.dp(1200));
     }
 
     private void upload(Uri uri) {

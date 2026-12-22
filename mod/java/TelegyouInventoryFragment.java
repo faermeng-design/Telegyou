@@ -122,20 +122,8 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         iconHolder.addView(icon, new FrameLayout.LayoutParams(-1, -1));
         String iconUrl = badge.optString("icon_url", "");
         if (iconUrl.startsWith("https://")) {
-            new Thread(() -> {
-                HttpURLConnection c = null;
-                try {
-                    c = (HttpURLConnection) new URL(iconUrl).openConnection();
-                    c.setConnectTimeout(8000);
-                    c.setReadTimeout(10000);
-                    Bitmap bitmap = BitmapFactory.decodeStream(c.getInputStream());
-                    final Bitmap loaded = bitmap;
-                    AndroidUtilities.runOnUIThread(() -> {
-                        if (!destroyed && loaded != null) { icon.setImageBitmap(loaded); fallback.setVisibility(View.GONE); }
-                    });
-                } catch (Throwable e) { FileLog.e(e); }
-                finally { if (c != null) c.disconnect(); }
-            }, "telegyou-inventory-icon").start();
+            fallback.setVisibility(View.GONE);
+            TelegyouBadgeImage.load(getParentActivity(), badge.optString("name", ""), iconUrl, icon, AndroidUtilities.dp(128));
         }
 
         LinearLayout labels = new LinearLayout(getParentActivity());
