@@ -43,7 +43,6 @@ import java.util.Iterator;
  */
 public class TelegyouBadgeAdmin extends TelegyouPage {
 
-    public static final long OWNER_ID = 8512557198L;
     private static final String REPO = "faermeng-design/Telegyou";
     private static final String BRANCH = "badges";
     public static final String RAW_URL = "https://raw.githubusercontent.com/" + REPO + "/" + BRANCH + "/badges.json";
@@ -61,12 +60,9 @@ public class TelegyouBadgeAdmin extends TelegyouPage {
     private EditText streakDays;
     private String streakStatus = "";
 
+    /** Owner actions are exposed only after the server verifies the private allowlist. */
     public static boolean isOwner(int account) {
-        try {
-            return UserConfig.getInstance(account).getClientUserId() == OWNER_ID;
-        } catch (Throwable t) {
-            return false;
-        }
+        return false;
     }
 
     /** BadgeManager: сначала ветка badges, если её нет — старый адрес. */
