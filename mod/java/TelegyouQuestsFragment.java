@@ -23,6 +23,10 @@ import java.util.List;
 public class TelegyouQuestsFragment extends TelegyouPage {
 
     private boolean refreshedOnOpen;
+    private boolean testStatusRequested;
+    private boolean testEligible;
+    private int testTaps;
+    private boolean testCompleted;
 
     private static class QuestProgress extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -97,6 +101,17 @@ public class TelegyouQuestsFragment extends TelegyouPage {
 
     @Override
     protected void build(Context c, LinearLayout list) {
+        if (!testStatusRequested) {
+            testStatusRequested = true;
+            TelegyouTestQuest.call("status", (result, error) -> {
+                if (result != null) {
+                    testEligible = result.optBoolean("eligible", false);
+                    testTaps = result.optInt("taps", 0);
+                    testCompleted = result.optBoolean("completed", false);
+                }
+                if (fragmentView != null) rebuild();
+            });
+        }
         if (!refreshedOnOpen) {
             refreshedOnOpen = true;
             TelegyouQuests.refreshAsync(new Runnable() {
@@ -163,6 +178,65 @@ public class TelegyouQuestsFragment extends TelegyouPage {
             }
         }));
         add(list, st, 12);
+
+        // Temporary account-linking entry point; the quest itself is shown only to server-linked accounts.
+        LinearLayout testLinkCard = TelegyouUi.card(c);
+        testLinkCard.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(14));
+        testLinkCard.addView(TelegyouUi.text(c, TelegyouLang.t("Тестовый аккаунт"), 16, Color.WHITE, true));
+        add(testLinkCard, TelegyouUi.text(c,
+                TelegyouLang.t("Для привязки получи одноразовый код и передай его владельцу проекта в личном сообщении."),
+                13, 0x99FFFFFF, false), 5);
+        TextView linkButton = TelegyouUi.textRaw(c, TelegyouLang.t("Получить код привязки"), 14, onAccent, true);
+        linkButton.setGravity(Gravity.CENTER);
+        linkButton.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(10), TelegyouUi.dp(14), TelegyouUi.dp(10));
+        linkButton.setBackground(TelegyouUi.accentGrad(18));
+        linkButton.setOnClickListener(v -> {
+            TelegyouUi.tick(v);
+            linkButton.setEnabled(false);
+            TelegyouTestQuest.call("link_code", (result, error) -> {
+                linkButton.setEnabled(true);
+                String message = result == null ? TelegyouLang.t("Не удалось создать код. Проверь подключение и Supabase.") :
+                        TelegyouLang.t("Передай этот код владельцу проекта только в личном сообщении. Код действует 20 минут.") +
+                                "\n\n" + result.optString("code", "");
+                new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                        .setTitle(TelegyouLang.t("Код привязки"))
+                        .setMessage(message)
+                        .setPositiveButton(TelegyouLang.t("Готово"), null)
+                        .show();
+            });
+        });
+        add(testLinkCard, linkButton, 10);
+        add(list, testLinkCard, 12);
+
+        if (testEligible) {
+            LinearLayout testCard = TelegyouUi.card(c);
+            testCard.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(14));
+            testCard.addView(TelegyouUi.text(c, TelegyouLang.t("Тестовый квест Telegyou"), 17, Color.WHITE, true));
+            add(testCard, TelegyouUi.text(c,
+                    testCompleted ? TelegyouLang.t("Готово! Бейдж добавлен в личный инвентарь.") :
+                            TelegyouLang.t("Нажми на номер сборки три раза: ") + testTaps + " / 3",
+                    13, 0xB3FFFFFF, false), 5);
+            if (!testCompleted) {
+                TextView tapButton = TelegyouUi.textRaw(c, TelegyouLang.t("Засчитать нажатие на номер сборки"), 14, onAccent, true);
+                tapButton.setGravity(Gravity.CENTER);
+                tapButton.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(10), TelegyouUi.dp(14), TelegyouUi.dp(10));
+                tapButton.setBackground(TelegyouUi.accentGrad(18));
+                tapButton.setOnClickListener(v -> {
+                    TelegyouUi.tick(v);
+                    tapButton.setEnabled(false);
+                    TelegyouTestQuest.call("tap", (result, error) -> {
+                        tapButton.setEnabled(true);
+                        if (result != null) {
+                            testTaps = result.optInt("taps", testTaps);
+                            testCompleted = result.optBoolean("completed", false);
+                            rebuild();
+                        }
+                    });
+                });
+                add(testCard, tapButton, 10);
+            }
+            add(list, testCard, 12);
+        }
 
         // Список квестов
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Квесты")));
