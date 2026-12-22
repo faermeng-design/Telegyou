@@ -42,5 +42,10 @@
     }
   },
   "users": {},
-  "channels": {}
+  "channels": {
+    "telegyoumod": "official"
+  },
+  "bots": {
+    "telegyouserverconnectionbot": "official"
+  }
 }
