@@ -32,6 +32,7 @@ public final class TelegyouOwnerFragment extends BaseFragment {
     private JSONArray badges = new JSONArray();
     private int nextOffset = -1;
     private boolean destroyed;
+    private boolean assetSyncAttempted;
     private String searchQuery = "";
 
     @Override
@@ -261,6 +262,21 @@ public final class TelegyouOwnerFragment extends BaseFragment {
     }
 
     private void reload() {
+        if (!assetSyncAttempted) {
+            assetSyncAttempted = true;
+            if (status != null) status.setText("Копирую иконки бейджей в серверное хранилище…");
+            TelegyouTestQuest.call("admin_sync_badge_assets", (result, error) -> {
+                if (destroyed || status == null) return;
+                if (result == null) status.setText("Синхронизация иконок не удалась; загружаю пользователей…");
+                else status.setText("Иконки синхронизированы на сервере: " + result.optInt("uploaded", 0));
+                loadUsersFromServer();
+            });
+            return;
+        }
+        loadUsersFromServer();
+    }
+
+    private void loadUsersFromServer() {
         if (status != null) status.setText("Загружаю пользователей и каталог бейджей…");
         JSONObject params = new JSONObject();
         try { params.put("search", searchQuery); } catch (Throwable ignored) {}
