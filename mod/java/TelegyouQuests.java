@@ -2,30 +2,40 @@ package org.telegram.messenger;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Looper;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.telegram.ui.TelegyouTestQuest;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Queue;
-import java.util.Set;
-import java.util.UUID;
 
-/** Server-authoritative Telegyou quests, progress, rewards and completion notifications. */
-public final class TelegyouQuests {
+/**
+ * Telegyou: система квестов и инвентаря косметики.
+ * Квесты загружаются из quests.json (GitHub), кэшируются локально и имеют встроенный fallback.
+ */
+public class TelegyouQuests {
+
     private static final String PREFS = "telegyou_quests";
+    private static final String BASE_URL = "https://raw.githubusercontent.com/faermeng-design/Telegyou/master/";
+    private static final String URL_STR = BASE_URL + "quests.json";
+    private static final long REFRESH_MS = 30 * 60 * 1000L;
+
     public static final int TYPE_BADGE = 0;
     public static final int TYPE_COLOR = 1;
     public static final int TYPE_BG = 2;
     public static final int TYPE_FX = 3;
+
+    /** Тип квеста «вход в приложение». 0 — отправка, 1 — получение, 2 — всего действий. */
     public static final int QUEST_OPEN = 3;
+
+    private static final String FALLBACK_JSON = "{"
+            + "\"rewards\":{},"
+            + "\"quests\":["
+            + "{\"id\":\"welcome\",\"title\":\"Добро пожаловать в Telegyou\",\"desc\":\"Откройте Telegyou.\",\"type\":3,\"target\":1,\"rewardId\":\"\"}"
+            + "],\"active\":{}}";
 
     public static class Reward {
         public String id;
@@ -40,166 +50,170 @@ public final class TelegyouQuests {
         public String id;
         public String title;
         public String desc;
-        public String eventType;
         public int type;
         public int target;
         public String rewardId;
-        public int progress;
-        public boolean completed;
     }
 
     private static volatile List<Quest> quests = new ArrayList<>();
     private static volatile Map<String, Reward> rewards = new HashMap<>();
-    private static volatile Map<String, Integer> progressByQuest = new HashMap<>();
     private static volatile Map<String, String> activeConfig = new HashMap<>();
-    private static volatile long lastSync;
-    private static volatile boolean loading;
-    private static boolean appOpenCountedThisProcess;
-    private static final Set<Long> shownNotificationIds = Collections.synchronizedSet(new HashSet<Long>());
-    private static final Queue<JSONObject> notificationQueue = new ArrayDeque<>();
-    private static boolean showingNotification;
-    private static final Object notificationLock = new Object();
+    private static volatile long lastFetch = 0;
+    private static volatile boolean loading = false;
 
     private static SharedPreferences prefs() {
         return ApplicationLoader.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    public static void refreshAsync(final Runnable onDone) {
-        synchronized (TelegyouQuests.class) {
-            if (loading) return;
-            loading = true;
+    private static String progressKey(String questId) {
+        return "q_" + questId;
+    }
+
+    private static String inventoryKey(String rewardId) {
+        return "inv_" + rewardId;
+    }
+
+    private static String activeKey(int type) {
+        return "active_" + type;
+    }
+
+    private static void ensureLoaded() {
+        if (!quests.isEmpty()) {
+            return;
         }
-        TelegyouTestQuest.call("quest_sync", (result, error) -> {
-            if (result != null) parseServer(result);
-            synchronized (TelegyouQuests.class) {
-                loading = false;
-                lastSync = System.currentTimeMillis();
+        try {
+            String cached = prefs().getString("cached_json2", null);
+            if (cached != null && cached.length() > 0) {
+                parse(cached);
             }
-            if (result != null) enqueueNotifications(result.optJSONArray("notifications"));
-            if (onDone != null) onDone.run();
-        });
+        } catch (Throwable ignored) {
+        }
+        if (quests.isEmpty()) {
+            parse(FALLBACK_JSON);
+        }
     }
 
     public static void forceRefresh(final Runnable onDone) {
-        lastSync = 0;
+        lastFetch = 0;
         refreshAsync(onDone);
     }
 
-    public static void refresh() {
-        if (System.currentTimeMillis() - lastSync > 60_000L) refreshAsync(null);
-    }
-
-    private static void parseServer(JSONObject root) {
-        JSONArray rows = root.optJSONArray("quests");
-        if (rows == null) return;
-        List<Quest> newQuests = new ArrayList<>();
-        Map<String, Reward> newRewards = new HashMap<>();
-        Map<String, Integer> newProgress = new HashMap<>();
-        for (int i = 0; i < rows.length(); i++) {
-            JSONObject row = rows.optJSONObject(i);
-            if (row == null) continue;
-            Quest q = new Quest();
-            q.id = row.optString("id", "");
-            q.title = row.optString("title", q.id);
-            q.desc = row.optString("desc", "");
-            q.eventType = row.optString("event_type", "");
-            q.target = Math.max(1, row.optInt("target", 1));
-            q.progress = Math.max(0, Math.min(q.target, row.optInt("progress", 0)));
-            q.completed = row.optBoolean("completed", q.progress >= q.target);
-            q.rewardId = "";
-            JSONObject rw = row.optJSONObject("reward");
-            if (rw != null) {
-                Reward reward = fromReward(rw.optString("type", ""), rw.optString("value", ""),
-                        rw.optString("label", ""), rw.optString("icon", "🏅"));
-                q.rewardId = reward.id;
-                q.type = reward.type;
-                if (!reward.id.isEmpty()) newRewards.put(reward.id, reward);
-            }
-            if (!q.id.isEmpty()) {
-                newQuests.add(q);
-                newProgress.put(q.id, q.progress);
-            }
+    public static void refreshAsync(final Runnable onDone) {
+        ensureLoaded();
+        if (loading) {
+            return;
         }
-        quests = newQuests;
-        rewards = newRewards;
-        progressByQuest = newProgress;
-    }
-
-    private static Reward fromReward(String typeName, String value, String label, String icon) {
-        Reward r = new Reward();
-        r.id = value == null ? "" : value;
-        r.value = r.id;
-        r.label = label == null ? "" : label;
-        r.icon = icon == null ? "" : icon;
-        if ("badge".equals(typeName)) r.type = TYPE_BADGE;
-        else if ("color".equals(typeName)) r.type = TYPE_COLOR;
-        else if ("bg".equals(typeName)) r.type = TYPE_BG;
-        else if ("fx".equals(typeName)) r.type = TYPE_FX;
-        return r;
-    }
-
-    private static void enqueueNotifications(JSONArray rows) {
-        if (rows == null) return;
-        synchronized (notificationLock) {
-            for (int i = 0; i < rows.length(); i++) {
-                JSONObject row = rows.optJSONObject(i);
-                if (row == null) continue;
-                long id = row.optLong("id", 0);
-                if (id > 0 && shownNotificationIds.add(id)) notificationQueue.add(row);
-            }
-        }
-        drainNotifications();
-    }
-
-    private static void drainNotifications() {
-        final JSONObject row;
-        synchronized (notificationLock) {
-            if (showingNotification || notificationQueue.isEmpty()) return;
-            showingNotification = true;
-            row = notificationQueue.poll();
-        }
-        AndroidUtilities.runOnUIThread(() -> {
-            long notificationId = row.optLong("id", row.optLong("notification_id", 0));
-            Reward reward = null;
-            if (!row.isNull("reward_type")) {
-                reward = fromReward(row.optString("reward_type", ""), row.optString("reward_value", ""),
-                        row.optString("reward_label", ""), row.optString("reward_icon", "🏅"));
-            }
-            try {
-                org.telegram.ui.TelegyouQuestToast.show(row.optString("title", "Квест выполнен"), reward);
-            } catch (Throwable t) {
-                FileLog.e(t);
-            }
-            final long ackId = notificationId;
-            AndroidUtilities.runOnUIThread(() -> {
+        loading = true;
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
                 try {
-                    if (ackId > 0) {
-                        JSONObject args = new JSONObject().put("notification_ids", new JSONArray().put(ackId));
-                        TelegyouTestQuest.call("quest_ack", args, (result, error) -> {});
+                    String json = fetch(URL_STR);
+                    if (json != null && json.length() > 0) {
+                        parse(json);
+                        try {
+                            prefs().edit().putString("cached_json2", json).apply();
+                        } catch (Throwable ignored) {
+                        }
                     }
-                } catch (Throwable t) {
-                    FileLog.e(t);
+                } catch (Throwable ignored) {
+                } finally {
+                    loading = false;
                 }
-                synchronized (notificationLock) { showingNotification = false; }
-                drainNotifications();
-            }, 4200);
-        });
+                if (onDone != null) {
+                    AndroidUtilities.runOnUIThread(onDone);
+                }
+            }
+        }).start();
     }
 
-    private static void recordEvent(String eventType) {
+    /** Никогда не блокирует вызывающий поток (может вызываться из BadgeManager.decorate). */
+    public static void refresh() {
+        ensureLoaded();
+        if (System.currentTimeMillis() - lastFetch < REFRESH_MS && quests.size() > 0) {
+            return;
+        }
+        if (loading) {
+            return;
+        }
+        lastFetch = System.currentTimeMillis();
+        refreshAsync(null);
+    }
+
+    private static String fetch(String urlStr) {
         try {
-            JSONObject args = new JSONObject()
-                    .put("event_type", eventType)
-                    .put("event_key", eventType + ":" + UUID.randomUUID().toString());
-            TelegyouTestQuest.call("quest_event", args, (result, error) -> {
-                if (result != null) {
-                    JSONArray completed = result.optJSONArray("completed");
-                    enqueueNotifications(completed);
-                    if (completed != null && completed.length() > 0) refreshAsync(null);
-                }
-            });
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(urlStr + "?t=" + System.currentTimeMillis()).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            int code = c.getResponseCode();
+            if (code != 200) {
+                return null;
+            }
+            java.io.InputStream is = c.getInputStream();
+            byte[] buf = new byte[8192];
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            int n;
+            while ((n = is.read(buf)) > 0) {
+                bos.write(buf, 0, n);
+            }
+            is.close();
+            return new String(bos.toByteArray(), "UTF-8");
         } catch (Throwable t) {
-            FileLog.e(t);
+            return null;
+        }
+    }
+
+    private static void parse(String json) {
+        try {
+            JSONObject root = new JSONObject(json);
+            Map<String, Reward> newRewards = new HashMap<>();
+            JSONObject r = root.optJSONObject("rewards");
+            if (r != null) {
+                java.util.Iterator<String> it = r.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    JSONObject o = r.optJSONObject(k);
+                    if (o == null) continue;
+                    Reward rw = new Reward();
+                    rw.id = k;
+                    rw.type = o.optInt("type", TYPE_BADGE);
+                    rw.label = o.optString("label", k);
+                    rw.info = o.optString("info", "");
+                    rw.value = o.optString("value", "");
+                    rw.icon = o.optString("icon", "");
+                    newRewards.put(k, rw);
+                }
+            }
+            List<Quest> newQuests = new ArrayList<>();
+            JSONArray q = root.optJSONArray("quests");
+            if (q != null) {
+                for (int i = 0; i < q.length(); i++) {
+                    JSONObject o = q.optJSONObject(i);
+                    if (o == null) continue;
+                    Quest qs = new Quest();
+                    qs.id = o.optString("id", "");
+                    qs.title = o.optString("title", qs.id);
+                    qs.desc = o.optString("desc", "");
+                    qs.type = o.optInt("type", 0);
+                    qs.target = o.optInt("target", 1);
+                    qs.rewardId = o.optString("rewardId", "");
+                    if (qs.id.length() > 0) newQuests.add(qs);
+                }
+            }
+            Map<String, String> newActive = new HashMap<>();
+            JSONObject a = root.optJSONObject("active");
+            if (a != null) {
+                java.util.Iterator<String> it2 = a.keys();
+                while (it2.hasNext()) {
+                    String k = it2.next();
+                    newActive.put(k, a.optString(k, ""));
+                }
+            }
+            rewards = newRewards;
+            quests = newQuests;
+            activeConfig = newActive;
+            lastFetch = System.currentTimeMillis();
+        } catch (Throwable ignored) {
         }
     }
 
@@ -209,7 +223,7 @@ public final class TelegyouQuests {
     }
 
     public static Reward reward(String id) {
-        refresh();
+        ensureLoaded();
         return rewards.get(id);
     }
 
@@ -219,53 +233,116 @@ public final class TelegyouQuests {
     }
 
     public static synchronized void count(int actionType) {
-        if (actionType == 0) recordEvent("message_sent");
-        else if (actionType == 1) recordEvent("message_received");
-        else if (actionType == QUEST_OPEN) recordEvent("app_open");
+        ensureLoaded();
+        refresh();
+        for (Quest q : quests) {
+            if (q.type != actionType) continue;
+            step(q);
+        }
     }
 
     public static synchronized void countTotal() {
-        recordEvent("message_activity");
+        ensureLoaded();
+        refresh();
+        for (Quest q : quests) {
+            if (q.type != 2) continue;
+            step(q);
+        }
     }
 
+    private static void step(Quest q) {
+        int cur = progress(q.id);
+        if (cur >= q.target) return;
+        prefs().edit().putInt(progressKey(q.id), cur + 1).apply();
+        // Client-side progress never grants an authoritative reward. A trusted server must award it.
+    }
+
+    /** Вход в Telegyou; LaunchActivity.onResume may also run on every screen unlock. */
+    private static boolean appOpenCountedThisProcess;
     public static synchronized void onAppOpen() {
         if (appOpenCountedThisProcess) return;
         appOpenCountedThisProcess = true;
-        recordEvent("app_open");
+        try {
+            Utilities.globalQueue.postRunnable(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        count(QUEST_OPEN);
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Окошко «Выполнен квест» снизу экрана (Material 3). */
+    private static void notifyDone(final Quest q) {
+        final Reward r = q.rewardId == null || q.rewardId.length() == 0 ? null : rewards.get(q.rewardId);
+        AndroidUtilities.runOnUIThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    org.telegram.ui.TelegyouQuestToast.show(q.title, r);
+                } catch (Throwable ignored) {
+                }
+            }
+        }, 1200);
     }
 
     public static int progress(String questId) {
-        Integer value = progressByQuest.get(questId);
-        return value == null ? 0 : value;
+        return prefs().getInt(progressKey(questId), 0);
     }
 
     public static boolean completed(String questId) {
-        for (Quest q : quests) if (q.id.equals(questId)) return q.completed || progress(q.id) >= q.target;
+        ensureLoaded();
+        for (Quest q : quests) {
+            if (q.id.equals(questId)) return progress(q.id) >= q.target;
+        }
         return false;
     }
 
-    /** Quest rewards are issued by the server. Client-side grant is intentionally disabled. */
-    public static synchronized void grant(String rewardId) {}
-    public static boolean has(String rewardId) { return false; }
-    public static List<Reward> inventory() { return new ArrayList<>(); }
+    /** Kept for compatibility; client code cannot grant trusted inventory items. */
+    public static synchronized void grant(String rewardId) {
+        // Rewards are issued by a trusted server or administrator only.
+    }
 
-    public static int activeType() { return prefs().getInt("active_type_stored", TYPE_BADGE); }
-    public static void setActiveType(int type) { prefs().edit().putInt("active_type_stored", type).apply(); }
-    public static String activeValue(int type) { return prefs().getString("active_" + type, ""); }
-    public static void setActiveValue(int type, String value) { prefs().edit().putString("active_" + type, value).apply(); }
+    public static boolean has(String rewardId) {
+        return false;
+    }
+
+    /** Authoritative inventory is loaded from Supabase by TelegyouInventoryFragment. */
+    public static List<Reward> inventory() {
+        return new ArrayList<>();
+    }
+
+    public static int activeType() { return prefs().getInt("active_type_stored", 0); }
+    public static void setActiveType(int t) { prefs().edit().putInt("active_type_stored", t).apply(); }
+
+    public static String activeValue(int type) {
+        return prefs().getString(activeKey(type), "");
+    }
+
+    public static void setActiveValue(int type, String value) {
+        prefs().edit().putString(activeKey(type), value).apply();
+    }
 
     private static long currentMyId() {
-        try { return UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId(); }
-        catch (Throwable t) { return 0; }
+        try {
+            return UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
+        } catch (Throwable t) {
+            return 0;
+        }
     }
 
     public static String activeFor(int type, long userId) {
         long myId = currentMyId();
         if (myId != 0 && userId == myId) {
-            String value = activeValue(type);
-            if (!value.isEmpty()) return value;
+            String v = activeValue(type);
+            if (v.length() > 0) return v;
         }
-        return activeConfig.getOrDefault(type + ":" + userId, "");
+        String pub = activeConfig.get(type + ":" + userId);
+        return pub != null ? pub : "";
     }
 
     public static void publishActive(int type, long userId, String value) {
@@ -279,9 +356,15 @@ public final class TelegyouQuests {
     public static String activeFx() { return activeValue(TYPE_FX); }
 
     public static Reward activeReward(int type, long userId) {
-        String value = activeFor(type, userId);
-        if (value.isEmpty()) return null;
-        Reward reward = rewards.get(value);
-        return reward != null && reward.type == type ? reward : null;
+        ensureLoaded();
+        refresh();
+        String v = activeFor(type, userId);
+        if (v.length() == 0) return null;
+        Reward r = rewards.get(v);
+        if (r != null && r.type == type) return r;
+        for (Reward rr : rewards.values()) {
+            if (rr.type == type && (rr.id.equals(v) || rr.value.equals(v))) return rr;
+        }
+        return null;
     }
 }
