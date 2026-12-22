@@ -67,6 +67,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         intro.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
         intro.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24), TelegyouExpressive.primaryContainer()));
         content.addView(intro, new LinearLayout.LayoutParams(-1, -2));
+        if (TelegyouDataConsent.isPaired(context)) TelegyouDataConsent.addSettings(context, content);
         status = text(context, "Загружаю инвентарь…", 14, Theme.key_windowBackgroundWhiteGrayText);
         status.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(14), AndroidUtilities.dp(4), AndroidUtilities.dp(8));
         content.addView(status, new LinearLayout.LayoutParams(-1, -2));
