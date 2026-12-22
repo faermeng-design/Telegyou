@@ -457,7 +457,7 @@ new = """    public static String badgeOf(long userId) {
             String iconUrl = badge.optString("icon_url", "");
             if (name.length() == 0) return;
             serverUsers.put(userId, name);
-            if (!icons.containsKey(name)) icons.put(name, "🏅");
+            if (!icons.containsKey(name)) icons.put(name, "\\uD83C\\uDFC5");
             if (!labels.containsKey(name)) labels.put(name, name);
             if (iconUrl.startsWith("https://")) {
                 images.put(name, iconUrl);
