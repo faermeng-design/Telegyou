@@ -24,6 +24,8 @@ public class TelegyouQuestsFragment extends TelegyouPage {
 
     private boolean refreshedOnOpen;
     private boolean testStatusRequested;
+    private boolean ownerStatusRequested;
+    private boolean isOwnerAdmin;
     private boolean testEligible;
     private int testTaps;
     private boolean testCompleted;
@@ -124,6 +126,14 @@ public class TelegyouQuestsFragment extends TelegyouPage {
             });
         }
 
+        if (!ownerStatusRequested) {
+            ownerStatusRequested = true;
+            TelegyouTestQuest.call("admin_status", (result, error) -> {
+                isOwnerAdmin = result != null && result.optBoolean("is_admin", false);
+                if (isOwnerAdmin && fragmentView != null) rebuild();
+            });
+        }
+
         boolean m3 = TelegyouExpressive.design();
         boolean dark = Theme.isCurrentThemeDark();
         int accent = m3 ? TelegyouExpressive.m3Accent(dark) : TelegyouTheme.accent();
@@ -216,26 +226,23 @@ public class TelegyouQuestsFragment extends TelegyouPage {
                     testCompleted ? TelegyouLang.t("Готово! Бейдж добавлен в личный инвентарь.") :
                             TelegyouLang.t("Нажми на номер сборки три раза: ") + testTaps + " / 3",
                     13, 0xB3FFFFFF, false), 5);
-            if (!testCompleted) {
-                TextView tapButton = TelegyouUi.textRaw(c, TelegyouLang.t("Засчитать нажатие на номер сборки"), 14, onAccent, true);
-                tapButton.setGravity(Gravity.CENTER);
-                tapButton.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(10), TelegyouUi.dp(14), TelegyouUi.dp(10));
-                tapButton.setBackground(TelegyouUi.accentGrad(18));
-                tapButton.setOnClickListener(v -> {
-                    TelegyouUi.tick(v);
-                    tapButton.setEnabled(false);
-                    TelegyouTestQuest.call("tap", (result, error) -> {
-                        tapButton.setEnabled(true);
-                        if (result != null) {
-                            testTaps = result.optInt("taps", testTaps);
-                            testCompleted = result.optBoolean("completed", false);
-                            rebuild();
-                        }
-                    });
-                });
-                add(testCard, tapButton, 10);
-            }
             add(list, testCard, 12);
+        }
+
+        if (isOwnerAdmin) {
+            LinearLayout adminCard = TelegyouUi.card(c);
+            adminCard.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(14));
+            adminCard.addView(TelegyouUi.text(c, TelegyouLang.t("Панель владельца"), 16, Color.WHITE, true));
+            TextView adminButton = TelegyouUi.textRaw(c, TelegyouLang.t("Пользователи и выдача бейджей"), 14, onAccent, true);
+            adminButton.setGravity(Gravity.CENTER);
+            adminButton.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(10), TelegyouUi.dp(14), TelegyouUi.dp(10));
+            adminButton.setBackground(TelegyouUi.accentGrad(18));
+            adminButton.setOnClickListener(v -> {
+                TelegyouUi.tick(v);
+                presentFragment(new TelegyouOwnerFragment());
+            });
+            add(adminCard, adminButton, 10);
+            add(list, adminCard, 12);
         }
 
         // Список квестов
