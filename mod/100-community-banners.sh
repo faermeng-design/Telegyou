@@ -10,6 +10,7 @@ ui = Path("TMessagesProj/src/main/java/org/telegram/ui")
 install("TelegyouBannerConfig.java", str(ui) + "/")
 install("TelegyouBannerFragment.java", str(ui) + "/")
 install("TelegyouTestQuest.java", str(ui) + "/")
+install("TelegyouQuestsFragment.java", str(ui) + "/")
 p = ui / "TelegyouWebFragment.java"
 s = p.read_text()
 old = '                if ("more".equals(page)) {'
