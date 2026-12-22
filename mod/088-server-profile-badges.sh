@@ -16,7 +16,7 @@ if s.count(anchor) != 1:
     raise SystemExit("BadgeManager cache anchor not found uniquely")
 s = s.replace(anchor, fields + anchor, 1)
 
-anchor = "    /** Заменяет эмодзи значка на картинку (вызывается из Emoji.replaceEmoji). */"
+anchor = "    public static CharSequence applyImages("
 method = """    /** Render the server-selected inventory badge for a Telegram profile. */
     public static String decorateProfile(long userId, String name) { // telegyou:server-profile-badge
         if (name == null || userId == 0) return name;
