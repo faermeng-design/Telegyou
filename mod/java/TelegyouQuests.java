@@ -100,6 +100,10 @@ public class TelegyouQuests {
     }
 
     public static void refreshAsync(final Runnable onDone) {
+        if (!org.telegram.ui.TelegyouDataConsent.isPaired(ApplicationLoader.applicationContext)) {
+            if (onDone != null) AndroidUtilities.runOnUIThread(onDone);
+            return;
+        }
         ensureLoaded();
         if (loading) return;
         loading = true;
@@ -240,6 +244,7 @@ public class TelegyouQuests {
     }
 
     private static void recordServerEvent(String eventType, String eventKey) {
+        if (!org.telegram.ui.TelegyouDataConsent.isPaired(ApplicationLoader.applicationContext)) return;
         try {
             org.telegram.ui.TelegyouTestQuest.call("quest_event", new JSONObject().put("event_type", eventType).put("event_key", eventKey),
                     (result, error) -> {
