@@ -106,7 +106,7 @@ returns void
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 begin
   if auth.uid() is null then
     raise exception 'authentication required' using errcode = '42501';
@@ -123,7 +123,7 @@ begin
   if not found then
     raise exception 'profile not found';
   end if;
-end $;
+end $$;
 
 revoke all on function public.equip_badge(bigint) from public, anon;
 grant execute on function public.equip_badge(bigint) to authenticated;
