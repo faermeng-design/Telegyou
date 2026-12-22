@@ -13,6 +13,9 @@ if "telegyou:server-profile-badge" in s:
 
 anchor = "    private static volatile long lastFetch = 0;"
 fields = """    private static final java.util.concurrent.ConcurrentHashMap<Long, String> serverProfileBadges = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<Long, String> serverProfileLabels = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<Long, String> serverProfileDescriptions = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<Long, String> serverProfileEmojis = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.concurrent.ConcurrentHashMap<Long, Long> serverProfileBadgeTimes = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.Set<Long> serverProfileBadgeRequests = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<Long, Boolean>());
 """
@@ -33,9 +36,14 @@ method = """    /** Render the server-selected inventory badge for a Telegram pr
                     JSONObject badge = result == null ? null : result.optJSONObject("badge");
                     if (badge == null || badge.optString("name", "").isEmpty()) {
                         serverProfileBadges.remove(userId);
+                        serverProfileLabels.remove(userId);
+                        serverProfileDescriptions.remove(userId);
+                        serverProfileEmojis.remove(userId);
                     } else {
                         String key = badge.optString("name", "");
                         String icon = badge.optString("icon_emoji", "🏅");
+                        String label = badge.optString("display_name", key);
+                        String description = badge.optString("description", "");
                         String url = badge.optString("icon_url", "");
                         icons.put(key, icon);
                         if (url.startsWith("https://")) {
@@ -43,6 +51,9 @@ method = """    /** Render the server-selected inventory badge for a Telegram pr
                             loadServerProfileBadgeImage(key, url);
                         }
                         serverProfileBadges.put(userId, key);
+                        serverProfileLabels.put(userId, label);
+                        serverProfileDescriptions.put(userId, description);
+                        serverProfileEmojis.put(userId, icon);
                     }
                     serverProfileBadgeTimes.put(userId, System.currentTimeMillis());
                     org.telegram.messenger.NotificationCenter.getGlobalInstance().postNotificationName(
