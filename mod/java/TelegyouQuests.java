@@ -328,7 +328,7 @@ public class TelegyouQuests {
                 @Override
                 public void run() {
                     try {
-                        count(QUEST_OPEN);
+
                     } catch (Throwable ignored) {
                     }
                 }
