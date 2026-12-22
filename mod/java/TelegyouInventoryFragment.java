@@ -31,6 +31,31 @@ public final class TelegyouInventoryFragment extends BaseFragment {
     @Override
     public View createView(Context context) {
         actionBar.setTitle("Мой инвентарь");
+        if (!TelegyouDataConsent.isPaired(context)) {
+            ScrollView gateScroll = new ScrollView(context);
+            gateScroll.setFillViewport(true);
+            LinearLayout gateContent = new LinearLayout(context);
+            gateContent.setOrientation(LinearLayout.VERTICAL);
+            gateContent.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(28));
+            gateScroll.addView(gateContent, new ScrollView.LayoutParams(-1, -2));
+            TelegyouDataConsent.addGate(context, gateContent, () -> {
+                View oldView = fragmentView;
+                View nextView = createInventoryView(context);
+                if (oldView != null && oldView.getParent() instanceof android.view.ViewGroup) {
+                    android.view.ViewGroup parent = (android.view.ViewGroup) oldView.getParent();
+                    int index = parent.indexOfChild(oldView);
+                    android.view.ViewGroup.LayoutParams params = oldView.getLayoutParams();
+                    parent.removeView(oldView);
+                    parent.addView(nextView, Math.max(0, index), params);
+                }
+            });
+            fragmentView = gateScroll;
+            return gateScroll;
+        }
+        return createInventoryView(context);
+    }
+
+    private View createInventoryView(Context context) {
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(true);
         content = new LinearLayout(context);
