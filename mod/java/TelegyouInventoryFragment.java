@@ -159,7 +159,13 @@ public final class TelegyouInventoryFragment extends BaseFragment {
                 HttpURLConnection request = TelegyouBannerFragment.request(
                         "/rest/v1/rpc/equip_badge", "POST", token, "application/json", body.toString().getBytes("UTF-8"));
                 TelegyouBannerFragment.read(request);
-                AndroidUtilities.runOnUIThread(() -> { if (!destroyed) load(); });
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!destroyed) {
+                        org.telegram.messenger.BadgeManager.refreshServerProfileBadge(
+                                org.telegram.messenger.UserConfig.getInstance(currentAccount).getClientUserId());
+                        load();
+                    }
+                });
             } catch (Throwable e) {
                 FileLog.e(e);
                 AndroidUtilities.runOnUIThread(() -> {

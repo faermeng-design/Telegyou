@@ -75,6 +75,19 @@ method = """    /** Render the server-selected inventory badge for a Telegram pr
         return name;
     }
 
+    public static void refreshServerProfileBadge(long userId) { // telegyou:refresh-server-badge
+        if (userId <= 0) return;
+        serverProfileBadgeTimes.remove(userId);
+        serverProfileBadgeRequests.remove(userId);
+        serverProfileBadges.remove(userId);
+        serverProfileLabels.remove(userId);
+        serverProfileDescriptions.remove(userId);
+        serverProfileEmojis.remove(userId);
+        org.telegram.messenger.NotificationCenter.getGlobalInstance().postNotificationName(
+                org.telegram.messenger.NotificationCenter.updateInterfaces,
+                org.telegram.messenger.MessagesController.UPDATE_MASK_NAME);
+    }
+
     private static java.io.File serverBadgeCacheFile(String url) {
         java.io.File dir = new java.io.File(ApplicationLoader.applicationContext.getCacheDir(), "telegyou_profile_badges");
         if (!dir.exists()) dir.mkdirs();
