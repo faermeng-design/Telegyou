@@ -41,14 +41,6 @@
       "svg": "badges/developer.svg"
     }
   },
-  "users": {
-    "8512557198": "owner",
-    "7605552323": "iconartist",
-    "8932335227": "tester",
-    "8783861338": "tester",
-    "9073882586": "official"
-  },
-  "channels": {
-    "telegyoumod": "official"
-  }
+  "users": {},
+  "channels": {}
 }
