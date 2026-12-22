@@ -6,6 +6,7 @@ import android.os.Looper;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.telegram.ui.TelegyouTestQuest;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -100,31 +101,17 @@ public class TelegyouQuests {
 
     public static void refreshAsync(final Runnable onDone) {
         ensureLoaded();
-        if (loading) {
-            return;
-        }
+        if (loading) return;
         loading = true;
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    String json = fetch(URL_STR);
-                    if (json != null && json.length() > 0) {
-                        parse(json);
-                        try {
-                            prefs().edit().putString("cached_json2", json).apply();
-                        } catch (Throwable ignored) {
-                        }
-                    }
-                } catch (Throwable ignored) {
-                } finally {
-                    loading = false;
-                }
-                if (onDone != null) {
-                    AndroidUtilities.runOnUIThread(onDone);
-                }
-            }
-        }).start();
+        try {
+            TelegyouTestQuest.call("quest_sync", (result, error) -> {
+                try { if (error == null && result != null) applyServerSnapshot(result); }
+                finally { loading = false; if (onDone != null) AndroidUtilities.runOnUIThread(onDone); }
+            });
+        } catch (Throwable ignored) {
+            loading = false;
+            if (onDone != null) AndroidUtilities.runOnUIThread(onDone);
+        }
     }
 
     /** Никогда не блокирует вызывающий поток (может вызываться из BadgeManager.decorate). */
@@ -267,6 +254,8 @@ public class TelegyouQuests {
 
     public static void showServerNotification(JSONObject row) {
         if (row == null) return;
+        String notificationId = row.optString("id", row.optString("notification_id", ""));
+        if (!notificationId.isEmpty() && !shownNotificationIds.add(notificationId)) return;
         final Quest q = new Quest();
         q.id = row.optString("quest_id", "quest");
         q.title = row.optString("title", "Квест выполнен");
@@ -283,32 +272,66 @@ public class TelegyouQuests {
         }, 400);
     }
 
+    private static final java.util.Set<String> shownNotificationIds =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
+
     private static void syncServer() {
         try {
             TelegyouTestQuest.call("quest_sync", (result, error) -> {
-                if (error != null || result == null) return;
-                JSONArray rows = result.optJSONArray("quests");
-                if (rows == null) return;
-                List<Quest> fresh = new ArrayList<>();
-                for (int i = 0; i < rows.length(); i++) {
-                    JSONObject o = rows.optJSONObject(i); if (o == null) continue;
-                    Quest q = new Quest(); q.id = o.optString("id", ""); q.title = o.optString("title", q.id);
-                    q.desc = o.optString("description", ""); q.type = o.optInt("event_type_code", 3);
-                    q.target = o.optInt("target_count", 1); q.rewardId = o.optString("reward_value", "");
-                    if (!q.id.isEmpty()) { fresh.add(q); prefs().edit().putInt(progressKey(q.id), o.optInt("progress", 0)).apply(); }
-                }
-                quests = fresh; lastFetch = System.currentTimeMillis();
-                JSONArray notifications = result.optJSONArray("notifications");
-                if (notifications != null) {
-                    JSONArray ids = new JSONArray();
-                    for (int i = 0; i < notifications.length(); i++) {
-                        JSONObject n = notifications.optJSONObject(i); if (n == null) continue;
-                        showServerNotification(n); ids.put(n.optLong("id"));
-                    }
-                    try { TelegyouTestQuest.call("quest_ack", new JSONObject().put("notification_ids", ids), (a, e) -> {}); } catch (Throwable ignored) {}
-                }
+                if (error == null && result != null) applyServerSnapshot(result);
             });
         } catch (Throwable ignored) {}
+    }
+
+    private static void applyServerSnapshot(JSONObject result) {
+        JSONArray rows = result.optJSONArray("quests");
+        if (rows == null) return;
+        List<Quest> fresh = new ArrayList<>();
+        Map<String, Reward> freshRewards = new HashMap<>();
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject o = rows.optJSONObject(i);
+            if (o == null) continue;
+            Quest q = new Quest();
+            q.id = o.optString("id", "");
+            q.title = o.optString("title", q.id);
+            q.desc = o.optString("desc", "");
+            String eventType = o.optString("event_type", "app_open");
+            q.type = "message_sent".equals(eventType) ? 0 : "message_received".equals(eventType) ? 1 : "message_activity".equals(eventType) ? 2 : QUEST_OPEN;
+            q.target = Math.max(1, o.optInt("target", 1));
+            JSONObject reward = o.optJSONObject("reward");
+            q.rewardId = reward == null ? "" : reward.optString("value", "");
+            if (!q.id.isEmpty()) {
+                fresh.add(q);
+                prefs().edit().putInt(progressKey(q.id), Math.min(q.target, o.optInt("progress", 0))).apply();
+            }
+            if (reward != null && !q.rewardId.isEmpty()) {
+                Reward r = new Reward();
+                r.id = q.rewardId; r.value = q.rewardId;
+                String rt = reward.optString("type", "badge");
+                r.type = "color".equals(rt) ? TYPE_COLOR : "bg".equals(rt) ? TYPE_BG : "fx".equals(rt) ? TYPE_FX : TYPE_BADGE;
+                r.label = reward.optString("label", q.rewardId);
+                r.icon = reward.optString("icon", "🏅");
+                r.info = "";
+                freshRewards.put(r.id, r);
+            }
+        }
+        quests = fresh;
+        rewards = freshRewards;
+        lastFetch = System.currentTimeMillis();
+        JSONArray notifications = result.optJSONArray("notifications");
+        if (notifications != null && notifications.length() > 0) {
+            JSONArray ids = new JSONArray();
+            for (int i = 0; i < notifications.length(); i++) {
+                JSONObject n = notifications.optJSONObject(i);
+                if (n == null) continue;
+                showServerNotification(n);
+                long id = n.optLong("id", 0);
+                if (id > 0) ids.put(id);
+            }
+            try {
+                if (ids.length() > 0) TelegyouTestQuest.call("quest_ack", new JSONObject().put("notification_ids", ids), (a, e) -> {});
+            } catch (Throwable ignored) {}
+        }
     }
 
     private static void step(Quest q) {
@@ -328,7 +351,8 @@ public class TelegyouQuests {
                 @Override
                 public void run() {
                     try {
-
+                        recordServerEvent("app_open", "app:" + currentMyId() + ":" + (System.currentTimeMillis() / 86400000L));
+                        syncServer();
                     } catch (Throwable ignored) {
                     }
                 }

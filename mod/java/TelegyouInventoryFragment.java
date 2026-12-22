@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -15,6 +16,7 @@ import java.net.URL;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.TelegyouExpressive;
 import org.telegram.messenger.FileLog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -38,7 +40,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
 
         TextView intro = text(context, "Только ваши полученные награды. Бейджи добавляются после подтверждения владельцем или сервером.", 15, Theme.key_windowBackgroundWhiteBlackText);
         intro.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
-        content.addView(intro, new LinearLayout.LayoutParams(-1, -2));
+        intro.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24), TelegyouExpressive.primaryContainer()));\n        content.addView(intro, new LinearLayout.LayoutParams(-1, -2));
         status = text(context, "Загружаю инвентарь…", 14, Theme.key_windowBackgroundWhiteGrayText);
         status.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(14), AndroidUtilities.dp(4), AndroidUtilities.dp(8));
         content.addView(status, new LinearLayout.LayoutParams(-1, -2));
@@ -62,7 +64,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
                 String token = TelegyouBannerFragment.anonymousAccessToken(context);
                 String id = new JSONObject(TelegyouBannerFragment.authUser(context)).optString("id");
                 if (id.isEmpty() || token.isEmpty()) throw new IllegalStateException("Не удалось открыть личный профиль Supabase");
-                String path = "/rest/v1/user_badges?select=badge_id,obtained_at,badges(id,name,icon_url)&user_id=eq." + Uri.encode(id) + "&order=obtained_at.desc";
+                String path = "/rest/v1/user_badges?select=badge_id,obtained_at,badges(id,name,display_name,icon_emoji,icon_url)&user_id=eq." + Uri.encode(id) + "&order=obtained_at.desc";
                 HttpURLConnection connection = TelegyouBannerFragment.request(path, "GET", token, null, null);
                 JSONArray rows = new JSONArray(TelegyouBannerFragment.read(connection));
                 String profilePath = "/rest/v1/profiles?select=active_badge_id&id=eq." + Uri.encode(id) + "&limit=1";
@@ -101,39 +103,49 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(14), AndroidUtilities.dp(16), AndroidUtilities.dp(14));
-        card.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(18), Theme.getColor(Theme.key_windowBackgroundWhite)));
+        card.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24), TelegyouExpressive.surfaceContainer()));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = AndroidUtilities.dp(10);
         content.addView(card, lp);
 
+        FrameLayout iconHolder = new FrameLayout(getParentActivity());
+        iconHolder.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(18), TelegyouExpressive.primaryContainer()));
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(AndroidUtilities.dp(48), AndroidUtilities.dp(48));
+        ip.rightMargin = AndroidUtilities.dp(14);
+        card.addView(iconHolder, ip);
+        TextView fallback = text(getParentActivity(), badge.optString("icon_emoji", "🏅"), 24, Theme.key_windowBackgroundWhiteBlackText);
+        fallback.setGravity(Gravity.CENTER);
+        iconHolder.addView(fallback, new FrameLayout.LayoutParams(-1, -1));
         ImageView icon = new ImageView(getParentActivity());
         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(AndroidUtilities.dp(44), AndroidUtilities.dp(44));
-        ip.rightMargin = AndroidUtilities.dp(14);
-        card.addView(icon, ip);
+        iconHolder.addView(icon, new FrameLayout.LayoutParams(-1, -1));
         String iconUrl = badge.optString("icon_url", "");
         if (iconUrl.startsWith("https://")) {
             new Thread(() -> {
+                HttpURLConnection c = null;
                 try {
-                    HttpURLConnection c = (HttpURLConnection) new URL(iconUrl).openConnection();
+                    c = (HttpURLConnection) new URL(iconUrl).openConnection();
                     c.setConnectTimeout(8000);
                     c.setReadTimeout(10000);
                     Bitmap bitmap = BitmapFactory.decodeStream(c.getInputStream());
-                    c.disconnect();
-                    AndroidUtilities.runOnUIThread(() -> { if (!destroyed) icon.setImageBitmap(bitmap); });
+                    final Bitmap loaded = bitmap;
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (!destroyed && loaded != null) { icon.setImageBitmap(loaded); fallback.setVisibility(View.GONE); }
+                    });
                 } catch (Throwable e) { FileLog.e(e); }
+                finally { if (c != null) c.disconnect(); }
             }, "telegyou-inventory-icon").start();
         }
 
         LinearLayout labels = new LinearLayout(getParentActivity());
         labels.setOrientation(LinearLayout.VERTICAL);
-        labels.addView(text(getParentActivity(), badge.optString("name", "Бейдж"), 16, Theme.key_windowBackgroundWhiteBlackText));
+        labels.addView(text(getParentActivity(), badge.optString("display_name", badge.optString("name", "Бейдж")), 16, Theme.key_windowBackgroundWhiteBlackText));
         labels.addView(text(getParentActivity(), equipped ? "Сейчас установлен в профиле" : "Получен и сохранён в вашем инвентаре", 13, Theme.key_windowBackgroundWhiteGrayText));
         card.addView(labels, new LinearLayout.LayoutParams(0, -2, 1f));
         TextView action = text(getParentActivity(), equipped ? "Снять" : "Надеть", 14, Theme.key_featuredStickers_buttonText);
         action.setGravity(Gravity.CENTER);
         action.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(9), AndroidUtilities.dp(12), AndroidUtilities.dp(9));
-        action.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(18), Theme.getColor(Theme.key_featuredStickers_addButton)));
+        action.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(20), equipped ? TelegyouExpressive.primaryContainer() : TelegyouExpressive.surfaceContainerHigh()));
         action.setOnClickListener(v -> equip(badgeId, equipped));
         card.addView(action);
     }

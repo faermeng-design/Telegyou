@@ -39,7 +39,7 @@ public final class TelegyouTestQuest {
         call("tap", (result, error) -> {
             if (error == null && result != null) {
                 JSONObject notification = result.optJSONObject("notification");
-                if (notification != null) org.telegram.messenger.TelegyouQuests.showServerNotification(notification);
+                if (notification != null) { org.telegram.messenger.TelegyouQuests.showServerNotification(notification); org.telegram.messenger.TelegyouQuests.refreshAsync(null); }
             }
         });
     }
@@ -62,7 +62,7 @@ public final class TelegyouTestQuest {
                 data = new JSONObject(read(request("/auth/v1/token?grant_type=refresh_token", "POST", null,
                         new JSONObject().put("refresh_token", refresh).toString())));
             } catch (Throwable expired) {
-                data = new JSONObject(read(request("/auth/v1/signup", "POST", null, "{}")));
+                throw new IllegalStateException("Не удалось восстановить прежнюю Supabase-сессию. Данные аккаунта сохранены; повтори попытку позже.", expired);
             }
         } else {
             data = new JSONObject(read(request("/auth/v1/signup", "POST", null, "{}")));

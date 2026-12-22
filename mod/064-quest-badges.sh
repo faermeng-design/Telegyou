@@ -64,7 +64,7 @@ old = """                nameTextView.setText(newString);
                 if (simpleActionBar != null) {
                     simpleActionBar.setTitle(newString);
                 }"""
-new = """                newString = org.telegram.messenger.BadgeManager.decorate(user.id, newString.toString()); // telegyou:user-profile-badge
+new = """                newString = org.telegram.messenger.BadgeManager.decorateProfile(user.id, newString.toString()); // telegyou:user-profile-badge
                 try {
                     newString = Emoji.replaceEmoji(newString, nameTextView.getPaint().getFontMetricsInt(), false);
                 } catch (Exception ignore) {
