@@ -143,16 +143,25 @@ public final class TelegyouProfileBannerFragment extends BaseFragment {
         LinearLayout panel = new LinearLayout(c);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(8), AndroidUtilities.dp(16), AndroidUtilities.dp(4));
+
         ImageView cropPreview = new ImageView(c);
         cropPreview.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        LinearLayout.LayoutParams image = new LinearLayout.LayoutParams(-1, AndroidUtilities.dp(156));
+        cropPreview.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24), TelegyouExpressive.surfaceContainerHigh()));
+        cropPreview.setClipToOutline(true);
+        LinearLayout.LayoutParams image = new LinearLayout.LayoutParams(-1, AndroidUtilities.dp(220));
         panel.addView(cropPreview, image);
 
+        TextView hint = text(c, "Проведи по изображению, чтобы выбрать кадр", 13, Theme.key_windowBackgroundWhiteGrayText);
+        LinearLayout.LayoutParams hintParams = lp(10);
+        panel.addView(hint, hintParams);
+
         SeekBar zoom = seek(c, panel, "Масштаб");
-        SeekBar horizontal = seek(c, panel, "По горизонтали");
-        SeekBar vertical = seek(c, panel, "По вертикали");
         zoom.setProgress(0);
+        SeekBar horizontal = new SeekBar(c);
+        horizontal.setMax(100);
         horizontal.setProgress(50);
+        SeekBar vertical = new SeekBar(c);
+        vertical.setMax(100);
         vertical.setProgress(50);
         final Bitmap[] shown = new Bitmap[1];
         Runnable update = () -> {
@@ -168,15 +177,50 @@ public final class TelegyouProfileBannerFragment extends BaseFragment {
             @Override public void onStopTrackingTouch(SeekBar bar) {}
         };
         zoom.setOnSeekBarChangeListener(listener);
-        horizontal.setOnSeekBarChangeListener(listener);
-        vertical.setOnSeekBarChangeListener(listener);
+
+        final float[] lastTouch = new float[2];
+        cropPreview.setOnTouchListener((view, event) -> {
+            if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+                lastTouch[0] = event.getX();
+                lastTouch[1] = event.getY();
+                return true;
+            }
+            if (event.getAction() == android.view.MotionEvent.ACTION_MOVE) {
+                float width = Math.max(1f, view.getWidth());
+                float height = Math.max(1f, view.getHeight());
+                int dx = Math.round((lastTouch[0] - event.getX()) / width * 100f);
+                int dy = Math.round((lastTouch[1] - event.getY()) / height * 100f);
+                horizontal.setProgress(Math.max(0, Math.min(100, horizontal.getProgress() + dx)));
+                vertical.setProgress(Math.max(0, Math.min(100, vertical.getProgress() + dy)));
+                lastTouch[0] = event.getX();
+                lastTouch[1] = event.getY();
+                update.run();
+                return true;
+            }
+            return event.getAction() == android.view.MotionEvent.ACTION_UP
+                    || event.getAction() == android.view.MotionEvent.ACTION_CANCEL;
+        });
+
+        TextView reset = text(c, "Сбросить кадрирование", 14, Theme.key_featuredStickers_buttonText);
+        reset.setGravity(Gravity.CENTER);
+        reset.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(10), AndroidUtilities.dp(14), AndroidUtilities.dp(10));
+        reset.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(20), TelegyouExpressive.secondaryContainer()));
+        LinearLayout.LayoutParams resetParams = lp(8);
+        panel.addView(reset, resetParams);
+        reset.setOnClickListener(v -> {
+            zoom.setProgress(0);
+            horizontal.setProgress(50);
+            vertical.setProgress(50);
+            update.run();
+        });
+
         update.run();
         new org.telegram.ui.ActionBar.AlertDialog.Builder(c)
                 .setTitle("Кадрирование баннера")
-                .setMessage("Передвигай область кадрирования ползунками.")
+                .setMessage("Перетащи изображение, чтобы выбрать область. Ползунок меняет масштаб.")
                 .setView(panel)
                 .setNegativeButton("Отмена", (d, w) -> { if (shown[0] != null && shown[0] != source) shown[0].recycle(); source.recycle(); })
-                .setPositiveButton("Сохранить", (d, w) -> {
+                .setPositiveButton("Готово", (d, w) -> {
                     Bitmap selected = crop(source, 1f + zoom.getProgress() / 100f * 1.4f,
                             horizontal.getProgress() / 100f, vertical.getProgress() / 100f);
                     Bitmap saved = selected.copy(Bitmap.Config.ARGB_8888, false);
