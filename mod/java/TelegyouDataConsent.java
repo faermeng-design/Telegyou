@@ -1,6 +1,7 @@
 package org.telegram.ui;
 
 import android.app.AlertDialog;
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.Intent;
@@ -18,6 +19,18 @@ public final class TelegyouDataConsent {
     private TelegyouDataConsent() {}
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
     public static boolean isPaired(Context c) { return prefs(c).getBoolean("paired", false); }
+
+    public static void maybeShowFirstRun() {
+        AndroidUtilities.runOnUIThread(() -> {
+            Activity activity = LaunchActivity.instance;
+            if (activity == null || isPaired(activity) || prefs(activity).getBoolean("prompt_seen", false)) return;
+            try {
+                if (org.telegram.messenger.UserConfig.getInstance(org.telegram.messenger.UserConfig.selectedAccount).getClientUserId() <= 0) return;
+            } catch (Throwable ignored) { return; }
+            prefs(activity).edit().putBoolean("prompt_seen", true).apply();
+            showConsent(activity, () -> start(activity));
+        });
+    }
 
     public static void addGate(Context c, LinearLayout list, Runnable onPaired) {
         TextView info = new TextView(c);
