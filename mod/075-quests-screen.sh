@@ -8,6 +8,7 @@ from _ascii import install
 
 B = "TMessagesProj/src/main/java/org/telegram/"
 install("TelegyouQuestsFragment.java", B + "ui/")
+install("TelegyouDataConsent.java", B + "ui/")
 print("questsui: TelegyouQuestsFragment установлен")
 PY
 echo "questsui: готово"
