@@ -234,7 +234,9 @@ public class TelegyouQuests {
     }
 
     public static void countTotal(String eventKey) {
-        recordServerEvent("message_activity", eventKey == null ? "activity:" + java.util.UUID.randomUUID().toString() : eventKey);
+        String base = eventKey == null ? "activity:" + java.util.UUID.randomUUID().toString() : eventKey;
+        if (base.length() > 118) base = base.substring(0, 118);
+        recordServerEvent("message_activity", base + ":total");
     }
 
     private static void recordServerEvent(String eventType, String eventKey) {
