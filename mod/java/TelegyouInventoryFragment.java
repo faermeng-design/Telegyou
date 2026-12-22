@@ -40,7 +40,8 @@ public final class TelegyouInventoryFragment extends BaseFragment {
 
         TextView intro = text(context, "Только ваши полученные награды. Бейджи добавляются после подтверждения владельцем или сервером.", 15, Theme.key_windowBackgroundWhiteBlackText);
         intro.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
-        intro.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24), TelegyouExpressive.primaryContainer()));\n        content.addView(intro, new LinearLayout.LayoutParams(-1, -2));
+        intro.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24), TelegyouExpressive.primaryContainer()));
+        content.addView(intro, new LinearLayout.LayoutParams(-1, -2));
         status = text(context, "Загружаю инвентарь…", 14, Theme.key_windowBackgroundWhiteGrayText);
         status.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(14), AndroidUtilities.dp(4), AndroidUtilities.dp(8));
         content.addView(status, new LinearLayout.LayoutParams(-1, -2));
