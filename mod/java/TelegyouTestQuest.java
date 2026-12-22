@@ -9,18 +9,23 @@ import org.json.JSONObject;
 import org.telegram.messenger.ApplicationLoader;
 
 /** JWT-authenticated calls to the server-authoritative test quest. */
-final class TelegyouTestQuest {
-    interface Callback { void done(JSONObject result, Throwable error); }
+public final class TelegyouTestQuest {
+    public interface Callback { void done(JSONObject result, Throwable error); }
     private TelegyouTestQuest() {}
 
-    static void call(String action, Callback callback) {
+    public static void call(String action, Callback callback) {
+        call(action, null, callback);
+    }
+
+    public static void call(String action, JSONObject params, Callback callback) {
         new Thread(() -> {
             JSONObject result = null;
             Throwable error = null;
             try {
                 Context c = ApplicationLoader.applicationContext;
                 String token = accessToken(c);
-                JSONObject body = new JSONObject().put("action", action);
+                JSONObject body = params == null ? new JSONObject() : new JSONObject(params.toString());
+                body.put("action", action);
                 String response = read(request("/functions/v1/test-quest", "POST", token, body.toString()));
                 result = new JSONObject(response);
             } catch (Throwable t) { error = t; }
@@ -28,6 +33,14 @@ final class TelegyouTestQuest {
             final Throwable failure = error;
             org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> callback.done(answer, failure));
         }, "telegyou-test-quest").start();
+    }
+
+    public static void tapBuildVersion() { call("tap", (result, error) -> {}); }
+
+    public static void profileBadge(long telegramUserId, Callback callback) {
+        try {
+            call("profile_badge", new JSONObject().put("telegram_user_id", telegramUserId), callback);
+        } catch (Throwable t) { callback.done(null, t); }
     }
 
     private static String accessToken(Context c) throws Exception {
@@ -76,7 +89,9 @@ final class TelegyouTestQuest {
     }
 
     private static String read(HttpURLConnection c) throws Exception {
-        InputStream in = c.getInputStream();
+        InputStream in;
+        try { in = c.getInputStream(); }
+        catch (java.io.IOException e) { in = c.getErrorStream(); if (in == null) throw e; }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buf = new byte[4096];
         int n;
