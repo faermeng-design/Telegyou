@@ -9,6 +9,7 @@ from _ascii import install
 ui = Path("TMessagesProj/src/main/java/org/telegram/ui")
 install("TelegyouBannerConfig.java", str(ui) + "/")
 install("TelegyouBannerFragment.java", str(ui) + "/")
+install("TelegyouProfileBannerFragment.java", str(ui) + "/")
 install("TelegyouTestQuest.java", str(ui) + "/")
 install("TelegyouQuestsFragment.java", str(ui) + "/")
 install("TelegyouOwnerFragment.java", str(ui) + "/")

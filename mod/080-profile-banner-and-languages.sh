@@ -9,7 +9,7 @@ B = "TMessagesProj/src/main/java/org/telegram/"
 
 for n in ("TelegyouProfileBanner.java", "TelegyouBannerNet.java", "TelegyouBannerVideo.java", "TelegyouTranslate.java"):
     install(n, B + "messenger/")
-for n in ("TelegyouKit.java", "TelegyouBannerFragment.java", "TelegyouInventoryFragment.java", "TelegyouTyping.java",
+for n in ("TelegyouKit.java", "TelegyouBannerFragment.java", "TelegyouProfileBannerFragment.java", "TelegyouInventoryFragment.java", "TelegyouTyping.java",
           "TelegyouTypingFragment.java", "TelegyouLanguageFragment.java"):
     install(n, B + "ui/")
 
@@ -215,7 +215,7 @@ edit("ui/ProfileActivity.java", "                    canvas.drawRect(0, 0, getMe
 edit("ui/ProfileActivity.java", "                editColorItem = otherItem.addSubItem(edit_color, R.drawable.menu_profile_colors, LocaleController.getString(R.string.ProfileColorEdit));",
      "                editColorItem = otherItem.addSubItem(edit_color, R.drawable.menu_profile_colors, LocaleController.getString(R.string.ProfileColorEdit));\n                otherItem.addSubItem(0x7e1f, R.drawable.msg_addphoto, org.telegram.messenger.TelegyouLang.t(\"Баннер профиля\"));", "пункт меню «Баннер профиля»")
 edit("ui/ProfileActivity.java", "                } else if (id == 0x7e1e) {",
-     "                } else if (id == 0x7e1f) {\n                    presentFragment(new TelegyouBannerFragment());\n                } else if (id == 0x7e1e) {", "открытие баннера")
+     "                } else if (id == 0x7e1f) {\n                    presentFragment(new TelegyouProfileBannerFragment());\n                } else if (id == 0x7e1e) {", "открытие баннера")
 
 # Landscape: keep the last profile rows above system navigation and guard collapsed-header math.
 edit("ui/ProfileActivity.java", "                    if (isInLandscapeMode) {\n                        paddingTop = getHeaderExtraHeight() + actionBarHeight;\n                        paddingBottom = 0;\n",

@@ -24,12 +24,8 @@ import java.util.List;
 public class TelegyouQuestsFragment extends TelegyouPage {
 
     private boolean refreshedOnOpen;
-    private boolean testStatusRequested;
     private boolean ownerStatusRequested;
     private boolean isOwnerAdmin;
-    private boolean testEligible;
-    private int testTaps;
-    private boolean testCompleted;
 
     private static class QuestProgress extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -104,17 +100,6 @@ public class TelegyouQuestsFragment extends TelegyouPage {
 
     @Override
     protected void build(Context c, LinearLayout list) {
-        if (!testStatusRequested) {
-            testStatusRequested = true;
-            TelegyouTestQuest.call("status", (result, error) -> {
-                if (result != null) {
-                    testEligible = result.optBoolean("eligible", false);
-                    testTaps = result.optInt("taps", 0);
-                    testCompleted = result.optBoolean("completed", false);
-                }
-                if (fragmentView != null) rebuild();
-            });
-        }
         if (!refreshedOnOpen) {
             refreshedOnOpen = true;
             TelegyouQuests.refreshAsync(new Runnable() {
@@ -195,17 +180,6 @@ public class TelegyouQuestsFragment extends TelegyouPage {
         TelegyouUi.press(refreshBtn);
         add(hero, refreshBtn, 12);
         list.addView(hero);
-
-        if (testEligible) {
-            LinearLayout testCard = TelegyouUi.card(c);
-            testCard.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(14));
-            testCard.addView(TelegyouUi.text(c, TelegyouLang.t("Тестовый квест Telegyou"), 17, Color.WHITE, true));
-            add(testCard, TelegyouUi.text(c,
-                    testCompleted ? TelegyouLang.t("Готово! Бейдж добавлен в личный инвентарь.") :
-                            TelegyouLang.t("Нажми на номер сборки три раза: ") + testTaps + " / 3",
-                    13, 0xB3FFFFFF, false), 5);
-            add(list, testCard, 12);
-        }
 
         // Список квестов
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Квесты")));

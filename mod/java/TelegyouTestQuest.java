@@ -35,15 +35,6 @@ public final class TelegyouTestQuest {
         }, "telegyou-test-quest").start();
     }
 
-    public static void tapBuildVersion() {
-        call("tap", (result, error) -> {
-            if (error == null && result != null) {
-                JSONObject notification = result.optJSONObject("notification");
-                if (notification != null) { org.telegram.messenger.TelegyouQuests.showServerNotification(notification); org.telegram.messenger.TelegyouQuests.refreshAsync(null); }
-            }
-        });
-    }
-
     public static void profileBadge(long telegramUserId, Callback callback) {
         try {
             call("profile_badge", new JSONObject().put("telegram_user_id", telegramUserId), callback);

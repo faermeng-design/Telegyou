@@ -95,7 +95,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
         new Thread(() -> {
             try {
                 requireConfigured();
-                HttpURLConnection connection = request("/rest/v1/profiles?select=banner_path,created_at&banner_path=not.is.null&order=created_at.desc&limit=30", "GET", null, null, null);
+                HttpURLConnection connection = request("/rest/v1/community_banners?select=banner_path,created_at&order=created_at.desc&limit=30", "GET", null, null, null);
                 JSONArray rows = new JSONArray(read(connection));
                 AndroidUtilities.runOnUIThread(() -> {
                     if (destroyed || content == null) return;
@@ -155,8 +155,8 @@ public final class TelegyouBannerFragment extends BaseFragment {
                 if (userId.isEmpty()) throw new IllegalStateException("Не удалось создать анонимный профиль");
                 String path = userId + "/" + UUID.randomUUID().toString() + ".jpg";
                 read(request("/storage/v1/object/" + TelegyouBannerConfig.BUCKET + "/" + Uri.encode(path, "/"), "POST", token, "image/jpeg", bytes));
-                JSONArray row = new JSONArray().put(new JSONObject().put("id", userId).put("banner_path", path));
-                request("/rest/v1/profiles?on_conflict=id", "POST", token, "application/json", row.toString().getBytes("UTF-8"));
+                JSONObject row = new JSONObject().put("user_id", userId).put("banner_path", path);
+                request("/rest/v1/community_banners", "POST", token, "application/json", row.toString().getBytes("UTF-8"));
                 AndroidUtilities.runOnUIThread(() -> { if (!destroyed && status != null) { status.setText("Баннер опубликован для сообщества."); loadBanners(); } });
             } catch (Throwable t) {
                 FileLog.e(t);
