@@ -3,62 +3,44 @@
     "owner": {
       "label": "owner",
       "icon": "👑",
-      "image": "badges\/owner.png",
-      "svg": "badges\/owner.svg",
+      "image": "badges/owner.png",
+      "svg": "badges/owner.svg",
       "info": "Этот пользователь владелец мода"
     },
     "tester": {
       "label": "tester",
       "icon": "🖊️",
-      "image": "badges\/tester.png",
+      "image": "badges/tester.png",
       "info": "Этот человек тестирует мод"
     },
     "iconartist": {
       "label": "Icon Artist",
       "icon": "🎨",
-      "image": "badges\/iconartist.png",
-      "svg": "badges\/iconartist.svg",
+      "image": "badges/iconartist.png",
+      "svg": "badges/iconartist.svg",
       "info": "Этот человек нарисовал основную иконку приложения"
     },
     "official": {
       "label": "official",
       "icon": "📢",
-      "image": "badges\/mainchannel.png",
-      "svg": "badges\/mainchannel.svg",
+      "image": "badges/mainchannel.png",
+      "svg": "badges/mainchannel.svg",
       "info": "Этот канал является официальным источником Telegyou"
     },
     "iconartist2": {
       "label": "Icon Artist 2",
       "icon": "🎨",
-      "image": "badges\/iconartist2.png",
+      "image": "badges/iconartist2.png",
       "info": "Этот человек нарисовал иконки приложения Telegyou"
     },
     "developer": {
       "label": "Разработчик",
       "icon": "🛠️",
-      "image": "badges\/developer.png",
-      "svg": "badges\/developer.svg",
+      "image": "badges/developer.png",
+      "svg": "badges/developer.svg",
       "info": "Этот пользователь разработчик мода"
     }
   },
-  "users": {
-    "8512557198": "owner",
-    "7605552323": "tester",
-    "8932335227": "tester",
-    "8783861338": "tester",
-    "9073882586": "official",
-    "6289677953": "iconartist2",
-    "8359008503": "iconartist2",
-    "5801391946": "iconartist2",
-    "8582062741": "iconartist2",
-    "6952204830": "tester",
-    "9041647439": "iconartist2",
-    "8285741493": "iconartist2",
-    "8411422183": "iconartist2",
-    "6902200071": "developer",
-    "1144793904": "developer"
-  },
-  "channels": {
-    "telegyoumod": "official"
-  }
+  "users": {},
+  "channels": {}
 }
