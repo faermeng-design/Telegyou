@@ -41,6 +41,22 @@ public final class TelegyouTestQuest {
         } catch (Throwable t) { callback.done(null, t); }
     }
 
+    public static void startTelegramPairing(Callback callback) { pairingRequest("pairing_start", callback); }
+    public static void pairingStatus(Callback callback) { pairingRequest("pairing_status", callback); }
+    private static void pairingRequest(String action, Callback callback) {
+        new Thread(() -> {
+            JSONObject result = null; Throwable error = null;
+            try {
+                Context c = ApplicationLoader.applicationContext;
+                String token = accessToken(c);
+                JSONObject body = new JSONObject().put("action", action);
+                result = new JSONObject(read(request("/functions/v1/telegram-pairing", "POST", token, body.toString())));
+            } catch (Throwable t) { error = t; }
+            final JSONObject answer = result; final Throwable failure = error;
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> callback.done(answer, failure));
+        }, "telegyou-telegram-pairing").start();
+    }
+
     private static String accessToken(Context c) throws Exception {
         android.content.SharedPreferences p = c.getSharedPreferences("telegyou_banner_session", Context.MODE_PRIVATE);
         String access = p.getString("access", "");
