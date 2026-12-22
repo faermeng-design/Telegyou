@@ -100,6 +100,11 @@ public class TelegyouQuestsFragment extends TelegyouPage {
 
     @Override
     protected void build(Context c, LinearLayout list) {
+        if (!TelegyouDataConsent.isPaired(c)) {
+            TelegyouDataConsent.addGate(c, list, () -> { if (fragmentView != null) rebuild(); });
+            return;
+        }
+        TelegyouDataConsent.addSettings(c, list);
         if (!refreshedOnOpen) {
             refreshedOnOpen = true;
             TelegyouQuests.refreshAsync(new Runnable() {
