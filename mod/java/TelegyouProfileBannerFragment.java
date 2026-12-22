@@ -179,12 +179,15 @@ public final class TelegyouProfileBannerFragment extends BaseFragment {
                 .setPositiveButton("Сохранить", (d, w) -> {
                     Bitmap selected = crop(source, 1f + zoom.getProgress() / 100f * 1.4f,
                             horizontal.getProgress() / 100f, vertical.getProgress() / 100f);
-                    if (TelegyouProfileBanner.save(selected)) {
+                    Bitmap saved = selected.copy(Bitmap.Config.ARGB_8888, false);
+                    boolean ok = saved != null && TelegyouProfileBanner.save(saved);
+                    if (ok) {
                         if (preview != null) preview.setImageBitmap(TelegyouProfileBanner.get());
                         if (status != null) status.setText("Кадр сохранён. Нажми «Опубликовать в профиле», чтобы показать его другим.");
                     } else if (status != null) {
                         status.setText("Не удалось сохранить изображение.");
                     }
+                    if (selected != source && selected != shown[0] && !selected.isRecycled()) selected.recycle();
                     if (shown[0] != null && shown[0] != source) shown[0].recycle();
                     source.recycle();
                 }).show();

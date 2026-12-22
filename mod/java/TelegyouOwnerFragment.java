@@ -87,7 +87,7 @@ public final class TelegyouOwnerFragment extends BaseFragment {
         content.addView(filter, lp(10));
         content.addView(button(getParentActivity(), "Найти пользователя", () -> {
             searchQuery = filter.getText().toString().trim();
-            render();
+            searchUsers();
         }), lp(6));
 
         content.addView(button(getParentActivity(), "Перенести иконки бейджей в Supabase", () -> {
@@ -123,7 +123,7 @@ public final class TelegyouOwnerFragment extends BaseFragment {
             card.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(12), AndroidUtilities.dp(14), AndroidUtilities.dp(12));
             card.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(16), Theme.getColor(Theme.key_windowBackgroundWhite)));
             card.addView(text(getParentActivity(), title, 16, Theme.key_windowBackgroundWhiteBlackText));
-            card.addView(text(getParentActivity(), subtitle + " • UUID: " + shortId(id), 12, Theme.key_windowBackgroundWhiteGrayText), lp(3));
+            card.addView(text(getParentActivity(), subtitle + " • UUID: " + id, 12, Theme.key_windowBackgroundWhiteGrayText), lp(3));
             card.addView(button(getParentActivity(), "Выдать бейдж", () -> chooseBadge(id, title)), lp(8));
             content.addView(card, lp(8));
         }
@@ -217,12 +217,34 @@ public final class TelegyouOwnerFragment extends BaseFragment {
         }
     }
 
+    private void searchUsers() {
+        if (status != null) status.setText(searchQuery.isEmpty() ? "Загружаю пользователей…" : "Ищу пользователя на сервере…");
+        try {
+            TelegyouTestQuest.call("admin_users", new JSONObject().put("search", searchQuery), (result, error) -> {
+                if (destroyed || status == null) return;
+                if (result == null) {
+                    status.setText("Сервер не нашёл список пользователей.");
+                    return;
+                }
+                users = result.optJSONArray("users");
+                badges = result.optJSONArray("badges");
+                if (users == null) users = new JSONArray();
+                if (badges == null) badges = new JSONArray();
+                nextOffset = result.isNull("next_offset") ? -1 : result.optInt("next_offset", -1);
+                status.setText("Найдено профилей: " + users.length());
+                render();
+            });
+        } catch (Throwable e) {
+            status.setText("Не удалось выполнить поиск.");
+        }
+    }
+
     private void loadMore() {
         final int requestedOffset = nextOffset;
         if (requestedOffset < 0) return;
         status.setText("Загружаю следующие аккаунты…");
         try {
-            TelegyouTestQuest.call("admin_users", new JSONObject().put("offset", requestedOffset), (result, error) -> {
+            TelegyouTestQuest.call("admin_users", new JSONObject().put("offset", requestedOffset).put("search", searchQuery), (result, error) -> {
                 if (destroyed || result == null) {
                     if (status != null) status.setText("Не удалось загрузить список.");
                     return;
@@ -240,7 +262,9 @@ public final class TelegyouOwnerFragment extends BaseFragment {
 
     private void reload() {
         if (status != null) status.setText("Загружаю пользователей и каталог бейджей…");
-        TelegyouTestQuest.call("admin_users", (result, error) -> {
+        JSONObject params = new JSONObject();
+        try { params.put("search", searchQuery); } catch (Throwable ignored) {}
+        TelegyouTestQuest.call("admin_users", params, (result, error) -> {
             if (destroyed || status == null) return;
             if (result == null) {
                 status.setText("Доступ не подтверждён сервером.");
