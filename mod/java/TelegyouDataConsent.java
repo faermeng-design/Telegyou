@@ -81,7 +81,7 @@ public final class TelegyouDataConsent {
         symbol.setText("✦");
         symbol.setTextSize(30);
         symbol.setGravity(Gravity.CENTER);
-        symbol.setTextColor(TelegyouExpressive.primary());
+        symbol.setTextColor(TelegyouExpressive.primaryContainer());
         symbol.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(28), TelegyouExpressive.primaryContainer()));
         LinearLayout.LayoutParams symbolParams = new LinearLayout.LayoutParams(AndroidUtilities.dp(64), AndroidUtilities.dp(64));
         symbolParams.gravity = Gravity.CENTER_HORIZONTAL;
@@ -142,7 +142,7 @@ public final class TelegyouDataConsent {
         mark.setText(icon);
         mark.setTextSize(17);
         mark.setGravity(Gravity.CENTER);
-        mark.setTextColor(TelegyouExpressive.primary());
+        mark.setTextColor(TelegyouExpressive.primaryContainer());
         row.addView(mark, new LinearLayout.LayoutParams(AndroidUtilities.dp(30), AndroidUtilities.dp(30)));
         TextView text = new TextView(c);
         text.setText(label);
