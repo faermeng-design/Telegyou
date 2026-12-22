@@ -450,23 +450,34 @@ new = """    public static String badgeOf(long userId) {
     private static void lookupServerBadge(final long userId) {
         if (userId <= 0 || !serverLookups.add(userId)) return;
         org.telegram.ui.TelegyouTestQuest.profileBadge(userId, (result, error) -> {
-            if (result == null) return;
-            JSONObject badge = result.optJSONObject("badge");
-            if (badge == null) return;
-            String name = badge.optString("name", "");
-            String iconUrl = badge.optString("icon_url", "");
-            if (name.length() == 0) return;
-            serverUsers.put(userId, name);
-            if (!icons.containsKey(name)) icons.put(name, "\\uD83C\\uDFC5");
-            if (!labels.containsKey(name)) labels.put(name, name);
-            if (iconUrl.startsWith("https://")) {
-                images.put(name, iconUrl);
-                new Thread(() -> {
-                    if (download(iconUrl, imageFile(name))) {
-                        synchronized (bitmaps) { bitmaps.remove(name); }
-                    }
-                }, "telegyou-server-badge").start();
+            if (error != null) {
+                serverLookups.remove(userId);
+                return;
             }
+            JSONObject badge = result == null ? null : result.optJSONObject("badge");
+            if (badge == null) {
+                serverUsers.remove(userId);
+            } else {
+                String name = badge.optString("name", "");
+                String iconUrl = badge.optString("icon_url", "");
+                if (name.length() > 0) {
+                    serverUsers.put(userId, name);
+                    if (!icons.containsKey(name)) icons.put(name, "\\uD83C\\uDFC5");
+                    if (!labels.containsKey(name)) labels.put(name, name);
+                    if (iconUrl.startsWith("https://")) {
+                        images.put(name, iconUrl);
+                        new Thread(() -> {
+                            if (download(iconUrl, imageFile(name))) {
+                                synchronized (bitmaps) { bitmaps.remove(name); }
+                            }
+                        }, "telegyou-server-badge").start();
+                    }
+                }
+            }
+            serverLookups.remove(userId);
+            org.telegram.messenger.NotificationCenter.getGlobalInstance().postNotificationName(
+                    org.telegram.messenger.NotificationCenter.updateInterfaces,
+                    org.telegram.messenger.MessagesController.UPDATE_MASK_NAME);
         });
     }
 """
