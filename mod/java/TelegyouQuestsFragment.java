@@ -148,6 +148,22 @@ public class TelegyouQuestsFragment extends TelegyouPage {
             }
         }
 
+        if (isOwnerAdmin) {
+            LinearLayout adminCard = TelegyouUi.card(c);
+            adminCard.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(14));
+            adminCard.addView(TelegyouUi.text(c, TelegyouLang.t("Панель владельца"), 16, Color.WHITE, true));
+            TextView adminButton = TelegyouUi.textRaw(c, TelegyouLang.t("Пользователи и выдача бейджей"), 14, onAccent, true);
+            adminButton.setGravity(Gravity.CENTER);
+            adminButton.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(10), TelegyouUi.dp(14), TelegyouUi.dp(10));
+            adminButton.setBackground(TelegyouUi.accentGrad(18));
+            adminButton.setOnClickListener(v -> {
+                TelegyouUi.tick(v);
+                presentFragment(new TelegyouOwnerFragment());
+            });
+            add(adminCard, adminButton, 10);
+            add(list, adminCard, 12);
+        }
+
         // Верхняя карточка сводки
         LinearLayout hero = TelegyouUi.card(c);
         hero.setPadding(TelegyouUi.dp(20), TelegyouUi.dp(18), TelegyouUi.dp(20), TelegyouUi.dp(18));
@@ -179,45 +195,6 @@ public class TelegyouQuestsFragment extends TelegyouPage {
         add(hero, refreshBtn, 12);
         list.addView(hero);
 
-        // Стрики (огонёк у имени в чатах)
-        LinearLayout st = TelegyouUi.card(c);
-        st.addView(TelegyouUi.arrowRow(c, "\uD83D\uDD25 " + TelegyouLang.t("Мои стрики"), TelegyouLang.t("дни общения подряд"), new TelegyouUi.OnClick() {
-            @Override
-            public void run() {
-                presentFragment(new TelegyouStreakListFragment());
-            }
-        }));
-        add(list, st, 12);
-
-        // Temporary account-linking entry point; the quest itself is shown only to server-linked accounts.
-        LinearLayout testLinkCard = TelegyouUi.card(c);
-        testLinkCard.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(14));
-        testLinkCard.addView(TelegyouUi.text(c, TelegyouLang.t("Тестовый аккаунт"), 16, Color.WHITE, true));
-        add(testLinkCard, TelegyouUi.text(c,
-                TelegyouLang.t("Для привязки получи одноразовый код и передай его владельцу проекта в личном сообщении."),
-                13, 0x99FFFFFF, false), 5);
-        TextView linkButton = TelegyouUi.textRaw(c, TelegyouLang.t("Получить код привязки"), 14, onAccent, true);
-        linkButton.setGravity(Gravity.CENTER);
-        linkButton.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(10), TelegyouUi.dp(14), TelegyouUi.dp(10));
-        linkButton.setBackground(TelegyouUi.accentGrad(18));
-        linkButton.setOnClickListener(v -> {
-            TelegyouUi.tick(v);
-            linkButton.setEnabled(false);
-            TelegyouTestQuest.call("link_code", (result, error) -> {
-                linkButton.setEnabled(true);
-                String message = result == null ? TelegyouLang.t("Не удалось создать код. Проверь подключение и Supabase.") :
-                        TelegyouLang.t("Передай этот код владельцу проекта только в личном сообщении. Код действует 20 минут.") +
-                                "\n\n" + result.optString("code", "");
-                new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
-                        .setTitle(TelegyouLang.t("Код привязки"))
-                        .setMessage(message)
-                        .setPositiveButton(TelegyouLang.t("Готово"), null)
-                        .show();
-            });
-        });
-        add(testLinkCard, linkButton, 10);
-        add(list, testLinkCard, 12);
-
         if (testEligible) {
             LinearLayout testCard = TelegyouUi.card(c);
             testCard.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(14));
@@ -227,22 +204,6 @@ public class TelegyouQuestsFragment extends TelegyouPage {
                             TelegyouLang.t("Нажми на номер сборки три раза: ") + testTaps + " / 3",
                     13, 0xB3FFFFFF, false), 5);
             add(list, testCard, 12);
-        }
-
-        if (isOwnerAdmin) {
-            LinearLayout adminCard = TelegyouUi.card(c);
-            adminCard.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(14));
-            adminCard.addView(TelegyouUi.text(c, TelegyouLang.t("Панель владельца"), 16, Color.WHITE, true));
-            TextView adminButton = TelegyouUi.textRaw(c, TelegyouLang.t("Пользователи и выдача бейджей"), 14, onAccent, true);
-            adminButton.setGravity(Gravity.CENTER);
-            adminButton.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(10), TelegyouUi.dp(14), TelegyouUi.dp(10));
-            adminButton.setBackground(TelegyouUi.accentGrad(18));
-            adminButton.setOnClickListener(v -> {
-                TelegyouUi.tick(v);
-                presentFragment(new TelegyouOwnerFragment());
-            });
-            add(adminCard, adminButton, 10);
-            add(list, adminCard, 12);
         }
 
         // Список квестов
