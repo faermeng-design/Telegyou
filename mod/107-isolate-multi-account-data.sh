@@ -1,0 +1,211 @@
+#!/bin/bash
+set -e
+python3 - <<'PY'
+from pathlib import Path
+import sys
+sys.path.insert(0, "mod")
+from _ascii import install
+
+# One local Supabase session per Telegram account on the same device.
+helper = r"""package org.telegram.ui;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+public final class TelegyouAccountSession {
+    private TelegyouAccountSession() {}
+
+    public static String accountId(int account) {
+        try {
+            long id = org.telegram.messenger.UserConfig.getInstance(account).getClientUserId();
+            if (id > 0) return Long.toString(id);
+        } catch (Throwable ignored) {}
+        return "slot_" + account;
+    }
+
+    public static String currentAccountId() {
+        return accountId(org.telegram.messenger.UserConfig.selectedAccount);
+    }
+
+    public static SharedPreferences sessionPrefs(Context context, String accountId) {
+        return context.getSharedPreferences("telegyou_banner_session_" + accountId, Context.MODE_PRIVATE);
+    }
+
+    public static SharedPreferences sessionPrefs(Context context) {
+        return sessionPrefs(context, currentAccountId());
+    }
+
+    public static SharedPreferences legacySessionPrefs(Context context) {
+        return context.getSharedPreferences("telegyou_banner_session", Context.MODE_PRIVATE);
+    }
+}
+"""
+Path("mod/java/TelegyouAccountSession.java").write_text(helper, encoding="utf-8")
+install("TelegyouAccountSession.java", "TMessagesProj/src/main/java/org/telegram/ui/")
+
+# Consent and prompt state are private to each Telegram login.
+p = Path("TMessagesProj/src/main/java/org/telegram/ui/TelegyouDataConsent.java")
+s = p.read_text(encoding="utf-8")
+old = '    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }'
+new = '''    private static SharedPreferences prefs(Context c) { return prefsForAccount(c, TelegyouAccountSession.currentAccountId()); }
+    private static SharedPreferences prefsForAccount(Context c, String accountId) {
+        return c.getSharedPreferences(PREFS + "_" + accountId, Context.MODE_PRIVATE);
+    }
+    public static void markPairedForAccount(Context c, String accountId) {
+        prefsForAccount(c, accountId).edit().putBoolean("paired", true).putBoolean("consent", true).putBoolean("prompt_seen", true).apply();
+    }'''
+if "prefsForAccount(Context c, String accountId)" not in s:
+    if s.count(old) != 1: raise SystemExit("consent preferences anchor missing")
+    s = s.replace(old, new, 1)
+p.write_text(s, encoding="utf-8")
+
+# Replace the shared auth session with a Telegram-account session. The legacy session is
+# copied only after the authenticated server confirms it is already linked to that same ID.
+p = Path("TMessagesProj/src/main/java/org/telegram/ui/TelegyouTestQuest.java")
+s = p.read_text(encoding="utf-8")
+start = s.index("    private static String accessToken(Context c) throws Exception {")
+end = s.index("    private static HttpURLConnection request(", start)
+replacement = '''    private static String accessToken(Context c) throws Exception {
+        return accessToken(c, TelegyouAccountSession.currentAccountId());
+    }
+
+    public static String accessToken(Context c, String accountId) throws Exception {
+        android.content.SharedPreferences p = TelegyouAccountSession.sessionPrefs(c, accountId);
+        String access = p.getString("access", "");
+        String refresh = p.getString("refresh", "");
+        long expires = p.getLong("expires", 0);
+        if (!refresh.isEmpty() && expires > System.currentTimeMillis() + 60000 && !access.isEmpty()) return access;
+        if (refresh.isEmpty() && access.isEmpty() && tryRestoreLegacySession(c, accountId)) {
+            return TelegyouAccountSession.sessionPrefs(c, accountId).getString("access", "");
+        }
+        JSONObject data;
+        if (!refresh.isEmpty()) {
+            data = refreshSession(p, refresh);
+        } else {
+            data = new JSONObject(read(request("/auth/v1/signup", "POST", null, "{}")));
+        }
+        access = data.optString("access_token", "");
+        if (access.isEmpty()) throw new IllegalStateException("Не удалось создать Supabase-сессию");
+        JSONObject user = data.optJSONObject("user");
+        p.edit().putString("access", access).putString("refresh", data.optString("refresh_token", ""))
+                .putLong("expires", System.currentTimeMillis() + data.optLong("expires_in", 3600) * 1000L)
+                .putString("user", user == null ? p.getString("user", "{}") : user.toString()).apply();
+        return access;
+    }
+
+    public static JSONObject authUser(Context c, String accountId) throws Exception {
+        accessToken(c, accountId);
+        return new JSONObject(TelegyouAccountSession.sessionPrefs(c, accountId).getString("user", "{}"));
+    }
+
+    public static void tryRestoreLegacySession(Context c, String accountId, Callback callback) {
+        new Thread(() -> {
+            JSONObject result = new JSONObject();
+            Throwable failure = null;
+            try {
+                result.put("restored", tryRestoreLegacySession(c, accountId));
+            } catch (Throwable t) {
+                failure = t;
+            }
+            JSONObject answer = result;
+            Throwable error = failure;
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> callback.done(answer, error));
+        }, "telegyou-account-restore").start();
+    }
+
+    private static boolean tryRestoreLegacySession(Context c, String accountId) throws Exception {
+        android.content.SharedPreferences legacy = TelegyouAccountSession.legacySessionPrefs(c);
+        String legacyAccess = legacy.getString("access", "");
+        String legacyRefresh = legacy.getString("refresh", "");
+        if (legacyAccess.isEmpty() && legacyRefresh.isEmpty()) return false;
+        long legacyExpires = legacy.getLong("expires", 0);
+        if (legacyRefresh.isEmpty()) return false;
+        if (legacyExpires <= System.currentTimeMillis() + 60000 || legacyAccess.isEmpty()) {
+            JSONObject refreshed = refreshSession(legacy, legacyRefresh);
+            legacyAccess = refreshed.optString("access_token", "");
+            if (legacyAccess.isEmpty()) throw new IllegalStateException("Не удалось проверить прежнюю Supabase-сессию");
+        }
+        JSONObject identity = new JSONObject(read(request("/functions/v1/test-quest", "POST", legacyAccess,
+                new JSONObject().put("action", "account_identity").toString())));
+        if (!identity.optBoolean("linked", false)
+                || !accountId.equals(identity.optString("telegram_user_id", ""))) return false;
+        android.content.SharedPreferences target = TelegyouAccountSession.sessionPrefs(c, accountId);
+        target.edit().putString("access", legacyAccess)
+                .putString("refresh", legacy.getString("refresh", ""))
+                .putLong("expires", legacy.getLong("expires", 0))
+                .putString("user", legacy.getString("user", "{}")).apply();
+        TelegyouDataConsent.markPairedForAccount(c, accountId);
+        return true;
+    }
+
+    private static JSONObject refreshSession(android.content.SharedPreferences p, String refresh) throws Exception {
+        JSONObject data = new JSONObject(read(request("/auth/v1/token?grant_type=refresh_token", "POST", null,
+                new JSONObject().put("refresh_token", refresh).toString())));
+        String access = data.optString("access_token", "");
+        if (access.isEmpty()) throw new IllegalStateException("Не удалось обновить Supabase-сессию");
+        JSONObject user = data.optJSONObject("user");
+        p.edit().putString("access", access).putString("refresh", data.optString("refresh_token", refresh))
+                .putLong("expires", System.currentTimeMillis() + data.optLong("expires_in", 3600) * 1000L)
+                .putString("user", user == null ? p.getString("user", "{}") : user.toString()).apply();
+        return data;
+    }
+
+'''
+s = s[:start] + replacement + s[end:]
+p.write_text(s, encoding="utf-8")
+
+# Banner metadata and bytes use the same account-scoped session as quest and inventory calls.
+p = Path("TMessagesProj/src/main/java/org/telegram/ui/TelegyouBannerFragment.java")
+s = p.read_text(encoding="utf-8")
+start = s.index("    static String authUser(Context c) throws Exception {")
+end = s.index("    private static void requireConfigured()", start)
+s = s[:start] + '''    static String authUser(Context c) throws Exception {
+        return authUser(c, TelegyouAccountSession.currentAccountId());
+    }
+
+    static String authUser(Context c, String accountId) throws Exception {
+        return TelegyouTestQuest.authUser(c, accountId).toString();
+    }
+
+    static String anonymousAccessToken(Context c) throws Exception {
+        return anonymousAccessToken(c, TelegyouAccountSession.currentAccountId());
+    }
+
+    static String anonymousAccessToken(Context c, String accountId) throws Exception {
+        return TelegyouTestQuest.accessToken(c, accountId);
+    }
+
+''' + s[end:]
+# Capture upload account before background work so switching tabs cannot change the destination profile.
+anchor = '    private void upload(Uri uri) {\n        if (status != null) status.setText("Подготавливаю изображение…");\n        new Thread(() -> {'
+repl = '    private void upload(Uri uri) {\n        if (status != null) status.setText("Подготавливаю изображение…");\n        final String accountId = TelegyouAccountSession.currentAccountId();\n        new Thread(() -> {'
+if anchor not in s: raise SystemExit("banner upload account anchor missing")
+s = s.replace(anchor, repl, 1)
+s = s.replace("String token = anonymousAccessToken(context);", "String token = anonymousAccessToken(context, accountId);", 1)
+s = s.replace("new JSONObject(authUser(context)).optString(\"id\")", "new JSONObject(authUser(context, accountId)).optString(\"id\")", 1)
+p.write_text(s, encoding="utf-8")
+
+# Inventory requests stay bound to the fragment's Telegram account, even during a switch.
+p = Path("TMessagesProj/src/main/java/org/telegram/ui/TelegyouInventoryFragment.java")
+s = p.read_text(encoding="utf-8")
+for method, next_method in [("    private void load() {", "    private void addBadge("), ("    private void equip(long badgeId, boolean currentlyEquipped) {", "    @Override\n    public void onFragmentDestroy()")]:
+    a = s.index(method)
+    b = s.index(next_method, a)
+    seg = s[a:b]
+    if "final String accountId = TelegyouAccountSession.accountId(currentAccount);" not in seg:
+        seg = seg.replace("\n        new Thread(() -> {", "\n        final String accountId = TelegyouAccountSession.accountId(currentAccount);\n        new Thread(() -> {", 1)
+    seg = seg.replace("TelegyouBannerFragment.anonymousAccessToken(context)", "TelegyouBannerFragment.anonymousAccessToken(context, accountId)")
+    seg = seg.replace("TelegyouBannerFragment.authUser(context)", "TelegyouBannerFragment.authUser(context, accountId)")
+    s = s[:a] + seg + s[b:]
+p.write_text(s, encoding="utf-8")
+
+# Local quest progress and unread notification state are separated by Telegram account.
+p = Path("TMessagesProj/src/main/java/org/telegram/messenger/TelegyouQuests.java")
+s = p.read_text(encoding="utf-8")
+old = 'return ApplicationLoader.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);'
+new = 'return ApplicationLoader.applicationContext.getSharedPreferences(PREFS + "_" + org.telegram.ui.TelegyouAccountSession.currentAccountId(), Context.MODE_PRIVATE);'
+if "TelegyouAccountSession.currentAccountId()" not in s:
+    if s.count(old) != 1: raise SystemExit("quest preferences anchor missing")
+    s = s.replace(old, new, 1)
+p.write_text(s, encoding="utf-8")
+PY
