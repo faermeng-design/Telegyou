@@ -4,7 +4,7 @@ python3 - <<'PY'
 from pathlib import Path
 
 manager = Path("TMessagesProj/src/main/java/org/telegram/messenger/BadgeManager.java")
-s = manager.read_text(encoding="ascii")
+s = manager.read_text(encoding="utf-8")
 if "public static String entityBadge(" not in s:
     fields = """
     private static final java.util.concurrent.ConcurrentHashMap<String, String> publicEntityBadges = new java.util.concurrent.ConcurrentHashMap<>();
@@ -65,7 +65,7 @@ if "public static String entityBadge(" not in s:
 """
     pos = s.rstrip().rfind("}")
     s = s[:pos] + methods + s[pos:]
-    manager.write_text(s, encoding="ascii")
+    manager.write_text(s, encoding="utf-8")
 
 settings = Path("TMessagesProj/src/main/java/org/telegram/ui/TelegyouSettingsFragment.java")
 if settings.exists():
