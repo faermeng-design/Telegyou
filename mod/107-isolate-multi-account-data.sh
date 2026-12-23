@@ -258,5 +258,35 @@ if p.exists():
         s = s.replace(old, new, 1)
         p.write_text(s, encoding="utf-8")
 
+# Capture the profile owner before decoding video so an in-flight decode cannot cross accounts.
+p = Path("TMessagesProj/src/main/java/org/telegram/messenger/TelegyouProfileBanner.java")
+if p.exists():
+    s = p.read_text(encoding="utf-8")
+    if "final long userId = currentUserId();" not in s:
+        old = "        final File f = videoFile();"
+        if s.count(old) == 1:
+            s = s.replace(old, "        final long userId = currentUserId();\n" + old, 1)
+    s = s.replace("TelegyouBannerVideo.put(currentUserId(), a)", "TelegyouBannerVideo.put(userId, a)")
+    p.write_text(s, encoding="utf-8")
+
+# If an existing account has only a published server copy, keep showing it after local files become account-scoped.
+p = Path("TMessagesProj/src/main/java/org/telegram/messenger/TelegyouBannerNet.java")
+if p.exists():
+    s = p.read_text(encoding="utf-8")
+    old = """        if (self) {
+            TelegyouProfileBanner.draw(view, canvas, width, height, fade);
+            return;
+        }"""
+    new = """        if (self) {
+            if (TelegyouProfileBanner.get() != null) {
+                TelegyouProfileBanner.draw(view, canvas, width, height, fade);
+                return;
+            }
+        } // telegyou:self-banner-server-fallback"""
+    if "telegyou:self-banner-server-fallback" not in s:
+        if s.count(old) != 1: raise SystemExit("self banner draw anchor missing")
+        s = s.replace(old, new, 1)
+        p.write_text(s, encoding="utf-8")
+
 
 PY
