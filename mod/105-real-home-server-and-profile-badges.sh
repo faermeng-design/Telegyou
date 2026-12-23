@@ -36,15 +36,17 @@ if p.exists():
         if s.count(old_finished) != 1:
             raise SystemExit("web page-finished anchor missing")
         s = s.replace(old_finished, new_finished, 1)
-    open_anchor = """                if ("more".equals(page)) {"""
     open_code = """                if ("connect".equals(page)) {
                     TelegyouDataConsent.openFromSettings(getParentActivity());
                 } else if ("quests".equals(page)) {
                     presentFragment(new TelegyouQuestsFragment());
                 } else if ("inventory".equals(page)) {
                     presentFragment(new TelegyouInventoryFragment());
-                } else if ("more".equals(page)) {"""
+                } else if ("security".equals(page)) {"""
     if open_code not in s:
+        open_anchor = '                if ("security".equals(page)) {'
+        if open_anchor not in s:
+            open_anchor = '                if ("more".equals(page)) {'
         if s.count(open_anchor) != 1:
             raise SystemExit("web native-open anchor missing")
         s = s.replace(open_anchor, open_code, 1)
@@ -138,6 +140,10 @@ if p.exists():
 p = Path("TMessagesProj/src/main/java/org/telegram/messenger/BadgeManager.java")
 if p.exists():
     s = p.read_text(encoding="utf-8")
+    # The ImageSpan needs its emoji immediately before the invisible marker.
+    s = s.replace('return name + (hasImage ? String.valueOf(MARK) : " " + icon);', 'return name + " " + icon + (hasImage ? String.valueOf(MARK) : "");')
+    # Enlarge inline badge artwork consistently wherever Telegram applies BadgeManager spans.
+    s = s.replace("int telegyouSize = (int) (size * 1.2f);", "int telegyouSize = (int) (size * 1.65f);")
     if "telegyou:active-profile-name" not in s:
         anchor = "    public static String entityBadge("
         if anchor not in s:
