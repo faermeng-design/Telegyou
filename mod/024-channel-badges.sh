@@ -38,7 +38,8 @@ else:
             if (un == null) {
                 return title;
             }
-            String badge = channels.get(un.toLowerCase());
+            String badge = entityBadge(un);
+            if (badge == null) badge = channels.get(un.toLowerCase());
             if (badge == null) {
                 return title;
             }

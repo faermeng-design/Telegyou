@@ -34,6 +34,7 @@ public final class TelegyouOwnerFragment extends BaseFragment {
     private boolean destroyed;
     private boolean assetSyncAttempted;
     private String searchQuery = "";
+    private String entityUsername = "";
 
     @Override
     public View createView(Context context) {
@@ -104,6 +105,17 @@ public final class TelegyouOwnerFragment extends BaseFragment {
             });
         }), lp(8));
         content.addView(button(getParentActivity(), "Обновить список", this::reload), lp(8));
+        EditText entityInput = new EditText(getParentActivity());
+        entityInput.setSingleLine(true);
+        entityInput.setHint("@username бота или канала");
+        entityInput.setText(entityUsername);
+        entityInput.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        entityInput.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        content.addView(entityInput, lp(16));
+        content.addView(button(getParentActivity(), "Выдать бейдж боту или каналу", () -> {
+            entityUsername = entityInput.getText().toString().trim();
+            chooseEntityBadge(entityUsername);
+        }), lp(6));
 
         int shown = 0;
         String needle = searchQuery.toLowerCase(java.util.Locale.ROOT);
@@ -134,6 +146,41 @@ public final class TelegyouOwnerFragment extends BaseFragment {
 
     private String shortId(String id) {
         return id.length() > 12 ? id.substring(0, 8) + "…" + id.substring(id.length() - 4) : id;
+    }
+
+    private void chooseEntityBadge(String rawUsername) {
+        String username = rawUsername == null ? "" : rawUsername.trim().replaceFirst("^@+", "").toLowerCase(java.util.Locale.ROOT);
+        if (!username.matches("[a-z0-9_]{5,32}")) {
+            status.setText("Введите username Telegram‑канала или бота длиной от 5 символов.");
+            return;
+        }
+        CharSequence[] options = new CharSequence[badges.length()];
+        for (int i = 0; i < badges.length(); i++) {
+            JSONObject badge = badges.optJSONObject(i);
+            options[i] = badge == null ? "Бейдж" : badge.optString("display_name", badge.optString("name", "Бейдж"));
+        }
+        new AlertDialog.Builder(getParentActivity())
+                .setTitle("Бейдж для @" + username)
+                .setItems(options, (dialog, which) -> {
+                    JSONObject selected = badges.optJSONObject(which);
+                    if (selected == null) return;
+                    String badgeName = selected.optString("name", "");
+                    try {
+                        status.setText("Сохраняю бейдж…");
+                        TelegyouTestQuest.call("admin_entity_grant",
+                                new JSONObject().put("username", username).put("badge_name", badgeName),
+                                (result, error) -> {
+                                    if (error != null || result == null || !result.optBoolean("granted", false)) {
+                                        status.setText("Не удалось изменить бейдж аккаунта.");
+                                        return;
+                                    }
+                                    org.telegram.messenger.BadgeManager.refreshEntityBadge(username);
+                                    status.setText("Бейдж выдан @" + username + ": " + badgeName);
+                                });
+                    } catch (Throwable error) {
+                        status.setText("Не удалось подготовить выдачу бейджа.");
+                    }
+                }).show();
     }
 
     private void chooseBadge(String userId, String userName) {

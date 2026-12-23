@@ -22,8 +22,10 @@ else:
     public static boolean hitBadge(long userId, CharSequence text, Paint paint, float x, int paddingLeft) {
         try {
             String badge = serverProfileBadges.get(userId);
+            if (badge == null) badge = badgeOf(userId);
             if (badge == null || text == null || paint == null) return false;
             String icon = serverProfileEmojis.get(userId);
+            if (icon == null) icon = iconOf(badge);
             String str = text.toString();
             String target = String.valueOf(MARK);
             int start = str.lastIndexOf(target);
@@ -46,8 +48,10 @@ else:
     public static void showInfo(Context ctx, long userId) {
         try {
             String badge = serverProfileBadges.get(userId);
+            if (badge == null) badge = badgeOf(userId);
             if (badge == null) return;
             String icon = serverProfileEmojis.get(userId);
+            if (icon == null) icon = iconOf(badge);
             String label = serverProfileLabels.get(userId);
             String info = serverProfileDescriptions.get(userId);
             if (info == null || info.isEmpty()) info = infoOf(badge);

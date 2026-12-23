@@ -72,6 +72,8 @@ public final class TelegyouDataConsent {
         return v;
     }
 
+    public static void openFromSettings(Context c) { showConsent(c, () -> start(c)); }
+
     private static void showConsent(Context c, Runnable accepted) {
         LinearLayout panel = new LinearLayout(c);
         panel.setOrientation(LinearLayout.VERTICAL);

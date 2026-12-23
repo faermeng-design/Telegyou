@@ -13,6 +13,8 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.TelegyouLang;
+import org.telegram.messenger.TelegyouExpressive;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 
@@ -124,26 +126,50 @@ public class TelegyouUserInfoFragment extends TelegyouPage {
         TLRPC.User u = mc.getUser(userId);
         TLRPC.UserFull full = mc.getUserFull(userId);
 
+        String badge = BadgeManager.badgeOf(userId);
         LinearLayout hero = TelegyouUi.card(c);
+        hero.setBackground(Theme.createRoundRectDrawable(TelegyouUi.dp(28), TelegyouExpressive.surfaceContainer()));
         hero.setGravity(Gravity.CENTER_HORIZONTAL);
-        hero.setPadding(TelegyouUi.dp(16), TelegyouUi.dp(22), TelegyouUi.dp(16), TelegyouUi.dp(22));
-        TextView nm = TelegyouUi.text(c, u != null ? UserObject.getUserName(u) : "", 22, Color.WHITE, true);
+        hero.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(22), TelegyouUi.dp(18), TelegyouUi.dp(22));
+        String accountName = u != null ? UserObject.getUserName(u) : "";
+        TextView avatar = TelegyouUi.text(c, accountName.isEmpty() ? "?" : accountName.substring(0, 1).toUpperCase(java.util.Locale.ROOT),
+                28, Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), true);
+        avatar.setGravity(Gravity.CENTER);
+        avatar.setBackground(Theme.createRoundRectDrawable(TelegyouUi.dp(38), TelegyouExpressive.primaryContainer()));
+        hero.addView(avatar, new LinearLayout.LayoutParams(TelegyouUi.dp(76), TelegyouUi.dp(76)));
+        TextView nm = TelegyouUi.text(c, accountName, 22,
+                Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), true);
         nm.setGravity(Gravity.CENTER);
-        hero.addView(nm);
+        LinearLayout.LayoutParams nameParams = TelegyouUi.matchWrap();
+        nameParams.topMargin = TelegyouUi.dp(14);
+        hero.addView(nm, nameParams);
+        TextView badgePill = TelegyouUi.text(c,
+                badge == null ? "Без бейджа" : BadgeManager.iconOf(badge) + " " + BadgeManager.labelOf(badge),
+                13, Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), true);
+        badgePill.setGravity(Gravity.CENTER);
+        badgePill.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(7), TelegyouUi.dp(14), TelegyouUi.dp(7));
+        badgePill.setBackground(Theme.createRoundRectDrawable(TelegyouUi.dp(20), TelegyouExpressive.primaryContainer()));
+        LinearLayout.LayoutParams badgeParams = TelegyouUi.matchWrap();
+        badgeParams.topMargin = TelegyouUi.dp(8);
+        hero.addView(badgePill, badgeParams);
         String un = u != null ? UserObject.getPublicUsername(u) : null;
         if (un != null) {
-            TextView ut = TelegyouUi.text(c, "@" + un, 15, 0xB3FFFFFF, false);
+            TextView ut = TelegyouUi.text(c, "@" + un, 14, Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), false);
             ut.setGravity(Gravity.CENTER);
-            hero.addView(ut);
+            LinearLayout.LayoutParams usernameParams = TelegyouUi.matchWrap();
+            usernameParams.topMargin = TelegyouUi.dp(8);
+            hero.addView(ut, usernameParams);
         }
-        TextView idv = TelegyouUi.text(c, "ID " + userId, 28, Color.WHITE, true);
+        TextView idv = TelegyouUi.text(c, "ID " + userId, 13, Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), false);
         idv.setGravity(Gravity.CENTER);
-        idv.setPadding(0, TelegyouUi.dp(12), 0, 0);
-        hero.addView(idv);
+        LinearLayout.LayoutParams idParams = TelegyouUi.matchWrap();
+        idParams.topMargin = TelegyouUi.dp(6);
+        hero.addView(idv, idParams);
         list.addView(hero, TelegyouUi.matchWrap());
 
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Аккаунт")));
         LinearLayout a = TelegyouUi.card(c);
+        a.setBackground(Theme.createRoundRectDrawable(TelegyouUi.dp(24), TelegyouExpressive.surfaceContainer()));
         row(c, a, "ID", String.valueOf(userId), String.valueOf(userId));
         row(c, a, TelegyouLang.t("Регистрация (оценка по ID)"), estimateRegistration(userId), null);
         if (u != null) {
@@ -157,8 +183,7 @@ public class TelegyouUserInfoFragment extends TelegyouPage {
                 row(c, a, TelegyouLang.t("Пометка"), u.scam ? "SCAM" : "FAKE", null);
             }
         }
-        String badge = BadgeManager.badgeOf(userId);
-        row(c, a, TelegyouLang.t("Бейдж Telegyou"), badge != null ? badge : TelegyouLang.t("нет"), null);
+        row(c, a, TelegyouLang.t("Бейдж Telegyou"), badge != null ? BadgeManager.labelOf(badge) : TelegyouLang.t("нет"), null);
         if (full != null) {
             row(c, a, TelegyouLang.t("Общие группы"), String.valueOf(full.common_chats_count), null);
         }

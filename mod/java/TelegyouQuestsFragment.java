@@ -157,17 +157,18 @@ public class TelegyouQuestsFragment extends TelegyouPage {
 
         // Верхняя карточка сводки
         LinearLayout hero = TelegyouUi.card(c);
+        hero.setBackground(Theme.createRoundRectDrawable(TelegyouUi.dp(26), TelegyouExpressive.surfaceContainer(dark)));
         hero.setPadding(TelegyouUi.dp(20), TelegyouUi.dp(18), TelegyouUi.dp(20), TelegyouUi.dp(18));
-        hero.addView(TelegyouUi.text(c, TelegyouLang.t("Прогресс и награды"), 19, Color.WHITE, true));
+        hero.addView(TelegyouUi.text(c, TelegyouLang.t("Прогресс и награды"), 19, Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), true));
         TextView sub = TelegyouUi.text(c,
                 TelegyouLang.t("Выполнено: ") + doneCount + " / " + qs.size(),
-                14, 0xB3FFFFFF, false);
+                14, Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), false);
         add(hero, sub, 6);
 
         TextView refreshBtn = TelegyouUi.textRaw(c, TelegyouLang.t("Обновить квесты"), 14, onAccent, true);
         refreshBtn.setGravity(Gravity.CENTER);
         refreshBtn.setPadding(TelegyouUi.dp(16), TelegyouUi.dp(10), TelegyouUi.dp(16), TelegyouUi.dp(10));
-        refreshBtn.setBackground(TelegyouUi.accentGrad(20));
+        refreshBtn.setBackground(Theme.createRoundRectDrawable(TelegyouUi.dp(20), TelegyouExpressive.primaryContainer(dark)));
         refreshBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -192,6 +193,7 @@ public class TelegyouQuestsFragment extends TelegyouPage {
             list.addView(TelegyouUi.note(c, TelegyouLang.t("Квесты пока не загрузились. Нажми «Обновить квесты».")));
         } else {
             LinearLayout qCard = TelegyouUi.card(c);
+            qCard.setBackground(Theme.createRoundRectDrawable(TelegyouUi.dp(26), TelegyouExpressive.surfaceContainer(dark)));
             for (int i = 0; i < qs.size(); i++) {
                 TelegyouQuests.Quest q = qs.get(i);
                 if (i > 0) {
@@ -210,9 +212,9 @@ public class TelegyouQuestsFragment extends TelegyouPage {
                 top.setOrientation(LinearLayout.HORIZONTAL);
                 top.setGravity(Gravity.CENTER_VERTICAL);
                 top.addView(TelegyouUi.text(c, (done ? "✓ " : "") + q.title, 16,
-                        done ? accent : Color.WHITE, true),
+                        done ? accent : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), true),
                         new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                top.addView(TelegyouUi.text(c, cur + " / " + q.target, 13, 0xCCFFFFFF, true));
+                top.addView(TelegyouUi.text(c, cur + " / " + q.target, 13, Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), true));
                 if (rw != null) {
                     if (rw.iconUrl != null && rw.iconUrl.startsWith("https://")) {
                         ImageView rewardIcon = new ImageView(c);
@@ -233,7 +235,7 @@ public class TelegyouQuestsFragment extends TelegyouPage {
                 row.addView(top);
 
                 TextView d = TelegyouUi.text(c, q.desc + (rwText.length() > 0 ? " • " + TelegyouLang.t("Награда: ") + rwText : ""),
-                        13, 0x99FFFFFF, false);
+                        13, Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), false);
                 add(row, d, 4);
 
                 float frac = q.target > 0 ? Math.min(1f, (float) cur / q.target) : 0f;

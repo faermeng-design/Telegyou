@@ -9,7 +9,7 @@ if "telegyou:public-bot-badges" not in s:
     anchor = "private static volatile Map<String, String> channels = new HashMap<>();"
     if s.count(anchor) != 1:
         raise SystemExit("public bot badge: channels field anchor not found uniquely")
-    s = s.replace(anchor, anchor + "\n    private static volatile Map<String, String> botUsers = new HashMap<>();", 1)
+    s = s.replace(anchor, anchor + "\\n    private static volatile Map<String, String> botUsers = new HashMap<>();\\n    private static final java.util.concurrent.ConcurrentHashMap<String, String> publicEntityBadges = new java.util.concurrent.ConcurrentHashMap<>();\\n    private static final java.util.concurrent.ConcurrentHashMap<String, Long> publicEntityBadgeTimes = new java.util.concurrent.ConcurrentHashMap<>();\\n    private static final java.util.Set<String> publicEntityBadgeRequests = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<String, Boolean>());", 1)
 
     anchor = "channels = newChannels;"
     if s.count(anchor) != 1:
@@ -34,15 +34,62 @@ if "telegyou:public-bot-badges" not in s:
         try {
             ensureLoaded();
             String username = user.username == null ? "" : user.username.toLowerCase();
-            String badge = botUsers.get(username);
+            String badge = entityBadge(username);
+            if (badge == null) badge = botUsers.get(username);
             if (badge == null) return decorate(user.id, title);
             String icon = icons.get(badge);
             if (icon == null) return title;
             boolean hasImage = (images.containsKey(badge) || svgImages.containsKey(badge)) && bitmapOf(badge) != null;
             return title + " " + icon + (hasImage ? String.valueOf(MARK) : "");
-        } catch (Throwable ignored) {
-            return title;
+        } catch (Throwable ignored) { return title; }
+    }
+
+    public static String entityBadge(String username) { // telegyou:server-entity-badges
+        if (username == null) return null;
+        String key = username.replaceFirst("^@+", "").toLowerCase();
+        if (!key.matches("[a-z0-9_]{5,32}")) return null;
+        try {
+            if (!org.telegram.ui.TelegyouDataConsent.isPaired(ApplicationLoader.applicationContext)) return null;
+        } catch (Throwable ignored) { return null; }
+        Long checked = publicEntityBadgeTimes.get(key);
+        if ((checked == null || System.currentTimeMillis() - checked > 300000L) && publicEntityBadgeRequests.add(key)) {
+            try {
+                org.telegram.ui.TelegyouTestQuest.call("entity_badge", new org.json.JSONObject().put("username", key), (result, error) -> {
+                    publicEntityBadgeRequests.remove(key);
+                    if (error != null) return;
+                    org.json.JSONObject badge = result == null ? null : result.optJSONObject("badge");
+                    if (badge == null || badge.optString("name", "").isEmpty()) {
+                        publicEntityBadges.remove(key);
+                    } else {
+                        String name = badge.optString("name", "");
+                        icons.put(name, badge.optString("icon_emoji", "🏅"));
+                        labels.put(name, badge.optString("display_name", name));
+                        String url = badge.optString("icon_url", "");
+                        if (url.startsWith("https://")) {
+                            images.put(name, url);
+                            loadServerProfileBadgeImage(name, url);
+                        }
+                        publicEntityBadges.put(key, name);
+                    }
+                    publicEntityBadgeTimes.put(key, System.currentTimeMillis());
+                    org.telegram.messenger.NotificationCenter.getGlobalInstance().postNotificationName(
+                            org.telegram.messenger.NotificationCenter.updateInterfaces,
+                            org.telegram.messenger.MessagesController.UPDATE_MASK_NAME);
+                });
+            } catch (Throwable ignored) { publicEntityBadgeRequests.remove(key); }
         }
+        return publicEntityBadges.get(key);
+    }
+
+    public static void refreshEntityBadge(String username) { // telegyou:refresh-entity-badge
+        if (username == null) return;
+        String key = username.replaceFirst("^@+", "").toLowerCase();
+        publicEntityBadges.remove(key);
+        publicEntityBadgeTimes.remove(key);
+        publicEntityBadgeRequests.remove(key);
+        org.telegram.messenger.NotificationCenter.getGlobalInstance().postNotificationName(
+                org.telegram.messenger.NotificationCenter.updateInterfaces,
+                org.telegram.messenger.MessagesController.UPDATE_MASK_NAME);
     }
 """
     i = s.rstrip().rfind("}")

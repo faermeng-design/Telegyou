@@ -10,18 +10,36 @@ import android.widget.TextView;
 
 import org.telegram.messenger.GhostMode;
 import org.telegram.messenger.TelegyouDesignSwitch;
+import org.telegram.messenger.TelegyouExpressive;
 import org.telegram.messenger.TelegyouTheme;
 import org.telegram.messenger.browser.Browser;
 
 /** Главная страница настроек мода Telegyou — сгруппированные блоки. */
 public class TelegyouSettingsFragment extends TelegyouPage {
 
+    private boolean ownerChecked;
+    private boolean ownerAdmin;
+    private TextView serverConnectionText;
+    private TextView serverConnectButton;
+
     private static final String CHANNEL = "https://t.me/telegyoumod";
     private static final String[] GHOST_KEYS = {"no_online", "no_typing", "no_stories", "no_read"};
 
     @Override
+    public void onResume() {
+        super.onResume();
+        if (fragmentView != null) rebuild();
+    }
+
+    @Override
     protected String pageTitle() {
         return null;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (fragmentView != null) rebuild();
     }
 
     private int ghostCount() {
@@ -79,25 +97,69 @@ public class TelegyouSettingsFragment extends TelegyouPage {
     @Override
     protected void build(final Context c, LinearLayout list) {
         TelegyouTheme.touch();
+        if (!ownerChecked && TelegyouDataConsent.isPaired(c)) {
+            ownerChecked = true;
+            TelegyouTestQuest.call("admin_status", (result, error) -> {
+                ownerAdmin = error == null && result != null && result.optBoolean("is_admin", false);
+                if (ownerAdmin && fragmentView != null) rebuild();
+            });
+        }
 
-        // ---- шапка: аватарка, название, версия
+        // ---- M3 Expressive profile and server status card
         LinearLayout hero = new LinearLayout(c);
-        hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setGravity(Gravity.CENTER_HORIZONTAL);
+        hero.setOrientation(LinearLayout.HORIZONTAL);
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        hero.setPadding(TelegyouUi.dp(16), TelegyouUi.dp(16), TelegyouUi.dp(16), TelegyouUi.dp(16));
+        hero.setBackground(org.telegram.ui.ActionBar.Theme.createRoundRectDrawable(
+                TelegyouUi.dp(26), TelegyouExpressive.surfaceContainer()));
 
-        LinearLayout.LayoutParams av = new LinearLayout.LayoutParams(TelegyouUi.dp(156), TelegyouUi.dp(156));
-        av.topMargin = TelegyouUi.dp(8);
-        av.bottomMargin = TelegyouUi.dp(18);
+        LinearLayout.LayoutParams av = new LinearLayout.LayoutParams(TelegyouUi.dp(64), TelegyouUi.dp(64));
+        av.rightMargin = TelegyouUi.dp(14);
         hero.addView(TelegyouKit.avatar(c), av);
 
-        TextView name = TelegyouUi.text(c, "Telegyou", 38, Color.WHITE, true);
-        hero.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout profileInfo = new LinearLayout(c);
+        profileInfo.setOrientation(LinearLayout.VERTICAL);
+        profileInfo.setGravity(Gravity.CENTER_VERTICAL);
+        hero.addView(profileInfo, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        profileInfo.addView(TelegyouUi.text(c, "Твой Telegyou", 21, Color.WHITE, true));
+        TextView ver = TelegyouUi.text(c, TelegyouTheme.VERSION, 13, 0xA0FFFFFF, false);
+        LinearLayout.LayoutParams verParams = TelegyouUi.matchWrap();
+        verParams.topMargin = TelegyouUi.dp(3);
+        profileInfo.addView(ver, verParams);
+        serverConnectionText = TelegyouUi.text(c, "Проверяю подключение…", 12, 0xB3FFFFFF, false);
+        LinearLayout.LayoutParams connectionParams = TelegyouUi.matchWrap();
+        connectionParams.topMargin = TelegyouUi.dp(8);
+        profileInfo.addView(serverConnectionText, connectionParams);
+        serverConnectButton = TelegyouUi.textRaw(c, "Подключиться", 13, TelegyouTheme.onAccent(), true);
+        serverConnectButton.setGravity(Gravity.CENTER);
+        serverConnectButton.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(8), TelegyouUi.dp(14), TelegyouUi.dp(8));
+        serverConnectButton.setBackground(TelegyouUi.accentGrad(20));
+        serverConnectButton.setVisibility(View.GONE);
+        serverConnectButton.setOnClickListener(v -> TelegyouDataConsent.openFromSettings(c));
+        LinearLayout.LayoutParams connectParams = TelegyouUi.matchWrap();
+        connectParams.topMargin = TelegyouUi.dp(8);
+        profileInfo.addView(serverConnectButton, connectParams);
 
-        TextView ver = TelegyouUi.text(c, TelegyouTheme.VERSION, 16, 0xA0FFFFFF, false);
-        ver.setPadding(TelegyouUi.dp(18), TelegyouUi.dp(8), TelegyouUi.dp(18), TelegyouUi.dp(8));
-        hero.addView(ver, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        list.addView(hero, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        list.addView(hero, TelegyouUi.matchWrap());
+        TelegyouTestQuest.call("server_stats", (result, error) -> {
+            if (serverConnectionText == null || fragmentView == null) return;
+            if (error != null || result == null) {
+                serverConnectionText.setText("Не удалось проверить подключение к серверу Telegyou.");
+                serverConnectButton.setVisibility(View.VISIBLE);
+                return;
+            }
+            int count = result.optInt("connected_users", 0);
+            boolean connected = result.optBoolean("connected", false);
+            serverConnectionText.setText(connected
+                    ? "Количество подключенных пользователей: " + count
+                    : "Вы не подключены к серверу Telegyou\nКоличество подключенных пользователей: " + count);
+            serverConnectButton.setVisibility(connected ? View.GONE : View.VISIBLE);
+        });
+        if (ownerAdmin) {
+            list.addView(tile(c, TelegyouUi.STAR, "Выдача бейджей", "Пользователям, ботам и каналам", new TelegyouUi.OnClick() {
+                @Override public void run() { presentFragment(new TelegyouOwnerFragment()); }
+            }), TelegyouUi.matchWrap());
+        }
 
         // ---- группа: Защита
         View g1 = tile(c, TelegyouUi.GHOST, "Защита", "Призрак, удалённые, изменённые", new TelegyouUi.OnClick() {

@@ -130,14 +130,14 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(14), AndroidUtilities.dp(16), AndroidUtilities.dp(14));
-        card.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24), TelegyouExpressive.surfaceContainer()));
+        card.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(26), TelegyouExpressive.surfaceContainer()));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = AndroidUtilities.dp(10);
         content.addView(card, lp);
 
         FrameLayout iconHolder = new FrameLayout(getParentActivity());
-        iconHolder.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(18), TelegyouExpressive.primaryContainer()));
-        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(AndroidUtilities.dp(48), AndroidUtilities.dp(48));
+        iconHolder.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(22), TelegyouExpressive.primaryContainer()));
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(AndroidUtilities.dp(58), AndroidUtilities.dp(58));
         ip.rightMargin = AndroidUtilities.dp(14);
         card.addView(iconHolder, ip);
         TextView fallback = text(getParentActivity(), badge.optString("icon_emoji", "🏅"), 24, Theme.key_windowBackgroundWhiteBlackText);
