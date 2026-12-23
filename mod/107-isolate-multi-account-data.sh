@@ -177,12 +177,12 @@ s = s[:start] + '''    static String authUser(Context c) throws Exception {
 
 ''' + s[end:]
 # Capture upload account before background work so switching tabs cannot change the destination profile.
-anchor = '    private void upload(Uri uri) {\n        if (status != null) status.setText("Подготавливаю изображение…");\n        new Thread(() -> {'
-repl = '    private void upload(Uri uri) {\n        if (status != null) status.setText("Подготавливаю изображение…");\n        final String accountId = TelegyouAccountSession.currentAccountId();\n        new Thread(() -> {'
-if anchor not in s: raise SystemExit("banner upload account anchor missing")
+anchor = '    private void upload(Uri uri) {\n'
+repl = '    private void upload(Uri uri) {\n        final String accountId = TelegyouAccountSession.accountId(currentAccount);\n'
+if anchor not in s: raise SystemExit("banner upload method anchor missing")
 s = s.replace(anchor, repl, 1)
 s = s.replace("String token = anonymousAccessToken(context);", "String token = anonymousAccessToken(context, accountId);", 1)
-s = s.replace("new JSONObject(authUser(context)).optString(\"id\")", "new JSONObject(authUser(context, accountId)).optString(\"id\")", 1)
+s = s.replace('new JSONObject(authUser(context)).optString("id")', 'new JSONObject(authUser(context, accountId)).optString("id")', 1)
 p.write_text(s, encoding="utf-8")
 
 # Inventory requests stay bound to the fragment's Telegram account, even during a switch.
@@ -207,5 +207,56 @@ new = 'return ApplicationLoader.applicationContext.getSharedPreferences(PREFS + 
 if "TelegyouAccountSession.currentAccountId()" not in s:
     if s.count(old) != 1: raise SystemExit("quest preferences anchor missing")
     s = s.replace(old, new, 1)
-p.write_text(s, encoding="utf-8")
+p.write_text(s, encoding="utf-8")# Keep profile banner files and decode state private to each Telegram account.
+p = Path("TMessagesProj/src/main/java/org/telegram/messenger/TelegyouProfileBanner.java")
+if p.exists():
+    s = p.read_text(encoding="utf-8")
+    if "telegyou:banner-per-telegram-account" not in s:
+        old_file = 'return new File(ApplicationLoader.applicationContext.getFilesDir(), "telegyou_banner.jpg");'
+        old_video = 'return new File(ApplicationLoader.applicationContext.getFilesDir(), "telegyou_banner.mp4");'
+        if s.count(old_file) != 1 or s.count(old_video) != 1:
+            raise SystemExit("profile banner file path anchors missing")
+        helper = """    private static long currentUserId() {
+        try { return org.telegram.messenger.UserConfig.getInstance(org.telegram.messenger.UserConfig.selectedAccount).getClientUserId(); }
+        catch (Throwable ignored) { return 0; }
+    }
+
+    public static synchronized void accountChanged() { // telegyou:banner-per-telegram-account
+        cache = null;
+        loaded = false;
+        hasVideoCache = null;
+        decodingSelfVideo = false;
+    }
+
+"""
+        anchor = "    private static File file() {"
+        if s.count(anchor) != 1: raise SystemExit("profile banner file method missing")
+        s = s.replace(anchor, helper + anchor, 1)
+        s = s.replace(old_file, 'return new File(ApplicationLoader.applicationContext.getFilesDir(), "telegyou_banner_" + currentUserId() + ".jpg");', 1)
+        s = s.replace(old_video, 'return new File(ApplicationLoader.applicationContext.getFilesDir(), "telegyou_banner_" + currentUserId() + ".mp4");', 1)
+        s = s.replace("TelegyouBannerVideo.invalidate(TelegyouBannerVideo.SELF_KEY);", "TelegyouBannerVideo.invalidate(currentUserId());")
+        s = s.replace("TelegyouBannerVideo.get(TelegyouBannerVideo.SELF_KEY)", "TelegyouBannerVideo.get(currentUserId())")
+        s = s.replace("TelegyouBannerVideo.put(TelegyouBannerVideo.SELF_KEY, a)", "TelegyouBannerVideo.put(currentUserId(), a)")
+        p.write_text(s, encoding="utf-8")
+
+# Re-check consent immediately after switching Telegram accounts.
+p = Path("TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java")
+if p.exists():
+    s = p.read_text(encoding="utf-8")
+    old = """        switchingAccount = false;
+    }
+
+    private void switchToAvailableAccountOrLogout() {"""
+    new = """        switchingAccount = false;
+        org.telegram.ui.TelegyouDataConsent.maybeShowFirstRun();
+        org.telegram.messenger.TelegyouProfileBanner.accountChanged();
+    }
+
+    private void switchToAvailableAccountOrLogout() {"""
+    if "TelegyouDataConsent.maybeShowFirstRun();" not in s:
+        if s.count(old) != 1: raise SystemExit("account switch completion anchor missing")
+        s = s.replace(old, new, 1)
+        p.write_text(s, encoding="utf-8")
+
+
 PY
