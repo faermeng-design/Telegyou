@@ -56,11 +56,11 @@ p = Path("TMessagesProj/src/main/assets/telegyou/index.html")
 if p.exists():
     h = p.read_text(encoding="utf-8")
     if "telegyou:home-server-status" not in h:
-        old_hero = """        <div class="version-trigger" onclick="handleVersionTap()">${T('Версия')} 1.0.0 beta • Telegyou Build</div>
+        old_hero = """        <div class="version-trigger" onclick="handleVersionTap()">Telegyou · 3.9.4</div>
       </div>
 
       <div class="grid-2">"""
-        new_hero = """        <div class="version-trigger" onclick="handleVersionTap()">${T('Версия')} 3.9.4 • Telegyou</div>
+        new_hero = """        <div class="version-trigger" onclick="handleVersionTap()">Telegyou · 3.9.4</div>
         <div class="server-status" id="telegyou-server-status" aria-live="polite">
           <span class="server-status-label">${T('Количество подключенных пользователей')}: <b id="telegyou-server-count">…</b></span>
           <span id="telegyou-server-note"></span>
