@@ -67,6 +67,24 @@ if "public static String entityBadge(" not in s:
     s = s[:pos] + methods + s[pos:]
     manager.write_text(s, encoding="utf-8")
 
+# The generic username decorator must use the equipped Supabase badge for people.
+s = manager.read_text(encoding="utf-8")
+old_fallback = "if (badge == null) return decorate(user.id, title);"
+new_fallback = "if (badge == null) return user.bot ? decorate(user.id, title) : decorateProfile(user.id, title);"
+if old_fallback in s:
+    s = s.replace(old_fallback, new_fallback, 1)
+manager.write_text(s, encoding="utf-8")
+
+# Keep every badge artwork inside the same fixed square viewport in inventory.
+inventory = Path("TMessagesProj/src/main/java/org/telegram/ui/TelegyouInventoryFragment.java")
+if inventory.exists():
+    ui = inventory.read_text(encoding="utf-8")
+    old_icon = "iconHolder.addView(icon, new FrameLayout.LayoutParams(-1, -1));"
+    new_icon = "iconHolder.addView(icon, new FrameLayout.LayoutParams(AndroidUtilities.dp(42), AndroidUtilities.dp(42), Gravity.CENTER));"
+    if old_icon in ui:
+        ui = ui.replace(old_icon, new_icon, 1)
+        inventory.write_text(ui, encoding="utf-8")
+
 settings = Path("TMessagesProj/src/main/java/org/telegram/ui/TelegyouSettingsFragment.java")
 if settings.exists():
     s = settings.read_text(encoding="utf-8")
@@ -81,4 +99,20 @@ if settings.exists():
         i = s.rfind(block)
         s = s[:i] + s[i + len(block):]
     settings.write_text(s, encoding="utf-8")
+    if "Переход к квестам и инвентарю" not in s:
+        anchor = "        if (ownerAdmin) {"
+        tiles = """        // Переход к квестам и инвентарю
+        View questsTile = tile(c, TelegyouUi.STAR, "Задания", "Квесты и награды", new TelegyouUi.OnClick() {
+            @Override public void run() { presentFragment(new TelegyouQuestsFragment()); }
+        });
+        View inventoryTile = tile(c, TelegyouUi.DASH, "Инвентарь", "Бейджи и награды", new TelegyouUi.OnClick() {
+            @Override public void run() { presentFragment(new TelegyouInventoryFragment()); }
+        });
+        list.addView(row2(c, questsTile, inventoryTile));
+
+"""
+        if s.count(anchor) != 1:
+            raise SystemExit("M3 navigation tile anchor not found uniquely")
+        s = s.replace(anchor, tiles + anchor, 1)
+        settings.write_text(s, encoding="utf-8")
 PY
