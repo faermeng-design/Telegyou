@@ -36,7 +36,7 @@ if p.exists():
         if s.count(old_finished) != 1:
             raise SystemExit("web page-finished anchor missing")
         s = s.replace(old_finished, new_finished, 1)
-    open_code = """                if ("connect".equals(page)) {
+    open_code = """                } else if ("connect".equals(page)) {
                     TelegyouDataConsent.openFromSettings(getParentActivity());
                 } else if ("quests".equals(page)) {
                     presentFragment(new TelegyouQuestsFragment());
@@ -44,9 +44,9 @@ if p.exists():
                     presentFragment(new TelegyouInventoryFragment());
                 } else if ("security".equals(page)) {"""
     if open_code not in s:
-        open_anchor = '                if ("security".equals(page)) {'
+        open_anchor = '                } else if ("security".equals(page)) {'
         if open_anchor not in s:
-            open_anchor = '                if ("more".equals(page)) {'
+            open_anchor = '                } else if ("more".equals(page)) {'
         if s.count(open_anchor) != 1:
             raise SystemExit("web native-open anchor missing")
         s = s.replace(open_anchor, open_code, 1)
