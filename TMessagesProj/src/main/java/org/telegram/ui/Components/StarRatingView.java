@@ -27,6 +27,8 @@ public class StarRatingView extends View implements Theme.Colorable {
     private boolean isVisible;
 
     private Delegate delegate;
+    private int ratingLevel;
+    private final android.graphics.Paint expressiveRatingPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
 
     public StarRatingView(Context context) {
         super(context);
@@ -62,6 +64,7 @@ public class StarRatingView extends View implements Theme.Colorable {
             return;
         }
 
+        ratingLevel = starsRating.level;
         drawable.setBadgeLevel(starsRating.level, true);
         setContentDescription(getString(R.string.AccDescrProfileRatingLevel) + " " + starsRating.level);
         invalidate();
@@ -95,9 +98,20 @@ public class StarRatingView extends View implements Theme.Colorable {
         canvas.scale(visibility, visibility, 0, dp(12));
 
         drawable.setBounds(0, 0, dp(24), dp(24));
-        drawable.setOuterColor(colors.backgroundColor);
-        drawable.setInnerColor(colors.fillingColor);
-        drawable.setTextColor(colors.backgroundColor | 0xFF000000);
+        if (org.telegram.messenger.TelegyouExpressive.design() && ratingLevel < 0 && colors.parentExpanded < 0.01f) {
+            boolean dark = Theme.isCurrentThemeDark();
+            int container = dark ? 0xFF65382F : 0xFFFFDAD0;
+            int foreground = dark ? 0xFFFFDAD0 : 0xFF71382B;
+            expressiveRatingPaint.setColor(container);
+            canvas.drawRoundRect(0, 0, dp(24), dp(24), dp(12), dp(12), expressiveRatingPaint);
+            drawable.setOuterColor(foreground);
+            drawable.setInnerColor(container);
+            drawable.setTextColor(foreground);
+        } else {
+            drawable.setOuterColor(colors.backgroundColor);
+            drawable.setInnerColor(colors.fillingColor);
+            drawable.setTextColor(colors.backgroundColor | 0xFF000000);
+        }
         drawable.draw(canvas);
 
         canvas.restore();
