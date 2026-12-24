@@ -117,7 +117,6 @@ public final class TelegyouInventoryFragment extends BaseFragment {
                         status.setText("Инвентарь пока пуст. Награды появятся здесь после выдачи.");
                         return;
                     }
-                    activeBadgeId = selectedId;
                     status.setText("Получено бейджей: " + rows.length());
                     for (int i = 0; i < rows.length(); i++) addBadge(rows.optJSONObject(i));
                 });
@@ -181,8 +180,21 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         TextView action = text(getParentActivity(), equipped ? "Снять" : "Надеть", 14, Theme.key_windowBackgroundWhiteBlackText);
         action.setGravity(Gravity.CENTER);
         action.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(9), AndroidUtilities.dp(12), AndroidUtilities.dp(9));
-        action.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(20), equipped ? TelegyouExpressive.primaryContainer() : surfaceHigh()));
-        action.setOnClickListener(v -> equip(badgeId, equipped));
+        android.graphics.drawable.GradientDrawable buttonShape = new android.graphics.drawable.GradientDrawable();
+        buttonShape.setColor(equipped ? tonal() : surfaceHigh());
+        buttonShape.setCornerRadius(AndroidUtilities.dp(equipped ? 14 : 28));
+        action.setBackground(buttonShape);
+        action.setOnClickListener(v -> {
+            if (saving) return;
+            android.animation.ValueAnimator morph = android.animation.ValueAnimator.ofFloat(
+                    AndroidUtilities.dp(equipped ? 14 : 28), AndroidUtilities.dp(equipped ? 28 : 14));
+            morph.setDuration(280);
+            morph.setRepeatCount(1);
+            morph.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            morph.addUpdateListener(a -> buttonShape.setCornerRadius((Float) a.getAnimatedValue()));
+            morph.start();
+            equip(badgeId, equipped);
+        });
         card.addView(action);
     }
 
@@ -209,6 +221,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
             } catch (Throwable e) {
                 FileLog.e(e);
                 AndroidUtilities.runOnUIThread(() -> {
+                    saving = false;
                     if (!destroyed && status != null) status.setText("Не удалось изменить бейдж. Проверь настройки Supabase и инвентарь.");
                 });
             }
