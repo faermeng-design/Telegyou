@@ -147,7 +147,33 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         badgeList.addView(card, lp);
 
         FrameLayout iconHolder = new FrameLayout(getParentActivity());
-        iconHolder.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(22), TelegyouExpressive.primaryContainer()));
+        if (TelegyouExpressive.design()) {
+            iconHolder.setBackground(new android.graphics.drawable.Drawable() {
+                private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                private final android.graphics.Path shape = new android.graphics.Path();
+                @Override protected void onBoundsChange(android.graphics.Rect bounds) {
+                    shape.reset();
+                    float cx = bounds.exactCenterX(), cy = bounds.exactCenterY();
+                    float radius = Math.min(bounds.width(), bounds.height()) * 0.48f;
+                    for (int i = 0; i <= 144; i++) {
+                        double angle = i * Math.PI * 2 / 144;
+                        double rr = radius * (0.94 + 0.06 * Math.cos(12 * angle));
+                        float x = cx + (float)(rr * Math.cos(angle)), y = cy + (float)(rr * Math.sin(angle));
+                        if (i == 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+                    }
+                    shape.close();
+                }
+                @Override public void draw(android.graphics.Canvas canvas) {
+                    paint.setColor(tonal());
+                    canvas.drawPath(shape, paint);
+                }
+                @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); invalidateSelf(); }
+                @Override public void setColorFilter(android.graphics.ColorFilter filter) { paint.setColorFilter(filter); invalidateSelf(); }
+                @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+            });
+        } else {
+            iconHolder.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(22), tonal()));
+        }
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(AndroidUtilities.dp(58), AndroidUtilities.dp(58));
         ip.rightMargin = AndroidUtilities.dp(14);
         card.addView(iconHolder, ip);
@@ -188,7 +214,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
             if (saving) return;
             android.animation.ValueAnimator morph = android.animation.ValueAnimator.ofFloat(
                     AndroidUtilities.dp(equipped ? 14 : 28), AndroidUtilities.dp(equipped ? 28 : 14));
-            morph.setDuration(280);
+            morph.setDuration(240);
             morph.setRepeatCount(1);
             morph.setRepeatMode(android.animation.ValueAnimator.REVERSE);
             morph.addUpdateListener(a -> buttonShape.setCornerRadius((Float) a.getAnimatedValue()));
