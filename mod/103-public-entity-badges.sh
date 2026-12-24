@@ -48,9 +48,6 @@ if "telegyou:public-bot-badges" not in s:
         if (username == null) return null;
         String key = username.replaceFirst("^@+", "").toLowerCase();
         if (!key.matches("[a-z0-9_]{5,32}")) return null;
-        try {
-            if (!org.telegram.ui.TelegyouDataConsent.isPaired(ApplicationLoader.applicationContext)) return null;
-        } catch (Throwable ignored) { return null; }
         Long checked = publicEntityBadgeTimes.get(key);
         if ((checked == null || System.currentTimeMillis() - checked > 300000L) && publicEntityBadgeRequests.add(key)) {
             try {

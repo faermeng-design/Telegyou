@@ -37,7 +37,7 @@ public final class TelegyouTestQuest {
 
     public static void profileBadge(long telegramUserId, Callback callback) {
         try {
-            if (!TelegyouDataConsent.isPaired(ApplicationLoader.applicationContext)) {
+            if (telegramUserId <= 0) {
                 callback.done(new JSONObject().put("badge", JSONObject.NULL), null);
                 return;
             }

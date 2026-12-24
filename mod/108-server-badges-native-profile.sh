@@ -27,6 +27,86 @@ if p.exists():
         raise SystemExit("existing server stats bridge callback missing")
     p.write_text(s, encoding="utf-8")
 
+# Put the live user count in the open area of the existing home hero card.
+home = Path("TMessagesProj/src/main/assets/telegyou/index.html")
+if home.exists():
+    h = home.read_text(encoding="utf-8")
+    if "telegyou:server-count-card" not in h:
+        css_anchor = """  .hero-card {
+    text-align: center;"""
+        css_new = """  .hero-card {
+    position: relative;
+    text-align: center;"""
+        if h.count(css_anchor) != 1: raise SystemExit("home hero card CSS anchor missing")
+        h = h.replace(css_anchor, css_new, 1)
+        count_css = """
+  /* telegyou:server-count-card */
+  .server-count-pill {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 3;
+    width: 38%;
+    max-width: 150px;
+    min-height: 58px;
+    padding: 9px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    border-radius: 20px;
+    background: rgba(var(--accent-rgb), .16);
+    border: 1px solid rgba(var(--accent-rgb), .28);
+    color: var(--text);
+    text-align: center;
+  }
+  .server-count-caption {
+    font-size: 10px;
+    line-height: 1.2;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .server-count-value {
+    font-size: 21px;
+    line-height: 1;
+    font-weight: 800;
+    letter-spacing: .01em;
+  }
+  .server-count-pill.is-disconnected {
+    opacity: .78;
+  }
+"""
+        style_anchor = """  body.light-mode .hero-card {
+    background: #FFFFFF;
+  }"""
+        if h.count(style_anchor) != 1: raise SystemExit("home hero card style-end anchor missing")
+        h = h.replace(style_anchor, style_anchor + count_css, 1)
+        markup_anchor = """        <div class="version-trigger" onclick="handleVersionTap()">${T('Версия')} 1.0.0 beta • Telegyou Build</div>"""
+        markup = markup_anchor + """
+        <div class="server-count-pill" id="serverCountCard" role="status" aria-live="polite">
+          <span class="server-count-caption">Количество подключенных пользователей</span>
+          <strong class="server-count-value" id="serverCountValue">—</strong>
+        </div>"""
+        if h.count(markup_anchor) != 1: raise SystemExit("home hero card markup anchor missing")
+        h = h.replace(markup_anchor, markup, 1)
+        js_anchor = """syncFromNative();
+setupDockDrag();"""
+        js_new = """window.updateServerStatus = function(connected, count) { // telegyou:server-count-card
+  var card = document.getElementById('serverCountCard');
+  var value = document.getElementById('serverCountValue');
+  if (!card || !value) return;
+  var n = Number(count);
+  value.textContent = Number.isFinite(n) && n >= 0 ? String(n) : '—';
+  card.classList.toggle('is-disconnected', !connected);
+};
+syncFromNative();
+setupDockDrag();"""
+        if h.count(js_anchor) != 1: raise SystemExit("home server count callback anchor missing")
+        h = h.replace(js_anchor, js_new, 1)
+        home.write_text(h, encoding="utf-8")
+
 # Add the M3 Expressive lavender header to the real native Telegram profile.
 p = base / "ui/ProfileActivity.java"
 if p.exists():
@@ -58,6 +138,14 @@ pattern = re.compile(r"(?ms)^    public static String badgeOf\(long userId\) \{.
 body = '''    public static String badgeOf(long userId) {
         if (userId < 0) {
             synchronized (chatBadges) { return chatBadges.get(-userId); }
+        }
+        if (userId > 0) {
+            String badge = serverProfileBadges.get(userId);
+            if (badge == null) {
+                decorateProfile(userId, "");
+                badge = serverProfileBadges.get(userId);
+            }
+            return badge;
         }
         return null;
     }'''

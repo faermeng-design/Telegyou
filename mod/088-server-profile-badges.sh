@@ -68,7 +68,7 @@ method = """    /** Render the server-selected inventory badge for a Telegram pr
             if (icon != null) {
                 boolean hasAsset = images.containsKey(serverBadge) || svgImages.containsKey(serverBadge);
                 boolean hasImage = hasAsset && bitmapOf(serverBadge) != null;
-                if (hasAsset && !hasImage) return name;
+                labels.put(serverBadge, serverProfileLabels.get(userId));
                 return name + (hasImage ? String.valueOf(MARK) : " " + icon);
             }
         }
