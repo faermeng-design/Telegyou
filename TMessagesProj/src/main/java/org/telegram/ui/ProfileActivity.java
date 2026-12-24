@@ -5331,14 +5331,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             private final android.graphics.Paint telegyouHalo = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             @Override
             protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
                 if (userId != 0 && userId == getUserConfig().getClientUserId()
-                        && org.telegram.messenger.TelegyouExpressive.design() && getWidth() > 0 && getHeight() > 0
+                        && org.telegram.messenger.TelegyouExpressive.design() && getWidth() > dp(6) && getHeight() > dp(6)
                         && currentExpandAnimatorValue < 0.01f && !needInsetForStories()) {
+                    telegyouHalo.setStyle(android.graphics.Paint.Style.STROKE);
+                    telegyouHalo.setStrokeWidth(dp(3));
                     telegyouHalo.setColor(org.telegram.messenger.TelegyouExpressive.primaryContainer(Theme.isCurrentThemeDark()));
-                    float radius = Math.min(getWidth(), getHeight()) / 2f;
+                    float radius = Math.min(getWidth(), getHeight()) / 2f - dp(2);
                     canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, radius, telegyouHalo);
                 }
-                super.onDraw(canvas);
             }
             @Override
             public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
