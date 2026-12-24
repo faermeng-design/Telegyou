@@ -80,7 +80,7 @@ if p.exists():
     s = s.replace('return name + (hasImage ? String.valueOf(MARK) : " " + icon);', 'return name + (hasImage ? String.valueOf(MARK) : " " + icon);')
     # Enlarge inline badge artwork consistently wherever Telegram applies BadgeManager spans.
     s = s.replace("int telegyouSize = (int) (size * 1.2f);", "int telegyouSize = (int) (size * 1.65f);")
-    if "telegyou:active-profile-name" not in s:
+    if "public static String decorateUser(" not in s:
         anchor = "    public static String entityBadge("
         if anchor not in s:
             anchor = "    public static String decorateChat("

@@ -92,27 +92,29 @@ if p.exists():
 p = base / "ui/TelegyouOwnerFragment.java"
 if p.exists():
     s = p.read_text(encoding="utf-8")
-    old = 'content.addView(button(getParentActivity(), "Перенести иконки бейджей в Supabase", () -> {'
-    if old in s: s = s.replace(old, 'content.addView(button(getParentActivity(), "Проверить каталог иконок Supabase", () -> {', 1)
-    s = s.replace('"В Supabase скопировано изображений: " + result.optInt("uploaded", 0)\n                            + ". Копии на GitHub оставлены."',
-                  '"Каталог иконок Supabase проверен."')
-    user_anchor = '            card.addView(button(getParentActivity(), "Выдать бейдж", () -> chooseBadge(id, title)), lp(8));'
-    user_new = user_anchor + '''
-            card.addView(button(getParentActivity(), "Забрать бейдж", () -> chooseRevokeBadge(id, title, telegram)), lp(8));'''
+    old = to_ascii('content.addView(button(getParentActivity(), "Перенести иконки бейджей в Supabase", () -> {')
+    new = to_ascii('content.addView(button(getParentActivity(), "Проверить каталог иконок Supabase", () -> {')
+    if old in s: s = s.replace(old, new, 1)
+    old_result = to_ascii('"В Supabase скопировано изображений: " + result.optInt("uploaded", 0)')
+    new_result = to_ascii('"Каталог иконок Supabase проверен."')
+    s = s.replace(old_result, new_result, 1)
+    user_anchor = to_ascii('            card.addView(button(getParentActivity(), "Выдать бейдж", () -> chooseBadge(id, title)), lp(8));')
+    user_button = to_ascii('            card.addView(button(getParentActivity(), "Забрать бейдж", () -> chooseRevokeBadge(id, title, telegram)), lp(8));')
+    user_new = user_anchor + "\n" + user_button
     if "chooseRevokeBadge(id, title, telegram)" not in s:
         if s.count(user_anchor) != 1: raise SystemExit("owner user revoke button anchor missing")
         s = s.replace(user_anchor, user_new, 1)
-    entity_anchor = '''        content.addView(button(getParentActivity(), "Выдать бейдж боту или каналу", () -> {
+    entity_anchor = to_ascii('''        content.addView(button(getParentActivity(), "Выдать бейдж боту или каналу", () -> {
             entityUsername = entityInput.getText().toString().trim();
             chooseEntityBadge(entityUsername);
         }), lp(6));
-'''
-    entity_new = entity_anchor + '''        content.addView(button(getParentActivity(), "Снять бейдж у бота или канала", () ->
+''')
+    entity_button = to_ascii('''        content.addView(button(getParentActivity(), "Снять бейдж у бота или канала", () ->
                 removeEntityBadge(entityInput.getText().toString().trim())), lp(6));
-'''
-    if "Снять бейдж у бота или канала" not in s:
+''')
+    if "Снять бейдж у бота или каналу" not in s:
         if s.count(entity_anchor) != 1: raise SystemExit("owner entity revoke button anchor missing")
-        s = s.replace(entity_anchor, entity_new, 1)
+        s = s.replace(entity_anchor, entity_anchor + entity_button, 1)
     if "private void chooseRevokeBadge(" not in s:
         marker = "    private void loadIcon(String iconUrl, ImageView image) {"
         revoke_method = '''    private void chooseRevokeBadge(String userId, String userName, long telegramId) {
@@ -166,7 +168,7 @@ if p.exists():
 
 '''
         if s.count(marker) != 1: raise SystemExit("owner revoke method insertion anchor missing")
-        s = s.replace(marker, revoke_method + marker, 1)
+        s = s.replace(marker, to_ascii(revoke_method) + marker, 1)
     p.write_text(s, encoding="utf-8")
 
 # Use native Telegyou profile and quest/inventory fragments. The HTML is a visual reference;

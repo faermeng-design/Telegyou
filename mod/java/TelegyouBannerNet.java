@@ -78,7 +78,7 @@ public class TelegyouBannerNet {
             if (self) TelegyouProfileBanner.draw(view, canvas, width, height, fade);
             return;
         }
-        // Prefer the published server banner for the signed-in user as well as other users.
+        // Prefer the published server banner for the signed-in user as well as other users. // telegyou:server-banner-first-for-self
         Entry e = CACHE.get(userId);
         if (e == null) { e = readCachedEntry(userId); if (e != null) CACHE.put(userId, e); }
         if (e == null || e.until < System.currentTimeMillis()) load(view, userId);

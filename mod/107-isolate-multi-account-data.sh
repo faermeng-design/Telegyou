@@ -283,7 +283,7 @@ if p.exists():
                 return;
             }
         } // telegyou:self-banner-server-fallback"""
-    if "telegyou:self-banner-server-fallback" not in s:
+    if "telegyou:self-banner-server-fallback" not in s and "telegyou:server-banner-first-for-self" not in s:
         if s.count(old) != 1: raise SystemExit("self banner draw anchor missing")
         s = s.replace(old, new, 1)
         p.write_text(s, encoding="utf-8")

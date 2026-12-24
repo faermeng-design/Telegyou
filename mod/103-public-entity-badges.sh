@@ -4,12 +4,12 @@ python3 - <<'PY'
 from pathlib import Path
 
 manager = Path("TMessagesProj/src/main/java/org/telegram/messenger/BadgeManager.java")
-s = manager.read_text(encoding="ascii")
+s = manager.read_text(encoding="utf-8")
 if "telegyou:public-bot-badges" not in s:
     anchor = "private static volatile Map<String, String> channels = new HashMap<>();"
     if s.count(anchor) != 1:
         raise SystemExit("public bot badge: channels field anchor not found uniquely")
-    s = s.replace(anchor, anchor + "\\n    private static volatile Map<String, String> botUsers = new HashMap<>();\\n    private static final java.util.concurrent.ConcurrentHashMap<String, String> publicEntityBadges = new java.util.concurrent.ConcurrentHashMap<>();\\n    private static final java.util.concurrent.ConcurrentHashMap<String, Long> publicEntityBadgeTimes = new java.util.concurrent.ConcurrentHashMap<>();\\n    private static final java.util.Set<String> publicEntityBadgeRequests = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<String, Boolean>());", 1)
+    s = s.replace(anchor, anchor + "\n    private static volatile Map<String, String> botUsers = new HashMap<>();\n    private static final java.util.concurrent.ConcurrentHashMap<String, String> publicEntityBadges = new java.util.concurrent.ConcurrentHashMap<>();\n    private static final java.util.concurrent.ConcurrentHashMap<String, Long> publicEntityBadgeTimes = new java.util.concurrent.ConcurrentHashMap<>();\n    private static final java.util.Set<String> publicEntityBadgeRequests = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<String, Boolean>());", 1)
 
     anchor = "channels = newChannels;"
     if s.count(anchor) != 1:
@@ -94,7 +94,7 @@ if "telegyou:public-bot-badges" not in s:
 """
     i = s.rstrip().rfind("}")
     s = s[:i] + method + s[i:]
-    manager.write_text(s, encoding="ascii")
+    manager.write_text(s, encoding="utf-8")
 
 def replace_once(path, old, new, label):
     p = Path(path)
