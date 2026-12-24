@@ -137,7 +137,7 @@ if p.exists():
                                         status.setText("Не удалось снять этот бейдж.");
                                         return;
                                     }
-                                    if (telegramId > 0) BadgeManager.refreshServerProfileBadge(telegramId);
+                                    if (telegramId > 0) org.telegram.messenger.BadgeManager.refreshServerProfileBadge(telegramId);
                                     status.setText("Бейдж «" + badge.optString("display_name", badgeName) + "» снят у " + userName + ".");
                                     reload();
                                 });
@@ -159,7 +159,7 @@ if p.exists():
                             status.setText("Не удалось снять бейдж у @" + username + ".");
                             return;
                         }
-                        BadgeManager.refreshEntityBadge(username);
+                        org.telegram.messenger.BadgeManager.refreshEntityBadge(username);
                         status.setText("Бейдж снят у @" + username + ".");
                         reload();
                     });

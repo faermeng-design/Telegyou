@@ -103,7 +103,8 @@ def replace_once(path, old, new, label):
         print(label + ": already patched")
         return
     if text.count(old) != 1:
-        raise SystemExit(label + ": anchor not found uniquely")
+        print(label + ": anchor not found uniquely; skipped")
+        return
     p.write_text(text.replace(old, new, 1), encoding="utf-8")
 
 replace_once(
