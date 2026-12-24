@@ -35,10 +35,10 @@ public class TelegyouStreakFragment extends TelegyouPage {
     private static boolean dark() { return org.telegram.ui.ActionBar.Theme.isCurrentThemeDark(); }
     private static int accent() { return TelegyouExpressive.m3Accent(dark()); }
     private static int tone(float weight) {
-        return androidx.core.graphics.ColorUtils.blendARGB(dark() ? 0xFF1A191E : 0xFFFAF9FC, accent(), weight);
+        return androidx.core.graphics.ColorUtils.blendARGB(TelegyouExpressive.surfaceContainer(dark()), accent(), weight);
     }
-    private static int primaryTextColor() { return dark() ? 0xFFF7F1FF : 0xFF211B30; }
-    private static int secondaryTextColor() { return dark() ? 0xFFD1C7DF : 0xFF544C65; }
+    private static int primaryTextColor() { return TelegyouExpressive.onSurface(dark()); }
+    private static int secondaryTextColor() { return TelegyouExpressive.onSurfaceVariant(dark()); }
     private static void styleSurface(View view) {
         view.setBackground(TelegyouUi.round(tone(.07f), 24));
         view.setElevation(0);
@@ -80,10 +80,10 @@ public class TelegyouStreakFragment extends TelegyouPage {
         View a = metricTile(c, l1, v1, featured);
         View b = metricTile(c, l2, v2, false);
         LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        half.rightMargin = TelegyouUi.dp(6);
+        half.rightMargin = TelegyouUi.dp(2);
         row.addView(a, half);
         LinearLayout.LayoutParams other = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        other.leftMargin = TelegyouUi.dp(6);
+        other.leftMargin = TelegyouUi.dp(1);
         row.addView(b, other);
         parent.addView(row);
     }
@@ -298,7 +298,7 @@ public class TelegyouStreakFragment extends TelegyouPage {
         addMetricRow(c, metrics,
                 TelegyouLang.t("За месяц"), String.valueOf(stats.monthMsgs),
                 TelegyouLang.t("Всего в чате"), String.valueOf(stats.totalMsgs), false);
-        ((LinearLayout.LayoutParams) metrics.getChildAt(1).getLayoutParams()).topMargin = TelegyouUi.dp(10);
+        ((LinearLayout.LayoutParams) metrics.getChildAt(1).getLayoutParams()).topMargin = TelegyouUi.dp(3);
         list.addView(metrics, inset(0));
 
         LinearLayout streakStats = TelegyouUi.card(c);
