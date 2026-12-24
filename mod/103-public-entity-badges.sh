@@ -40,7 +40,7 @@ if "telegyou:public-bot-badges" not in s:
             String icon = icons.get(badge);
             if (icon == null) return title;
             boolean hasImage = (images.containsKey(badge) || svgImages.containsKey(badge)) && bitmapOf(badge) != null;
-            return title + " " + icon + (hasImage ? String.valueOf(MARK) : "");
+            return title + (hasImage ? String.valueOf(MARK) : " " + icon);
         } catch (Throwable ignored) { return title; }
     }
 
