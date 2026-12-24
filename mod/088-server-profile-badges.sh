@@ -159,5 +159,5 @@ if s.count(anchor) != 1:
     raise SystemExit("BadgeManager image anchor not found uniquely")
 s = s.replace(anchor, method + anchor, 1)
 open(p, "w", encoding="utf-8").write(s)
-print("server-selected profile badges enabled")
+print("server-selected profile badges enabled; refresh protection active")
 PY
