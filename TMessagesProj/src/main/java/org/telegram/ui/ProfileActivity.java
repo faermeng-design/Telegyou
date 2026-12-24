@@ -15728,6 +15728,30 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 color2 = applyPeerColor2(color2);
                 iconColor = Color.WHITE;
             }
+            if (org.telegram.messenger.TelegyouExpressive.design() && peerColor == null) {
+                boolean telegyouFabDark = Theme.isCurrentThemeDark();
+                color1 = org.telegram.messenger.TelegyouExpressive.m3Accent(telegyouFabDark);
+                iconColor = org.telegram.messenger.TelegyouExpressive.onM3Accent(telegyouFabDark);
+                color2 = ColorUtils.blendARGB(color1, iconColor, 0.12f);
+                android.graphics.drawable.GradientDrawable normal = new android.graphics.drawable.GradientDrawable();
+                normal.setColor(color1);
+                normal.setCornerRadius(dp(17));
+                android.graphics.drawable.GradientDrawable pressed = new android.graphics.drawable.GradientDrawable();
+                pressed.setColor(color2);
+                pressed.setCornerRadius(dp(24));
+                android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+                states.addState(new int[]{android.R.attr.state_pressed}, pressed);
+                states.addState(new int[]{}, normal);
+                if (writeButtonBgFor != writeButton || writeButtonBgColors[0] != color1 || writeButtonBgColors[1] != color2 || writeButtonBgColors[2] != iconColor) {
+                    writeButton.setBackground(states);
+                    writeButton.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.MULTIPLY));
+                    writeButtonBgFor = writeButton;
+                    writeButtonBgColors[0] = color1;
+                    writeButtonBgColors[1] = color2;
+                    writeButtonBgColors[2] = iconColor;
+                }
+                return;
+            }
             if (writeButtonBgFor == writeButton && writeButtonBgColors[0] == color1 && writeButtonBgColors[1] == color2 && writeButtonBgColors[2] == iconColor) {
                 return;
             }
