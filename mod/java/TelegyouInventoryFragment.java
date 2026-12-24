@@ -25,6 +25,8 @@ import org.telegram.ui.ActionBar.Theme;
 public final class TelegyouInventoryFragment extends BaseFragment {
     private LinearLayout content;
     private TextView status;
+    private LinearLayout badgeList;
+    private boolean saving;
     private long activeBadgeId = -1;
     private boolean destroyed;
 
@@ -65,16 +67,23 @@ public final class TelegyouInventoryFragment extends BaseFragment {
 
         TextView intro = text(context, "Только ваши полученные награды. Бейджи добавляются после подтверждения владельцем или сервером.", 15, Theme.key_windowBackgroundWhiteBlackText);
         intro.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
-        intro.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24), TelegyouExpressive.primaryContainer()));
+        intro.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24), tonal()));
         content.addView(intro, new LinearLayout.LayoutParams(-1, -2));
         if (TelegyouDataConsent.isPaired(context)) TelegyouDataConsent.addSettings(context, content);
         status = text(context, "Загружаю инвентарь…", 14, Theme.key_windowBackgroundWhiteGrayText);
         status.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(14), AndroidUtilities.dp(4), AndroidUtilities.dp(8));
         content.addView(status, new LinearLayout.LayoutParams(-1, -2));
+        badgeList = new LinearLayout(context);
+        badgeList.setOrientation(LinearLayout.VERTICAL);
+        content.addView(badgeList, new LinearLayout.LayoutParams(-1, -2));
         fragmentView = scroll;
         load();
         return scroll;
     }
+
+    private static int tonal() { return TelegyouExpressive.design() ? TelegyouExpressive.primaryContainer() : Theme.getColor(Theme.key_windowBackgroundGray); }
+    private static int surface() { return TelegyouExpressive.design() ? TelegyouExpressive.surfaceContainer() : Theme.getColor(Theme.key_windowBackgroundWhite); }
+    private static int surfaceHigh() { return TelegyouExpressive.design() ? TelegyouExpressive.surfaceContainerHigh() : Theme.getColor(Theme.key_windowBackgroundGray); }
 
     private static TextView text(Context c, String value, int size, int colorKey) {
         TextView t = new TextView(c);
@@ -101,7 +110,9 @@ public final class TelegyouInventoryFragment extends BaseFragment {
                 long selectedId = profile == null || profile.isNull("active_badge_id") ? -1 : profile.optLong("active_badge_id", -1);
                 AndroidUtilities.runOnUIThread(() -> {
                     if (destroyed || content == null) return;
-                    if (content.getChildCount() > 2) content.removeViews(2, content.getChildCount() - 2);
+                    badgeList.removeAllViews();
+                    saving = false;
+                    activeBadgeId = selectedId;
                     if (rows.length() == 0) {
                         status.setText("Инвентарь пока пуст. Награды появятся здесь после выдачи.");
                         return;
@@ -113,6 +124,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
             } catch (Throwable e) {
                 FileLog.e(e);
                 AndroidUtilities.runOnUIThread(() -> {
+                    saving = false;
                     if (!destroyed && status != null) status.setText("Не удалось загрузить инвентарь. Проверь соединение и настройки Supabase.");
                 });
             }
@@ -130,10 +142,10 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(14), AndroidUtilities.dp(16), AndroidUtilities.dp(14));
-        card.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(26), TelegyouExpressive.surfaceContainer()));
+        card.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(26), surface()));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = AndroidUtilities.dp(10);
-        content.addView(card, lp);
+        badgeList.addView(card, lp);
 
         FrameLayout iconHolder = new FrameLayout(getParentActivity());
         iconHolder.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(22), TelegyouExpressive.primaryContainer()));
@@ -166,15 +178,17 @@ public final class TelegyouInventoryFragment extends BaseFragment {
                 .show();
         iconHolder.setOnClickListener(details);
         labels.setOnClickListener(details);
-        TextView action = text(getParentActivity(), equipped ? "Снять" : "Надеть", 14, Theme.key_featuredStickers_buttonText);
+        TextView action = text(getParentActivity(), equipped ? "Снять" : "Надеть", 14, Theme.key_windowBackgroundWhiteBlackText);
         action.setGravity(Gravity.CENTER);
         action.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(9), AndroidUtilities.dp(12), AndroidUtilities.dp(9));
-        action.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(20), equipped ? TelegyouExpressive.primaryContainer() : TelegyouExpressive.surfaceContainerHigh()));
+        action.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(20), equipped ? TelegyouExpressive.primaryContainer() : surfaceHigh()));
         action.setOnClickListener(v -> equip(badgeId, equipped));
         card.addView(action);
     }
 
     private void equip(long badgeId, boolean currentlyEquipped) {
+        if (saving) return;
+        saving = true;
         if (status != null) status.setText("Сохраняю выбор бейджа…");
         new Thread(() -> {
             try {
