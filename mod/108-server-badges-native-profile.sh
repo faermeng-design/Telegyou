@@ -40,7 +40,7 @@ if p.exists():
 p = base / "messenger/BadgeManager.java"
 s = p.read_text(encoding="utf-8")
 pattern = re.compile(r"(?ms)^    private static synchronized void ensureLoaded\(\) \{.*?^    \}")
-s, n = pattern.subn("    private static synchronized void ensureLoaded() {\\n        cacheLoaded = true;\\n    }", s, count=1)
+s, n = pattern.subn("    private static synchronized void ensureLoaded() {\n        cacheLoaded = true;\n    }", s, count=1)
 if n != 1: raise SystemExit("badge loader method not found")
 pattern = re.compile(r"(?ms)^    public static String badgeOf\(long userId\) \{.*?^    \}")
 body = '''    public static String badgeOf(long userId) {
@@ -53,10 +53,10 @@ s, n = pattern.subn(body, s, count=1)
 if n != 1: raise SystemExit("legacy badge lookup method not found")
 old = "if (badge == null) badge = botUsers.get(username);"
 if old in s:
-    s = s.replace(old, "if (badge == null && user.bot) return title;\\n            if (badge == null) return decorateProfile(user.id, title);", 1)
+    s = s.replace(old, "if (badge == null && user.bot) return title;\n            if (badge == null) return decorateProfile(user.id, title);", 1)
 # Cache server-owned description for entity popup details.
 s = s.replace('labels.put(name, badge.optString("display_name", name));',
-              'labels.put(name, badge.optString("display_name", name));\\n                        infos.put(name, badge.optString("description", ""));', 1)
+              'labels.put(name, badge.optString("display_name", name));\n                        infos.put(name, badge.optString("description", ""));', 1)
 p.write_text(s, encoding="utf-8")
 
 # The profile's selected server badge is the sole badge appended to a person name.
@@ -83,7 +83,7 @@ if p.exists():
     s = p.read_text(encoding="utf-8")
     old = 'content.addView(button(getParentActivity(), "Перенести иконки бейджей в Supabase", () -> {'
     if old in s: s = s.replace(old, 'content.addView(button(getParentActivity(), "Проверить каталог иконок Supabase", () -> {', 1)
-    s = s.replace('"В Supabase скопировано изображений: " + result.optInt("uploaded", 0)\\n                            + ". Копии на GitHub оставлены."',
+    s = s.replace('"В Supabase скопировано изображений: " + result.optInt("uploaded", 0)\n                            + ". Копии на GitHub оставлены."',
                   '"Каталог иконок Supabase проверен."')
     user_anchor = '            card.addView(button(getParentActivity(), "Выдать бейдж", () -> chooseBadge(id, title)), lp(8));'
     user_new = user_anchor + '''
