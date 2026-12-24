@@ -13668,6 +13668,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 case VIEW_TYPE_TEXT_DETAIL_MULTILINE_2:
                 case VIEW_TYPE_TEXT_DETAIL:
                     TextDetailCell detailCell = (TextDetailCell) holder.itemView;
+                    if (myProfile && org.telegram.messenger.TelegyouExpressive.design()
+                            && (position == phoneRow || position == usernameRow || position == birthdayRow)) {
+                        android.graphics.drawable.Drawable card = Theme.createRoundRectDrawable(dp(24),
+                                org.telegram.messenger.TelegyouExpressive.surfaceContainer(Theme.isCurrentThemeDark()));
+                        detailCell.setBackground(new android.graphics.drawable.InsetDrawable(card, dp(12), dp(2), dp(12), dp(2)));
+                    } else {
+                        detailCell.setBackground(null);
+                    }
                     boolean containsQr = false;
                     boolean containsGift = false;
                     if (position == birthdayRow) {
