@@ -17,6 +17,7 @@ fields = """    private static final java.util.concurrent.ConcurrentHashMap<Long
     private static final java.util.concurrent.ConcurrentHashMap<Long, String> serverProfileDescriptions = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.concurrent.ConcurrentHashMap<Long, String> serverProfileEmojis = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.concurrent.ConcurrentHashMap<Long, Long> serverProfileBadgeTimes = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<Long, Long> serverProfileBadgeGenerations = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.Set<Long> serverProfileBadgeRequests = java.util.Collections.newSetFromMap(new java.util.concurrent.ConcurrentHashMap<Long, Boolean>());
 """
 if s.count(anchor) != 1:
@@ -30,7 +31,9 @@ method = """    /** Render the server-selected inventory badge for a Telegram pr
         Long checked = serverProfileBadgeTimes.get(userId);
         long now = System.currentTimeMillis();
         if ((checked == null || now - checked > 60000L) && serverProfileBadgeRequests.add(userId)) {
+            final long generation = serverProfileBadgeGenerations.getOrDefault(userId, 0L);
             org.telegram.ui.TelegyouTestQuest.profileBadge(userId, (result, error) -> {
+                if (generation != serverProfileBadgeGenerations.getOrDefault(userId, 0L)) return;
                 serverProfileBadgeRequests.remove(userId);
                 if (error == null) {
                     JSONObject badge = result == null ? null : result.optJSONObject("badge");
@@ -77,12 +80,14 @@ method = """    /** Render the server-selected inventory badge for a Telegram pr
 
     public static void refreshServerProfileBadge(long userId) { // telegyou:refresh-server-badge
         if (userId <= 0) return;
+        serverProfileBadgeGenerations.merge(userId, 1L, (a, b) -> a + b);
         serverProfileBadgeTimes.remove(userId);
         serverProfileBadgeRequests.remove(userId);
         serverProfileBadges.remove(userId);
         serverProfileLabels.remove(userId);
         serverProfileDescriptions.remove(userId);
         serverProfileEmojis.remove(userId);
+        decorateProfile(userId, "");
         org.telegram.messenger.NotificationCenter.getGlobalInstance().postNotificationName(
                 org.telegram.messenger.NotificationCenter.updateInterfaces,
                 org.telegram.messenger.MessagesController.UPDATE_MASK_NAME);
