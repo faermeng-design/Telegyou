@@ -8226,6 +8226,11 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             setOrientation(LinearLayout.VERTICAL);
             setGravity(Gravity.CENTER);
 
+            if (org.telegram.messenger.TelegyouExpressive.design()) {
+                emptyImageView.setBackground(Theme.createRoundRectDrawable(dp(28),
+                        org.telegram.messenger.TelegyouExpressive.primaryContainer(Theme.isCurrentThemeDark())));
+                emptyImageView.setPadding(dp(16), dp(16), dp(16), dp(16));
+            }
             addView(emptyImageView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
 
             ThemeBind.textColor(emptyTextView, Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider);
