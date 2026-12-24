@@ -27,6 +27,26 @@ if p.exists():
         raise SystemExit("existing server stats bridge callback missing")
     p.write_text(s, encoding="utf-8")
 
+# Add the M3 Expressive lavender header to the real native Telegram profile.
+p = base / "ui/ProfileActivity.java"
+if p.exists():
+    s = p.read_text(encoding="utf-8")
+    old = """                if (userId != 0) { // telegyou:banner
+                    org.telegram.messenger.TelegyouBannerNet.draw"""
+    new = """                if (userId != 0) { // telegyou:banner
+                    if (userId == getUserConfig().getClientUserId()) { // telegyou:m3-profile-header
+                        android.graphics.Paint telegyouHeaderPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                        telegyouHeaderPaint.setShader(new android.graphics.LinearGradient(
+                                0, 0, 0, y1, 0xFF76509A, 0xFFB46CCB, android.graphics.Shader.TileMode.CLAMP));
+                        canvas.drawRoundRect(0, 0, getMeasuredWidth(), y1,
+                                AndroidUtilities.dp(24), AndroidUtilities.dp(24), telegyouHeaderPaint);
+                    }
+                    org.telegram.messenger.TelegyouBannerNet.draw"""
+    if "telegyou:m3-profile-header" not in s:
+        if s.count(old) != 1: raise SystemExit("profile header M3 anchor missing")
+        s = s.replace(old, new, 1)
+        p.write_text(s, encoding="utf-8")
+
 # GitHub badges.json is no longer an assignment or fallback source. Keep only the
 # negative-ID cache needed by server-assigned channels; all person badges come from profile_badge.
 p = base / "messenger/BadgeManager.java"
