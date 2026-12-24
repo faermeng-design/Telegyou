@@ -115,11 +115,16 @@ if p.exists():
                     org.telegram.messenger.TelegyouBannerNet.draw"""
     new = """                if (userId != 0) { // telegyou:banner
                     if (userId == getUserConfig().getClientUserId()) { // telegyou:m3-profile-header
-                        android.graphics.Paint telegyouHeaderPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                        telegyouHeaderPaint.setShader(new android.graphics.LinearGradient(
-                                0, 0, 0, y1, 0xFF76509A, 0xFFB46CCB, android.graphics.Shader.TileMode.CLAMP));
-                        canvas.drawRoundRect(0, 0, getMeasuredWidth(), y1,
-                                AndroidUtilities.dp(24), AndroidUtilities.dp(24), telegyouHeaderPaint);
+                        if (org.telegram.messenger.TelegyouExpressive.design()) {
+                            boolean dark = Theme.isCurrentThemeDark();
+                            android.graphics.Paint telegyouHeaderPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                            int surface = org.telegram.messenger.TelegyouExpressive.surfaceContainer(dark);
+                            int tonal = org.telegram.messenger.TelegyouExpressive.primaryContainer(dark);
+                            telegyouHeaderPaint.setShader(new android.graphics.LinearGradient(
+                                    0, 0, 0, Math.max(1f, y1), tonal, surface, android.graphics.Shader.TileMode.CLAMP));
+                            canvas.drawRoundRect(0, 0, getMeasuredWidth(), y1,
+                                    AndroidUtilities.dp(28), AndroidUtilities.dp(28), telegyouHeaderPaint);
+                        }
                     }
                     org.telegram.messenger.TelegyouBannerNet.draw"""
     if "telegyou:m3-profile-header" not in s:
