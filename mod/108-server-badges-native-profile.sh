@@ -168,7 +168,7 @@ p.write_text(s, encoding="utf-8")
 # Keep the profile popup bound to the same server metadata and enlarge fixed artwork once.
 s = p.read_text(encoding="utf-8")
 # Preserve a single rendered badge: image-backed badges use MARK; emoji-only badges use icon.
-s = s.replace("int telegyouSize = (int) (size * 1.2f);", "int telegyouSize = (int) (size * 1.65f);")
+s = s.replace("int telegyouSize = (int) (size * 1.2f);", "int telegyouSize = (int) (size * 1.95f);")
 p.write_text(s, encoding="utf-8")
 
 # Match icon dimensions in the native inventory screen.
