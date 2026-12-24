@@ -23,16 +23,8 @@ p = base / "ui/TelegyouWebFragment.java"
 if p.exists():
     s = p.read_text(encoding="utf-8")
     s = s.replace("presentFragment(new TelegyouBadgeAdmin());", "presentFragment(new TelegyouOwnerFragment());")
-    old = '''                if (web != null) web.evaluateJavascript(
-                            "window.updateServerStatus && window.updateServerStatus(" + connected + "," + count + ");", null);'''
-    new = '''                if (web != null) {
-                        String js = "(function(c,n){var e=[].slice.call(document.querySelectorAll('*')).filter(function(x){return x.children.length===0&&x.textContent.trim()==='Твой Telegyou';})[0];if(!e)return;var w=window.innerWidth||document.documentElement.clientWidth,h=e,p=null;while(h&&h!==document.body){var r=h.getBoundingClientRect();if(r.width>w*.65&&r.height>=55&&r.height<=190){p=h;break;}h=h.parentElement;}if(!p)p=e.parentElement;if(!p)return;p.style.position='relative';var b=document.getElementById('telegyouConnectedUsers');if(!b){b=document.createElement('div');b.id='telegyouConnectedUsers';b.style.cssText='position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:2;padding:8px 11px;border-radius:18px;background:rgba(255,255,255,.16);color:white;font:600 12px sans-serif;max-width:40%;text-align:center;box-sizing:border-box';p.appendChild(b);}b.textContent=c?'Количество подключенных пользователей: '+n:'Вы не подключены к серверу Telegyou';})(" + connected + "," + count + ");";
-                        web.evaluateJavascript(js, null);
-                    }'''
-    if "window.updateServerStatus && window.updateServerStatus(" in s:
-        s = s.replace(old, new, 1)
-    elif "telegyouConnectedUsers" not in s:
-        raise SystemExit("server count bridge anchor missing")
+    if "window.updateServerStatus && window.updateServerStatus(" not in s:
+        raise SystemExit("existing server stats bridge callback missing")
     p.write_text(s, encoding="utf-8")
 
 # GitHub badges.json is no longer an assignment or fallback source. Keep only the
