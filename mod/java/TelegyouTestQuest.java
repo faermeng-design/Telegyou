@@ -61,7 +61,7 @@ public final class TelegyouTestQuest {
         }, "telegyou-telegram-pairing").start();
     }
 
-    private static String accessToken(Context c) throws Exception {
+    private static synchronized String accessToken(Context c) throws Exception {
         android.content.SharedPreferences p = c.getSharedPreferences("telegyou_banner_session", Context.MODE_PRIVATE);
         String access = p.getString("access", "");
         String refresh = p.getString("refresh", "");
