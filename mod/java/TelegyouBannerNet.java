@@ -74,17 +74,19 @@ public class TelegyouBannerNet {
 
     /** Вызывается из шапки профиля при каждой отрисовке. */
     public static void draw(View view, Canvas canvas, long userId, boolean self, int width, int height, float fade) {
-        if (self) {
-            TelegyouProfileBanner.draw(view, canvas, width, height, fade);
-            return;
-        }
         if (userId <= 0) {
+            if (self) TelegyouProfileBanner.draw(view, canvas, width, height, fade);
             return;
         }
+        // Prefer the published server banner for the signed-in user as well as other users.
         Entry e = CACHE.get(userId);
         if (e == null) { e = readCachedEntry(userId); if (e != null) CACHE.put(userId, e); }
         if (e == null || e.until < System.currentTimeMillis()) load(view, userId);
         if (e == null) e = CACHE.get(userId);
+        if (e == null && self) {
+            TelegyouProfileBanner.draw(view, canvas, width, height, fade);
+            return;
+        }
         if (e != null && e.hasVideo) {
             TelegyouBannerVideo.Anim anim = TelegyouBannerVideo.get(userId);
             if (anim == null) {
@@ -102,6 +104,8 @@ public class TelegyouBannerNet {
         }
         if (e != null && e.bitmap != null) {
             TelegyouProfileBanner.drawBitmap(canvas, e.bitmap, width, height, fade);
+        } else if (self) {
+            TelegyouProfileBanner.draw(view, canvas, width, height, fade);
         }
     }
 
@@ -364,6 +368,7 @@ public class TelegyouBannerNet {
             }
             int code = c.getResponseCode();
             if (code == 200) {
+                invalidateUser(self);
                 setPublished(self, banner != null);
                 File video = banner != null ? TelegyouProfileBanner.getVideoFile() : null;
                 if (video != null) {
