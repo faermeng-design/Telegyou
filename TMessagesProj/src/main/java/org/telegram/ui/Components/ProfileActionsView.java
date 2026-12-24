@@ -57,6 +57,13 @@ public class ProfileActionsView extends View {
     private final List<Action> actions = new ArrayList<>();
     private final Paint paint = new Paint();
     private final Paint shaderPaint = new Paint();
+    private final Paint expressivePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Path expressivePath = new android.graphics.Path();
+    private final float[] expressiveRadii = new float[8];
+
+    private boolean expressiveActions() {
+        return mode == MODE_MY_PROFILE && parentExpanded < 0.01f && org.telegram.messenger.TelegyouExpressive.design();
+    }
     private float parentExpanded;
 
     public boolean isAnimatingCallAction = false;
@@ -207,7 +214,7 @@ public class ProfileActionsView extends View {
         int w = getMeasuredWidth();
         if (w <= 0) return;
 
-        float betweenPadding = xpadding / 2f;
+        float betweenPadding = expressiveActions() ? dp(3) : xpadding / 2f;
         float width = (w - betweenPadding * Math.max(0, activeCount - 1) - xpadding * 2f) / Math.max(1, activeCount);
 
         this.radialGradient = new RadialGradient(
@@ -237,7 +244,7 @@ public class ProfileActionsView extends View {
 
     private float getItemWidth() {
         int w = getMeasuredWidth();
-        float betweenPadding = xpadding / 2f;
+        float betweenPadding = expressiveActions() ? dp(3) : xpadding / 2f;
         return (w - betweenPadding * (activeCount - 1) - xpadding * 2f) / activeCount;
     }
 
@@ -255,12 +262,12 @@ public class ProfileActionsView extends View {
 
         float height = Math.max(0f, currentHeight - ypadding - top);
 
-        if (height <= 0f) {
+        if (height <= 0f || activeCount <= 0) {
             hideUnusedGlass();
             return;
         }
 
-        final float betweenPadding = xpadding / 2f;
+        final float betweenPadding = expressiveActions() ? dp(3) : xpadding / 2f;
         final float width = getItemWidth();
         float left = xpadding;
         float r = getRoundRadius();
@@ -303,6 +310,19 @@ public class ProfileActionsView extends View {
                 action.rect.width() / 2.0f * (1.0f - action.getScale()),
                 action.rect.height() / 2.0f * (1.0f - action.getScale())
             );
+            if (expressiveActions()) {
+                float outer = dp(24), inner = dp(10);
+                float l = action == firstAction ? outer : inner;
+                float rr = action == lastAction ? outer : inner;
+                expressiveRadii[0] = expressiveRadii[1] = expressiveRadii[6] = expressiveRadii[7] = l;
+                expressiveRadii[2] = expressiveRadii[3] = expressiveRadii[4] = expressiveRadii[5] = rr;
+                expressivePath.reset();
+                expressivePath.addRoundRect(AndroidUtilities.rectTmp, expressiveRadii, android.graphics.Path.Direction.CW);
+                expressivePaint.setColor(org.telegram.messenger.TelegyouExpressive.primaryContainer(Theme.isCurrentThemeDark()));
+                expressivePaint.setAlpha((int)(255 * action.getAlpha() * alphaFraction1));
+                canvas.drawPath(expressivePath, expressivePaint);
+                continue;
+            }
             if (glassFactory != null) {
                 drawGlass(canvas, AndroidUtilities.rectTmp, r, action.getAlpha() * alphaFraction1);
                 continue;
@@ -374,7 +394,7 @@ public class ProfileActionsView extends View {
         // over the photo the buttons are the dimmed photo on every Android (see ProfileButtonsGlass): white icons there
         final float useFilledWhiteIcon = !isButtonColorLight ? 1 : MathUtils.clamp((parentExpanded - 0.75f) / 0.25f, 0, 1);
 
-        final int textColor = ColorUtils.blendARGB(Color.BLACK, Color.WHITE, useFilledWhiteIcon);
+        final int textColor = expressiveActions() ? (ColorUtils.calculateLuminance(org.telegram.messenger.TelegyouExpressive.primaryContainer(Theme.isCurrentThemeDark())) > 0.42 ? Color.BLACK : Color.WHITE) : ColorUtils.blendARGB(Color.BLACK, Color.WHITE, useFilledWhiteIcon);
         if (lastColorFilter == null || lastColorFilterColor != textColor) {
             lastColorFilterColor = textColor;
             lastColorFilter = new PorterDuffColorFilter(textColor, PorterDuff.Mode.SRC_IN);
@@ -898,7 +918,7 @@ public class ProfileActionsView extends View {
         float callAnimateFromY = callView.getTop();
         if (isOpen) {
             int c = actions.size();
-            final float betweenPadding = xpadding / 2f;
+            final float betweenPadding = expressiveActions() ? dp(3) : xpadding / 2f;
             final float width = getItemWidth();
             float left = xpadding;
 
