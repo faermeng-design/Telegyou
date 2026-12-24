@@ -77,7 +77,7 @@ p = Path("TMessagesProj/src/main/java/org/telegram/messenger/BadgeManager.java")
 if p.exists():
     s = p.read_text(encoding="utf-8")
     # The ImageSpan needs its emoji immediately before the invisible marker.
-    s = s.replace('return name + (hasImage ? String.valueOf(MARK) : " " + icon);', 'return name + " " + icon + (hasImage ? String.valueOf(MARK) : "");')
+    s = s.replace('return name + (hasImage ? String.valueOf(MARK) : " " + icon);', 'return name + (hasImage ? String.valueOf(MARK) : " " + icon);')
     # Enlarge inline badge artwork consistently wherever Telegram applies BadgeManager spans.
     s = s.replace("int telegyouSize = (int) (size * 1.2f);", "int telegyouSize = (int) (size * 1.65f);")
     if "telegyou:active-profile-name" not in s:
