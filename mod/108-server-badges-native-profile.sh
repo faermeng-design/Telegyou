@@ -26,7 +26,7 @@ if p.exists():
     old = '''                if (web != null) web.evaluateJavascript(
                             "window.updateServerStatus && window.updateServerStatus(" + connected + "," + count + ");", null);'''
     new = '''                if (web != null) {
-                        String js = "(function(c,n){var e=[].slice.call(document.querySelectorAll('*')).filter(function(x){return x.children.length===0&&x.textContent.trim()==='Твой Telegyou';})[0];if(!e)return;var h=e.parentElement&&e.parentElement.parentElement?e.parentElement.parentElement:e.parentElement;if(!h)return;h.style.position='relative';var b=document.getElementById('telegyouConnectedUsers');if(!b){b=document.createElement('div');b.id='telegyouConnectedUsers';b.style.cssText='position:absolute;right:10px;top:10px;z-index:2;padding:8px 11px;border-radius:18px;background:rgba(255,255,255,.16);color:white;font:600 12px sans-serif;max-width:45%;text-align:center';h.appendChild(b);}b.textContent=c?'Количество подключённых пользователей: '+n:'Вы не подключены к серверу Telegyou';})(" + connected + "," + count + ");";
+                        String js = "(function(c,n){var e=[].slice.call(document.querySelectorAll('*')).filter(function(x){return x.children.length===0&&x.textContent.trim()==='Твой Telegyou';})[0];if(!e)return;var w=window.innerWidth||document.documentElement.clientWidth,h=e,p=null;while(h&&h!==document.body){var r=h.getBoundingClientRect();if(r.width>w*.65&&r.height>=55&&r.height<=190){p=h;break;}h=h.parentElement;}if(!p)p=e.parentElement;if(!p)return;p.style.position='relative';var b=document.getElementById('telegyouConnectedUsers');if(!b){b=document.createElement('div');b.id='telegyouConnectedUsers';b.style.cssText='position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:2;padding:8px 11px;border-radius:18px;background:rgba(255,255,255,.16);color:white;font:600 12px sans-serif;max-width:40%;text-align:center;box-sizing:border-box';p.appendChild(b);}b.textContent=c?'Количество подключенных пользователей: '+n:'Вы не подключены к серверу Telegyou';})(" + connected + "," + count + ");";
                         web.evaluateJavascript(js, null);
                     }'''
     if "window.updateServerStatus && window.updateServerStatus(" in s:
@@ -62,8 +62,7 @@ p.write_text(s, encoding="utf-8")
 # The profile's selected server badge is the sole badge appended to a person name.
 # Keep the profile popup bound to the same server metadata and enlarge fixed artwork once.
 s = p.read_text(encoding="utf-8")
-s = s.replace('return name + (hasImage ? String.valueOf(MARK) : " " + icon);',
-              'return name + " " + icon + (hasImage ? String.valueOf(MARK) : "");')
+# Preserve a single rendered badge: image-backed badges use MARK; emoji-only badges use icon.
 s = s.replace("int telegyouSize = (int) (size * 1.2f);", "int telegyouSize = (int) (size * 1.65f);")
 p.write_text(s, encoding="utf-8")
 
