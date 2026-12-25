@@ -7,6 +7,7 @@ sys.path.insert(0, "mod")
 from _ascii import install
 
 # One local Supabase session per Telegram account on the same device.
+# Recovery build: verify revoked-token handling and explicit re-pairing.
 helper = r"""package org.telegram.ui;
 
 import android.content.Context;
