@@ -165,22 +165,27 @@ public final class TelegyouBannerFragment extends BaseFragment {
         }, "telegyou-banner-upload").start();
     }
 
-    static String authUser(Context c) throws Exception {
+    private static long authRetryAfter;
+    static synchronized String authUser(Context c) throws Exception {
         android.content.SharedPreferences p = c.getSharedPreferences("telegyou_banner_session", Context.MODE_PRIVATE);
         String refresh = p.getString("refresh", "");
         String access = p.getString("access", "");
         long expires = p.getLong("expires", 0);
         JSONObject data;
         if (!refresh.isEmpty() && expires > System.currentTimeMillis() + 60000 && !access.isEmpty()) return p.getString("user", "{}");
+        if (android.os.SystemClock.elapsedRealtime() < authRetryAfter) throw new java.io.IOException("Supabase authentication retry delayed");
         if (!refresh.isEmpty()) {
             try {
                 data = new JSONObject(read(request("/auth/v1/token?grant_type=refresh_token", "POST", null, "application/json", new JSONObject().put("refresh_token", refresh).toString().getBytes("UTF-8"))));
             } catch (Throwable refreshError) {
+                authRetryAfter = android.os.SystemClock.elapsedRealtime() + 60000L;
                 throw new java.io.IOException("Не удалось восстановить Supabase-сессию. Повтори попытку при стабильном подключении.", refreshError);
             }
         } else {
             data = new JSONObject(read(request("/auth/v1/signup", "POST", null, "application/json", "{}".getBytes("UTF-8"))));
         }
+        if (data.optString("access_token", "").isEmpty() || data.optString("refresh_token", "").isEmpty()) throw new java.io.IOException("Incomplete Supabase session");
+        authRetryAfter = 0;
         p.edit().putString("access", data.optString("access_token"))
                 .putString("refresh", data.optString("refresh_token"))
                 .putLong("expires", System.currentTimeMillis() + data.optLong("expires_in", 3600) * 1000L)
@@ -189,7 +194,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
         return (user == null ? new JSONObject() : user).toString();
     }
 
-    static String anonymousAccessToken(Context c) throws Exception {
+    static synchronized String anonymousAccessToken(Context c) throws Exception {
         authUser(c);
         return c.getSharedPreferences("telegyou_banner_session", Context.MODE_PRIVATE).getString("access", "");
     }
