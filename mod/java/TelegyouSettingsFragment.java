@@ -140,6 +140,7 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         connectParams.topMargin = TelegyouUi.dp(8);
         profileInfo.addView(serverConnectButton, connectParams);
 
+        // Live count of linked Telegram accounts, not anonymous sessions.
         LinearLayout counter = new LinearLayout(c);
         counter.setOrientation(LinearLayout.VERTICAL);
         counter.setGravity(Gravity.CENTER);
