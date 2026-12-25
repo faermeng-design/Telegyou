@@ -20,12 +20,12 @@ public final class TelegyouDataConsent {
     private static final String PREFS = "telegyou_data_consent";
     private TelegyouDataConsent() {}
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
-    public static boolean isPaired(Context c) { return prefs(c).getBoolean("paired", false); }
+    public static boolean isPaired(Context c) { return prefs(c).getBoolean("paired", false) && !TelegyouBannerFragment.requiresPairing(c); }
 
     public static void maybeShowFirstRun() {
         AndroidUtilities.runOnUIThread(() -> {
             Activity activity = LaunchActivity.instance;
-            if (activity == null || isPaired(activity) || prefs(activity).getBoolean("prompt_seen", false)) return;
+            if (activity == null || isPaired(activity) || (prefs(activity).getBoolean("prompt_seen", false) && !TelegyouBannerFragment.requiresPairing(activity))) return;
             try {
                 if (org.telegram.messenger.UserConfig.getInstance(org.telegram.messenger.UserConfig.selectedAccount).getClientUserId() <= 0) return;
             } catch (Throwable ignored) { return; }
