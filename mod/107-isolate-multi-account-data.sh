@@ -53,10 +53,12 @@ new = '''    private static SharedPreferences prefs(Context c) { return prefsFor
     }
     public static void markPairedForAccount(Context c, String accountId) {
         prefsForAccount(c, accountId).edit().putBoolean("paired", true).putBoolean("consent", true).putBoolean("prompt_seen", true).apply();
+        TelegyouAccountSession.sessionPrefs(c, accountId).edit().remove("requires_pairing").apply();
     }'''
 if "prefsForAccount(Context c, String accountId)" not in s:
     if s.count(old) != 1: raise SystemExit("consent preferences anchor missing")
     s = s.replace(old, new, 1)
+s = s.replace('prefs(c).edit().putBoolean("paired", true).apply();', 'prefs(c).edit().putBoolean("paired", true).apply(); TelegyouAccountSession.sessionPrefs(c).edit().remove("requires_pairing").apply();')
 p.write_text(s, encoding="utf-8")
 
 # Replace the shared auth session with a Telegram-account session. The legacy session is
