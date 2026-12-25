@@ -140,6 +140,22 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         connectParams.topMargin = TelegyouUi.dp(8);
         profileInfo.addView(serverConnectButton, connectParams);
 
+        LinearLayout counter = new LinearLayout(c);
+        counter.setOrientation(LinearLayout.VERTICAL);
+        counter.setGravity(Gravity.CENTER);
+        counter.setPadding(TelegyouUi.dp(8), TelegyouUi.dp(10), TelegyouUi.dp(8), TelegyouUi.dp(10));
+        boolean counterDark = org.telegram.ui.ActionBar.Theme.isCurrentThemeDark();
+        counter.setBackground(org.telegram.ui.ActionBar.Theme.createRoundRectDrawable(
+                TelegyouUi.dp(20), TelegyouExpressive.primaryContainer(counterDark)));
+        TextView counterValue = TelegyouUi.text(c, "—", 26, TelegyouExpressive.onSurface(counterDark), true);
+        counterValue.setGravity(Gravity.CENTER);
+        counter.addView(counterValue, TelegyouUi.matchWrap());
+        TextView counterLabel = TelegyouUi.text(c, "Подключено", 11, TelegyouExpressive.onSurfaceVariant(counterDark), false);
+        counterLabel.setGravity(Gravity.CENTER);
+        counter.addView(counterLabel, TelegyouUi.matchWrap());
+        LinearLayout.LayoutParams counterParams = new LinearLayout.LayoutParams(TelegyouUi.dp(92), ViewGroup.LayoutParams.WRAP_CONTENT);
+        counterParams.leftMargin = TelegyouUi.dp(8);
+        hero.addView(counter, counterParams);
         list.addView(hero, TelegyouUi.matchWrap());
         TelegyouTestQuest.call("server_stats", (result, error) -> {
             if (serverConnectionText == null || fragmentView == null) return;
@@ -149,10 +165,11 @@ public class TelegyouSettingsFragment extends TelegyouPage {
                 return;
             }
             int count = result.optInt("connected_users", 0);
+            counterValue.setText(String.valueOf(count));
             boolean connected = result.optBoolean("connected", false);
             serverConnectionText.setText(connected
-                    ? "Количество подключенных пользователей: " + count
-                    : "Вы не подключены к серверу Telegyou\nКоличество подключенных пользователей: " + count);
+                    ? "Сервер подключён"
+                    : "Вы не подключены к серверу Telegyou");
             serverConnectButton.setVisibility(connected ? View.GONE : View.VISIBLE);
         });
         if (ownerAdmin) {
