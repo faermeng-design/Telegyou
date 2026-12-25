@@ -52,7 +52,7 @@ public final class TelegyouTestQuest {
             JSONObject result = null; Throwable error = null;
             try {
                 Context c = ApplicationLoader.applicationContext;
-                String token = "pairing_start".equals(action) ? TelegyouBannerFragment.pairingAccessToken(c) : accessToken(c);
+                String token = TelegyouBannerFragment.pairingAccessToken(c);
                 JSONObject body = new JSONObject().put("action", action);
                 result = new JSONObject(read(request("/functions/v1/telegram-pairing", "POST", token, body.toString())));
             } catch (Throwable t) { error = t; }
