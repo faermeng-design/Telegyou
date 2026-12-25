@@ -18,6 +18,7 @@ import org.telegram.messenger.AndroidUtilities;
 /** Explicit opt-in and Telegram-backed Supabase account pairing for quests and inventory. */
 public final class TelegyouDataConsent {
     private static final String PREFS = "telegyou_data_consent";
+    private static boolean recoveryPromptShown;
     private TelegyouDataConsent() {}
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
     public static boolean isPaired(Context c) { return prefs(c).getBoolean("paired", false) && !TelegyouBannerFragment.requiresPairing(c); }
@@ -29,6 +30,10 @@ public final class TelegyouDataConsent {
             try {
                 if (org.telegram.messenger.UserConfig.getInstance(org.telegram.messenger.UserConfig.selectedAccount).getClientUserId() <= 0) return;
             } catch (Throwable ignored) { return; }
+            if (TelegyouBannerFragment.requiresPairing(activity)) {
+                if (recoveryPromptShown) return;
+                recoveryPromptShown = true;
+            }
             prefs(activity).edit().putBoolean("prompt_seen", true).apply();
             showConsent(activity, () -> start(activity));
         });
@@ -47,6 +52,8 @@ public final class TelegyouDataConsent {
                     if (error == null && result != null && result.optBoolean("linked", false)) {
                         prefs(c).edit().putBoolean("paired", true).apply();
                         if (onPaired != null) onPaired.run();
+                    } else if (error != null) {
+                        new AlertDialog.Builder(c).setMessage("Не удалось проверить подключение к серверу. Повторите попытку позже или подключитесь заново.").setPositiveButton("Понятно", null).show();
                     } else {
                         new AlertDialog.Builder(c).setMessage("Привязка ещё не подтверждена. Откройте бота по ссылке из Telegyou и нажмите Start.").setPositiveButton("Понятно", null).show();
                     }
