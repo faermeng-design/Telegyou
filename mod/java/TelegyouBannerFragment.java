@@ -166,6 +166,10 @@ public final class TelegyouBannerFragment extends BaseFragment {
     }
 
     private static long authRetryAfter;
+    static boolean requiresPairing(Context c) {
+        return c.getSharedPreferences("telegyou_banner_session", Context.MODE_PRIVATE).getBoolean("requires_pairing", false);
+    }
+
     static synchronized String authUser(Context c) throws Exception {
         android.content.SharedPreferences p = c.getSharedPreferences("telegyou_banner_session", Context.MODE_PRIVATE);
         String refresh = p.getString("refresh", "");
@@ -178,6 +182,11 @@ public final class TelegyouBannerFragment extends BaseFragment {
             try {
                 data = new JSONObject(read(request("/auth/v1/token?grant_type=refresh_token", "POST", null, "application/json", new JSONObject().put("refresh_token", refresh).toString().getBytes("UTF-8"))));
             } catch (Throwable refreshError) {
+                String detail = refreshError.getMessage();
+                if (detail != null && detail.contains("Supabase HTTP 400:") &&
+                        (detail.contains("refresh_token_already_used") || detail.contains("refresh_token_not_found"))) {
+                    p.edit().putBoolean("requires_pairing", true).apply();
+                }
                 authRetryAfter = android.os.SystemClock.elapsedRealtime() + 60000L;
                 throw new java.io.IOException("Не удалось восстановить Supabase-сессию. Повтори попытку при стабильном подключении.", refreshError);
             }
@@ -186,7 +195,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
         }
         if (data.optString("access_token", "").isEmpty() || data.optString("refresh_token", "").isEmpty()) throw new java.io.IOException("Incomplete Supabase session");
         authRetryAfter = 0;
-        p.edit().putString("access", data.optString("access_token"))
+        p.edit().remove("requires_pairing").putString("access", data.optString("access_token"))
                 .putString("refresh", data.optString("refresh_token"))
                 .putLong("expires", System.currentTimeMillis() + data.optLong("expires_in", 3600) * 1000L)
                 .putString("user", (data.optJSONObject("user") == null ? new JSONObject() : data.optJSONObject("user")).toString()).apply();
@@ -219,7 +228,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
             if (access.isEmpty() || refresh.isEmpty() || data.optJSONObject("user") == null)
                 throw new java.io.IOException("Incomplete Supabase recovery session");
             c.getSharedPreferences("telegyou_banner_session", Context.MODE_PRIVATE).edit()
-                    .putString("access", access).putString("refresh", refresh)
+                    .remove("requires_pairing").putString("access", access).putString("refresh", refresh)
                     .putLong("expires", System.currentTimeMillis() + data.optLong("expires_in", 3600) * 1000L)
                     .putString("user", data.getJSONObject("user").toString()).apply();
             authRetryAfter = 0;
