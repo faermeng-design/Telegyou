@@ -61,29 +61,8 @@ public final class TelegyouTestQuest {
         }, "telegyou-telegram-pairing").start();
     }
 
-    private static synchronized String accessToken(Context c) throws Exception {
-        android.content.SharedPreferences p = c.getSharedPreferences("telegyou_banner_session", Context.MODE_PRIVATE);
-        String access = p.getString("access", "");
-        String refresh = p.getString("refresh", "");
-        long expires = p.getLong("expires", 0);
-        JSONObject data;
-        if (!refresh.isEmpty() && expires > System.currentTimeMillis() + 60000 && !access.isEmpty()) return access;
-        if (!refresh.isEmpty()) {
-            try {
-                data = new JSONObject(read(request("/auth/v1/token?grant_type=refresh_token", "POST", null,
-                        new JSONObject().put("refresh_token", refresh).toString())));
-            } catch (Throwable expired) {
-                throw new IllegalStateException("Не удалось восстановить прежнюю Supabase-сессию. Данные аккаунта сохранены; повтори попытку позже.", expired);
-            }
-        } else {
-            data = new JSONObject(read(request("/auth/v1/signup", "POST", null, "{}")));
-        }
-        access = data.optString("access_token", "");
-        if (access.isEmpty()) throw new IllegalStateException("Не удалось создать Supabase-сессию");
-        p.edit().putString("access", access).putString("refresh", data.optString("refresh_token", ""))
-                .putLong("expires", System.currentTimeMillis() + data.optLong("expires_in", 3600) * 1000L)
-                .putString("user", data.optJSONObject("user") == null ? "{}" : data.optJSONObject("user").toString()).apply();
-        return access;
+    private static String accessToken(Context c) throws Exception {
+        return TelegyouBannerFragment.anonymousAccessToken(c);
     }
 
     private static HttpURLConnection request(String path, String method, String token, String json) throws Exception {
