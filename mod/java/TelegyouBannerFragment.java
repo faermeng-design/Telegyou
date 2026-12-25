@@ -194,6 +194,37 @@ public final class TelegyouBannerFragment extends BaseFragment {
         return (user == null ? new JSONObject() : user).toString();
     }
 
+    // Only an explicit pairing request may replace a permanently revoked session.
+    static synchronized String pairingAccessToken(Context c) throws Exception {
+        try {
+            return anonymousAccessToken(c);
+        } catch (java.io.IOException failure) {
+            Throwable cause = failure;
+            boolean revoked = false;
+            while (cause != null) {
+                String message = cause.getMessage();
+                if (message != null && message.contains("Supabase HTTP 400:") &&
+                        (message.contains("refresh_token_already_used") || message.contains("refresh_token_not_found"))) {
+                    revoked = true;
+                    break;
+                }
+                cause = cause.getCause();
+            }
+            if (!revoked) throw failure;
+            JSONObject data = new JSONObject(read(request("/auth/v1/signup", "POST", null, "application/json", "{}".getBytes("UTF-8"))));
+            String access = data.optString("access_token", "");
+            String refresh = data.optString("refresh_token", "");
+            if (access.isEmpty() || refresh.isEmpty() || data.optJSONObject("user") == null)
+                throw new java.io.IOException("Incomplete Supabase recovery session");
+            c.getSharedPreferences("telegyou_banner_session", Context.MODE_PRIVATE).edit()
+                    .putString("access", access).putString("refresh", refresh)
+                    .putLong("expires", System.currentTimeMillis() + data.optLong("expires_in", 3600) * 1000L)
+                    .putString("user", data.getJSONObject("user").toString()).apply();
+            authRetryAfter = 0;
+            return access;
+        }
+    }
+
     static synchronized String anonymousAccessToken(Context c) throws Exception {
         authUser(c);
         return c.getSharedPreferences("telegyou_banner_session", Context.MODE_PRIVATE).getString("access", "");
