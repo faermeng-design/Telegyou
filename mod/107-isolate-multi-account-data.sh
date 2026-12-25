@@ -69,14 +69,21 @@ replacement = '''    private static String accessToken(Context c) throws Excepti
         return accessToken(c, TelegyouAccountSession.currentAccountId());
     }
 
-    public static String accessToken(Context c, String accountId) throws Exception {
+    public static synchronized String accessToken(Context c, String accountId) throws Exception {
         android.content.SharedPreferences p = TelegyouAccountSession.sessionPrefs(c, accountId);
         String access = p.getString("access", "");
         String refresh = p.getString("refresh", "");
         long expires = p.getLong("expires", 0);
         if (!refresh.isEmpty() && expires > System.currentTimeMillis() + 60000 && !access.isEmpty()) return access;
-        if (refresh.isEmpty() && access.isEmpty() && tryRestoreLegacySession(c, accountId)) {
-            return TelegyouAccountSession.sessionPrefs(c, accountId).getString("access", "");
+        if (refresh.isEmpty() && access.isEmpty()) {
+            try {
+                if (tryRestoreLegacySession(c, accountId)) {
+                    return TelegyouAccountSession.sessionPrefs(c, accountId).getString("access", "");
+                }
+            } catch (java.io.IOException e) {
+                if (!isRevokedSession(e)) throw e;
+                // An unusable legacy token must not block a new account session.
+            }
         }
         JSONObject data;
         if (!refresh.isEmpty()) {
@@ -136,6 +143,14 @@ replacement = '''    private static String accessToken(Context c) throws Excepti
                 .putString("user", legacy.getString("user", "{}")).apply();
         TelegyouDataConsent.markPairedForAccount(c, accountId);
         return true;
+    }
+
+    private static boolean isRevokedSession(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            String m = t.getMessage();
+            if (m != null && (m.contains("refresh_token_already_used") || m.contains("refresh_token_not_found"))) return true;
+        }
+        return false;
     }
 
     private static JSONObject refreshSession(android.content.SharedPreferences p, String refresh) throws Exception {
