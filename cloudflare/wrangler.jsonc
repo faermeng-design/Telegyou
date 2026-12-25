@@ -1,0 +1,42 @@
+{
+  // Telegyou Edge CDN, Read Cache, and Off-Site D1 Backup Worker (Workers Free Plan compatible)
+  "name": "telegyou-edge",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-25",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "d1_databases": [
+    {
+      "binding": "BACKUP_DB",
+      "database_name": "telegyou-backups",
+      "database_id": "428a41a2-99fa-4bf5-85ca-27e7528aa90c"
+    }
+  ],
+  "triggers": {
+    // Runs every 6 hours: keeps Supabase Free active, cleans expired ephemeral receipts,
+    // and stores checksummed off-site backups + normalized entitlement mirrors in D1.
+    "crons": ["0 */6 * * *"]
+  },
+  "vars": {
+    "SUPABASE_URL": "https://xoxkwidmrxtyhqnnvzxf.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_r1SlGEDeSnpJh4U1mXwMJQ__HW6IX0V",
+    "LEGACY_BANNER_ORIGIN": "https://telegyou-banners.worcoutapptmwww.workers.dev",
+    "EDGE_PUBLIC_ORIGIN": "https://telegyou-edge.faermeng.workers.dev"
+  },
+  // Set secret via: wrangler secret put SUPABASE_EDGE_TOKEN
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  }
+}

@@ -6,21 +6,27 @@ import android.graphics.BitmapFactory;
 import android.widget.ImageView;
 import android.util.LruCache;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.concurrent.ConcurrentHashMap;
+import org.telegram.messenger.SvgHelper;
+import org.telegram.messenger.TelegyouSvg;
 
-/** Small memory and disk cache for public badge and banner thumbnails. */
+/** Small memory and disk cache for public badge and banner thumbnails (supports PNG/JPEG/WebP/SVG with alpha). */
 public final class TelegyouBadgeImage {
-    private static final LruCache<String, Bitmap> MEMORY = new LruCache<String, Bitmap>(8 * 1024) { @Override protected int sizeOf(String key, Bitmap value) { return Math.max(1, value.getByteCount() / 1024); } };
+    private static final LruCache<String, Bitmap> MEMORY = new LruCache<String, Bitmap>(8 * 1024) {
+        @Override protected int sizeOf(String key, Bitmap value) { return Math.max(1, value.getByteCount() / 1024); }
+    };
     private static final ConcurrentHashMap<String, Boolean> LOADING = new ConcurrentHashMap<>();
     private TelegyouBadgeImage() {}
 
     public static void load(Context context, String key, String url, ImageView target, int maxPixels) {
         if (context == null || target == null || url == null || !url.startsWith("https://")) return;
-        final String cacheKey = url + ":" + Math.max(96, maxPixels);
+        final String resolvedUrl = TelegyouEdgeClient.rewriteAssetUrl(url);
+        final String cacheKey = resolvedUrl + ":" + Math.max(96, maxPixels);
         target.setTag(cacheKey);
         Bitmap bitmap = MEMORY.get(cacheKey);
         if (bitmap != null && !bitmap.isRecycled()) {
@@ -43,10 +49,11 @@ public final class TelegyouBadgeImage {
             Bitmap loaded = null;
             File temp = new File(file.getAbsolutePath() + ".tmp");
             try {
-                connection = (HttpURLConnection) new URL(url).openConnection();
+                connection = (HttpURLConnection) new URL(resolvedUrl).openConnection();
                 connection.setConnectTimeout(8000);
                 connection.setReadTimeout(12000);
                 connection.setUseCaches(true);
+                connection.setRequestProperty("User-Agent", "Telegyou/1.0 (Android)");
                 connection.setRequestProperty("Accept", "image/*");
                 int code = connection.getResponseCode();
                 if (code < 200 || code >= 300) throw new java.io.IOException("Badge image HTTP " + code);
@@ -60,6 +67,7 @@ public final class TelegyouBadgeImage {
                     }
                     out.flush();
                 }
+                if (file.exists()) file.delete();
                 if (!temp.renameTo(file)) {
                     temp.delete();
                     throw new java.io.IOException("Unable to cache image");
@@ -87,6 +95,23 @@ public final class TelegyouBadgeImage {
 
     private static Bitmap decode(File file, int maxPixels) {
         try {
+            byte[] head = new byte[1024];
+            int readBytes;
+            try (FileInputStream fin = new FileInputStream(file)) {
+                readBytes = fin.read(head);
+            }
+            if (readBytes > 0) {
+                String header = new String(head, 0, readBytes, "UTF-8");
+                if (header.contains("<svg") || header.contains("<?xml")) {
+                    int px = Math.min(256, Math.max(96, maxPixels));
+                    Bitmap svgBmp = null;
+                    try { svgBmp = TelegyouSvg.render(file, px); } catch (Throwable ignored) {}
+                    if (svgBmp == null) {
+                        try { svgBmp = SvgHelper.getBitmap(file, px, px, false); } catch (Throwable ignored) {}
+                    }
+                    if (svgBmp != null) return svgBmp;
+                }
+            }
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inJustDecodeBounds = true;
             BitmapFactory.decodeFile(file.getAbsolutePath(), options);
@@ -96,7 +121,7 @@ public final class TelegyouBadgeImage {
             while (max / sample > maxPixels) sample *= 2;
             options.inJustDecodeBounds = false;
             options.inSampleSize = sample;
-            options.inPreferredConfig = Bitmap.Config.RGB_565;
+            options.inPreferredConfig = Bitmap.Config.ARGB_8888;
             return BitmapFactory.decodeFile(file.getAbsolutePath(), options);
         } catch (Throwable ignored) {
             return null;
