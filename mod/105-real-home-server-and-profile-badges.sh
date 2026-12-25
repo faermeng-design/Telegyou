@@ -76,22 +76,23 @@ if p.exists():
 p = Path("TMessagesProj/src/main/java/org/telegram/messenger/BadgeManager.java")
 if p.exists():
     s = p.read_text(encoding="utf-8")
-    # The ImageSpan needs its emoji immediately before the invisible marker.
-    s = s.replace('return name + (hasImage ? String.valueOf(MARK) : " " + icon);', 'return name + (hasImage ? String.valueOf(MARK) : " " + icon);')
     # Enlarge inline badge artwork consistently wherever Telegram applies BadgeManager spans.
-    s = s.replace("int telegyouSize = (int) (size * 1.2f);", "int telegyouSize = (int) (size * 1.65f);")
+    s = s.replace("int telegyouSize = (int) (size * 0.9f);", "int telegyouSize = (int) (size * 1.25f);")
+    s = s.replace("int telegyouSize = (int) (size * 1.2f);", "int telegyouSize = (int) (size * 1.25f);")
     if "public static String decorateUser(" not in s:
         anchor = "    public static String entityBadge("
         if anchor not in s:
             anchor = "    public static String decorateChat("
         method = """    public static String decorateUser(org.telegram.tgnet.TLRPC.User user, String title) { // telegyou:active-profile-name
-        if (user == null || title == null) return title;
+        if (user == null || title == null || title.isEmpty() || isAlreadyDecorated(title)) return title;
         if (user.bot) {
             String entity = user.username == null ? null : entityBadge(user.username);
             if (entity != null) {
                 String icon = iconOf(entity);
-                return title + " " + icon + String.valueOf(MARK);
+                boolean hasImage = (images.containsKey(entity) || svgImages.containsKey(entity)) && bitmapOf(entity) != null;
+                return title + formatBadgeSuffix(entity, icon, hasImage);
             }
+            return title;
         }
         return decorateProfile(user.id, title);
     }

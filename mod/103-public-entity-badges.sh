@@ -30,36 +30,38 @@ if "telegyou:public-bot-badges" not in s:
     method = """
     /** Decorate bot accounts by public username and people by their server-selected badge. */
     public static String decorateUser(org.telegram.tgnet.TLRPC.User user, String title) { // telegyou:public-bot-badges
-        if (user == null || title == null) return title;
+        if (user == null || title == null || title.isEmpty() || isAlreadyDecorated(title)) return title;
         try {
-            ensureLoaded();
-            String username = user.username == null ? "" : user.username.toLowerCase();
+            if (!user.bot) return decorateProfile(user.id, title);
+            String username = user.username == null ? "" : user.username.toLowerCase(java.util.Locale.ROOT);
             String badge = entityBadge(username);
-            if (badge == null) badge = botUsers.get(username);
-            if (badge == null) return decorate(user.id, title);
+            if (badge == null) return title;
             String icon = icons.get(badge);
-            if (icon == null) return title;
+            if (icon == null || icon.isEmpty()) return title;
             boolean hasImage = (images.containsKey(badge) || svgImages.containsKey(badge)) && bitmapOf(badge) != null;
-            return title + (hasImage ? String.valueOf(MARK) : " " + icon);
+            return title + formatBadgeSuffix(badge, icon, hasImage);
         } catch (Throwable ignored) { return title; }
     }
 
     public static String entityBadge(String username) { // telegyou:server-entity-badges
         if (username == null) return null;
-        String key = username.replaceFirst("^@+", "").toLowerCase();
+        String key = username.replaceFirst("^@+", "").toLowerCase(java.util.Locale.ROOT);
         if (!key.matches("[a-z0-9_]{5,32}")) return null;
         Long checked = publicEntityBadgeTimes.get(key);
         if ((checked == null || System.currentTimeMillis() - checked > 300000L) && publicEntityBadgeRequests.add(key)) {
             try {
                 org.telegram.ui.TelegyouTestQuest.call("entity_badge", new org.json.JSONObject().put("username", key), (result, error) -> {
                     publicEntityBadgeRequests.remove(key);
-                    if (error != null) return;
+                    if (error != null) {
+                        publicEntityBadgeTimes.put(key, System.currentTimeMillis() - 285000L);
+                        return;
+                    }
                     org.json.JSONObject badge = result == null ? null : result.optJSONObject("badge");
                     if (badge == null || badge.optString("name", "").isEmpty()) {
                         publicEntityBadges.remove(key);
                     } else {
                         String name = badge.optString("name", "");
-                        icons.put(name, badge.optString("icon_emoji", "🏅"));
+                        icons.put(name, badge.optString("icon_emoji", "\\uD83C\\uDFC5"));
                         labels.put(name, badge.optString("display_name", name));
                         String url = badge.optString("icon_url", "");
                         if (url.startsWith("https://")) {
@@ -69,9 +71,7 @@ if "telegyou:public-bot-badges" not in s:
                         publicEntityBadges.put(key, name);
                     }
                     publicEntityBadgeTimes.put(key, System.currentTimeMillis());
-                    org.telegram.messenger.NotificationCenter.getGlobalInstance().postNotificationName(
-                            org.telegram.messenger.NotificationCenter.updateInterfaces,
-                            org.telegram.messenger.MessagesController.UPDATE_MASK_NAME);
+                    notifyBadgesChanged();
                 });
             } catch (Throwable ignored) { publicEntityBadgeRequests.remove(key); }
         }
@@ -80,13 +80,11 @@ if "telegyou:public-bot-badges" not in s:
 
     public static void refreshEntityBadge(String username) { // telegyou:refresh-entity-badge
         if (username == null) return;
-        String key = username.replaceFirst("^@+", "").toLowerCase();
+        String key = username.replaceFirst("^@+", "").toLowerCase(java.util.Locale.ROOT);
         publicEntityBadges.remove(key);
         publicEntityBadgeTimes.remove(key);
         publicEntityBadgeRequests.remove(key);
-        org.telegram.messenger.NotificationCenter.getGlobalInstance().postNotificationName(
-                org.telegram.messenger.NotificationCenter.updateInterfaces,
-                org.telegram.messenger.MessagesController.UPDATE_MASK_NAME);
+        notifyBadgesChanged();
     }
 """
     i = s.rstrip().rfind("}")

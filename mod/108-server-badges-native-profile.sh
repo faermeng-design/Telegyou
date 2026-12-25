@@ -83,13 +83,14 @@ if home.exists():
   }"""
         if h.count(style_anchor) != 1: raise SystemExit("home hero card style-end anchor missing")
         h = h.replace(style_anchor, style_anchor + count_css, 1)
-        markup_anchor = """        <div class="version-trigger" onclick="handleVersionTap()">${T('Версия')} 1.0.0 beta • Telegyou Build</div>"""
+        m_ver = re.search(r'([ \t]*<div class="version-trigger" onclick="handleVersionTap\(\)">[^\n]*</div>)', h)
+        if not m_ver: raise SystemExit("home hero card markup anchor missing")
+        markup_anchor = m_ver.group(1)
         markup = markup_anchor + """
         <div class="server-count-pill" id="serverCountCard" role="status" aria-live="polite">
           <span class="server-count-caption">Количество подключенных пользователей</span>
           <strong class="server-count-value" id="serverCountValue">—</strong>
         </div>"""
-        if h.count(markup_anchor) != 1: raise SystemExit("home hero card markup anchor missing")
         h = h.replace(markup_anchor, markup, 1)
         js_anchor = """syncFromNative();
 setupDockDrag();"""
@@ -139,6 +140,18 @@ s = p.read_text(encoding="utf-8")
 pattern = re.compile(r"(?ms)^    private static synchronized void ensureLoaded\(\) \{.*?^    \}")
 s, n = pattern.subn("    private static synchronized void ensureLoaded() {\n        cacheLoaded = true;\n    }", s, count=1)
 if n != 1: raise SystemExit("badge loader method not found")
+
+force_pattern = re.compile(r"(?ms)^    public static void forceRefresh\(\) \{.*?^    \}")
+force_body = '''    public static void forceRefresh() {
+        serverProfileBadgeTimes.clear();
+        serverProfileBadgeRequests.clear();
+        publicEntityBadgeTimes.clear();
+        publicEntityBadgeRequests.clear();
+        notifyBadgesChanged();
+    }'''
+s, n = force_pattern.subn(force_body, s, count=1)
+if n != 1: raise SystemExit("forceRefresh method not found")
+
 pattern = re.compile(r"(?ms)^    public static String badgeOf\(long userId\) \{.*?^    \}")
 body = '''    public static String badgeOf(long userId) {
         if (userId < 0) {
@@ -156,20 +169,68 @@ body = '''    public static String badgeOf(long userId) {
     }'''
 s, n = pattern.subn(body, s, count=1)
 if n != 1: raise SystemExit("legacy badge lookup method not found")
+
+dec_pattern = re.compile(r"(?ms)^    public static String decorate\(long userId, String name\) \{.*?^    \}")
+dec_body = '''    public static String decorate(long userId, String name) {
+        if (name == null || userId == 0 || isAlreadyDecorated(name)) {
+            return name;
+        }
+        if (userId > 0) {
+            return decorateProfile(userId, name);
+        }
+        try {
+            String badge = badgeOf(userId);
+            if (badge == null) return name;
+            String icon = icons.get(badge);
+            if (icon == null || icon.isEmpty()) return name;
+            boolean hasImage = (images.containsKey(badge) || svgImages.containsKey(badge)) && bitmapOf(badge) != null;
+            return name + formatBadgeSuffix(badge, icon, hasImage);
+        } catch (Throwable t) {
+            return name;
+        }
+    }'''
+s, n = dec_pattern.subn(dec_body, s, count=1)
+if n != 1: raise SystemExit("decorate method not found")
+
 old = "if (badge == null) badge = botUsers.get(username);"
 if old in s:
     s = s.replace(old, "if (badge == null && user.bot) return title;\n            if (badge == null) return decorateProfile(user.id, title);", 1)
 # Cache server-owned description for entity popup details.
-s = s.replace('labels.put(name, badge.optString("display_name", name));',
-              'labels.put(name, badge.optString("display_name", name));\n                        infos.put(name, badge.optString("description", ""));', 1)
-p.write_text(s, encoding="utf-8")
+if 'infos.put(name, badge.optString("description", ""));' not in s:
+    s = s.replace('labels.put(name, badge.optString("display_name", name));',
+                  'labels.put(name, badge.optString("display_name", name));\n                        infos.put(name, badge.optString("description", ""));', 1)
+p.write_text(to_ascii(s), encoding="ascii")
 
-# The profile's selected server badge is the sole badge appended to a person name.
-# Keep the profile popup bound to the same server metadata and enlarge fixed artwork once.
-s = p.read_text(encoding="utf-8")
-# Preserve a single rendered badge: image-backed badges use MARK; emoji-only badges use icon.
-s = s.replace("int telegyouSize = (int) (size * 1.2f);", "int telegyouSize = (int) (size * 1.95f);")
-p.write_text(s, encoding="utf-8")
+# Route UserObject.getUserName through decorateUser so both user and bot badges resolve consistently everywhere.
+p_user = base / "messenger/UserObject.java"
+if p_user.exists():
+    us = p_user.read_text(encoding="utf-8")
+    us_new = re.sub(
+        r"return BadgeManager\.decorate\((\w+) == null \? 0 : \1\.id, getUserNameOriginal\(\1\)\);",
+        r"return BadgeManager.decorateUser(\1, getUserNameOriginal(\1));",
+        us,
+        count=1,
+    )
+    if us_new != us:
+        p_user.write_text(us_new, encoding="utf-8")
+
+# Render badge ImageSpans on Settings profile header and account switcher rows, and refresh on updateInterfaces.
+p_set = base / "ui/SettingsActivity.java"
+if p_set.exists():
+    st = p_set.read_text(encoding="utf-8")
+    st = st.replace(
+        "        titleView.setText(UserObject.getUserName(user));",
+        "        titleView.setText(org.telegram.messenger.Emoji.replaceEmoji(UserObject.getUserName(user), titleView.getPaint().getFontMetricsInt(), false));",
+    )
+    st = st.replace(
+        "            textView.setText(UserObject.getUserName(user));",
+        "            textView.setText(org.telegram.messenger.Emoji.replaceEmoji(UserObject.getUserName(user), textView.getPaint().getFontMetricsInt(), false));",
+    )
+    st = st.replace(
+        "        } else if (id == NotificationCenter.updateInterfaces) {\n            setInfo();",
+        "        } else if (id == NotificationCenter.updateInterfaces) {\n            setInfo();\n            if (listView != null && listView.adapter != null) {\n                listView.adapter.update(true);\n            }",
+    )
+    p_set.write_text(st, encoding="utf-8")
 
 # Match icon dimensions in the native inventory screen.
 p = base / "ui/TelegyouInventoryFragment.java"
@@ -205,7 +266,7 @@ if p.exists():
     entity_button = to_ascii('''        content.addView(button(getParentActivity(), "Снять бейдж у бота или канала", () ->
                 removeEntityBadge(entityInput.getText().toString().trim())), lp(6));
 ''')
-    if "Снять бейдж у бота или каналу" not in s:
+    if to_ascii("Снять бейдж у бота или канала") not in s:
         if s.count(entity_anchor) != 1: raise SystemExit("owner entity revoke button anchor missing")
         s = s.replace(entity_anchor, entity_anchor + entity_button, 1)
     if "private void chooseRevokeBadge(" not in s:
