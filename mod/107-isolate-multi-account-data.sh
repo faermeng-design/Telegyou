@@ -87,7 +87,14 @@ replacement = '''    private static String accessToken(Context c) throws Excepti
         }
         JSONObject data;
         if (!refresh.isEmpty()) {
-            data = refreshSession(p, refresh);
+            try {
+                data = refreshSession(p, refresh);
+            } catch (java.io.IOException e) {
+                if (isRevokedSession(e)) {
+                    p.edit().putBoolean("requires_pairing", true).apply();
+                }
+                throw e;
+            }
         } else {
             data = new JSONObject(read(request("/auth/v1/signup", "POST", null, "{}")));
         }
@@ -98,6 +105,24 @@ replacement = '''    private static String accessToken(Context c) throws Excepti
                 .putLong("expires", System.currentTimeMillis() + data.optLong("expires_in", 3600) * 1000L)
                 .putString("user", user == null ? p.getString("user", "{}") : user.toString()).apply();
         return access;
+    }
+
+    public static synchronized String pairingAccessToken(Context c, String accountId) throws Exception {
+        try {
+            return accessToken(c, accountId);
+        } catch (java.io.IOException e) {
+            if (!isRevokedSession(e)) throw e;
+            JSONObject data = new JSONObject(read(request("/auth/v1/signup", "POST", null, "{}")));
+            String access = data.optString("access_token", "");
+            String refresh = data.optString("refresh_token", "");
+            JSONObject user = data.optJSONObject("user");
+            if (access.isEmpty() || refresh.isEmpty() || user == null) throw new java.io.IOException("Incomplete recovery session");
+            TelegyouAccountSession.sessionPrefs(c, accountId).edit()
+                .putString("access", access).putString("refresh", refresh)
+                .putLong("expires", System.currentTimeMillis() + data.optLong("expires_in", 3600) * 1000L)
+                .putString("user", user.toString()).apply();
+            return access;
+        }
     }
 
     public static JSONObject authUser(Context c, String accountId) throws Exception {
@@ -180,6 +205,14 @@ s = s[:start] + '''    static String authUser(Context c) throws Exception {
 
     static String authUser(Context c, String accountId) throws Exception {
         return TelegyouTestQuest.authUser(c, accountId).toString();
+    }
+
+    static boolean requiresPairing(Context c) {
+        return TelegyouAccountSession.sessionPrefs(c).getBoolean("requires_pairing", false);
+    }
+
+    static String pairingAccessToken(Context c) throws Exception {
+        return TelegyouTestQuest.pairingAccessToken(c, TelegyouAccountSession.currentAccountId());
     }
 
     static String anonymousAccessToken(Context c) throws Exception {
