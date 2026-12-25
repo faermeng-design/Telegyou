@@ -18,6 +18,7 @@ import org.telegram.messenger.AndroidUtilities;
 /** Explicit opt-in and Telegram-backed Supabase account pairing for quests and inventory. */
 public final class TelegyouDataConsent {
     private static final String PREFS = "telegyou_data_consent";
+    // Show at most one automatic recovery prompt per process.
     private static boolean recoveryPromptShown;
     private TelegyouDataConsent() {}
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
