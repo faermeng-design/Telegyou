@@ -196,6 +196,8 @@ public final class TelegyouBannerFragment extends BaseFragment {
 
     // Only an explicit pairing request may replace a permanently revoked session.
     static synchronized String pairingAccessToken(Context c) throws Exception {
+        // A user-initiated retry must be able to inspect the actual refresh error.
+        authRetryAfter = 0;
         try {
             return anonymousAccessToken(c);
         } catch (java.io.IOException failure) {
