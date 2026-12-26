@@ -117,7 +117,7 @@ async function run() {
         assert.equal(await page.locator('.streak-entry').evaluate(node => node.getAnimations().length), 0);
         await page.locator('.m3-shortcut').click();
         assert.equal(await page.evaluate(() => window.testDestination), 'release');
-        for (const [query, target] of [['входящие звонки','hub:buttons'],['нижняя панель','hub:tabs0'],['ttf','hub:font'],['натяжение','hub:hang'],['интенсивность снега','hub:density'],['политика конфиденциальности','privacy'],['СТРИК','streaks'],['размер панели','hub:panel']]) {
+        for (const [query, target] of [['данные и память','downloads'],['ускорение загрузки','downloads'],['входящие звонки','hub:buttons'],['нижняя панель','hub:tabs0'],['ttf','hub:font'],['натяжение','hub:hang'],['интенсивность снега','hub:density'],['политика конфиденциальности','privacy'],['СТРИК','streaks'],['размер панели','hub:panel']]) {
             await page.locator('#screen .bell-btn').click();
             await page.locator('#settings-search input').fill(query);
             await page.locator('.search-results button:visible').click();
