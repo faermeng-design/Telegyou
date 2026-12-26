@@ -233,7 +233,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         labels.addView(text(getParentActivity(), description, 12, Theme.key_windowBackgroundWhiteGrayText));
         if (expressive) {
             TextView name = (TextView) labels.getChildAt(0);
-            name.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            name.setTypeface(AndroidUtilities.bold());
             labels.getChildAt(1).setPadding(0, AndroidUtilities.dp(4), 0, AndroidUtilities.dp(4));
             if (equipped) {
                 TextView active = text(getParentActivity(), "✓ В профиле", 12, Theme.key_windowBackgroundWhiteBlackText);
@@ -273,7 +273,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         if (expressive) {
             buttonShape.setColor(equipped ? TelegyouPalette.tonal() : TelegyouPalette.primary());
             action.setTextColor(equipped ? TelegyouPalette.onTonal() : TelegyouPalette.onPrimary());
-            action.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            action.setTypeface(AndroidUtilities.bold());
             action.setMinHeight(AndroidUtilities.dp(44));
             action.setContentDescription(action.getText() + " · " + badgeTitle);
         } else buttonShape.setColor(equipped ? tonal() : surfaceHigh());
