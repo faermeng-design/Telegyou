@@ -73,7 +73,9 @@ if "TelegyouPluginsFragment" in s:
 else:
     import re
     row = '        items.add(SettingCell.Factory.of(7778, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_plugins, org.telegram.messenger.TelegyouLang.t("%s"), org.telegram.messenger.TelegyouLang.t("%s")));' % (to_ascii("Плагины"), to_ascii("функция exteraGram"))
-    pattern = r'(?m)^([ \t]*items\.add\(SettingCell\.Factory\.of\(1,.*\);\s*)$'
+    # Account (1) is conditional in M3. Insert before Data (6) outside both layout branches.
+    anchor_id = 6 if "telegyouQuickGrid" in s else 1
+    pattern = r'(?m)^([ \t]*items\.add\(SettingCell\.Factory\.of\(%d,.*\);\s*)$' % anchor_id
     s, rows = re.subn(pattern, lambda m: row + "\n" + m.group(1), s, count=1)
     click = r'(?m)(^[ \t]*case 10:\s*\n[ \t]*presentSettingFragment\(new LanguageSelectActivity\(\)\);\s*\n[ \t]*break;)'
     s, clicks = re.subn(click, lambda m: m.group(1) + "\n            case 7778:\n                presentSettingFragment(new TelegyouPluginsFragment());\n                break;", s, count=1)
