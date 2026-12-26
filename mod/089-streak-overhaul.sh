@@ -22,9 +22,9 @@ s = open(p, encoding="utf-8").read()
 if "TelegyouStreak.profileName(" not in s:
     old = "nameTextView.setText(newString);"
     if s.count(old) != 1: raise SystemExit("profile name anchor missing")
-    s = s.replace(old, "nameTextView.setText(org.telegram.messenger.TelegyouStreak.profileName(userId, newString, nameTextView));")
+    s = s.replace(old, "nameTextView.setText(myProfile || userId == getUserConfig().getClientUserId() ? newString : org.telegram.messenger.TelegyouStreak.profileName(userId, newString, nameTextView));")
     s = s.replace("simpleActionBar.setTitle(newString);",
-                  "simpleActionBar.setTitle(org.telegram.messenger.TelegyouStreak.decorateName(userId, newString));")
+                  "simpleActionBar.setTitle(myProfile || userId == getUserConfig().getClientUserId() ? newString : org.telegram.messenger.TelegyouStreak.decorateName(userId, newString));")
     open(p, "w", encoding="utf-8").write(s)
 
 # Conversation header: static state-aware plane badge (never animated in chat).

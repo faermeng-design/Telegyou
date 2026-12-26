@@ -3135,7 +3135,10 @@
   "Your equipped badge and pinned badges are public by Telegram ID. Hiding the panel saves your selection and leaves your equipped badge visible. The Telegyou bot receives messages sent directly to it.",
   "Вибраний і закріплені бейджі доступні всім за твоїм Telegram ID. Якщо приховати панель, сервер збереже вибір. Бейдж біля імені залишиться видимим. Бот Telegyou отримує повідомлення, які ти надсилаєш йому напряму."
  ],
- "Новая награда в инвентаре": ["New inventory reward", "Нова нагорода в інвентарі"],
+ "Новая награда в инвентаре": [
+  "New inventory reward",
+  "Нова нагорода в інвентарі"
+ ],
  "Уведомления отключены. Открыть настройки": [
   "Notifications are off. Open settings",
   "Сповіщення вимкнено. Відкрити налаштування"
@@ -3151,5 +3154,109 @@
  "Если сообщения приходят с задержкой, проверь разрешения на уведомления и фоновую работу Telegyou.": [
   "If messages are delayed, check notification and background activity permissions for Telegyou.",
   "Якщо повідомлення надходять із затримкою, перевір дозволи на сповіщення та фонову роботу Telegyou."
+ ],
+ "Дизайн. Стиль чатов, эффекты, палитра и нижняя панель собраны в одном разделе. Поиск ведёт к нужной настройке. Можно выбрать иконку, загрузить шрифт и настроить цвета сообщений.": [
+  "Design. Chat styles, effects, colors and navigation are now in one place. Search jumps to settings. Choose an app icon, import a font or customize message colors.",
+  "Дизайн. Стиль чатів, ефекти, палітра й нижня панель тепер в одному розділі. Пошук веде до налаштування. Обирайте іконку, шрифт і кольори повідомлень."
+ ],
+ "Гирлянды. Добавили новые лампочки, палитры и режимы свечения. При ручном размещении натяжение каждой нити настраивается отдельно.": [
+  "Garlands. New bulbs, palettes and lighting modes. Adjust the tension of each custom strand separately.",
+  "Гірлянди. Нові лампочки, палітри й режими світіння. Для кожної власної гірлянди можна окремо змінити натяг."
+ ],
+ "Профиль. Обновили свой и чужие профили, загрузку баннеров и значки рядом с именами. В инвентаре можно закрепить до пяти бейджей или скрыть их панель.": [
+  "Profiles. Updated profiles, banner loading and name badges. Pin up to five inventory badges or hide the panel.",
+  "Профілі. Оновили профілі, завантаження банерів і значки біля імен. Закріпіть до п’яти бейджів або сховайте панель."
+ ],
+ "Задания и награды. Обновили квесты и инвентарь. Бейджи владельца и бета-тестера можно вращать в 3D. Исправили загрузку модели владельца.": [
+  "Quests and rewards. Updated quests and inventory. Rotate the owner and beta tester badges in 3D. Fixed loading the owner model.",
+  "Завдання й нагороди. Оновили квести та інвентар. Бейджі власника й тестувальника можна обертати в 3D. Виправили завантаження моделі власника."
+ ],
+ "Уведомления. Новая награда показывается с картинкой. Удерживайте карточку секунду для перехода или смахните её. После смахивания «печатает» скрывается на минуту или до выхода из чата.": [
+  "Notifications. Rewards show their artwork. Hold a card for one second to open it or swipe to dismiss. Dismissed typing alerts stay hidden for a minute or until you leave the chat.",
+  "Сповіщення. Нагороди показуються із зображенням. Утримуйте картку секунду або змахніть її. Після змахування індикатор набору зникає на хвилину або до виходу з чату."
+ ],
+ "Стрики и звонки. Обновили статистику и цвета серий. Для завершения серии удерживайте кнопку пять секунд. На экране звонка можно выбрать кнопки вместо слайдера.": [
+  "Streaks and calls. Updated streak statistics and colors. Hold for five seconds to end a streak. Use buttons instead of a slider on incoming calls.",
+  "Серії та дзвінки. Оновили статистику й кольори серій. Для завершення серії утримуйте кнопку п’ять секунд. Для дзвінків можна обрати кнопки замість повзунка."
+ ],
+ "Подключение. Доработали вход по номеру, доставку сообщений в фоне, восстановление списка чатов и повторное подключение после смены сети.": [
+  "Connection. Improved phone sign-in, background message delivery, chat list recovery and reconnecting after network changes.",
+  "Підключення. Поліпшили вхід за номером, доставку повідомлень у фоні, відновлення списку чатів і з’єднання після зміни мережі."
+ ],
+ "Сервер Telegyou. Добавили восстановление привязки и политику конфиденциальности. Без привязки другие пользователи не видят ваш баннер. Ускорили загрузку общедоступных данных через Cloudflare.": [
+  "Telegyou server. Added account relinking and a privacy policy. Your banner is visible to others only after linking. Public data now loads through Cloudflare.",
+  "Сервер Telegyou. Додали відновлення прив’язки й політику конфіденційності. Без прив’язки інші не бачать ваш банер. Публічні дані завантажуються через Cloudflare."
+ ],
+ "Версия с плагинами. Улучшили совместимость с exteraGram и Kangel Plugins Manager, установку, обновление и сохранение настроек плагинов.": [
+  "Plugin edition. Improved compatibility with exteraGram and Kangel Plugins Manager, installation, updates and saving preferences.",
+  "Версія з плагінами. Покращили сумісність з exteraGram і Kangel Plugins Manager, встановлення, оновлення та збереження налаштувань."
+ ],
+ "Эффекты": [
+  "Effects",
+  "Ефекти"
+ ],
+ "Палитра": [
+  "Palette",
+  "Палітра"
+ ],
+ "Прочее": [
+  "Other",
+  "Інше"
+ ],
+ "Динамическая": [
+  "Dynamic",
+  "Динамічна"
+ ],
+ "Монохром": [
+  "Monochrome",
+  "Монохром"
+ ],
+ "Натяжение гирлянды": [
+  "Garland tension",
+  "Натяг гірлянди"
+ ],
+ "Анимация гирлянды": [
+  "Garland animation",
+  "Анімація гірлянди"
+ ],
+ "Дыхание": [
+  "Breathe",
+  "Дихання"
+ ],
+ "Волна": [
+  "Wave",
+  "Хвиля"
+ ],
+ "Искры": [
+  "Sparkle",
+  "Іскри"
+ ],
+ "Без анимации": [
+  "No animation",
+  "Без анімації"
+ ],
+ "Темы Telegram": [
+  "Telegram themes",
+  "Теми Telegram"
+ ],
+ "Пузыри 22dp, карточки": [
+  "22dp bubbles and cards",
+  "Бульбашки 22dp, картки"
+ ],
+ "Чёрное стекло и блики": [
+  "Black glass and highlights",
+  "Чорне скло й відблиски"
+ ],
+ "Оформление М3 в окнах Telegram": [
+  "M3 styling in Telegram",
+  "Оформлення М3 у вікнах Telegram"
+ ],
+ "Светлая": [
+  "Light",
+  "Світла"
+ ],
+ "Тёмная": [
+  "Dark",
+  "Темна"
  ]
 }

@@ -44,10 +44,10 @@ public class TelegyouDeepLink {
                 break;
             case "appearance":
             case "look":
-                dst = new TelegyouLookFragment();
+                dst = new TelegyouDesignHub("");
                 break;
             case "design":
-                dst = new TelegyouDesignFragment();
+                dst = new TelegyouDesignHub("");
                 break;
             case "banner":
                 dst = new TelegyouBannerFragment();
@@ -97,7 +97,7 @@ public class TelegyouDeepLink {
         if (f instanceof TelegyouSecurityFragment) return "security";
         if (f instanceof TelegyouLookFragment) return "appearance";
         if (f instanceof TelegyouDesignFragment.Voice) return "voice";
-        if (f instanceof TelegyouDesignFragment) return "design";
+        if (f instanceof TelegyouDesignHub || f instanceof TelegyouDesignFragment) return "design";
         if (f instanceof TelegyouBannerFragment) return "banner";
         if (f instanceof TelegyouLanguageFragment) return "language";
         if (f instanceof TelegyouTypingFragment) return "typing";

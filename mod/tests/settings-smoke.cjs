@@ -27,7 +27,7 @@ async function run() {
                         bar.getBoundingClientRect();
                         await Promise.all(bar.getAnimations({ subtree: true }).map(a => a.finished));
                     });
-                    assert.equal(await page.evaluate(() => state.tab), i);
+                    assert.equal(await page.evaluate(() => state.tab), i === 2 ? 1 : i);
                     assert.equal(await page.locator('.nav-btn.active[aria-pressed=true]').count(), 1);
                     assert.equal(await page.locator('#screen').evaluate(el => el.scrollWidth), width);
                     assert.ok(await page.locator('.nav-btn span').evaluateAll(labels =>
@@ -117,7 +117,7 @@ async function run() {
         assert.equal(await page.locator('.streak-entry').evaluate(node => node.getAnimations().length), 0);
         await page.locator('.m3-shortcut').click();
         assert.equal(await page.evaluate(() => window.testDestination), 'release');
-        for (const [query, target] of [['входящие звонки','design'],['нижняя панель','design'],['ttf','appearance'],['СТРИК','streaks'],['размер панели','design']]) {
+        for (const [query, target] of [['входящие звонки','hub:buttons'],['нижняя панель','hub:tabs0'],['ttf','hub:font'],['натяжение','hub:hang'],['интенсивность снега','hub:density'],['политика конфиденциальности','privacy'],['СТРИК','streaks'],['размер панели','hub:panel']]) {
             await page.locator('#screen .bell-btn').click();
             await page.locator('#settings-search input').fill(query);
             await page.locator('.search-results button:visible').click();

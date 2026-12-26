@@ -195,10 +195,10 @@ public class TelegyouSettingsFragment extends TelegyouPage {
         list.addView(row2(c, g1, g2));
 
         // ---- группа: Внешний вид
-        View g3 = tile(c, TelegyouUi.PALETTE, "Внешний вид", TelegyouTheme.ACCENT_NAMES[TelegyouTheme.accentIndex()], new TelegyouUi.OnClick() {
+        View g3 = tile(c, TelegyouUi.PALETTE, "Дизайн", TelegyouTheme.ACCENT_NAMES[TelegyouTheme.accentIndex()], new TelegyouUi.OnClick() {
             @Override
             public void run() {
-                presentFragment(new TelegyouLookFragment());
+                presentFragment(new TelegyouDesignHub(""));
             }
         });
         list.addView(g3, TelegyouUi.matchWrap());

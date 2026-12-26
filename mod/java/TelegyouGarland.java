@@ -17,44 +17,54 @@ import android.view.ViewGroup;
 
 import org.telegram.messenger.AndroidUtilities;
 
-import java.util.Random;
+import org.telegram.ui.ActionBar.Theme;
 import java.util.WeakHashMap;
 
 /**
  * Telegyou: новогодняя гирлянда.
  *  - вокруг названия «Telegyou» в списке чатов (провод обвивает слово, по бокам свисают петли);
  *  - над нижней панелью, вверху страниц настроек мода и под шапкой чата (провисающие «волны»).
- * Лампочки красные, зелёные и синие, светятся и переливаются, петли покачиваются.
- * При каждом запуске приложения выбирается новый режим свечения.
- *
- * Как убрать: удалить файлы mod/059-holiday-garland.sh и mod/java/TelegyouGarland.java.
  */
 public class TelegyouGarland extends View {
 
-    /** 0 бегущие огни, 1 мерцание, 2 дыхание, 3 по очереди, 4 волна цвета, 5 вспышки. */
-    public static final int MODE = new Random().nextInt(6);
     private static final WeakHashMap<View, Strip> STRIPS = new WeakHashMap<>();
     public static final String[] PALETTE_NAMES = {
-            "Классика", "Тёплый золотой", "Холодный неон", "Пастель", "Белый"
+            "Классика", "Тёплый золотой", "Холодный неон", "Пастель", "Белый", "Динамическая", "Монохром"
     };
     private static final int[][] PALETTES = {
-            {0xFFFF3B3B, 0xFF33E06A, 0xFF3D7BFF},
+            {0xFFF5C878, 0xFF7EE0C3, 0xFFF29CB8, 0xFF8EC5FC},
             {0xFFFFD54F, 0xFFFFB300, 0xFFFFF176},
             {0xFF38BDF8, 0xFFA855F7, 0xFF2DD4BF},
             {0xFFFF8FAB, 0xFFA0E7E5, 0xFFFBE7C6},
-            {0xFFFFFFFF, 0xFFE2E8F0, 0xFFCBD5E1}
+            {0xFFFFFFFF, 0xFFE2E8F0, 0xFFCBD5E1},
+            {0xFFD4C1EF, 0xFFEFB8C8, 0xFF8A76AB}, {0xFFE6D7FB, 0xFFC8A8F0, 0xFF8A76AB}
     };
-    private static final int[] WIRE_COLORS = {
-            0xFF2E4A2E, 0xFF1F1F24, 0xFFFFFFFF, 0xFFB45309, 0xFF3B82F6, 0xFFEC4899
-    };
-    private static final float[] RND = new float[97];
-    private static final long FRAME = 66;
-
+    private static final RadialGradient[][] HALOS = new RadialGradient[PALETTES.length][];
     static {
-        Random r = new Random();
-        for (int i = 0; i < RND.length; i++) {
-            RND[i] = r.nextFloat();
+        for (int i=0;i<PALETTES.length;i++) {
+            HALOS[i] = new RadialGradient[PALETTES[i].length];
+            for (int j=0;j<PALETTES[i].length;j++) {
+                int color = PALETTES[i][j];
+                HALOS[i][j] = new RadialGradient(0,25,38,color,color & 0x00ffffff,Shader.TileMode.CLAMP);
+            }
         }
+    }
+    private static final int[] WIRE_COLORS = {
+            0xFF4A4357, 0xFF1F1F24, 0xFFFFFFFF, 0xFFB45309, 0xFF3B82F6, 0xFFEC4899
+    };
+    private static final long FRAME = 42;
+    private static final WeakHashMap<TelegyouGarland, Boolean> TITLES = new WeakHashMap<>();
+    private static boolean editing;
+
+    private static volatile int animation = -1;
+    public static int animation() {
+        if (animation < 0) animation = prefs().getInt("animation", 0);
+        return animation;
+    }
+    public static void setAnimation(int mode) {
+        animation = Math.max(0, Math.min(3, mode));
+        prefs().edit().putInt("animation", animation).apply();
+        refreshOverlay();
     }
 
     public static final int EDGE_TOP = 0;
@@ -83,9 +93,7 @@ public class TelegyouGarland extends View {
     public static void setOn(boolean on) {
         enabled = on;
         refreshOverlay();
-        synchronized (STRIPS) {
-            for (Strip strip : STRIPS.values()) strip.invalidateSelf();
-        }
+
         try {
             prefs().edit().putBoolean("garland", on).apply();
         } catch (Throwable ignored) {
@@ -96,7 +104,7 @@ public class TelegyouGarland extends View {
         Integer p = palIdx;
         if (p == null) {
             try {
-                p = Math.max(0, Math.min(PALETTES.length - 1, prefs().getInt("garland_pal", 0)));
+                p = Math.max(0, Math.min(PALETTES.length - 1, prefs().getInt("garland_pal", 5)));
             } catch (Throwable t) {
                 p = 0;
             }
@@ -128,12 +136,14 @@ public class TelegyouGarland extends View {
             wire.setStyle(Paint.Style.STROKE);
             wire.setStrokeCap(Paint.Cap.ROUND);
             wire.setStrokeWidth(dp(1.4f));
-            wire.setColor(0xFF2E4A2E);
+            wire.setColor(0xFF4A4357);
         }
 
         void wire(Canvas c, Path p, int alpha) {
+            if (wire.getColor() == 0xFF4A4357 || wire.getColor() == 0xFFCFC5DB) wire.setColor(Theme.isCurrentThemeDark() ? 0xFFCFC5DB : 0xFF4A4357);
             wire.setAlpha((int) (alpha * 0.9f));
             c.drawPath(p, wire);
+            wire.setAlpha(255);
         }
 
         int bulbs(Canvas c, Path path, int idx, float t, int alpha, float step, float scale) {
@@ -153,21 +163,48 @@ public class TelegyouGarland extends View {
             return idx;
         }
 
+        final Path drop = new Path();
+        final Paint filament = new Paint(Paint.ANTI_ALIAS_FLAG);
+        {
+            drop.moveTo(0,8);
+            drop.cubicTo(8,8,14,19,14,27);
+            drop.cubicTo(14,35.5f,7.8f,42,0,42);
+            drop.cubicTo(-7.8f,42,-14,35.5f,-14,27);
+            drop.cubicTo(-14,19,-8,8,0,8);
+            filament.setStyle(Paint.Style.STROKE);
+            filament.setStrokeWidth(1.7f);
+
+        }
+
         void one(Canvas c, float x, float y, int idx, float t, int alpha, float scale, int overridePal) {
-            int col = overridePal >= 0 ? colorForPalette(overridePal, idx, t) : color(idx, t);
+            int pal = overridePal < 0 ? paletteIndex() : Math.min(overridePal,PALETTES.length-1);
+            int slot = idx % PALETTES[pal].length;
+            int col = PALETTES[pal][slot];
+            glow.setShader(HALOS[pal][slot]);
             float lv = level(idx, t);
-            float r = dp(2.6f) * scale;
-            float gr = dp(7.5f) * scale * (0.65f + lv * 0.45f);
-            float cy = y + r;
-            glow.setColor(col);
-            glow.setAlpha((int) (alpha * 0.24f * lv));
-            c.drawCircle(x, cy, gr, glow);
+            int shape = idx % 3;
+            float unit = dp(10) * scale / 44f;
+            int saved = c.save();
+            c.translate(x, y);
+            c.scale(unit, unit);
+            if (t != 0) c.rotate((idx % 2 == 0 ? -4.5f : 4.2f) * (float)Math.cos((t + idx*.42f)*1.65347));
+            glow.setAlpha((int)(alpha * lv * .62f));
+            c.drawCircle(0,25,38,glow);
             bulb.setColor(col);
-            bulb.setAlpha((int) (alpha * (0.45f + 0.55f * lv)));
-            c.drawOval(x - r * 0.8f, y, x + r * 0.8f, y + r * 2.2f, bulb);
+            bulb.setAlpha((int)(alpha * lv));
+            if (shape == 0) c.drawRoundRect(-11,8,11,44,11,11,bulb);
+            else if (shape == 1) c.drawRoundRect(-13.5f,8,13.5f,38,10.5f,10.5f,bulb);
+            else c.drawPath(drop,bulb);
+            filament.setColor(0xFFFFFFFF);
+            filament.setAlpha((int)(alpha * lv * .65f));
+            c.drawArc(-3,11,3,27,0,180,false,filament);
             bulb.setColor(0xFFFFFFFF);
-            bulb.setAlpha((int) (alpha * 0.8f * lv));
-            c.drawCircle(x - r * 0.25f, y + r * 0.7f, r * 0.35f, bulb);
+            bulb.setAlpha((int)(alpha * lv * .7f));
+            c.drawRoundRect(-8,14,-4,26,2,2,bulb);
+            bulb.setColor(0xFF36343B);
+            bulb.setAlpha(alpha);
+            c.drawRoundRect(-6.5f,0,6.5f,9,3.5f,3.5f,bulb);
+            c.restoreToCount(saved);
         }
     }
 
@@ -180,42 +217,19 @@ public class TelegyouGarland extends View {
     }
 
     /** Яркость лампочки i (0..1) в момент t по текущему режиму. */
+    private static final float[][] TIMES = {{0,.5f,1},{0,.3f,.6f,1},{0,.14f,.22f,.56f,.66f,1}};
+    private static final float[][] LIGHT = {{.42f,1,.42f},{.28f,1,.52f,.28f},{.3f,1,.4f,.96f,.25f,.3f}};
     static float level(int i, float t) {
-        float rr = RND[i % RND.length];
-        switch (MODE) {
-            case 0: {
-                int n = 24;
-                float head = (t * 6f) % n;
-                float d = Math.abs((i % n) - head);
-                d = Math.min(d, n - d);
-                return Math.max(0.25f, 1f - d / 3f);
-            }
-            case 1:
-                return 0.35f + 0.65f * (float) Math.abs(Math.sin(t * (1.5f + rr * 3f) + RND[(i + 7) % RND.length] * 6f));
-            case 2:
-                return 0.35f + 0.65f * (0.5f + 0.5f * (float) Math.sin(t * 2f));
-            case 3:
-                return ((int) (t * 2f) % 3) == i % 3 ? 1f : 0.3f;
-            case 5: {
-                float ph = (t * 1.3f + rr) % 1f;
-                return ph < 0.15f ? 1f : 0.3f + 0.2f * (float) Math.sin(t * 3 + i);
-            }
-            default:
-                return 0.85f;
-        }
-    }
-
-    static int color(int i, float t) {
-        return colorForPalette(paletteIndex(), i, t);
-    }
-
-    static int colorForPalette(int palIdx, int i, float t) {
-        int[] pal = PALETTES[Math.max(0, Math.min(PALETTES.length - 1, palIdx))];
-        if (MODE == 4) {
-            int k = (int) Math.floor(t * 1.5f + i * 0.34f);
-            return pal[((k % 3) + 3) % 3];
-        }
-        return pal[i % 3];
+        int m = animation();
+        if (m < 0 || m >= 3 || t == 0) return 1;
+        float phase = m == 0 ? (t+i*.35f)/3.2f : m == 1 ? (t+i*.21f)/2.1f
+                : (t+(i*.63f)%2.4f)/(1.7f+i%3*.55f);
+        phase -= (float)Math.floor(phase);
+        float[] times = TIMES[m], levels = LIGHT[m];
+        int k = 1;
+        while (k < times.length-1 && phase > times[k]) k++;
+        float f = (phase-times[k-1])/(times[k]-times[k-1]);
+        return levels[k-1]+(levels[k]-levels[k-1])*f*f*(3-2*f);
     }
 
     // ---------- 1. вокруг названия ----------
@@ -239,14 +253,12 @@ public class TelegyouGarland extends View {
     private final View target;
     private final float textW;
     private final Painter painter = new Painter();
-    private final Path back = new Path();
     private final Path front = new Path();
-    private final Path loop1 = new Path();
-    private final Path loop2 = new Path();
 
     public TelegyouGarland(Context c, View target, float textWidthDp) {
         super(c);
         this.target = target;
+        TITLES.put(this, Boolean.TRUE);
         if (textWidthDp > 0) {
             this.textW = dp(textWidthDp);
         } else {
@@ -271,7 +283,7 @@ public class TelegyouGarland extends View {
         if (!isOn() || !isShown() || getWindowVisibility() != VISIBLE) return;
         View tv = target;
         if (tv == null || tv.getVisibility() != VISIBLE || tv.getAlpha() < 0.05f || tv.getWidth() == 0) {
-            postInvalidateDelayed(300);
+            if (motionEnabled()) postInvalidateDelayed(300);
             return;
         }
         float ox = 0, oy = 0;
@@ -285,7 +297,7 @@ public class TelegyouGarland extends View {
         float w = Math.min(textW, tv.getWidth() * tv.getScaleX()) + dp(8);
         float left = ox - dp(4);
         float top = oy - dp(5);
-        float t = now();
+        float t = motionEnabled() ? now() : 0;
         int alpha = (int) (255 * tv.getAlpha());
 
         // низкая «волна» строго над словом
@@ -300,7 +312,7 @@ public class TelegyouGarland extends View {
         }
         painter.wire(c, front, alpha);
         painter.bulbs(c, front, 0, t, alpha, dp(12), 0.6f);
-        if (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled()) postInvalidateDelayed(TelegyouSnow.busy() ? 180L : FRAME);
+        if (motionEnabled()) postInvalidateDelayed(TelegyouSnow.busy() ? 180L : FRAME);
     }
 
     // ---------- 2. провисающая гирлянда вдоль края ----------
@@ -379,16 +391,16 @@ public class TelegyouGarland extends View {
             View host = hostRef.get();
             if (host == null || !host.isShown() || !host.isAttachedToWindow()
                     || host.getWindowVisibility() != View.VISIBLE) return;
-            boolean motion = android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled();
+            boolean motion = motionEnabled();
             if (!isOn()) return;
             float W = getBounds().width(), H = getBounds().height();
             if (W <= 0 || H <= 0) {
                 return;
             }
-            float t = now();
+            float t = motion ? now() : 0;
             int n = Math.max(3, Math.round(W / dp(120)));
             float seg = W / n;
-            float y0 = edge == EDGE_TOP ? offset + dp(2) : H - offset - sag - dp(6) * scale;
+            float y0 = edge == EDGE_TOP ? offset + dp(2) : H - offset - sag - dp(11) * scale;
             int saved = c.save();
             if (panelRef != null) {
                 View panel = panelRef.get();
@@ -407,7 +419,7 @@ public class TelegyouGarland extends View {
                 c.clipRect(0, 0, W, limit);
                 y0 = limit - sag - dp(10) * scale;
             }
-            if (!motion) t = 0;
+
             path.reset();
             for (int i = 0; i < n; i++) {
                 float x0 = seg * i;
@@ -450,6 +462,56 @@ public class TelegyouGarland extends View {
 
     private static final class CustomItem {
         float x1, y1, x2, y2;
+        float sag = .18f;
+
+        private final Path curve = new Path();
+        private float[] points = new float[48];
+        private float startX, startY, endX, endY, bend;
+        private int count;
+
+        // Both editor and live overlay use normalized endpoints and the same gravity curve.
+        void draw(Canvas c, Painter painter, int w, int h, int index, float t) {
+            float ax=x1*w, ay=y1*h, bx=x2*w, by=y2*h;
+            if (ax!=startX || ay!=startY || bx!=endX || by!=endY || bend!=sag) {
+                startX=ax; startY=ay; endX=bx; endY=by; bend=sag;
+                float span=(float)Math.hypot(bx-ax, by-ay);
+                float depth=Math.min(span*.38f,dp(120))*sag;
+                // Gravity pulls down. Near-vertical strands bow sideways to avoid doubling back.
+                float sideways = span > 0 ? Math.abs(by-ay)/span : 0;
+                float cx=(ax+bx)*.5f, cy=(ay+by)*.5f;
+                float horizontalSpace = Math.max(0, Math.max(cx,w-cx)-dp(10));
+                float downSpace = Math.max(0,h-Math.max(ay,by)-dp(12));
+                float offX = Math.min(depth*sideways, horizontalSpace) * (cx > w*.5f ? -1 : 1);
+                float offY = Math.min(depth*(1-sideways),downSpace);
+                curve.rewind();
+                curve.moveTo(ax,ay);
+                curve.quadTo(cx+2*offX,cy+2*offY,bx,by);
+                painter.pm.setPath(curve,false);
+                float length=painter.pm.getLength();
+                count=length < dp(4) ? 0 : Math.max(1,Math.round(length/dp(23)));
+                if (count*2>points.length) points=new float[count*2+32];
+                for (int i=0;i<count;i++) {
+                    painter.pm.getPosTan((i+.5f)*length/count,painter.pos,null);
+                    points[i*2]=painter.pos[0];
+                    points[i*2+1]=painter.pos[1];
+                }
+            }
+            if (count == 0) return;
+            painter.wire.setColor(WIRE_COLORS[Math.max(0, Math.min(WIRE_COLORS.length-1, wireIdx))]);
+            painter.wire(c,curve,255);
+            for (int i=0;i<count;i++) {
+                painter.one(c,points[i*2],points[i*2+1],index*17+i,t,255,1.08f,palIdx);
+            }
+        }
+
+        boolean hit(float x, float y) {
+            float r = dp(20);
+            for (int i=0;i<count;i++) {
+                float dx=points[i*2]-x, dy=points[i*2+1]-y;
+                if (dx*dx+dy*dy < r*r) return true;
+            }
+            return false;
+        }
         int wireIdx;
         int palIdx;
         boolean anchored;
@@ -462,10 +524,14 @@ public class TelegyouGarland extends View {
     private static java.lang.ref.WeakReference<View> tabsRef = new java.lang.ref.WeakReference<>(null);
 
     private static boolean motionEnabled() {
-        return android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled();
+        return animation() != 3 && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled());
     }
 
     private static void refreshOverlay() {
+        synchronized (STRIPS) {
+            for (Strip strip : STRIPS.values()) strip.invalidateSelf();
+        }
+        for (TelegyouGarland title : TITLES.keySet()) title.postInvalidate();
         CustomOverlay overlay = overlayRef.get();
         if (overlay != null) overlay.postInvalidate();
     }
@@ -489,6 +555,7 @@ public class TelegyouGarland extends View {
                 it.y1 = (float) o.optDouble("y1", 0.25);
                 it.x2 = (float) o.optDouble("x2", 0.8);
                 it.y2 = (float) o.optDouble("y2", 0.25);
+                it.sag = Math.max(0, Math.min(1, (float)o.optDouble("sag", .18)));
                 it.wireIdx = o.optInt("w", 0);
                 it.palIdx = o.optInt("p", -1);
                 it.anchored = o.optBoolean("a", false);
@@ -508,6 +575,7 @@ public class TelegyouGarland extends View {
                 o.put("y1", it.y1);
                 o.put("x2", it.x2);
                 o.put("y2", it.y2);
+                o.put("sag", it.sag);
                 o.put("w", it.wireIdx);
                 o.put("p", it.palIdx);
                 o.put("a", it.anchored);
@@ -529,7 +597,6 @@ public class TelegyouGarland extends View {
 
     private static final class CustomOverlay extends View {
         private final Painter painter = new Painter();
-        private final Path path = new Path();
 
         private final int[] overlayPos = new int[2], tabsPos = new int[2];
 
@@ -543,7 +610,7 @@ public class TelegyouGarland extends View {
         @Override
         protected void onDraw(Canvas c) {
             loadCustom();
-            if (!isOn() || CUSTOM.isEmpty()) {
+            if (editing || !isOn() || CUSTOM.isEmpty()) {
                 return;
             }
             int w = getWidth(), h = getHeight();
@@ -576,16 +643,7 @@ public class TelegyouGarland extends View {
                     continue;
                 }
                 drew = true;
-                float px1 = it.x1 * w, py1 = it.y1 * h;
-                float px2 = it.x2 * w, py2 = it.y2 * h;
-                float cx = (px1 + px2) * 0.5f;
-                float cy = (py1 + py2) * 0.5f + dp(24);
-                path.reset();
-                path.moveTo(px1, py1);
-                path.quadTo(cx, cy, px2, py2);
-                painter.wire.setColor(WIRE_COLORS[Math.max(0, Math.min(WIRE_COLORS.length - 1, it.wireIdx))]);
-                painter.wire(c, path, 255);
-                painter.bulbs(c, path, i * 17, t, 255, dp(18), 0.9f, it.palIdx);
+                it.draw(c,painter,w,h,i,t);
             }
             c.restoreToCount(saved);
             if (drew && motion) {
@@ -595,6 +653,18 @@ public class TelegyouGarland extends View {
     }
 
     private static final Object HANG_EDITOR_TAG = new Object();
+
+    static boolean closeEditor(boolean commit) {
+        android.app.Activity a = LaunchActivity.instance;
+        if (!editing || a == null || a.getWindow() == null) return false;
+        View editor = a.getWindow().getDecorView().findViewWithTag(HANG_EDITOR_TAG);
+        if (editor == null) return false;
+        if (commit) {
+            saveCustom();
+            if (editor.getParent() instanceof ViewGroup) ((ViewGroup) editor.getParent()).removeView(editor);
+        }
+        return true;
+    }
 
     public static void openHangEditor(final org.telegram.ui.ActionBar.BaseFragment fragment) {
         android.app.Activity a = LaunchActivity.instance;
@@ -608,16 +678,35 @@ public class TelegyouGarland extends View {
         loadCustom();
         final android.widget.FrameLayout editor = new android.widget.FrameLayout(a);
         editor.setTag(HANG_EDITOR_TAG);
+        editor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            public void onViewAttachedToWindow(View v) { editing = true; refreshOverlay(); }
+            public void onViewDetachedFromWindow(View v) { editing = false; refreshOverlay(); }
+        });
         editor.setClickable(true);
         editor.setBackgroundColor(0x55000000);
         final int[] sel = {CUSTOM.isEmpty() ? -1 : CUSTOM.size() - 1};
+        final android.widget.SeekBar tension = new android.widget.SeekBar(a);
+        tension.setMax(100);
+        tension.setContentDescription(org.telegram.messenger.TelegyouLang.t("Натяжение гирлянды"));
+        final android.widget.ImageButton[] pin = new android.widget.ImageButton[1];
+        final Runnable sync = () -> {
+            if (pin[0] != null) {
+                boolean locked = sel[0] >= 0 && CUSTOM.get(sel[0]).anchored;
+                pin[0].setColorFilter(locked ? 0xFF7EE0C3 : 0xFFE6D7FB);
+                pin[0].setContentDescription(org.telegram.messenger.TelegyouLang.t(locked ? "Открепить" : "Закрепить"));
+            }
+            tension.setEnabled(sel[0] >= 0);
+            tension.setProgress(sel[0] < 0 ? 82 : Math.round(100 * (1 - CUSTOM.get(sel[0]).sag)));
+        };
+        sync.run();
         final Painter ep = new Painter();
-        final Path epath = new Path();
+
         final Paint handleP = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         final View canvasView = new View(a) {
             int dragIdx = -1;
             int dragEnd = 0;
+            float lastX, lastY;
 
             @Override
             protected void onDraw(Canvas c) {
@@ -625,17 +714,12 @@ public class TelegyouGarland extends View {
                 if (w <= 0 || h <= 0) {
                     return;
                 }
-                float t = now();
+                float t = motionEnabled() ? now() : 0;
                 for (int i = 0; i < CUSTOM.size(); i++) {
                     CustomItem it = CUSTOM.get(i);
                     float px1 = it.x1 * w, py1 = it.y1 * h;
                     float px2 = it.x2 * w, py2 = it.y2 * h;
-                    epath.reset();
-                    epath.moveTo(px1, py1);
-                    epath.quadTo((px1 + px2) * 0.5f, (py1 + py2) * 0.5f + dp(24), px2, py2);
-                    ep.wire.setColor(WIRE_COLORS[Math.max(0, Math.min(WIRE_COLORS.length - 1, it.wireIdx))]);
-                    ep.wire(c, epath, 255);
-                    ep.bulbs(c, epath, i * 17, t, 255, dp(18), 0.9f, it.palIdx);
+                    it.draw(c,ep,w,h,i,t);
                     if (i == sel[0]) {
                         handleP.setColor(0xFFFFFFFF);
                         c.drawCircle(px1, py1, dp(10), handleP);
@@ -645,7 +729,7 @@ public class TelegyouGarland extends View {
                         c.drawCircle(px2, py2, dp(6), handleP);
                     }
                 }
-                if (motionEnabled() && !CUSTOM.isEmpty()) postInvalidateDelayed(TelegyouSnow.busy() ? 180L : FRAME);
+                if (isShown() && getWindowVisibility() == VISIBLE && motionEnabled() && !CUSTOM.isEmpty()) postInvalidateDelayed(TelegyouSnow.busy() ? 180L : FRAME);
             }
 
             @Override
@@ -668,14 +752,30 @@ public class TelegyouGarland extends View {
                                 best = d2; dragIdx = i; dragEnd = 2; sel[0] = i;
                             }
                         }
+                        if (dragIdx < 0) {
+                            for (int i=CUSTOM.size()-1;i>=0;i--) {
+                                if (!CUSTOM.get(i).hit(x,y)) continue;
+                                sel[0]=dragIdx=i;
+                                dragEnd=3;
+                                lastX=x; lastY=y;
+                                break;
+                            }
+                        }
+                        sync.run();
                         invalidate();
                         return true; // Consume taps between handles so settings underneath stay inactive.
                     case android.view.MotionEvent.ACTION_MOVE:
                         if (dragIdx >= 0 && dragIdx < CUSTOM.size()) {
                             CustomItem it = CUSTOM.get(dragIdx);
+                            if (it.anchored) return true;
                             float nx = Math.max(0.03f, Math.min(0.97f, x / w));
                             float ny = Math.max(0.06f, Math.min(0.90f, y / h));
-                            if (dragEnd == 1) {
+                            if (dragEnd == 3) {
+                                float dx=Math.max(.03f-Math.min(it.x1,it.x2),Math.min(.97f-Math.max(it.x1,it.x2),(x-lastX)/w));
+                                float dy=Math.max(.06f-Math.min(it.y1,it.y2),Math.min(.90f-Math.max(it.y1,it.y2),(y-lastY)/h));
+                                it.x1+=dx; it.x2+=dx; it.y1+=dy; it.y2+=dy;
+                                lastX=x; lastY=y;
+                            } else if (dragEnd == 1) {
                                 it.x1 = nx; it.y1 = ny;
                             } else {
                                 it.x2 = nx; it.y2 = ny;
@@ -700,22 +800,34 @@ public class TelegyouGarland extends View {
         android.graphics.drawable.GradientDrawable barBg = new android.graphics.drawable.GradientDrawable();
         barBg.setColor(0xEE1A1724);
         barBg.setCornerRadius(dp(28));
-        bar.setBackground(barBg);
 
-        String[] icons = {"+", "\u2693", "\uD83C\uDFA8", "\uD83D\uDDD1", "\u2713"};
+
+        tension.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onStartTrackingTouch(android.widget.SeekBar bar) {}
+            public void onStopTrackingTouch(android.widget.SeekBar bar) {}
+            public void onProgressChanged(android.widget.SeekBar bar, int value, boolean user) {
+                if (!user || sel[0] < 0 || sel[0] >= CUSTOM.size()) return;
+                CUSTOM.get(sel[0]).sag = 1 - value / 100f;
+                canvasView.invalidate();
+            }
+        });
+        int[] icons = {org.telegram.messenger.R.drawable.tgy_light_add, org.telegram.messenger.R.drawable.tgy_light_pin,
+                org.telegram.messenger.R.drawable.tgy_light_palette, org.telegram.messenger.R.drawable.tgy_light_delete,
+                org.telegram.messenger.R.drawable.tgy_light_done};
+        String[] labels = {"Добавить", "Закрепить", "Цвета лампочек", "Удалить", "Готово"};
         for (int b = 0; b < icons.length; b++) {
             final int act = b;
-            android.widget.TextView btn = new android.widget.TextView(a);
-            btn.setText(icons[b]);
-            btn.setTextSize(19);
-            btn.setTextColor(0xFFFFFFFF);
-            btn.setGravity(android.view.Gravity.CENTER);
-            btn.setPadding((int) dp(14), (int) dp(8), (int) dp(14), (int) dp(8));
+            android.widget.ImageButton btn = new android.widget.ImageButton(a);
+            btn.setImageResource(icons[b]);
+            if (b == 1) pin[0] = btn;
+            btn.setBackgroundColor(0);
+            btn.setContentDescription(org.telegram.messenger.TelegyouLang.t(labels[b]));
             btn.setOnClickListener(v -> {
                 if (act == 0) {
                     CustomItem it = new CustomItem();
-                    it.x1 = 0.25f; it.y1 = 0.35f;
-                    it.x2 = 0.75f; it.y2 = 0.35f;
+                    if (!isOn()) setOn(true);
+                    it.x1 = 0.18f; it.y1 = 0.20f + (CUSTOM.size() % 6) * .085f;
+                    it.x2 = 0.82f; it.y2 = it.y1;
                     it.palIdx = paletteIndex();
                     CUSTOM.add(it);
                     sel[0] = CUSTOM.size() - 1;
@@ -739,19 +851,31 @@ public class TelegyouGarland extends View {
                     sel[0] = CUSTOM.size() - 1;
                     canvasView.invalidate();
                 } else if (act == 4) {
-                    saveCustom();
-                    if (editor.getParent() instanceof ViewGroup) {
-                        ((ViewGroup) editor.getParent()).removeView(editor);
-                    }
+                    closeEditor(true);
                 }
+                sync.run();
             });
-            bar.addView(btn);
+            bar.addView(btn, new android.widget.LinearLayout.LayoutParams(0,(int)dp(48),1));
+
         }
+        sync.run();
         android.widget.FrameLayout.LayoutParams blp = new android.widget.FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
         blp.bottomMargin = (int) dp(24) + AndroidUtilities.navigationBarHeight;
-        editor.addView(bar, blp);
+        android.widget.LinearLayout controls = new android.widget.LinearLayout(a);
+        controls.setOrientation(android.widget.LinearLayout.VERTICAL);
+        controls.setBackground(barBg);
+        android.widget.TextView caption = new android.widget.TextView(a);
+        caption.setText(tension.getContentDescription());
+        caption.setTextColor(0xFFE6D7FB);
+        caption.setGravity(android.view.Gravity.CENTER);
+        caption.setPadding(0,(int)dp(10),0,0);
+        controls.addView(caption);
+        controls.addView(tension,-1,(int)dp(38));
+        controls.addView(bar,-1,-2);
+        blp.width = Math.min((int)dp(320),a.getResources().getDisplayMetrics().widthPixels - (int)dp(20));
+        editor.addView(controls, blp);
         decor.addView(editor, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 }
