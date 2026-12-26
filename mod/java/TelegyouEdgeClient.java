@@ -98,6 +98,15 @@ public final class TelegyouEdgeClient {
         return cachedSnapshot != null;
     }
 
+    public static JSONObject peekCatalogBadge(String badgeKey) {
+        if (badgeKey == null || badgeKey.isEmpty()) return null;
+        ensureDiskLoaded();
+        JSONObject snap = cachedSnapshot;
+        if (snap == null) return null;
+        JSONObject catalog = snap.optJSONObject("catalog");
+        return catalog == null ? null : catalog.optJSONObject(badgeKey);
+    }
+
     public static boolean shouldFallbackToDirectSupabase() {
         ensureDiskLoaded();
         return cachedSnapshot == null && lastFetchFailed;

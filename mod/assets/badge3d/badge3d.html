@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://appassets.androidplatform.net 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://appassets.androidplatform.net blob: data:; img-src https://appassets.androidplatform.net blob: data:; worker-src blob:;">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>TelegyouBadge3D</title>
+<script type="module" src="https://appassets.androidplatform.net/telegyou/badge3d/model-viewer.min.js"></script>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    touch-action: none;
+  }
+  .viewer {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent;
+    touch-action: none;
+  }
+  model-viewer {
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    background-color: transparent;
+    --poster-color: transparent;
+    --progress-bar-height: 0px;
+    --progress-bar-color: transparent;
+  }
+  model-viewer::part(default-progress-bar) {
+    display: none;
+  }
+  .touch {
+    position: absolute;
+    inset: 0;
+    touch-action: none;
+    cursor: grab;
+  }
+  .touch:active {
+    cursor: grabbing;
+  }
+</style>
+</head>
+<body>
+<div class="viewer">
+  <model-viewer
+    id="mv"
+    camera-orbit="0deg 90deg auto"
+    field-of-view="30deg"
+    disable-zoom
+    disable-pan
+    interaction-prompt="none"
+    shadow-intensity="0.7"
+    exposure="1"
+    alt="Beta Tester 3D Badge"></model-viewer>
+  <div class="touch" id="touch" aria-label="Rotate badge"></div>
+</div>
+<script>
+(function () {
+  var seq = 0;
+  function emit(state) {
+    seq += 1;
+    document.title = 'TGY3D:' + seq + ':' + state;
+  }
+
+  // Verify WebGL support upfront so unsupported / software-disabled devices gracefully fall back.
+  try {
+    var probe = document.createElement('canvas');
+    var gl = probe.getContext('webgl2') || probe.getContext('webgl') || probe.getContext('experimental-webgl');
+    if (!gl) {
+      emit('error:webgl_unavailable');
+      return;
+    }
+    probe.width = 1;
+    probe.height = 1;
+  } catch (err) {
+    emit('error:webgl_exception');
+    return;
+  }
+
+  var mv = document.getElementById('mv');
+  var touch = document.getElementById('touch');
+  var params = new URLSearchParams(window.location.search);
+  var bg = params.get('bg');
+  if (bg && /^[0-9a-fA-F]{6}$/.test(bg)) {
+    document.documentElement.style.backgroundColor = '#' + bg;
+    document.body.style.backgroundColor = '#' + bg;
+  }
+
+  // Exact Soft prototype spring physics parameters:
+  // k_hold = 125, k_release = 65, d_hold = 14, d_release = 5.2
+  // sens_x = 0.85, sens_y = 0.72, max_x = 150deg, max_y = 78deg, max_dt = 0.008s
+  var x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0, dx = 0, dy = 0;
+  var lastX = 0, lastY = 0, pointer = null, frame = 0, last = 0;
+  var ready = false, paused = false, disposed = false, radius = 'auto';
+
+  function resist(n, max) {
+    return max * Math.tanh(n / max);
+  }
+
+  function applyCamera() {
+    var phi = Math.max(5, Math.min(175, 90 + y));
+    mv.cameraOrbit = x + 'deg ' + phi + 'deg ' + radius;
+    if (typeof mv.jumpCameraToGoal === 'function') {
+      mv.jumpCameraToGoal();
+    }
+  }
+
+  function tick(now) {
+    if (paused || disposed || !ready) {
+      frame = 0;
+      return;
+    }
+    var elapsed = Math.min(0.05, (now - last) / 1000 || 0.016);
+    last = now;
+    var steps = Math.max(1, Math.ceil(elapsed / 0.008));
+    var dt = elapsed / steps;
+    var k = pointer === null ? 65 : 125;
+    var d = pointer === null ? 5.2 : 14;
+    for (var i = 0; i < steps; i++) {
+      vx += (k * (tx - x) - d * vx) * dt;
+      vy += (k * (ty - y) - d * vy) * dt;
+      x += vx * dt;
+      y += vy * dt;
+    }
+    applyCamera();
+    if (pointer !== null || Math.abs(x - tx) + Math.abs(y - ty) + Math.abs(vx) + Math.abs(vy) > 0.025) {
+      frame = requestAnimationFrame(tick);
+    } else {
+      frame = 0;
+      x = tx;
+      y = ty;
+      vx = 0;
+      vy = 0;
+      applyCamera();
+    }
+  }
+
+  function wake() {
+    if (!frame && ready && !paused && !disposed) {
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+  }
+
+  function bindContextLossGuard() {
+    try {
+      var sr = mv.shadowRoot;
+      if (!sr) return;
+      var canvas = sr.querySelector('canvas');
+      if (!canvas || canvas.__tgyBound) return;
+      canvas.__tgyBound = true;
+      canvas.addEventListener('webglcontextlost', function (ev) {
+        ev.preventDefault();
+        ready = false;
+        if (frame) {
+          cancelAnimationFrame(frame);
+          frame = 0;
+        }
+        if (!disposed) {
+          emit('error:webgl_context_lost');
+        }
+      }, false);
+    } catch (ignored) {}
+  }
+
+  mv.addEventListener('load', function () {
+    if (disposed) return;
+    ready = true;
+    try {
+      var orbit = mv.getCameraOrbit();
+      if (orbit && orbit.radius) {
+        radius = orbit.radius + 'm';
+      }
+    } catch (ignored) {}
+    bindContextLossGuard();
+    applyCamera();
+    emit('ready');
+    wake();
+  });
+
+  mv.addEventListener('error', function () {
+    if (disposed) return;
+    ready = false;
+    emit('error:model_load_failed');
+  });
+
+  window.addEventListener('error', function (ev) {
+    if (!ready && !disposed) {
+      emit('error:runtime');
+    }
+  });
+
+  // Strict single-finger spring rotation; catches smoothly mid-oscillation without jumping to 0.
+  touch.addEventListener('pointerdown', function (e) {
+    if (pointer !== null || !ready || paused || disposed) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    pointer = e.pointerId;
+    try {
+      touch.setPointerCapture(pointer);
+    } catch (ignored) {}
+    lastX = e.clientX;
+    lastY = e.clientY;
+    dx = 150 * Math.atanh(Math.max(-0.999, Math.min(0.999, x / 150)));
+    dy = 78 * Math.atanh(Math.max(-0.999, Math.min(0.999, y / 78)));
+    tx = x;
+    ty = y;
+    wake();
+  });
+
+  touch.addEventListener('pointermove', function (e) {
+    if (e.pointerId !== pointer || !ready || paused || disposed) return;
+    dx -= (e.clientX - lastX) * 0.85;
+    dy -= (e.clientY - lastY) * 0.72;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    tx = resist(dx, 150);
+    ty = resist(dy, 78);
+    wake();
+  });
+
+  function release(e) {
+    if (e.pointerId !== pointer) return;
+    try {
+      if (touch.hasPointerCapture && touch.hasPointerCapture(pointer)) {
+        touch.releasePointerCapture(pointer);
+      }
+    } catch (ignored) {}
+    pointer = null;
+    tx = 0;
+    ty = 0;
+    wake();
+  }
+
+  touch.addEventListener('pointerup', release);
+  touch.addEventListener('pointercancel', release);
+  touch.addEventListener('lostpointercapture', release);
+
+  // Block double-tap zoom, pinch gestures, wheel zoom, and context menu.
+  window.addEventListener('dblclick', function (e) { e.preventDefault(); }, { passive: false });
+  window.addEventListener('wheel', function (e) { e.preventDefault(); }, { passive: false });
+  window.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+
+  window.tgyLoadModel = function (modelUrl) {
+    if (disposed || !modelUrl) return;
+    ready = false;
+    pointer = null;
+    x = 0; y = 0; vx = 0; vy = 0; tx = 0; ty = 0; dx = 0; dy = 0;
+    mv.src = modelUrl;
+  };
+
+  window.tgySetBackground = function (hex6) {
+    if (hex6 && /^[0-9a-fA-F]{6}$/.test(hex6)) {
+      document.documentElement.style.backgroundColor = '#' + hex6;
+      document.body.style.backgroundColor = '#' + hex6;
+    }
+  };
+
+  window.tgyPause = function (flag) {
+    paused = !!flag;
+    if (paused) {
+      pointer = null;
+      tx = 0;
+      ty = 0;
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+    } else if (ready && !disposed) {
+      wake();
+    }
+  };
+
+  window.tgyDispose = function () {
+    disposed = true;
+    paused = true;
+    ready = false;
+    pointer = null;
+    if (frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
+    try {
+      mv.removeAttribute('src');
+      var sr = mv.shadowRoot;
+      if (sr) {
+        var canvas = sr.querySelector('canvas');
+        if (canvas) {
+          var glCtx = canvas.getContext('webgl2') || canvas.getContext('webgl');
+          if (glCtx) {
+            var ext = glCtx.getExtension('WEBGL_lose_context');
+            if (ext) ext.loseContext();
+          }
+          canvas.width = 1;
+          canvas.height = 1;
+        }
+      }
+      mv.remove();
+    } catch (ignored) {}
+  };
+
+  var initialSrc = params.get('src');
+  if (initialSrc && initialSrc.indexOf('https://appassets.androidplatform.net/') === 0) {
+    window.tgyLoadModel(initialSrc);
+  } else {
+    emit('shell_ready');
+  }
+})();
+</script>
+</body>
+</html>

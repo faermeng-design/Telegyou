@@ -21,6 +21,7 @@ const STATIC_BADGE_FILES = new Set([
   "owner.svg",
   "telegyou_notify.png",
   "tester.png",
+  "models/beta_tester_v4.glb",
 ]);
 
 function jsonResponse(body, status = 200, extraHeaders = {}) {
@@ -56,7 +57,7 @@ function rewriteAssetUrl(rawUrl, env) {
   const badgePrefix = `${supaBase}/storage/v1/object/public/badge-assets/badges/`;
   if (supaBase && rawUrl.startsWith(badgePrefix)) {
     const file = rawUrl.slice(badgePrefix.length);
-    if (STATIC_BADGE_FILES.has(file)) {
+    if (STATIC_BADGE_FILES.has(file) || /^models\/[A-Za-z0-9_.-]+\.glb$/.test(file)) {
       return `${edgeOrigin}/static/badges/${file}`;
     }
     return `${edgeOrigin}/assets/badge-assets/badges/${file}`;
@@ -77,6 +78,9 @@ function normalizeSnapshot(raw, env) {
       catalog[key] = {
         ...badge,
         icon_url: rewriteAssetUrl(badge.icon_url, env),
+        model_url: badge.model_url ? rewriteAssetUrl(badge.model_url, env) : null,
+        model_version: badge.model_version || null,
+        model_sha256: badge.model_sha256 || null,
       };
     }
   }
@@ -201,13 +205,19 @@ async function handleStorageAssetProxy(request, env, ctx, pathname) {
   if (!upstream.ok) {
     return new Response(null, { status: upstream.status, headers: CORS_HEADERS });
   }
-  const isImmutableBanner = rel.startsWith("banners/");
-  const cc = isImmutableBanner
-    ? "public, max-age=86400, s-maxage=604800, immutable"
-    : "public, max-age=3600, s-maxage=86400";
+  const isGlb = rel.toLowerCase().endsWith(".glb");
+  const isImmutable = rel.startsWith("banners/") || isGlb;
+  const cc = isGlb
+    ? "public, max-age=31536000, s-maxage=31536000, immutable"
+    : isImmutable
+      ? "public, max-age=86400, s-maxage=604800, immutable"
+      : "public, max-age=3600, s-maxage=86400";
   const headers = new Headers();
   for (const [k, v] of Object.entries(CORS_HEADERS)) headers.set(k, v);
-  headers.set("Content-Type", upstream.headers.get("Content-Type") || "application/octet-stream");
+  headers.set(
+    "Content-Type",
+    isGlb ? "model/gltf-binary" : upstream.headers.get("Content-Type") || "application/octet-stream",
+  );
   headers.set("Cache-Control", cc);
   const etag = upstream.headers.get("ETag");
   if (etag) headers.set("ETag", etag);
@@ -526,12 +536,21 @@ export default {
       }
 
       if (pathname.startsWith("/static/")) {
+        if (request.method !== "GET" && request.method !== "HEAD") {
+          return jsonResponse({ error: "method_not_allowed" }, 405);
+        }
+        const isGlb = pathname.toLowerCase().endsWith(".glb");
         if (env.ASSETS) {
           const assetResp = await env.ASSETS.fetch(request);
           if (assetResp.status !== 404) {
             const headers = new Headers(assetResp.headers);
             for (const [k, v] of Object.entries(CORS_HEADERS)) headers.set(k, v);
-            headers.set("Cache-Control", "public, max-age=86400, s-maxage=604800");
+            if (isGlb) {
+              headers.set("Content-Type", "model/gltf-binary");
+              headers.set("Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable");
+            } else {
+              headers.set("Cache-Control", "public, max-age=86400, s-maxage=604800");
+            }
             return new Response(request.method === "HEAD" ? null : assetResp.body, {
               status: assetResp.status,
               headers,

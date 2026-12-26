@@ -1,0 +1,227 @@
+package org.telegram.ui;
+
+import android.content.Context;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import org.json.JSONObject;
+import org.telegram.messenger.BadgeManager;
+import org.telegram.messenger.TelegyouLang;
+
+/**
+ * Maps stable server badge identifiers/keys to interactive 3D GLB model specifications.
+ * Supports dynamic server overrides via Cloudflare Edge / Supabase catalog without rebuilding the APK.
+ * Currently activated exclusively for the Beta Tester badge ("tester", id 3).
+ */
+public final class TelegyouBadgeModelConfig {
+    public static final String BADGE_KEY_TESTER = "tester";
+    public static final long BADGE_ID_TESTER = 3L;
+
+    private static final String DEFAULT_TESTER_PATH = "/static/badges/models/beta_tester_v4.glb";
+    private static final String DEFAULT_TESTER_VERSION = "v4";
+    private static final String DEFAULT_TESTER_SHA256 =
+            "ac4cac7ad32a0b9a3b6e27427c527e48187bccd6e571a9ff2719be192b65d0fb";
+    private static final String DEFAULT_TESTER_DESC_RU = "Этот пользователь тестирует мод";
+
+    private static final Set<String> ENABLED_3D_BADGES;
+    private static final Map<String, DefaultModel> DEFAULTS;
+
+    static {
+        Set<String> enabled = new HashSet<>();
+        enabled.add(BADGE_KEY_TESTER);
+        ENABLED_3D_BADGES = Collections.unmodifiableSet(enabled);
+
+        Map<String, DefaultModel> map = new HashMap<>();
+        map.put(BADGE_KEY_TESTER, new DefaultModel(
+                DEFAULT_TESTER_PATH,
+                DEFAULT_TESTER_VERSION,
+                DEFAULT_TESTER_SHA256,
+                "Beta Tester",
+                DEFAULT_TESTER_DESC_RU));
+        DEFAULTS = Collections.unmodifiableMap(map);
+    }
+
+    private static final class DefaultModel {
+        final String relativePath;
+        final String version;
+        final String sha256;
+        final String fallbackTitle;
+        final String fallbackDescriptionRu;
+
+        DefaultModel(String relativePath, String version, String sha256, String fallbackTitle, String fallbackDescriptionRu) {
+            this.relativePath = relativePath;
+            this.version = version;
+            this.sha256 = sha256;
+            this.fallbackTitle = fallbackTitle;
+            this.fallbackDescriptionRu = fallbackDescriptionRu;
+        }
+    }
+
+    public static final class Spec {
+        public final String badgeKey;
+        public final String modelUrl;
+        public final String version;
+        public final String sha256;
+
+        public Spec(String badgeKey, String modelUrl, String version, String sha256) {
+            this.badgeKey = badgeKey;
+            this.modelUrl = modelUrl;
+            this.version = version;
+            this.sha256 = sha256 == null ? "" : sha256.trim().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    private TelegyouBadgeModelConfig() {}
+
+    /**
+     * Resolves a stable server badge key from either key or numeric database ID.
+     * Never matches localized display labels.
+     */
+    public static String normalizeBadgeKey(String badgeKey, long badgeId) {
+        if (badgeKey != null) {
+            String trimmed = badgeKey.trim().toLowerCase(Locale.ROOT);
+            if (!trimmed.isEmpty()) {
+                return trimmed;
+            }
+        }
+        if (badgeId == BADGE_ID_TESTER) {
+            return BADGE_KEY_TESTER;
+        }
+        return "";
+    }
+
+    public static boolean supports3D(String badgeKey, long badgeId) {
+        String norm = normalizeBadgeKey(badgeKey, badgeId);
+        return !norm.isEmpty() && ENABLED_3D_BADGES.contains(norm);
+    }
+
+    public static Spec resolve(Context context, String badgeKey, long badgeId, JSONObject badgeJson) {
+        String key = normalizeBadgeKey(badgeKey, badgeId);
+        if (key.isEmpty() || !ENABLED_3D_BADGES.contains(key)) {
+            return null;
+        }
+
+        DefaultModel def = DEFAULTS.get(key);
+        JSONObject cat = TelegyouEdgeClient.peekCatalogBadge(key);
+
+        String serverUrl = firstNonEmpty(
+                badgeJson == null ? null : badgeJson.optString("model_url", ""),
+                cat == null ? null : cat.optString("model_url", ""));
+        String serverVersion = firstNonEmpty(
+                badgeJson == null ? null : badgeJson.optString("model_version", ""),
+                cat == null ? null : cat.optString("model_version", ""));
+        String serverSha = firstNonEmpty(
+                badgeJson == null ? null : badgeJson.optString("model_sha256", ""),
+                cat == null ? null : cat.optString("model_sha256", ""));
+
+        String resolvedUrl = "";
+        if (!serverUrl.isEmpty() && serverUrl.startsWith("https://")) {
+            resolvedUrl = TelegyouEdgeClient.rewriteAssetUrl(serverUrl);
+        }
+        if (resolvedUrl.isEmpty() && def != null) {
+            String edge = TelegyouEdgeClient.edgeBaseUrl();
+            if (!edge.isEmpty()) {
+                resolvedUrl = edge + def.relativePath;
+            }
+        }
+        if (resolvedUrl.isEmpty()) {
+            return null;
+        }
+
+        String resolvedVersion;
+        String resolvedSha;
+        if (!serverVersion.isEmpty()) {
+            resolvedVersion = sanitizeToken(serverVersion);
+            // Only enforce default SHA when the URL & version still match the built-in default.
+            if (!serverSha.isEmpty()) {
+                resolvedSha = serverSha;
+            } else if (def != null && def.version.equals(serverVersion) && resolvedUrl.endsWith(def.relativePath)) {
+                resolvedSha = def.sha256;
+            } else {
+                resolvedSha = "";
+            }
+        } else if (def != null) {
+            resolvedVersion = sanitizeToken(def.version);
+            resolvedSha = (!serverSha.isEmpty()) ? serverSha
+                    : (resolvedUrl.endsWith(def.relativePath) ? def.sha256 : "");
+        } else {
+            resolvedVersion = "v1";
+            resolvedSha = serverSha;
+        }
+
+        return new Spec(key, resolvedUrl, resolvedVersion, resolvedSha);
+    }
+
+    public static String resolveTitle(String badgeKey, long badgeId, String candidateTitle, JSONObject badgeJson) {
+        String key = normalizeBadgeKey(badgeKey, badgeId);
+        JSONObject cat = TelegyouEdgeClient.peekCatalogBadge(key);
+        String fromJson = badgeJson == null ? "" : badgeJson.optString("display_name", "").trim();
+        String fromCat = cat == null ? "" : cat.optString("display_name", "").trim();
+        String fromMgr = key.isEmpty() ? "" : BadgeManager.labelOf(key);
+        if (fromMgr != null && fromMgr.equals(key)) {
+            fromMgr = "";
+        }
+        if (BADGE_KEY_TESTER.equals(key)) {
+            String chosen = firstNonEmpty(candidateTitle, fromJson, fromCat, fromMgr);
+            if (chosen.isEmpty() || "tester".equalsIgnoreCase(chosen) || "Tester".equalsIgnoreCase(chosen)) {
+                return "Beta Tester";
+            }
+            return chosen;
+        }
+        DefaultModel def = DEFAULTS.get(key);
+        return firstNonEmpty(candidateTitle, fromJson, fromCat, fromMgr, def == null ? key : def.fallbackTitle);
+    }
+
+    public static String resolveDescription(String badgeKey, long badgeId, String candidateDesc, JSONObject badgeJson) {
+        String key = normalizeBadgeKey(badgeKey, badgeId);
+        JSONObject cat = TelegyouEdgeClient.peekCatalogBadge(key);
+        String fromJson = badgeJson == null ? "" : badgeJson.optString("description", "").trim();
+        String fromCat = cat == null ? "" : cat.optString("description", "").trim();
+        String fromMgr = key.isEmpty() ? "" : BadgeManager.infoOf(key);
+        String serverDesc = firstNonEmpty(candidateDesc, fromJson, fromCat, fromMgr);
+        if (!serverDesc.isEmpty()) {
+            return serverDesc;
+        }
+        DefaultModel def = DEFAULTS.get(key);
+        if (def != null && def.fallbackDescriptionRu != null) {
+            return TelegyouLang.t(def.fallbackDescriptionRu);
+        }
+        return "";
+    }
+
+    public static String resolveStaticIconUrl(String badgeKey, long badgeId, JSONObject badgeJson) {
+        String key = normalizeBadgeKey(badgeKey, badgeId);
+        JSONObject cat = TelegyouEdgeClient.peekCatalogBadge(key);
+        String url = firstNonEmpty(
+                badgeJson == null ? null : badgeJson.optString("icon_url", ""),
+                cat == null ? null : cat.optString("icon_url", ""));
+        if (url.startsWith("https://")) {
+            return TelegyouEdgeClient.rewriteAssetUrl(url);
+        }
+        String edge = TelegyouEdgeClient.edgeBaseUrl();
+        if (BADGE_KEY_TESTER.equals(key) && !edge.isEmpty()) {
+            return edge + "/static/badges/tester.png";
+        }
+        return "";
+    }
+
+    static String sanitizeToken(String raw) {
+        if (raw == null) return "v1";
+        String clean = raw.trim().replaceAll("[^A-Za-z0-9._-]", "_");
+        return clean.isEmpty() ? "v1" : clean;
+    }
+
+    private static String firstNonEmpty(String... values) {
+        if (values == null) return "";
+        for (String v : values) {
+            if (v != null) {
+                String t = v.trim();
+                if (!t.isEmpty()) return t;
+            }
+        }
+        return "";
+    }
+}

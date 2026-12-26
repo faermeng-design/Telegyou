@@ -100,7 +100,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
                 String token = TelegyouBannerFragment.anonymousAccessToken(context);
                 String id = new JSONObject(TelegyouBannerFragment.authUser(context)).optString("id");
                 if (id.isEmpty() || token.isEmpty()) throw new IllegalStateException("Не удалось открыть личный профиль Supabase");
-                String path = "/rest/v1/user_badges?select=badge_id,obtained_at,badges(id,name,display_name,description,icon_emoji,icon_url)&user_id=eq." + Uri.encode(id) + "&order=obtained_at.desc";
+                String path = "/rest/v1/user_badges?select=badge_id,obtained_at,badges(id,name,display_name,description,icon_emoji,icon_url,model_url,model_version,model_sha256)&user_id=eq." + Uri.encode(id) + "&order=obtained_at.desc";
                 HttpURLConnection connection = TelegyouBannerFragment.request(path, "GET", token, null, null);
                 JSONArray rows = new JSONArray(TelegyouBannerFragment.read(connection));
                 String profilePath = "/rest/v1/profiles?select=active_badge_id&id=eq." + Uri.encode(id) + "&limit=1";
@@ -196,11 +196,26 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         labels.addView(text(getParentActivity(), description, 12, Theme.key_windowBackgroundWhiteGrayText));
         labels.addView(text(getParentActivity(), equipped ? "Сейчас установлен в профиле" : "Получен и сохранён в инвентаре", 12, Theme.key_windowBackgroundWhiteGrayText));
         card.addView(labels, new LinearLayout.LayoutParams(0, -2, 1f));
-        View.OnClickListener details = v -> new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
-                .setTitle(badge.optString("display_name", badge.optString("name", "Бейдж")))
-                .setMessage(description)
-                .setPositiveButton("Понятно", null)
-                .show();
+        final String badgeKey = badge.optString("name", "");
+        final String badgeTitle = badge.optString("display_name", badgeKey.isEmpty() ? "Бейдж" : badgeKey);
+        View.OnClickListener details = v -> {
+            if (TelegyouBadgeModelConfig.supports3D(badgeKey, badgeId)) {
+                TelegyouBadge3DDialog.open(
+                        getParentActivity(),
+                        TelegyouInventoryFragment.this,
+                        badgeKey,
+                        badgeId,
+                        badgeTitle,
+                        description,
+                        badge);
+                return;
+            }
+            new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                    .setTitle(badgeTitle)
+                    .setMessage(description)
+                    .setPositiveButton("Понятно", null)
+                    .show();
+        };
         iconHolder.setOnClickListener(details);
         labels.setOnClickListener(details);
         TextView action = text(getParentActivity(), equipped ? "Снять" : "Надеть", 14, Theme.key_windowBackgroundWhiteBlackText);
