@@ -18,12 +18,13 @@ public final class TelegyouTestQuest {
     }
 
     public static void call(String action, JSONObject params, Callback callback) {
+        final String account = TelegyouAccountSession.currentAccountId();
         new Thread(() -> {
             JSONObject result = null;
             Throwable error = null;
             try {
                 Context c = ApplicationLoader.applicationContext;
-                String token = accessToken(c);
+                String token = accessToken(c, account);
                 JSONObject body = params == null ? new JSONObject() : new JSONObject(params.toString());
                 body.put("action", action);
                 String response = read(request("/functions/v1/test-quest", "POST", token, body.toString()));
@@ -31,7 +32,10 @@ public final class TelegyouTestQuest {
             } catch (Throwable t) { error = t; }
             final JSONObject answer = result;
             final Throwable failure = error;
-            org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> callback.done(answer, failure));
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
+                if (account.equals(TelegyouAccountSession.currentAccountId())) callback.done(answer, failure);
+                else callback.done(null, new IllegalStateException("Account changed"));
+            });
         }, "telegyou-test-quest").start();
     }
 

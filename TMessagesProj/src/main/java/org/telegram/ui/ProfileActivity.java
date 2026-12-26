@@ -667,6 +667,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int infoHeaderRowEmpty;
     private int infoEndRowEmpty;
     private int phoneRow;
+    private int telegyouPinsRow = -1;
+    private int pinsRequest;
+    private org.json.JSONArray pinnedBadges = new org.json.JSONArray();
     private int noteRow;
     private int locationRow;
     private int userInfoRow;
@@ -2368,6 +2371,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+        pinsRequest++;
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onDestroy();
         }
@@ -9855,6 +9859,20 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (userId > 0 && !isBot && (myProfile || userId != getUserConfig().getClientUserId())) {
+            final int request = ++pinsRequest;
+            final long profileId = userId;
+            TelegyouPins.load(profileId, badges -> {
+                if (request != pinsRequest || profileId != userId || listView == null || listAdapter == null) return;
+                if (badges.toString().equals(pinnedBadges.toString())) return;
+                pinnedBadges = badges;
+                if (telegyouPinsRow >= 0 && badges.length() > 0) {
+                    listAdapter.notifyItemChanged(telegyouPinsRow);
+                } else {
+                    updateListAnimated(false);
+                }
+            });
+        }
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
         }
@@ -9904,6 +9922,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onPause() {
         super.onPause();
+        pinsRequest++;
         if (undoView != null) {
             undoView.hide(true, 0);
         }
@@ -10927,6 +10946,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         infoHeaderRowEmpty = -1;
         infoEndRowEmpty = -1;
         phoneRow = -1;
+        telegyouPinsRow = -1;
         noteRow = -1;
         userInfoRow = -1;
         locationRow = -1;
@@ -11118,6 +11138,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         channelDividerRow = rowCount++;
                     }
                 }
+                if (!isBot && pinnedBadges.length() > 0) telegyouPinsRow = rowCount++;
                 infoStartRow = rowCount;
                 if (!isBot && (hasPhone || !hasInfo)) {
                     phoneRow = rowCount++;
@@ -13313,6 +13334,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private class ListAdapter extends RecyclerListView.SelectionAdapter {
+        private static final int VIEW_TYPE_PINS = 150;
         private final static int VIEW_TYPE_HEADER = 1,
                 VIEW_TYPE_TEXT_DETAIL = 2,
                 VIEW_TYPE_ABOUT_LINK = 3,
@@ -13355,6 +13377,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
             View view;
             switch (viewType) {
+                case VIEW_TYPE_PINS:
+                    view = new TelegyouPins.Panel(mContext);
+                    break;
                 case VIEW_TYPE_HEADER: {
                     view = new HeaderCell(mContext, 18, resourcesProvider);
                     break;
@@ -13656,6 +13681,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             switch (holder.getItemViewType()) {
+                case VIEW_TYPE_PINS:
+                    ((TelegyouPins.Panel) holder.itemView).bind(ProfileActivity.this, pinnedBadges);
+                    break;
                 case VIEW_TYPE_HEADER:
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
                     if (position == infoHeaderRow) {
@@ -14546,6 +14574,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
+            if (holder.getItemViewType() == VIEW_TYPE_PINS) return false;
             if (notificationRow != -1) {
                 int position = holder.getAdapterPosition();
                 return position == notificationRow || position == numberRow || position == privacyRow ||
@@ -14581,6 +14610,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public int getItemViewType(int position) {
+            if (position >= 0 && position == telegyouPinsRow) return VIEW_TYPE_PINS;
             if (position == infoHeaderRow || position == membersHeaderRow || position == settingsSectionRow2 ||
                     position == numberSectionRow || position == helpHeaderRow || position == debugHeaderRow || position == botPermissionsHeader) {
                 return VIEW_TYPE_HEADER;
@@ -15932,6 +15962,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, infoHeaderRow, sparseIntArray);
             put(++pointer, infoHeaderRowEmpty, sparseIntArray);
             put(++pointer, infoEndRowEmpty, sparseIntArray);
+            put(++pointer, telegyouPinsRow, sparseIntArray);
             put(++pointer, phoneRow, sparseIntArray);
             put(++pointer, noteRow, sparseIntArray);
             put(++pointer, locationRow, sparseIntArray);

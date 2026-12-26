@@ -147,7 +147,6 @@ public class TelegyouQuestsFragment extends TelegyouPage {
             TelegyouDataConsent.addGate(c, list, () -> { if (fragmentView != null) rebuild(); });
             return;
         }
-        if (!m3) TelegyouDataConsent.addSettings(c, list);
         if (!refreshedOnOpen) {
             refreshedOnOpen = true;
             TelegyouQuests.refreshAsync(new Runnable() {
@@ -290,7 +289,6 @@ public class TelegyouQuestsFragment extends TelegyouPage {
 
         // Список квестов
         if (m3) {
-            TelegyouDataConsent.addSettings(c, list);
             TextView section = TelegyouUi.textRaw(c, TelegyouLang.t("Задания"), 12, TelegyouPalette.muted(), true);
             section.setAllCaps(true);
             section.setLetterSpacing(0.04f);

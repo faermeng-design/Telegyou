@@ -26,6 +26,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
     private LinearLayout content;
     private TextView status;
     private LinearLayout badgeList;
+    private TelegyouPins.Editor pins;
     private boolean saving;
     private long activeBadgeId = -1;
     private boolean destroyed;
@@ -95,7 +96,10 @@ public final class TelegyouInventoryFragment extends BaseFragment {
             intro.setLineSpacing(AndroidUtilities.dp(2), 1f);
         }
         content.addView(intro, new LinearLayout.LayoutParams(-1, -2));
-        if (TelegyouDataConsent.isPaired(context)) TelegyouDataConsent.addSettings(context, content);
+        pins = new TelegyouPins.Editor(context, currentAccount);
+        LinearLayout.LayoutParams pinParams = new LinearLayout.LayoutParams(-1, -2);
+        pinParams.topMargin = AndroidUtilities.dp(12);
+        content.addView(pins, pinParams);
         status = text(context, "Загружаю инвентарь…", 14, Theme.key_windowBackgroundWhiteGrayText);
         status.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(14), AndroidUtilities.dp(4), AndroidUtilities.dp(8));
         content.addView(status, new LinearLayout.LayoutParams(-1, -2));
@@ -138,6 +142,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
                 long selectedId = profile == null || profile.isNull("active_badge_id") ? -1 : profile.optLong("active_badge_id", -1);
                 AndroidUtilities.runOnUIThread(() -> {
                     if (destroyed || content == null) return;
+                    pins.resetButtons();
                     badgeList.removeAllViews();
                     saving = false;
                     activeBadgeId = selectedId;
@@ -291,6 +296,12 @@ public final class TelegyouInventoryFragment extends BaseFragment {
             morph.start();
             equip(badgeId, equipped);
         });
+        LinearLayout actions = new LinearLayout(card.getContext());
+        actions.setOrientation(LinearLayout.VERTICAL);
+        actions.addView(action, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams pinLayout = new LinearLayout.LayoutParams(-1, -2);
+        pinLayout.topMargin = AndroidUtilities.dp(4);
+        actions.addView(pins.action(badgeId), pinLayout);
         if (expressive) {
             // Keep descriptions readable on narrow screens and with large fonts.
             LinearLayout stack = new LinearLayout(card.getContext());
@@ -298,9 +309,9 @@ public final class TelegyouInventoryFragment extends BaseFragment {
             stack.addView(labels, new LinearLayout.LayoutParams(-1, -2));
             LinearLayout.LayoutParams button = new LinearLayout.LayoutParams(-1, -2);
             button.topMargin = AndroidUtilities.dp(10);
-            stack.addView(action, button);
+            stack.addView(actions, button);
             card.addView(stack, new LinearLayout.LayoutParams(0, -2, 1f));
-        } else card.addView(action);
+        } else card.addView(actions, new LinearLayout.LayoutParams(-2, -2));
     }
 
     private void equip(long badgeId, boolean currentlyEquipped) {

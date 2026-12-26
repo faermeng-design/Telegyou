@@ -3102,5 +3102,54 @@
  "За 1 миллион отправленных сообщений": [
   "For sending 1 million messages",
   "За 1 мільйон надісланих повідомлень"
+ ],
+ "Закреплённые бейджи": [
+  "Pinned badges",
+  "Закріплені бейджі"
+ ],
+ "Выбери до пяти бейджей. Их увидят все пользователи Telegyou. При скрытии выбор сохранится.": [
+  "Choose up to five badges. Everyone on Telegyou can see them. Hiding the panel keeps your selection.",
+  "Вибери до п’яти бейджів. Їх побачать усі користувачі Telegyou. Якщо приховати панель, вибір збережеться."
+ ],
+ "Открепить": [
+  "Unpin",
+  "Відкріпити"
+ ],
+ "Закрепить": [
+  "Pin",
+  "Закріпити"
+ ],
+ "Ошибка синхронизации. Повторить": [
+  "Sync failed. Retry",
+  "Помилка синхронізації. Повторити"
+ ],
+ "Показать панель в профиле": [
+  "Show panel on profile",
+  "Показати панель у профілі"
+ ],
+ "Скрыть панель в профиле": [
+  "Hide panel on profile",
+  "Приховати панель у профілі"
+ ],
+ "Выбранный бейдж может быть виден вместе с твоим Telegram ID. Закреплённые бейджи доступны всем по твоему Telegram ID. Если скрыть панель, сервер сохранит выбор. Бейдж рядом с именем останется видимым. Бот Telegyou получает сообщения, которые ты отправляешь ему напрямую.": [
+  "Your equipped badge and pinned badges are public by Telegram ID. Hiding the panel saves your selection and leaves your equipped badge visible. The Telegyou bot receives messages sent directly to it.",
+  "Вибраний і закріплені бейджі доступні всім за твоїм Telegram ID. Якщо приховати панель, сервер збереже вибір. Бейдж біля імені залишиться видимим. Бот Telegyou отримує повідомлення, які ти надсилаєш йому напряму."
+ ],
+ "Новая награда в инвентаре": ["New inventory reward", "Нова нагорода в інвентарі"],
+ "Уведомления отключены. Открыть настройки": [
+  "Notifications are off. Open settings",
+  "Сповіщення вимкнено. Відкрити налаштування"
+ ],
+ "Android ограничивает фон. Открыть настройки": [
+  "Android restricts background activity. Open settings",
+  "Android обмежує фонову роботу. Відкрити налаштування"
+ ],
+ "Настройки оптимизации батареи": [
+  "Battery optimization settings",
+  "Налаштування оптимізації батареї"
+ ],
+ "Если сообщения приходят с задержкой, проверь разрешения на уведомления и фоновую работу Telegyou.": [
+  "If messages are delayed, check notification and background activity permissions for Telegyou.",
+  "Якщо повідомлення надходять із затримкою, перевір дозволи на сповіщення та фонову роботу Telegyou."
  ]
 }

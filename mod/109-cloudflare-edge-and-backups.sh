@@ -38,7 +38,11 @@ if "applyEdgeSnapshot(" not in s:
                     String url = org.telegram.ui.TelegyouEdgeClient.rewriteAssetUrl(b.optString("icon_url", ""));
                     icons.put(key, icon);
                     labels.put(key, label);
-                    if (!desc.isEmpty()) infos.put(key, desc);
+                    infos.put(key, desc);
+                    if (!url.equals(images.get(key))) {
+                        synchronized (bitmaps) { bitmaps.remove(key); }
+                    }
+                    if (!url.startsWith("https://")) images.remove(key);
                     if (url.startsWith("https://")) {
                         images.put(key, url);
                         loadServerProfileBadgeImage(key, url);
@@ -47,6 +51,10 @@ if "applyEdgeSnapshot(" not in s:
             }
             org.json.JSONObject userBadges = snap.optJSONObject("user_badges");
             if (userBadges != null) {
+                for (Long uid : new java.util.ArrayList<>(serverProfileBadgeRequests)) {
+                    serverProfileBadgeGenerations.merge(uid, 1L, (a, b) -> a + b);
+                    serverProfileBadgeRequests.remove(uid);
+                }
                 java.util.HashSet<Long> activeUsers = new java.util.HashSet<>();
                 java.util.Iterator<String> uIt = userBadges.keys();
                 long now = System.currentTimeMillis();
@@ -131,7 +139,7 @@ if "shouldFallbackToDirectSupabase()" not in s:
 
 # Add Android User-Agent to loadServerProfileBadgeImage for Cloudflare CDN compatibility
 old_img_ua = 'c.setUseCaches(true);'
-new_img_ua = 'c.setUseCaches(true);\n                    c.setRequestProperty("User-Agent", "Telegyou/1.0 (Android)");'
+new_img_ua = 'c.setUseCaches(false);\n                    c.setRequestProperty("User-Agent", "Telegyou/1.0 (Android)");'
 if 'c.setRequestProperty("User-Agent", "Telegyou/1.0 (Android)");' not in s:
     if old_img_ua not in s:
         raise SystemExit("BadgeManager image loader User-Agent anchor missing")
@@ -324,59 +332,7 @@ if p_q.exists():
             raise SystemExit("TelegyouQuests recordServerEvent anchor missing")
         p_q.write_text(to_ascii(qs), encoding="ascii")
 
-# 5. TelegyouBannerNet: read profile banners via Cloudflare Edge cache; keep writes on legacy WebApp bot origin
-p_bn = msg / "TelegyouBannerNet.java"
-if p_bn.exists():
-    bns = p_bn.read_text(encoding="utf-8")
-    if "EDGE_READ_SERVER" not in bns:
-        bns = bns.replace(
-            '    private static final String SERVER = "https://telegyou-banners.worcoutapptmwww.workers.dev";',
-            '    private static final String SERVER = "https://telegyou-banners.worcoutapptmwww.workers.dev";\n'
-            '    private static final String EDGE_READ_SERVER = org.telegram.ui.TelegyouBannerConfig.EDGE_URL;',
-            1
-        )
-        bns = bns.replace(
-            '            long ttl = 20 * 1000L;\n            HttpURLConnection c = null;\n            try {\n                c = open("/b/" + userId, "GET");\n                c.setUseCaches(false);\n                c.setRequestProperty("Cache-Control", "no-cache");\n                int code = c.getResponseCode();',
-            '            long ttl = 60 * 1000L;\n            HttpURLConnection c = null;\n            try {\n                c = openRead("/b/" + userId);\n                int code = c.getResponseCode();',
-            1
-        )
-        bns = bns.replace('ttl = 2 * 60 * 1000L;', 'ttl = 10 * 60 * 1000L;', 1)
-        bns = bns.replace('ttl = 20 * 1000L;', 'ttl = 5 * 60 * 1000L;', 1)
-        bns = bns.replace('e.until = System.currentTimeMillis() + 20000L;', 'e.until = System.currentTimeMillis() + 300000L;', 1)
-        bns = bns.replace(
-            '                c = open("/bv/" + userId, "GET");\n                c.setUseCaches(false);\n                c.setRequestProperty("Cache-Control", "no-cache");',
-            '                c = openRead("/bv/" + userId);',
-            1
-        )
-        bns = bns.replace(
-            '    private static HttpURLConnection open(String path, String method) throws Exception {',
-            '''    private static HttpURLConnection openRead(String path) throws Exception {
-        String edge = EDGE_READ_SERVER == null ? "" : EDGE_READ_SERVER.trim().replaceAll("/+$", "");
-        if (!edge.isEmpty()) {
-            try {
-                HttpURLConnection ec = (HttpURLConnection) new URL(edge + path).openConnection();
-                ec.setRequestMethod("GET");
-                ec.setConnectTimeout(8000);
-                ec.setReadTimeout(18000);
-                ec.setUseCaches(true);
-                ec.setRequestProperty("User-Agent", "Telegyou/1.0 (Android)");
-                int code = ec.getResponseCode();
-                if (code == 200 || code == 404) return ec;
-                ec.disconnect();
-            } catch (Throwable ignored) {}
-        }
-        return open(path, "GET");
-    }
-
-    private static HttpURLConnection open(String path, String method) throws Exception {''',
-            1
-        )
-        bns = bns.replace(
-            '                invalidateUser(self);\n                setPublished(self, banner != null);',
-            '                invalidateUser(self);\n                org.telegram.ui.TelegyouEdgeClient.invalidateProfileBannerAsync(self);\n                setPublished(self, banner != null);',
-            1
-        )
-        p_bn.write_text(to_ascii(bns), encoding="ascii")
+# Profile banner reads and invalidation are implemented in TelegyouBannerNet.
 
 # 6. TelegyouOwnerFragment: skip redundant auto asset-sync on open, invalidate Edge cache on grant,
 # and add Cloudflare D1 off-site backup status + manual backup trigger button.

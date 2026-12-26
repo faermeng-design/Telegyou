@@ -44,6 +44,7 @@ bmp_server_check = """            if ("million_messages".equals(name)) {
                         return remoteBmp;
                     }
                 }
+                return null; // Never substitute a legacy asset for a server URL.
             }
             File f = imageFile(name);"""
 if s.count(bmp_anchor) != 1:
@@ -236,7 +237,7 @@ method = """    public static String tagForBadge(String key) {
             java.net.HttpURLConnection c = null;
             java.io.File target = serverBadgeCacheFile(url);
             java.io.File temp = new java.io.File(target.getAbsolutePath() + ".tmp");
-            android.graphics.Bitmap bitmap = target.exists() ? decodeServerBadgeFile(target) : null;
+            android.graphics.Bitmap bitmap = target.exists() && System.currentTimeMillis() - target.lastModified() < 3600000L ? decodeServerBadgeFile(target) : null;
             try {
                 if (bitmap == null) {
                     c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
@@ -257,8 +258,8 @@ method = """    public static String tagForBadge(String key) {
                     if (!temp.renameTo(target)) { temp.delete(); throw new java.io.IOException("Badge cache write failed"); }
                     bitmap = decodeServerBadgeFile(target);
                 }
-                if (bitmap != null) {
-                    synchronized (bitmaps) { bitmaps.put(key, bitmap); }
+                if (bitmap != null && url.equals(images.get(key))) {
+                    synchronized (bitmaps) { if (url.equals(images.get(key))) bitmaps.put(key, bitmap); }
                     notifyBadgesChanged();
                 }
             } catch (Throwable ignored) {

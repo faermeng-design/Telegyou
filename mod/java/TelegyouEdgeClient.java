@@ -26,7 +26,7 @@ import org.telegram.messenger.FileLog;
 public final class TelegyouEdgeClient {
     private static final String PREFS = "telegyou_edge_cache";
     private static final String USER_AGENT = "Telegyou/1.0 (Android)";
-    private static final long SNAPSHOT_TTL_MS = 90_000L;
+    private static final long SNAPSHOT_TTL_MS = 45_000L;
     private static final long ERROR_BACKOFF_MS = 20_000L;
     private static final ExecutorService EXEC = Executors.newSingleThreadExecutor();
 
@@ -38,6 +38,7 @@ public final class TelegyouEdgeClient {
     private static volatile boolean diskLoaded = false;
     private static volatile boolean lastFetchFailed = false;
     private static boolean fetchInFlight = false;
+    private static boolean forcePending;
     private static final List<TelegyouTestQuest.Callback> waiters = new ArrayList<>();
 
     private TelegyouEdgeClient() {}
@@ -53,6 +54,11 @@ public final class TelegyouEdgeClient {
         String supa = TelegyouBannerConfig.PROJECT_URL == null ? "" : TelegyouBannerConfig.PROJECT_URL.trim().replaceAll("/+$", "");
         if (edge.isEmpty() || supa.isEmpty()) return url;
         String badgePrefix = supa + "/storage/v1/object/public/badge-assets/badges/";
+        // Older snapshots reference a generic wrench instead of the developer plane.
+        String asset = url.split("[?#]", 2)[0];
+        if (asset.equals(edge + "/static/badges/developer.svg") || asset.equals(badgePrefix + "developer.svg")) {
+            return edge + "/static/badges/developer.png?v=6";
+        }
         if (url.startsWith(badgePrefix)) {
             return edge + "/static/badges/" + url.substring(badgePrefix.length());
         }
@@ -87,7 +93,7 @@ public final class TelegyouEdgeClient {
                 if (!raw.isEmpty()) {
                     JSONObject parsed = new JSONObject(raw);
                     cachedSnapshot = parsed;
-                    BadgeManager.applyEdgeSnapshot(parsed);
+                    // Disk supplies catalog artwork only. Assignments require a live response.
                 }
             } catch (Throwable ignored) {}
         }
@@ -109,7 +115,7 @@ public final class TelegyouEdgeClient {
 
     public static boolean shouldFallbackToDirectSupabase() {
         ensureDiskLoaded();
-        return cachedSnapshot == null && lastFetchFailed;
+        return lastFetchFailed && lastSuccessElapsed == 0L;
     }
 
     public static void ensureBadgesLoaded() {
@@ -177,7 +183,10 @@ public final class TelegyouEdgeClient {
     private static void fetchSnapshotAsync(final boolean force, final TelegyouTestQuest.Callback callback) {
         synchronized (LOCK) {
             if (callback != null) waiters.add(callback);
-            if (fetchInFlight) return;
+            if (fetchInFlight) {
+                forcePending |= force;
+                return;
+            }
             fetchInFlight = true;
         }
         EXEC.execute(() -> {
@@ -192,13 +201,27 @@ public final class TelegyouEdgeClient {
                     conn.setRequestProperty("If-None-Match", cachedEtag);
                 }
                 int code = conn.getResponseCode();
+                if ("D1-FALLBACK".equals(conn.getHeaderField("X-Telegyou-Cache"))) {
+                    throw new java.io.IOException("Refusing stale assignment backup");
+                }
                 if (code == 304 && cachedSnapshot != null) {
+                    if (lastSuccessElapsed == 0L) BadgeManager.applyEdgeSnapshot(cachedSnapshot);
                     lastSuccessElapsed = SystemClock.elapsedRealtime();
                     lastFetchFailed = false;
                     result = cachedSnapshot;
                 } else if (code >= 200 && code < 300) {
                     String body = readStream(conn, 512 * 1024);
                     JSONObject fresh = new JSONObject(body);
+                    if (fresh.optJSONObject("user_badges") == null || fresh.optJSONObject("catalog") == null)
+                        throw new java.io.IOException("Incomplete badge snapshot");
+                    // Supabase emits generated_at in UTC. A different edge location
+                    // can serve an older snapshot immediately after an account edit.
+                    String previous = cachedSnapshot == null ? "" : cachedSnapshot.optString("generated_at", "");
+                    String incoming = fresh.optString("generated_at", "");
+                    if (previous.length() >= 19 && incoming.length() >= 19
+                            && incoming.substring(0, 19).compareTo(previous.substring(0, 19)) < 0) {
+                        throw new java.io.IOException("Outdated badge snapshot");
+                    }
                     String etag = conn.getHeaderField("ETag");
                     if (etag == null) etag = "";
                     cachedSnapshot = fresh;
@@ -230,6 +253,11 @@ public final class TelegyouEdgeClient {
             final List<TelegyouTestQuest.Callback> toNotify;
             synchronized (LOCK) {
                 fetchInFlight = false;
+                if (forcePending) {
+                    forcePending = false;
+                    fetchSnapshotAsync(true, null);
+                    return;
+                }
                 toNotify = new ArrayList<>(waiters);
                 waiters.clear();
             }

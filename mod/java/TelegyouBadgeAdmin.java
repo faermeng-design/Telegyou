@@ -176,7 +176,6 @@ public class TelegyouBadgeAdmin extends TelegyouPage {
                         developer.put("label", "Разработчик");
                         developer.put("icon", "🛠️");
                         developer.put("image", "badges/developer.png");
-                        developer.put("svg", "badges/developer.svg");
                         developer.put("info", "Этот пользователь разработчик мода");
                         badgeDefs.put("developer", developer);
                     }

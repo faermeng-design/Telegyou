@@ -29,17 +29,7 @@ public class NotificationsService extends Service {
     private static final String ACT_REPOST = "telegyou.REPOST";
     public static final String DEFAULT_NAME = "Пипа";
 
-    private static void resumeAllAccounts() {
-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            try {
-                if (UserConfig.getInstance(a).isClientActivated()) {
-                    org.telegram.tgnet.ConnectionsManager.getInstance(a).setPushConnectionEnabled(true);
-                    org.telegram.tgnet.ConnectionsManager.getInstance(a).resumeNetworkMaybe();
-                }
-            } catch (Throwable ignore) {
-            }
-        }
-    }
+    private long lastStreakCheck;
 
     public static void ensurePetEnabled(Context c) {
         if (c == null) {
@@ -48,8 +38,12 @@ public class NotificationsService extends Service {
         try {
             SharedPreferences sp = prefs(c);
             if (!sp.getBoolean("pet_auto_v2", false)) {
-                MessagesController.getGlobalNotificationsSettings().edit().putBoolean("pushService", true).apply();
-                MessagesController.getMainSettings(UserConfig.selectedAccount).edit().putBoolean("keepAliveService", true).apply();
+                SharedPreferences global = MessagesController.getGlobalNotificationsSettings();
+                if (!global.contains("pushService")) {
+                    boolean enabled = MessagesController.getMainSettings(UserConfig.selectedAccount)
+                            .getBoolean("keepAliveService", true);
+                    global.edit().putBoolean("pushService", enabled).apply();
+                }
                 sp.edit().putBoolean("pet_auto_v2", true).apply();
             }
         } catch (Throwable ignore) {
@@ -74,8 +68,12 @@ public class NotificationsService extends Service {
                 stopSelf();
                 return;
             }
-            resumeAllAccounts();
-            try { if (TelegyouStreak.popupsEnabled()) { Utilities.globalQueue.postRunnable(TelegyouStreak::tickAll); } } catch (Throwable ignore) { } // telegyou:streaktick
+            TelegyouNetworkRecovery.heartbeat();
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (lastStreakCheck == 0 || now - lastStreakCheck >= 15 * 60_000L) {
+                lastStreakCheck = now;
+                Utilities.globalQueue.postRunnable(TelegyouStreak::tickAll); // telegyou:streaktick
+            }
             tickHandler.postDelayed(this, 45 * 1000L);
         }
     };
@@ -164,11 +162,12 @@ public class NotificationsService extends Service {
             stopSelf(startId);
             return START_NOT_STICKY;
         }
-        resumeAllAccounts();
+        TelegyouNetworkRecovery.serviceStarted();
         return START_STICKY;
     }
 
     public void onTimeout(int startId) {
+        foregroundStartFailed = true; // Avoid an immediate restart after Android 15 timeout.
         try {
             stopForeground(true);
         } catch (Throwable ignore) {
@@ -457,6 +456,7 @@ public class NotificationsService extends Service {
     public void onDestroy() {
         super.onDestroy();
         tickHandler.removeCallbacks(tick);
+        TelegyouNetworkRecovery.serviceStopped();
         if (isEnabled() && !foregroundStartFailed) {
             Intent intent = new Intent("org.telegram.start");
             intent.setPackage(getPackageName());

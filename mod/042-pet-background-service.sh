@@ -7,6 +7,7 @@ from _ascii import to_ascii, install
 B = "TMessagesProj/src/main/java/org/telegram/"
 print("pet: файлы")
 install("NotificationsService.java", B + "messenger/")
+install("TelegyouNetworkRecovery.java", B + "messenger/")
 install("TelegyouPetFragment.java", B + "ui/")
 
 # 1. AndroidManifest: foregroundServiceType remoteMessaging|dataSync + разрешение
@@ -52,13 +53,51 @@ elif asrc.count(old_start) == 1:
     print("pet: ApplicationLoader.startPushService переведён на startForegroundService")
 else:
     print("WARNING pet: startService в ApplicationLoader не найден")
+if "TelegyouNetworkRecovery.networkChanged" not in asrc:
+    def replace_once(old, new):
+        global asrc
+        if asrc.count(old) != 1:
+            raise ValueError("Network hook missing: " + old)
+        asrc = asrc.replace(old, new)
+    replace_once("    private static void ensureCurrentNetworkGet(boolean force) {", """    static void refreshNetworkSnapshot() {
+        lastKnownNetworkType = -1;
+        ensureCurrentNetworkGet(true);
+    }
+
+    private static void ensureCurrentNetworkGet(boolean force) {""")
+    replace_once("        app.initPushServices();", """        app.initPushServices();
+        refreshNetworkSnapshot();""")
+    replace_once("                        FileLoader.getInstance(a).onNetworkChanged(isSlow);\n                    }", """                        FileLoader.getInstance(a).onNetworkChanged(isSlow);
+                    }
+                    TelegyouNetworkRecovery.networkChanged();""")
+    replace_once("                            @Override\n                            public void onAvailable(@NonNull Network network) {", """                            private boolean validated;
+
+                            @Override
+                            public void onLost(@NonNull Network network) {
+                                validated = false;
+                                TelegyouNetworkRecovery.networkChanged();
+                            }
+
+                            @Override
+                            public void onAvailable(@NonNull Network network) {
+                                validated = false;
+                                TelegyouNetworkRecovery.networkChanged();""")
+    cap = "                            public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities networkCapabilities) {"
+    replace_once(cap, cap + """
+                                boolean valid = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+                                if (valid != validated) {
+                                    validated = valid;
+                                    TelegyouNetworkRecovery.networkChanged();
+                                }""")
+    replace_once("                    ensureCurrentNetworkGet(true);", """                    ensureCurrentNetworkGet(true);
+                    TelegyouNetworkRecovery.foreground();""")
 open(A, "w", encoding="utf-8").write(asrc)
 
 # 2b. ConnectionsManager: не усыплять сеть в фоне, пока активен питомец (NotificationsService)
 CM = B + "tgnet/ConnectionsManager.java"
 cmsrc = open(CM, encoding="utf-8").read()
 old_pause = "            native_pauseNetwork(currentAccount);"
-new_pause = "            if (!org.telegram.messenger.NotificationsService.isEnabled()) { native_pauseNetwork(currentAccount); } else { setPushConnectionEnabled(true); }"
+new_pause = "            if (!org.telegram.messenger.NotificationsService.isEnabled()) { native_pauseNetwork(currentAccount); } else if (org.telegram.messenger.TelegyouNetworkRecovery.pushAllowed()) { setPushConnectionEnabled(true); }"
 if "NotificationsService.isEnabled()" not in cmsrc and cmsrc.count(old_pause) == 1:
     cmsrc = cmsrc.replace(old_pause, new_pause, 1)
     open(CM, "w", encoding="utf-8").write(cmsrc)
@@ -68,7 +107,11 @@ if "NotificationsService.isEnabled()" not in cmsrc and cmsrc.count(old_pause) ==
 R = B + "messenger/AppStartReceiver.java"
 rsrc = open(R, encoding="utf-8").read()
 old_r = "if (intent != null && Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {"
-new_r = 'if (intent != null && (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction()) || "org.telegram.start".equals(intent.getAction()))) {'
+new_r = '''if (intent != null && "org.telegram.start".equals(intent.getAction())) {
+            AndroidUtilities.runOnUIThread(ApplicationLoader::startPushService);
+            return;
+        }
+        if (intent != null && Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {'''
 if '"org.telegram.start".equals' in rsrc:
     print("pet: AppStartReceiver уже слушает org.telegram.start")
 elif rsrc.count(old_r) == 1:

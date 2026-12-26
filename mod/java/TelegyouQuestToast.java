@@ -192,14 +192,29 @@ public class TelegyouQuestToast {
     }
 
     public static void show(String questTitle, TelegyouQuests.Reward reward) {
+        showCard(questTitle, reward, null, "", "");
+    }
+
+    public static boolean isShowing() {
+        return current != null && current.isAttachedToWindow();
+    }
+
+    public static boolean showGrant(String account, String name, String key, String url) {
+        return showCard(name, null, account, key, url);
+    }
+
+    private static boolean showCard(String questTitle, TelegyouQuests.Reward reward,
+                                    String account, String badgeKey, String url) {
         Activity a = LaunchActivity.instance;
         if (a == null || a.isFinishing() || a.getWindow() == null) {
-            return;
+            return false;
         }
         final ViewGroup decor = (ViewGroup) a.getWindow().getDecorView();
         if (decor == null) {
-            return;
+            return false;
         }
+        boolean inventory = account != null;
+        if (inventory && !a.hasWindowFocus()) return false;
         dismissCurrent();
         int[] cols = cardColors();
         int surface = cols[0], onSurface = cols[1], onSurfaceVar = cols[2], tonal = cols[3];
@@ -213,12 +228,17 @@ public class TelegyouQuestToast {
         // медаль слева
         View medal = new View(c);
         medal.setBackground(new MedalDrawable(tonal, dark ? 0xFFFFFFFF : mix(0xFF000000, acc, 0.75f)));
+        if (inventory && url.startsWith("https://")) {
+            android.widget.ImageView icon = new android.widget.ImageView(c);
+            TelegyouBadgeImage.load(c, badgeKey, url, icon, dp(80));
+            medal = icon;
+        }
         card.addView(medal, new LinearLayout.LayoutParams(dp(40), dp(40)));
 
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
         TextView small = new TextView(c);
-        small.setText(TelegyouLang.t("Выполнен квест"));
+        small.setText(inventory ? TelegyouLang.t("Новая награда в инвентаре") : TelegyouLang.t("Выполнен квест"));
         small.setTextSize(12.5f);
         small.setTextColor(onSurfaceVar);
         col.addView(small);
@@ -260,12 +280,12 @@ public class TelegyouQuestToast {
         }
 
         final View view = card;
-        current = view;
         try {
             decor.addView(view, cardLayoutParams(top));
         } catch (Throwable t) {
-            return;
+            return false;
         }
+        current = view;
         view.setAlpha(0f);
         view.setTranslationY(top ? -dp(90) : dp(90));
         view.setScaleX(0.92f);
@@ -299,8 +319,13 @@ public class TelegyouQuestToast {
         attachSwipeAndClick(view, top, () -> AndroidUtilities.cancelRunOnUIThread(hide), () -> {
             AndroidUtilities.cancelRunOnUIThread(hide);
             hide.run();
+            if (inventory && account.equals(TelegyouAccountSession.currentAccountId())
+                    && !(LaunchActivity.getLastFragment() instanceof TelegyouInventoryFragment)) {
+                ((LaunchActivity) a).presentFragment(new TelegyouInventoryFragment());
+            }
         });
         AndroidUtilities.runOnUIThread(hide, 3800);
+        return true;
     }
 
     /** Значок для шапки профиля: кубок (уважает цвет иконок шапки). */

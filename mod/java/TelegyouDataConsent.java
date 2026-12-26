@@ -41,7 +41,36 @@ public final class TelegyouDataConsent {
     }
 
     public static void addGate(Context c, LinearLayout list, Runnable onPaired) {
+        final String account = TelegyouAccountSession.currentAccountId();
         TextView info = new TextView(c);
+        Runnable finishGate = () -> {
+            if (!info.isAttachedToWindow() || !account.equals(TelegyouAccountSession.currentAccountId())
+                    || !isPaired(c)) return;
+            if (onPaired != null) onPaired.run();
+        };
+        info.addOnAttachStateChangeListener(new android.view.View.OnAttachStateChangeListener() {
+            final SharedPreferences state = prefsForAccount(c, account);
+            final SharedPreferences session = TelegyouAccountSession.sessionPrefs(c, account);
+            final SharedPreferences.OnSharedPreferenceChangeListener changed = (prefs, key) -> {
+                if ("paired".equals(key) || "requires_pairing".equals(key)) info.post(finishGate);
+            };
+            final android.view.ViewTreeObserver.OnWindowFocusChangeListener focus = focused -> {
+                if (!focused || !account.equals(TelegyouAccountSession.currentAccountId())) return;
+                if (isPaired(c)) info.post(finishGate);
+                else maybeConfirmPendingPairing(c, finishGate);
+            };
+            public void onViewAttachedToWindow(android.view.View v) {
+                state.registerOnSharedPreferenceChangeListener(changed);
+                session.registerOnSharedPreferenceChangeListener(changed);
+                v.getViewTreeObserver().addOnWindowFocusChangeListener(focus);
+                if (v.hasWindowFocus()) focus.onWindowFocusChanged(true);
+            }
+            public void onViewDetachedFromWindow(android.view.View v) {
+                state.unregisterOnSharedPreferenceChangeListener(changed);
+                session.unregisterOnSharedPreferenceChangeListener(changed);
+                if (v.getViewTreeObserver().isAlive()) v.getViewTreeObserver().removeOnWindowFocusChangeListener(focus);
+            }
+        });
         info.setText("Квесты и инвентарь доступны после подключения. Telegram ID будет передан Supabase для сохранения бейджей, прогресса квестов, уведомлений и наград. Подтверждение выполняется ботом Telegyou. При переустановке восстановление возможно после повторного входа в тот же Telegram аккаунт.");
         info.setTextSize(15);
         info.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
@@ -56,8 +85,7 @@ public final class TelegyouDataConsent {
         TextView check = button(c, "Я подтвердил в Telegram — проверить", () ->
                 TelegyouTestQuest.pairingStatus((result, error) -> {
                     if (error == null && result != null && result.optBoolean("linked", false)) {
-                        prefs(c).edit().putBoolean("paired", true).apply();
-                        if (onPaired != null) onPaired.run();
+                        finishGate.run();
                     } else if (error != null) {
                         new AlertDialog.Builder(c).setMessage("Не удалось проверить подключение к серверу. Повторите попытку позже или подключитесь заново.").setPositiveButton("Понятно", null).show();
                     } else {
@@ -73,19 +101,6 @@ public final class TelegyouDataConsent {
             check.setTextColor(TelegyouPalette.ink());
         }
         list.addView(check, TelegyouUi.matchWrap());
-    }
-
-    public static void addSettings(Context c, LinearLayout list) {
-        TextView settings = button(c, "Сохранение и привязка Telegram", () ->
-                showConsent(c, () -> start(c)));
-        LinearLayout.LayoutParams p = TelegyouUi.matchWrap();
-        p.topMargin = AndroidUtilities.dp(8);
-        if (TelegyouExpressive.design()) {
-            settings.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24), TelegyouPalette.tonal()));
-            settings.setTextColor(TelegyouPalette.onTonal());
-            TelegyouUi.press(settings);
-        }
-        list.addView(settings, p);
     }
 
     private static TextView button(Context c, String label, Runnable action) {
@@ -147,7 +162,7 @@ public final class TelegyouDataConsent {
         section(text, "Кто видит твои баннеры",
                 "Без привязки аккаунта к серверу Telegyou новый баннер виден только тебе на этом устройстве. Сама привязка не публикует баннер. Чтобы его увидели другие, нужно отдельно опубликовать его в профиле или в галерее сообщества. Ранее опубликованные баннеры могут оставаться видимыми.");
         section(text, "Что доступно другим",
-                "Выбранный бейдж может быть виден вместе с твоим Telegram ID. Бот Telegyou получает сообщения, которые ты отправляешь ему напрямую.");
+                "Выбранный бейдж может быть виден вместе с твоим Telegram ID. Закреплённые бейджи доступны всем по твоему Telegram ID. Если скрыть панель, сервер сохранит выбор. Бейдж рядом с именем останется видимым. Бот Telegyou получает сообщения, которые ты отправляешь ему напрямую.");
         section(text, "Хранение и сетевые запросы",
                 "Telegyou использует Supabase для хранения данных и Cloudflare для кеширования и резервных копий. Даже без привязки приложение может загружать публичные бейджи, баннеры и статистику. При запросах сервисы получают IP-адрес. Удаление приложения не удаляет данные на сервере и в резервных копиях.");
         new AlertDialog.Builder(c).setTitle(PRIVACY_TITLE).setMessage(text)

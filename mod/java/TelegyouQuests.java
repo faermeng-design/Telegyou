@@ -63,7 +63,7 @@ public class TelegyouQuests {
     private static volatile boolean loading = false;
 
     private static SharedPreferences prefs() {
-        return ApplicationLoader.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        return ApplicationLoader.applicationContext.getSharedPreferences(PREFS + "_" + org.telegram.ui.TelegyouAccountSession.currentAccountId(), Context.MODE_PRIVATE);
     }
 
     private static String progressKey(String questId) {
@@ -276,6 +276,41 @@ public class TelegyouQuests {
     private static final java.util.Set<String> shownNotificationIds =
             java.util.Collections.synchronizedSet(new java.util.HashSet<String>());
 
+    private static final java.util.Set<Long> pendingGrants = new java.util.HashSet<>();
+
+    // Snapshot callbacks run on the UI thread. Acknowledge only after the card is attached.
+    private static void queueGrant(long id, JSONObject row) {
+        if (!pendingGrants.add(id)) return;
+        String account = org.telegram.ui.TelegyouAccountSession.currentAccountId();
+        String key = "inventory:" + account + ":" + id;
+        String name = row.optString("reward_label", row.optString("reward_value"));
+        String url = row.optString("reward_icon_url", "");
+        AndroidUtilities.runOnUIThread(new Runnable() {
+            @Override public void run() {
+                if (!account.equals(org.telegram.ui.TelegyouAccountSession.currentAccountId())) {
+                    pendingGrants.remove(id);
+                    return;
+                }
+                if (!shownNotificationIds.contains(key)) {
+                    if (org.telegram.ui.TelegyouQuestToast.isShowing()) {
+                        AndroidUtilities.runOnUIThread(this, 600);
+                        return;
+                    }
+                    if (!org.telegram.ui.TelegyouQuestToast.showGrant(account, name, row.optString("reward_value"), url)) {
+                        pendingGrants.remove(id);
+                        return;
+                    }
+                    shownNotificationIds.add(key);
+                }
+                pendingGrants.remove(id);
+                try {
+                    org.telegram.ui.TelegyouTestQuest.call("quest_ack",
+                            new JSONObject().put("notification_ids", new JSONArray().put(id)), (r, e) -> {});
+                } catch (Exception ignored) {}
+            }
+        }, 800);
+    }
+
     private static void syncServer() {
         try {
             org.telegram.ui.TelegyouTestQuest.call("quest_sync", (result, error) -> {
@@ -326,8 +361,12 @@ public class TelegyouQuests {
             for (int i = 0; i < notifications.length(); i++) {
                 JSONObject n = notifications.optJSONObject(i);
                 if (n == null) continue;
-                showServerNotification(n);
                 long id = n.optLong("id", 0);
+                if (id > 0 && n.has("quest_id") && n.isNull("quest_id") && "badge".equals(n.optString("reward_type"))) {
+                    queueGrant(id, n);
+                    continue;
+                }
+                showServerNotification(n);
                 if (id > 0) ids.put(id);
             }
             try {
@@ -347,7 +386,10 @@ public class TelegyouQuests {
     private static boolean appOpenCountedThisProcess;
     public static synchronized void onAppOpen() {
         try { org.telegram.ui.TelegyouDataConsent.maybeShowFirstRun(); } catch (Throwable ignored) {}
-        if (appOpenCountedThisProcess) return;
+        if (appOpenCountedThisProcess) {
+            if (System.currentTimeMillis() - lastFetch >= 60000L) refreshAsync(null);
+            return;
+        }
         appOpenCountedThisProcess = true;
         try {
             Utilities.globalQueue.postRunnable(new Runnable() {

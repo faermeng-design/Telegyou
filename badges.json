@@ -37,8 +37,7 @@
       "label": "Разработчик",
       "icon": "🛠️",
       "image": "badges/developer.png",
-      "info": "Этот пользователь разработчик мода",
-      "svg": "badges/developer.svg"
+      "info": "Этот пользователь разработчик мода"
     }
   },
   "users": {},
