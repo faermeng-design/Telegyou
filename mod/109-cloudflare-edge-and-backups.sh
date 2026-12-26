@@ -242,10 +242,9 @@ p_q = msg / "TelegyouQuests.java"
 if p_q.exists():
     qs = p_q.read_text(encoding="utf-8")
     if "flushPendingEvents()" not in qs:
-        rec_pat = re.compile(r"(?ms)^    private static void recordServerEvent\(String eventType, String eventKey\) \{.*?^    \}")
+        rec_pat = re.compile(r"(?ms)^    private static void recordServerEvent\(String eventType\) \{.*?^    \}")
         rec_rep = '''    private static final Object BATCH_LOCK = new Object();
     private static final java.util.Map<String, Integer> pendingEventCounts = new java.util.HashMap<>();
-    private static final java.util.Map<String, String> pendingEventKeys = new java.util.HashMap<>();
     private static boolean batchScheduled = false;
     private static final Runnable FLUSH_BATCH = TelegyouQuests::flushPendingEvents;
 
@@ -266,7 +265,7 @@ if p_q.exists():
         return false;
     }
 
-    private static void recordServerEvent(String eventType, String eventKey) {
+    private static void recordServerEvent(String eventType) {
         if (!org.telegram.ui.TelegyouDataConsent.isPaired(ApplicationLoader.applicationContext)) return;
         if (!hasIncompleteQuestForEvent(eventType)) return;
         long delayMs = "app_open".equals(eventType) ? 2500L : 20000L;
@@ -275,12 +274,6 @@ if p_q.exists():
             int prev = pendingEventCounts.containsKey(eventType) ? pendingEventCounts.get(eventType) : 0;
             if (prev >= 50) return;
             pendingEventCounts.put(eventType, prev + 1);
-            if (!pendingEventKeys.containsKey(eventType)) {
-                String k = (eventKey == null || eventKey.isEmpty())
-                        ? (eventType + ":" + java.util.UUID.randomUUID().toString()) : eventKey;
-                if (k.length() > 120) k = k.substring(0, 120);
-                pendingEventKeys.put(eventType, k);
-            }
             if (!batchScheduled) {
                 batchScheduled = true;
                 shouldSchedule = true;
@@ -299,14 +292,12 @@ if p_q.exists():
             for (java.util.Map.Entry<String, Integer> entry : pendingEventCounts.entrySet()) {
                 String type = entry.getKey();
                 int cnt = Math.max(1, Math.min(50, entry.getValue()));
-                String key = pendingEventKeys.get(type);
-                if (key == null || key.isEmpty()) key = type + ":" + java.util.UUID.randomUUID().toString();
+                String key = receiptKey(type);
                 try {
                     batch.put(new JSONObject().put("event_type", type).put("event_key", key).put("count", cnt));
                 } catch (Throwable ignored) {}
             }
             pendingEventCounts.clear();
-            pendingEventKeys.clear();
         }
         if (batch.length() == 0) return;
         try {

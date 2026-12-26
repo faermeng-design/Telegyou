@@ -150,7 +150,8 @@ public final class TelegyouBadge3DDialog extends Dialog {
         final String resolvedDesc = TelegyouBadgeModelConfig.resolveDescription(normKey, badgeId, candidateDescription, badgeJson);
 
         // Scenario C & D: If offline right now, verify local cache before opening any dialog window.
-        if (!TelegyouBadgeModelRepository.isNetworkAvailable(activity)) {
+        if (!TelegyouPersonalGoal.KEY.equals(spec.badgeKey)
+                && !TelegyouBadgeModelRepository.isNetworkAvailable(activity)) {
             if (!TelegyouBadgeModelRepository.hasCandidateCachedFile(activity, spec.badgeKey)) {
                 showOfflineNotice(activity, hostFragment);
                 return;

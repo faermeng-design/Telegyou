@@ -2946,5 +2946,161 @@
  "3D-просмотр недоступен на этом устройстве.": [
   "3D preview is unavailable on this device.",
   "3D-перегляд недоступний на цьому пристрої."
+ ],
+ "Бейдж": [
+  "Badge",
+  "Бейдж"
+ ],
+ "Цвет ника": [
+  "Name color",
+  "Колір імені"
+ ],
+ "Фон профиля": [
+  "Profile background",
+  "Фон профілю"
+ ],
+ "Эффект": [
+  "Effect",
+  "Ефект"
+ ],
+ "Награда": [
+  "Reward",
+  "Нагорода"
+ ],
+ "Пользователи и выдача бейджей": [
+  "Users and badge grants",
+  "Користувачі й видача бейджів"
+ ],
+ "Выполнено: ": [
+  "Completed: ",
+  "Виконано: "
+ ],
+ "Обновить квесты": [
+  "Refresh quests",
+  "Оновити квести"
+ ],
+ "Мой инвентарь": [
+  "My inventory",
+  "Мій інвентар"
+ ],
+ "Квесты пока не загрузились. Нажми «Обновить квесты».": [
+  "Quests haven’t loaded yet. Tap “Refresh quests”.",
+  "Квести ще не завантажилися. Натисни «Оновити квести»."
+ ],
+ "Награда: ": [
+  "Reward: ",
+  "Нагорода: "
+ ],
+ "Только ваши полученные награды. Бейджи добавляются после подтверждения владельцем или сервером.": [
+  "Only earned rewards appear here. The owner or server must confirm badges first.",
+  "Тут лише отримані нагороди. Бейджі додаються після підтвердження власником або сервером."
+ ],
+ "Здесь собраны твои награды. Выбери один бейдж для профиля или нажми на него, чтобы узнать подробности.": [
+  "Your rewards are here. Choose one badge for your profile or tap a badge for details.",
+  "Тут зібрані твої нагороди. Вибери один бейдж для профілю або натисни на нього, щоб дізнатися більше."
+ ],
+ "Загружаю инвентарь…": [
+  "Loading inventory…",
+  "Завантажую інвентар…"
+ ],
+ "Не удалось открыть личный профиль Supabase": [
+  "Couldn’t open your Supabase profile",
+  "Не вдалося відкрити твій профіль Supabase"
+ ],
+ "Инвентарь пока пуст. Награды появятся здесь после выдачи.": [
+  "Your inventory is empty. Rewards will appear here when granted.",
+  "Інвентар поки порожній. Нагороди з’являться тут після видачі."
+ ],
+ "Получено бейджей: ": [
+  "Badges earned: ",
+  "Отримано бейджів: "
+ ],
+ "Не удалось загрузить инвентарь. Проверь соединение и настройки Supabase.": [
+  "Couldn’t load inventory. Check your connection and Supabase settings.",
+  "Не вдалося завантажити інвентар. Перевір з’єднання та налаштування Supabase."
+ ],
+ "Бейдж Telegyou.": [
+  "Telegyou badge.",
+  "Бейдж Telegyou."
+ ],
+ "✓ В профиле": [
+  "✓ On profile",
+  "✓ У профілі"
+ ],
+ "Сейчас установлен в профиле": [
+  "Currently on your profile",
+  "Зараз у профілі"
+ ],
+ "Получен и сохранён в инвентаре": [
+  "Saved in your inventory",
+  "Збережено в інвентарі"
+ ],
+ "Снять": [
+  "Remove",
+  "Зняти"
+ ],
+ "Надеть": [
+  "Equip",
+  "Надягти"
+ ],
+ "Сохраняю выбор бейджа…": [
+  "Saving badge selection…",
+  "Зберігаю вибір бейджа…"
+ ],
+ "Не удалось изменить бейдж. Проверь настройки Supabase и инвентарь.": [
+  "Couldn’t change the badge. Check your Supabase settings and inventory.",
+  "Не вдалося змінити бейдж. Перевір налаштування Supabase й інвентар."
+ ],
+ "Сохранение и привязка Telegram": [
+  "Saving and Telegram linking",
+  "Збереження та прив’язка Telegram"
+ ],
+ "Подключить сохранение": [
+  "Enable saving",
+  "Увімкнути збереження"
+ ],
+ "Я подтвердил в Telegram — проверить": [
+  "Check my Telegram confirmation",
+  "Перевірити підтвердження в Telegram"
+ ],
+ "Вход. Исправлено продолжение входа после ввода номера. Добавлены обработка ошибок Telegram, защита от запоздавших ответов и тайм-аут запроса кода.": [
+  "Sign-in now continues after entering your phone number. Added Telegram error handling, late response protection and a code request timeout.",
+  "Виправлено продовження входу після введення номера. Додано обробку помилок Telegram, захист від запізнілих відповідей і тайм-аут запиту коду."
+ ],
+ "Плагины. Добавлена совместимость с API exteraGram и Kangel Plugins Manager: каталог, установка, обновление и настройки. Скачанный плагин запускается только после подтверждения.": [
+  "Added support for the exteraGram and Kangel Plugins Manager APIs, including the catalog, installation, updates and settings. Downloaded plugins only run after confirmation.",
+  "Додано підтримку API exteraGram і Kangel Plugins Manager, зокрема каталогу, встановлення, оновлень і налаштувань. Завантажений плагін запускається лише після підтвердження."
+ ],
+ "Сохранение. Установленные плагины, настройки и состояние включения сохраняются после перезапуска. Отключение движка не удаляет плагины.": [
+  "Installed plugins, settings and enabled states survive restarts. Disabling the engine keeps plugins installed.",
+  "Встановлені плагіни, налаштування та стан увімкнення зберігаються після перезапуску. Вимкнення рушія не видаляє плагіни."
+ ],
+ "Безопасность. Добавлен безопасный режим после критического сбоя движка и ручной выход из него без удаления плагинов.": [
+  "Added safe mode after a critical engine failure. You can exit it manually without removing plugins.",
+  "Додано безпечний режим після критичного збою рушія. З нього можна вийти вручну без видалення плагінів."
+ ],
+ "Интерфейс плагинов. Добавлены карточки, иконки из метаданных, анимированные переключатели, подробности, настройки, установка из файла и ссылки, удаление и отправка.": [
+  "Plugins now have cards, metadata icons, animated switches, details and settings. Install from files or links, remove or share plugins.",
+  "Додано картки плагінів, іконки з метаданих, анімовані перемикачі, подробиці й налаштування. Плагіни можна встановлювати з файлів і посилань, видаляти й надсилати."
+ ],
+ "Баннеры сообщества. Подготовлена загрузка и общий просмотр через Supabase Storage с отдельным подтверждением публикации. Для включения нужен URL проекта и publishable key Supabase.": [
+  "Community banner uploads and browsing use Supabase Storage with separate publishing confirmation. Set the project URL and Supabase publishable key to enable this feature.",
+  "Для завантаження та перегляду спільних банерів через Supabase Storage з окремим підтвердженням публікації потрібні URL проєкту й публічний ключ Supabase."
+ ],
+ "1 миллион сообщений": [
+  "1 million messages",
+  "1 мільйон повідомлень"
+ ],
+ "Отправить в общем 1 млн сообщений.": [
+  "Send a total of 1 million messages.",
+  "Надіслати загалом 1 млн повідомлень."
+ ],
+ "Засчитывается одно сообщение в секунду.": [
+  "Only one message per second counts.",
+  "Зараховується одне повідомлення за секунду."
+ ],
+ "За 1 миллион отправленных сообщений": [
+  "For sending 1 million messages",
+  "За 1 мільйон надісланих повідомлень"
  ]
 }

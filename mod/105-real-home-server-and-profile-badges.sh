@@ -15,7 +15,7 @@ if p.exists():
             org.telegram.ui.TelegyouTestQuest.call("server_stats", (result, error) -> {
                 if (web == null) return;
                 boolean connected = error == null && result != null && result.optBoolean("connected", false);
-                int count = error == null && result != null ? result.optInt("connected_users", 0) : -1;
+                int count = error == null && result != null ? result.optInt("connected_users", -1) : -1;
                 AndroidUtilities.runOnUIThread(() -> {
                     if (web != null) web.evaluateJavascript(
                             "window.updateServerStatus && window.updateServerStatus(" + connected + "," + count + ");", null);

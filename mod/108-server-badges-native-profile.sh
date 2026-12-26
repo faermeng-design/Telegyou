@@ -32,43 +32,50 @@ home = Path("TMessagesProj/src/main/assets/telegyou/index.html")
 if home.exists():
     h = home.read_text(encoding="utf-8")
     if "telegyou:server-count-card" not in h:
-        css_anchor = """  .hero-card {
-    text-align: center;"""
-        css_new = """  .hero-card {
-    position: relative;
-    text-align: center;"""
-        if h.count(css_anchor) != 1: raise SystemExit("home hero card CSS anchor missing")
-        h = h.replace(css_anchor, css_new, 1)
         count_css = """
   /* telegyou:server-count-card */
   .server-count-pill {
-    position: absolute;
-    right: 12px;
-    top: 50%;
-    transform: translateY(-50%);
-    z-index: 3;
-    width: 38%;
-    max-width: 150px;
-    min-height: 58px;
-    padding: 9px 10px;
+    grid-column: 1 / -1;
+    grid-row: 4;
+    min-width: 0;
+    margin-top: 12px;
+    padding: 9px 12px;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 5px;
+    gap: 10px;
     border-radius: 20px;
     background: rgba(var(--accent-rgb), .16);
     border: 1px solid rgba(var(--accent-rgb), .28);
     color: var(--text);
     text-align: center;
   }
+  #screen .hero-card .m3-shortcut { grid-row: 5; margin-top: 10px; }
+  @media (min-width: 420px) {
+    #screen .card.hero-card { grid-template-columns: auto minmax(0, 1fr) minmax(104px, 29%); }
+    #screen .hero-card .hero-title { font-size: 19px; overflow-wrap: anywhere; }
+    #screen .hero-card .server-count-pill {
+      grid-column: 3;
+      grid-row: 1 / 4;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 0;
+      padding: 9px 6px;
+    }
+    #screen .hero-card .m3-shortcut { grid-row: 4; margin-top: 16px; }
+  }
   .server-count-caption {
-    font-size: 10px;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    font-size: 12px;
     line-height: 1.2;
     font-weight: 600;
     color: var(--text-muted);
   }
   .server-count-value {
+    overflow-wrap: anywhere;
+    max-width: 100%;
     font-size: 21px;
     line-height: 1;
     font-weight: 800;
@@ -87,19 +94,20 @@ if home.exists():
         if not m_ver: raise SystemExit("home hero card markup anchor missing")
         markup_anchor = m_ver.group(1)
         markup = markup_anchor + """
-        <div class="server-count-pill" id="serverCountCard" role="status" aria-live="polite">
-          <span class="server-count-caption">Количество подключенных пользователей</span>
-          <strong class="server-count-value" id="serverCountValue">—</strong>
+        <div class="server-count-pill${window.telegyouStats && window.telegyouStats.connected ? '' : ' is-disconnected'}" id="serverCountCard" role="status" aria-live="polite">
+          <span class="server-count-caption">Подключено пользователей</span>
+          <strong class="server-count-value" id="serverCountValue">${window.telegyouStats ? window.telegyouStats.label : '—'}</strong>
         </div>"""
         h = h.replace(markup_anchor, markup, 1)
         js_anchor = """syncFromNative();
 setupDockDrag();"""
         js_new = """window.updateServerStatus = function(connected, count) { // telegyou:server-count-card
+  var label = Number.isSafeInteger(count) && count >= 0 ? count.toLocaleString('ru-RU') : '—';
+  window.telegyouStats = {connected: !!connected, label: label};
   var card = document.getElementById('serverCountCard');
   var value = document.getElementById('serverCountValue');
   if (!card || !value) return;
-  var n = Number(count);
-  value.textContent = Number.isFinite(n) && n >= 0 ? String(n) : '—';
+  value.textContent = label;
   card.classList.toggle('is-disconnected', !connected);
 };
 syncFromNative();
@@ -115,17 +123,19 @@ if p.exists():
     old = """                if (userId != 0) { // telegyou:banner
                     org.telegram.messenger.TelegyouBannerNet.draw"""
     new = """                if (userId != 0) { // telegyou:banner
-                    if (userId == getUserConfig().getClientUserId()) { // telegyou:m3-profile-header
-                        if (org.telegram.messenger.TelegyouExpressive.design()) {
-                            boolean telegyouHeaderDark = Theme.isCurrentThemeDark();
-                            android.graphics.Paint telegyouHeaderPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-                            int telegyouHeaderSurface = org.telegram.messenger.TelegyouExpressive.surfaceContainer(telegyouHeaderDark);
-                            int telegyouHeaderTonal = org.telegram.messenger.TelegyouExpressive.primaryContainer(telegyouHeaderDark);
-                            telegyouHeaderPaint.setShader(new android.graphics.LinearGradient(
-                                    0, 0, 0, Math.max(1f, y1), telegyouHeaderTonal, telegyouHeaderSurface, android.graphics.Shader.TileMode.CLAMP));
-                            canvas.drawRoundRect(0, 0, getMeasuredWidth(), y1,
-                                    AndroidUtilities.dp(28), AndroidUtilities.dp(28), telegyouHeaderPaint);
+                    if (!isBot && org.telegram.messenger.TelegyouExpressive.design()) { // telegyou:m3-profile-header
+                        // Keep Telegram's contrast decisions and draw custom banners above the tint.
+                        int tint = TelegyouPalette.tonal();
+                        if (profileTintColor != tint) {
+                            profileTintColor = tint;
+                            profileTint.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);
+                            profileTint.setColors(new int[]{tint, TelegyouPalette.surface()});
+                            float r = dp(28);
+                            profileTint.setCornerRadii(new float[]{0,0,0,0,r,r,r,r});
                         }
+                        profileTint.setAlpha(peerColor != null ? 48 : 144);
+                        profileTint.setBounds(0, 0, getMeasuredWidth(), y1);
+                        profileTint.draw(canvas);
                     }
                     org.telegram.messenger.TelegyouBannerNet.draw"""
     if "telegyou:m3-profile-header" not in s:

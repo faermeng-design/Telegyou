@@ -25,6 +25,10 @@ public final class TelegyouBadgeImage {
 
     public static void load(Context context, String key, String url, ImageView target, int maxPixels) {
         if (context == null || target == null || url == null || !url.startsWith("https://")) return;
+        if (TelegyouPersonalGoal.KEY.equals(key)) {
+            target.setImageResource(org.telegram.messenger.R.drawable.telegyou_million_messages);
+            return;
+        }
         final String resolvedUrl = TelegyouEdgeClient.rewriteAssetUrl(url);
         final String cacheKey = resolvedUrl + ":" + Math.max(96, maxPixels);
         target.setTag(cacheKey);

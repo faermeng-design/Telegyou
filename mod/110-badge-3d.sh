@@ -17,6 +17,7 @@ msg = base / "messenger"
 # (TelegyouInventoryFragment.java is installed in mod/080 and patched by mod/104, mod/107, mod/108)
 for cls in (
     "TelegyouEdgeClient.java",
+    "TelegyouPersonalGoal.java",
     "TelegyouBadgeModelConfig.java",
     "TelegyouBadgeModelRepository.java",
     "TelegyouBadge3DRenderer.java",
@@ -61,6 +62,11 @@ if p_inv.exists():
 assets_src = Path("mod/assets/badge3d")
 assets_dst = Path("TMessagesProj/src/main/assets/telegyou/badge3d")
 assets_dst.mkdir(parents=True, exist_ok=True)
+badge_assets = Path("cloudflare/public/static/badges")
+drawable = Path("TMessagesProj/src/main/res/drawable-nodpi")
+drawable.mkdir(exist_ok=True, parents=True)
+shutil.copyfile(badge_assets / "million_messages.png", drawable / "telegyou_million_messages.png")
+shutil.copyfile(badge_assets / "models/million_messages_v1.glb", assets_dst / "million_messages_v1.glb")
 for asset_name in ("model-viewer.min.js", "badge3d.html"):
     src_file = assets_src / asset_name
     if not src_file.is_file():

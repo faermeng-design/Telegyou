@@ -256,9 +256,8 @@ public final class TelegyouEdgeClient {
         SharedPreferences session = TelegyouAccountSession.sessionPrefs(app, accountId);
         final boolean paired = TelegyouDataConsent.isPaired(app);
         final boolean requiresPairing = session.getBoolean("requires_pairing", false);
-        final boolean hasAccountToken = !session.getString("refresh", "").isEmpty();
-        final boolean hasLegacyToken = !app.getSharedPreferences("telegyou_banner_session", Context.MODE_PRIVATE)
-                .getString("refresh", "").isEmpty();
+        final boolean hasAccountToken = TelegyouSessionStore.hasSession(session);
+        final boolean hasLegacyToken = TelegyouSessionStore.hasSession(TelegyouAccountSession.legacySessionPrefs(app));
 
         if (!paired && !requiresPairing && (hasAccountToken || hasLegacyToken)) {
             TelegyouTestQuest.call("server_stats", (result, error) -> {
@@ -278,11 +277,11 @@ public final class TelegyouEdgeClient {
 
     private static void replyStatsFromEdge(final boolean connected, final TelegyouTestQuest.Callback callback) {
         ensureSnapshot((snap, err) -> {
-            if (snap != null) {
+            if (snap != null && snap.optInt("connected_users", -1) >= 0) {
                 try {
                     JSONObject out = new JSONObject();
                     out.put("connected", connected);
-                    out.put("connected_users", snap.optInt("connected_users", 0));
+                    out.put("connected_users", snap.optInt("connected_users", -1));
                     callback.done(out, null);
                     return;
                 } catch (Throwable ignored) {}

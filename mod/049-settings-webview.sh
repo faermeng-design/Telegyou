@@ -275,6 +275,27 @@ cat > "$M/assets/telegyou/index.html" <<'TGYHTML'
     background: #FFFFFF;
   }
 
+  #screen .privacy-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 16px;
+    margin: 12px 0 16px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--secondary, var(--card));
+    color: var(--on-secondary, var(--text));
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #screen .privacy-btn svg { flex: none; }
+  #screen .privacy-btn span { overflow-wrap: anywhere; }
+
   .hero-avatar {
     width: 104px;
     height: 104px;
@@ -1248,6 +1269,13 @@ function render() {
         </div>
         <a class="go-btn" href="#" onclick="nativeOpen('chat');return false;">${T('Перейти')}</a>
       </div>
+      <button type="button" class="privacy-btn" onclick="nativeOpen('privacy')">
+        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+          <path d="M12 3 4 6v6c0 4 4 8 8 10 4-2 8-6 8-10V6Z"/>
+          <path d="m8 12 3 3 5-6"/>
+        </svg>
+        <span>${T('Политика конфиденциальности')}</span>
+      </button>
     `;
   } else if (state.tab === 1) {
     if (state.subView === 'deletedView') {
@@ -1736,6 +1764,8 @@ public class TelegyouWebFragment extends BaseFragment {
                     presentFragment(new TelegyouArchiveFragment());
                 } else if ("admin".equals(page)) {
                     presentFragment(new TelegyouAdminFragment());
+                } else if ("privacy".equals(page)) {
+                    if (getParentActivity() != null) TelegyouDataConsent.showPrivacy(getParentActivity());
                 } else if ("channel".equals(page)) {
                     Browser.openUrl(getParentActivity(), "https://t.me/telegyoumod");
                 } else if ("chat".equals(page)) {

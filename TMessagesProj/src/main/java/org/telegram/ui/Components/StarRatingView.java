@@ -99,9 +99,8 @@ public class StarRatingView extends View implements Theme.Colorable {
 
         drawable.setBounds(0, 0, dp(24), dp(24));
         if (org.telegram.messenger.TelegyouExpressive.design() && ratingLevel < 0 && colors.parentExpanded < 0.01f) {
-            boolean dark = Theme.isCurrentThemeDark();
-            int container = dark ? 0xFF65382F : 0xFFFFDAD0;
-            int foreground = dark ? 0xFFFFDAD0 : 0xFF71382B;
+            int container = org.telegram.ui.TelegyouPalette.warning();
+            int foreground = org.telegram.ui.TelegyouPalette.onWarning();
             expressiveRatingPaint.setColor(container);
             canvas.drawRoundRect(0, 0, dp(24), dp(24), dp(12), dp(12), expressiveRatingPaint);
             drawable.setOuterColor(foreground);

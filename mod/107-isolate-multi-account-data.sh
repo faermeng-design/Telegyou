@@ -42,6 +42,7 @@ public final class TelegyouAccountSession {
 }
 """
 Path("mod/java/TelegyouAccountSession.java").write_text(helper, encoding="utf-8")
+install("TelegyouSessionStore.java", "TMessagesProj/src/main/java/org/telegram/ui/")
 install("TelegyouAccountSession.java", "TMessagesProj/src/main/java/org/telegram/ui/")
 
 # Consent and prompt state are private to each Telegram login.
@@ -177,8 +178,9 @@ replacement = '''    private static void pairingRequest(String action, Callback 
         if (!ignoreCooldown && android.os.SystemClock.elapsedRealtime() < authRetryAfter) {
             throw new java.io.IOException("Authentication retry delayed");
         }
-        String access = p.getString("access", "");
-        String refresh = p.getString("refresh", "");
+        TelegyouSessionStore tokens = TelegyouSessionStore.read(p, accountId);
+        String access = tokens.access;
+        String refresh = tokens.refresh;
         long expires = p.getLong("expires", 0);
         if (!refresh.isEmpty() && expires > System.currentTimeMillis() + 60000L && !access.isEmpty()) {
             return access;
@@ -186,7 +188,7 @@ replacement = '''    private static void pairingRequest(String action, Callback 
         if (refresh.isEmpty() && access.isEmpty()) {
             try {
                 if (tryRestoreLegacySession(c, accountId)) {
-                    return TelegyouAccountSession.sessionPrefs(c, accountId).getString("access", "");
+                    return TelegyouSessionStore.read(p, accountId).access;
                 }
             } catch (java.io.IOException e) {
                 if (!isRevokedSession(e)) throw e;
@@ -196,8 +198,9 @@ replacement = '''    private static void pairingRequest(String action, Callback 
         JSONObject data;
         if (!refresh.isEmpty()) {
             try {
-                data = refreshSession(p, refresh);
+                data = refreshSession(p, accountId, refresh);
                 authRetryAfter = 0L;
+                return data.optString("access_token", "");
             } catch (java.io.IOException e) {
                 if (isRevokedSession(e)) {
                     p.edit().putBoolean("requires_pairing", true).remove("recovery_session_created").apply();
@@ -218,7 +221,7 @@ replacement = '''    private static void pairingRequest(String action, Callback 
         access = data.optString("access_token", "");
         if (access.isEmpty()) throw new IllegalStateException("Не удалось создать Supabase-сессию");
         JSONObject user = data.optJSONObject("user");
-        p.edit().putString("access", access).putString("refresh", data.optString("refresh_token", ""))
+        TelegyouSessionStore.write(p, accountId, access, data.optString("refresh_token", ""))
                 .putLong("expires", System.currentTimeMillis() + data.optLong("expires_in", 3600) * 1000L)
                 .putString("user", user == null ? p.getString("user", "{}") : user.toString()).apply();
         return access;
@@ -227,15 +230,21 @@ replacement = '''    private static void pairingRequest(String action, Callback 
     public static synchronized String pairingAccessToken(Context c, String accountId) throws Exception {
         android.content.SharedPreferences recovery = TelegyouAccountSession.sessionPrefs(c, accountId);
         if (recovery.getBoolean("requires_pairing", false) && recovery.getBoolean("recovery_session_created", false)) {
-            String access = recovery.getString("access", "");
-            String refresh = recovery.getString("refresh", "");
+            TelegyouSessionStore tokens;
+            try {
+                tokens = TelegyouSessionStore.read(recovery, accountId);
+            } catch (TelegyouSessionStore.PairingRequired invalid) {
+                return createRecoverySession(recovery, accountId);
+            }
+            String access = tokens.access;
+            String refresh = tokens.refresh;
             long expires = recovery.getLong("expires", 0);
             if (!access.isEmpty() && expires > System.currentTimeMillis() + 60000L) {
                 return access;
             }
             if (!refresh.isEmpty()) {
                 try {
-                    JSONObject refreshed = refreshSession(recovery, refresh);
+                    JSONObject refreshed = refreshSession(recovery, accountId, refresh);
                     authRetryAfter = 0L;
                     String nextAccess = refreshed.optString("access_token", "");
                     if (!nextAccess.isEmpty()) return nextAccess;
@@ -248,11 +257,11 @@ replacement = '''    private static void pairingRequest(String action, Callback 
             return resolveAccessToken(c, accountId, true);
         } catch (java.io.IOException e) {
             if (!isRevokedSession(e)) throw e;
-            return createRecoverySession(recovery);
+            return createRecoverySession(recovery, accountId);
         }
     }
 
-    private static String createRecoverySession(android.content.SharedPreferences p) throws Exception {
+    private static String createRecoverySession(android.content.SharedPreferences p, String accountId) throws Exception {
         JSONObject data = new JSONObject(read(request("/auth/v1/signup", "POST", null, "{}")));
         String access = data.optString("access_token", "");
         String refresh = data.optString("refresh_token", "");
@@ -261,9 +270,7 @@ replacement = '''    private static void pairingRequest(String action, Callback 
             throw new java.io.IOException("Incomplete recovery session");
         }
         authRetryAfter = 0L;
-        p.edit()
-            .putString("access", access)
-            .putString("refresh", refresh)
+        TelegyouSessionStore.write(p, accountId, access, refresh)
             .putLong("expires", System.currentTimeMillis() + data.optLong("expires_in", 3600) * 1000L)
             .putString("user", user.toString())
             .putBoolean("requires_pairing", true)
@@ -295,15 +302,16 @@ replacement = '''    private static void pairingRequest(String action, Callback 
     private static synchronized boolean tryRestoreLegacySession(Context c, String accountId) throws Exception {
         android.content.SharedPreferences legacy = TelegyouAccountSession.legacySessionPrefs(c);
         if (legacy.getBoolean("invalid_refresh", false) || legacy.getBoolean("requires_pairing", false)) return false;
-        String legacyAccess = legacy.getString("access", "");
-        String legacyRefresh = legacy.getString("refresh", "");
+        TelegyouSessionStore tokens = TelegyouSessionStore.read(legacy, "legacy");
+        String legacyAccess = tokens.access;
+        String legacyRefresh = tokens.refresh;
         if (legacyAccess.isEmpty() && legacyRefresh.isEmpty()) return false;
         long legacyExpires = legacy.getLong("expires", 0);
         if (legacyRefresh.isEmpty()) return false;
         if (legacyExpires <= System.currentTimeMillis() + 60000L || legacyAccess.isEmpty()) {
             JSONObject refreshed;
             try {
-                refreshed = refreshSession(legacy, legacyRefresh);
+                refreshed = refreshSession(legacy, "legacy", legacyRefresh);
                 authRetryAfter = 0L;
             } catch (java.io.IOException e) {
                 if (isRevokedSession(e)) {
@@ -321,8 +329,7 @@ replacement = '''    private static void pairingRequest(String action, Callback 
         if (!identity.optBoolean("linked", false)
                 || !accountId.equals(identity.optString("telegram_user_id", ""))) return false;
         android.content.SharedPreferences target = TelegyouAccountSession.sessionPrefs(c, accountId);
-        target.edit().putString("access", legacyAccess)
-                .putString("refresh", legacy.getString("refresh", ""))
+        TelegyouSessionStore.write(target, accountId, legacyAccess, TelegyouSessionStore.read(legacy, "legacy").refresh)
                 .putLong("expires", legacy.getLong("expires", 0))
                 .putString("user", legacy.getString("user", "{}")).apply();
         TelegyouDataConsent.markPairedForAccount(c, accountId);
@@ -331,6 +338,7 @@ replacement = '''    private static void pairingRequest(String action, Callback 
 
     private static boolean isRevokedSession(Throwable error) {
         for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof TelegyouSessionStore.PairingRequired) return true;
             String m = t.getMessage();
             if (m != null && (m.contains("refresh_token_already_used")
                     || m.contains("refresh_token_not_found")
@@ -341,13 +349,13 @@ replacement = '''    private static void pairingRequest(String action, Callback 
         return false;
     }
 
-    private static JSONObject refreshSession(android.content.SharedPreferences p, String refresh) throws Exception {
+    private static JSONObject refreshSession(android.content.SharedPreferences p, String accountId, String refresh) throws Exception {
         JSONObject data = new JSONObject(read(request("/auth/v1/token?grant_type=refresh_token", "POST", null,
                 new JSONObject().put("refresh_token", refresh).toString())));
         String access = data.optString("access_token", "");
         if (access.isEmpty()) throw new IllegalStateException("Не удалось обновить Supabase-сессию");
         JSONObject user = data.optJSONObject("user");
-        p.edit().putString("access", access).putString("refresh", data.optString("refresh_token", refresh))
+        TelegyouSessionStore.write(p, accountId, access, data.optString("refresh_token", refresh))
                 .putLong("expires", System.currentTimeMillis() + data.optLong("expires_in", 3600) * 1000L)
                 .putString("user", user == null ? p.getString("user", "{}") : user.toString()).apply();
         return data;

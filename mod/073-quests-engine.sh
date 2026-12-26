@@ -11,18 +11,17 @@ install("TelegyouQuests.java", B + "messenger/")
 install("TelegyouTestQuest.java", B + "ui/")
 print("quests: server-backed engine installed")
 
-# Send events use the retry message id when available, so retries are deduplicated on the server.
+# Count only new sends. Telegram identifiers never enter the quest API.
 p = B + "messenger/SendMessagesHelper.java"
 s = open(p, encoding="utf-8").read()
-if "TelegyouQuests.count(0," in s:
+if "TelegyouQuests.count(0)" in s:
     print("quests: outgoing events already connected")
 else:
     anchor = "        MessageObject retryMessageObject = sendMessageParams.retryMessageObject;\n"
     hook = anchor + (
-        "        try { if (peer > 0 && !DialogObject.isEncryptedDialog(peer)) {\n"
-        "            String telegyouEventKey = \"msg-send:\" + peer + \":\" + (retryMessageObject == null ? java.util.UUID.randomUUID().toString() : retryMessageObject.getId());\n"
-        "            org.telegram.messenger.TelegyouQuests.count(0, telegyouEventKey);\n"
-        "            org.telegram.messenger.TelegyouQuests.countTotal(telegyouEventKey);\n"
+        "        try { if (retryMessageObject == null && peer > 0 && !DialogObject.isEncryptedDialog(peer)) {\n"
+        "            org.telegram.messenger.TelegyouQuests.count(0);\n"
+        "            org.telegram.messenger.TelegyouQuests.countTotal();\n"
         "        } } catch (Throwable ignored) {}\n"
     )
     if s.count(anchor) == 1:
@@ -32,10 +31,10 @@ else:
     else:
         print("WARNING quests: outgoing message hook not found uniquely")
 
-# Received message ids are stable across repeated Telegram updates.
+# Count received messages without forwarding message objects or identifiers.
 p = B + "messenger/MessagesController.java"
 s = open(p, encoding="utf-8").read()
-if "TelegyouQuests.count(1," in s:
+if "TelegyouQuests.count(1)" in s:
     print("quests: incoming events already connected")
 else:
     anchor = ("                if (message instanceof TLRPC.TL_messageEmpty) {\n"
@@ -46,9 +45,8 @@ else:
             "                    continue;\n"
             "                }\n"
             "                try { if (!message.out && message.peer_id != null && message.peer_id.user_id != 0 && !DialogObject.isEncryptedDialog(message.dialog_id)) {\n"
-            "                    String telegyouEventKey = \"msg-recv:\" + message.dialog_id + \":\" + message.id;\n"
-            "                    org.telegram.messenger.TelegyouQuests.count(1, telegyouEventKey);\n"
-            "                    org.telegram.messenger.TelegyouQuests.countTotal(telegyouEventKey);\n"
+            "                    org.telegram.messenger.TelegyouQuests.count(1);\n"
+            "                    org.telegram.messenger.TelegyouQuests.countTotal();\n"
             "                } } catch (Throwable ignored) {}\n"
             "                if (newMessageCallback != null && newMessageCallback.onMessageReceived(message)) {\n")
     if s.count(anchor) == 1:

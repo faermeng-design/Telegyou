@@ -1262,6 +1262,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         public float backgroundGradientRadius, backgroundGradientY;
         public RadialGradient backgroundGradient;
         public final Matrix backgroundGradientMatrix = new Matrix();
+        private final android.graphics.drawable.GradientDrawable profileTint =
+                new android.graphics.drawable.GradientDrawable();
+        private int profileTintColor;
         private final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         public void setBackgroundColorId(MessagesController.PeerColor peerColor, boolean animated) {
@@ -5332,13 +5335,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             protected void onDraw(Canvas canvas) {
                 super.onDraw(canvas);
-                if (userId != 0 && userId == getUserConfig().getClientUserId()
+                if (userId > 0 && !isBot
                         && org.telegram.messenger.TelegyouExpressive.design() && getWidth() > dp(6) && getHeight() > dp(6)
                         && currentExpandAnimatorValue < 0.01f && !needInsetForStories()) {
                     telegyouHalo.setStyle(android.graphics.Paint.Style.STROKE);
-                    telegyouHalo.setStrokeWidth(dp(3));
-                    telegyouHalo.setColor(org.telegram.messenger.TelegyouExpressive.primaryContainer(Theme.isCurrentThemeDark()));
-                    float radius = Math.min(getWidth(), getHeight()) / 2f - dp(2);
+                    float radius = Math.min(getWidth(), getHeight()) / 2f;
+                    telegyouHalo.setColor(TelegyouPalette.tonal());
+                    telegyouHalo.setStrokeWidth(dp(6));
+                    telegyouHalo.setAlpha(62);
+                    canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, radius - dp(3), telegyouHalo);
+                    telegyouHalo.setStrokeWidth(dp(2));
+                    telegyouHalo.setAlpha(210);
+                    radius -= dp(1);
                     canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, radius, telegyouHalo);
                 }
             }
@@ -5559,6 +5567,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         nameTextView.setEllipsizeByGradient(true);
         avatarContainer2.addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 109, -6, 0, 0));
 
+        ratingPillVisible = false;
+        normalStatusBackground = null;
         onlineTextView = new AnimatedClickableSmallTextView(context) {
             @Override
             public void setAlpha(float alpha) {
@@ -5588,7 +5598,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             public void setTextColor(int color) {
                 onlineTextColor = color;
                 color = ColorUtils.blendARGB(color, getThemedColor(Theme.key_windowBackgroundWhiteGrayText), headerBlurFactor);
-                super.setTextColor(color);
+                super.setTextColor(ratingPillVisible ? TelegyouPalette.onWarning() : color);
                 if (showStatusButton != null) {
                     showStatusButton.setTextColor(Theme.multAlpha(Theme.adaptHSV(color, -.02f, +.15f), 1.4f));
                 }
@@ -11936,6 +11946,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 description.setSpan(new DotDividerSpan(), newString2.length() + 1, newString2.length() + 2, 0);
                 photoDescriptionText = description;
             }
+            negativeRatingStatus = userInfo != null && userInfo.stars_rating != null
+                    && userInfo.stars_rating.stars < 0
+                    && TextUtils.equals(newString2, getString(R.string.StarRatingLevelNegative).toLowerCase(Locale.ROOT));
             profileStatusText = newString2;
             updateOnlineText(true);
 
@@ -13670,10 +13683,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 case VIEW_TYPE_TEXT_DETAIL_MULTILINE_2:
                 case VIEW_TYPE_TEXT_DETAIL:
                     TextDetailCell detailCell = (TextDetailCell) holder.itemView;
-                    if (myProfile && org.telegram.messenger.TelegyouExpressive.design()
+                    if (userId > 0 && !isBot && org.telegram.messenger.TelegyouExpressive.design()
                             && (position == phoneRow || position == usernameRow || position == birthdayRow)) {
                         android.graphics.drawable.Drawable card = Theme.createRoundRectDrawable(dp(24),
-                                org.telegram.messenger.TelegyouExpressive.surfaceContainer(Theme.isCurrentThemeDark()));
+                                TelegyouPalette.surface());
                         detailCell.setBackground(new android.graphics.drawable.InsetDrawable(card, dp(12), dp(2), dp(12), dp(2)));
                     } else {
                         detailCell.setBackground(null);
@@ -16044,6 +16057,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     /** The status from the profile data, shown under the name. */
     private CharSequence profileStatusText;
+    private boolean negativeRatingStatus, ratingPillVisible;
+    private android.graphics.drawable.Drawable normalStatusBackground;
     /** Shown instead of the status while the expanded avatar is a custom or a fallback photo. */
     private CharSequence photoDescriptionText;
     private boolean showPhotoDescription;
@@ -16059,6 +16074,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             text = photoDescriptionText;
         } else {
             text = profileStatusText;
+        }
+        boolean showPill = negativeRatingStatus && text == profileStatusText && userId > 0
+                && !showPhotoDescription && !mediaHeaderVisible && org.telegram.messenger.TelegyouExpressive.design();
+        if (ratingPillVisible != showPill) {
+            ratingPillVisible = showPill;
+            if (showPill) normalStatusBackground = onlineTextView.getBackground();
+            onlineTextView.setBackground(showPill
+                    ? Theme.createRoundRectDrawable(dp(20), TelegyouPalette.warning()) : normalStatusBackground);
+            onlineTextView.setTextColor(onlineTextColor);
         }
         if (onlineTextView.setTextAnimated(text, animated && !openAnimationInProgress) && fragmentView != null) {
             // centred by its width

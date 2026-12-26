@@ -96,6 +96,10 @@ async function run() {
         });
         await page.reload();
         await page.evaluate(() => switchTab(0));
+        const privacy = page.locator('#screen .privacy-btn:last-child');
+        assert.equal((await privacy.innerText()).trim(), 'Политика конфиденциальности');
+        await privacy.click();
+        assert.equal(await page.evaluate(() => window.testDestination), 'privacy');
         for (const [selector, target] of [['.streak-entry','streaks'],['.quest-entry','quests'],['.panel-entry','design']]) {
             await page.locator(selector).click();
             assert.equal(await page.evaluate(() => window.testDestination), target);

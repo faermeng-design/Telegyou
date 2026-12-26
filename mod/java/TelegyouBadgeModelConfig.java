@@ -14,7 +14,7 @@ import org.telegram.messenger.TelegyouLang;
 /**
  * Maps stable server badge identifiers/keys to interactive 3D GLB model specifications.
  * Supports dynamic server overrides via Cloudflare Edge / Supabase catalog without rebuilding the APK.
- * Currently activated exclusively for the Beta Tester badge ("tester", id 3).
+ * Supports Beta Tester and the 1M message reward.
  */
 public final class TelegyouBadgeModelConfig {
     public static final String BADGE_KEY_TESTER = "tester";
@@ -32,6 +32,7 @@ public final class TelegyouBadgeModelConfig {
     static {
         Set<String> enabled = new HashSet<>();
         enabled.add(BADGE_KEY_TESTER);
+        enabled.add(TelegyouPersonalGoal.KEY);
         ENABLED_3D_BADGES = Collections.unmodifiableSet(enabled);
 
         Map<String, DefaultModel> map = new HashMap<>();
@@ -41,6 +42,10 @@ public final class TelegyouBadgeModelConfig {
                 DEFAULT_TESTER_SHA256,
                 "Beta Tester",
                 DEFAULT_TESTER_DESC_RU));
+        map.put(TelegyouPersonalGoal.KEY, new DefaultModel(
+                "/static/badges/models/million_messages_v1.glb", "v1",
+                "54ce40253063aa7a947c760d3558bf74853ffa2d95520300addef9fb89a50b9c",
+                "1M", "За 1 миллион отправленных сообщений"));
         DEFAULTS = Collections.unmodifiableMap(map);
     }
 
@@ -202,6 +207,7 @@ public final class TelegyouBadgeModelConfig {
             return TelegyouEdgeClient.rewriteAssetUrl(url);
         }
         String edge = TelegyouEdgeClient.edgeBaseUrl();
+        if (TelegyouPersonalGoal.KEY.equals(key)) return edge + "/static/badges/million_messages.png";
         if (BADGE_KEY_TESTER.equals(key) && !edge.isEmpty()) {
             return edge + "/static/badges/tester.png";
         }

@@ -84,7 +84,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
         if (getParentActivity() != null) {
             new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
                     .setTitle("Опубликовать баннер?")
-                    .setMessage("Изображение станет доступно другим пользователям Telegyou. Не загружай личные данные.")
+                    .setMessage("Для публикации нужна привязка к Telegyou. Изображение будет видно другим пользователям. Не загружай личные данные.")
                     .setNegativeButton("Отмена", null)
                     .setPositiveButton("Опубликовать", (d, w) -> upload(uri))
                     .show();
@@ -150,7 +150,7 @@ public final class TelegyouBannerFragment extends BaseFragment {
                 bitmap.compress(Bitmap.CompressFormat.JPEG, 84, out);
                 byte[] bytes = out.toByteArray();
                 if (bytes.length > MAX_BYTES) throw new IllegalArgumentException("Изображение должно быть не больше 3 МБ");
-                String token = anonymousAccessToken(context);
+                String token = TelegyouDataConsent.verifiedBannerToken(context, accountId);
                 String userId = new JSONObject(authUser(context)).optString("id");
                 if (userId.isEmpty()) throw new IllegalStateException("Не удалось создать анонимный профиль");
                 String path = userId + "/" + UUID.randomUUID().toString() + ".jpg";

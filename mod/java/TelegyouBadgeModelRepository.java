@@ -416,6 +416,24 @@ public final class TelegyouBadgeModelRepository {
         String safeKey = TelegyouBadgeModelConfig.sanitizeToken(spec.badgeKey);
         String safeVer = TelegyouBadgeModelConfig.sanitizeToken(spec.version);
         File candidate = new File(dir, safeKey + "_" + safeVer + ".glb");
+        if (TelegyouPersonalGoal.KEY.equals(spec.badgeKey) && "v1".equals(spec.version)
+                && !candidate.isFile()) {
+            File tmp = null;
+            try {
+                tmp = File.createTempFile("million-", ".tmp", dir);
+                try (InputStream in = app.getAssets().open("telegyou/badge3d/million_messages_v1.glb");
+                     FileOutputStream out = new FileOutputStream(tmp)) {
+                    byte[] buffer = new byte[16384];
+                    int n;
+                    while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
+                }
+                if (validateGlbAndComputeSha256(tmp, spec.sha256) != null) tmp.renameTo(candidate);
+            } catch (IOException ignored) {
+                // The standard downloader remains available.
+            } finally {
+                if (tmp != null) tmp.delete();
+            }
+        }
         if (!candidate.isFile()) return null;
         String sha = validateGlbAndComputeSha256(candidate, spec.sha256);
         if (sha == null) {

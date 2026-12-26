@@ -299,6 +299,15 @@ public class TelegyouBannerNet {
     private static void send(final int account, final Bitmap banner, final Utilities.Callback<String> done) {
         final long self = UserConfig.getInstance(account).getClientUserId();
         NET.execute(() -> {
+            if (banner != null) {
+                try {
+                    org.telegram.ui.TelegyouDataConsent.verifiedBannerToken(
+                            ApplicationLoader.applicationContext, Long.toString(self));
+                } catch (Exception e) {
+                    finish(done, "Не удалось подтвердить привязку. Проверь подключение к серверу Telegyou.");
+                    return;
+                }
+            }
             String name = null;
             HttpURLConnection c = null;
             try {

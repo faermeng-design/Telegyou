@@ -29,7 +29,12 @@ s = s.replace(anchor, fields + anchor, 1)
 
 # Allow bitmapOf(name) to resolve already-cached https server badge files on frame 1.
 bmp_anchor = "            File f = imageFile(name);"
-bmp_server_check = """            String remoteUrl = images.get(name);
+bmp_server_check = """            if ("million_messages".equals(name)) {
+                Bitmap local = android.graphics.BitmapFactory.decodeResource(ApplicationLoader.applicationContext.getResources(),
+                        org.telegram.messenger.R.drawable.telegyou_million_messages);
+                if (local != null) { bitmaps.put(name, local); return local; }
+            }
+            String remoteUrl = images.get(name);
             if (remoteUrl != null && remoteUrl.startsWith("https://")) {
                 File cachedRemote = serverBadgeCacheFile(remoteUrl);
                 if (cachedRemote.exists()) {
@@ -226,6 +231,7 @@ method = """    public static String tagForBadge(String key) {
     }
 
     private static void loadServerProfileBadgeImage(final String key, final String url) {
+        if ("million_messages".equals(key)) return;
         new Thread(() -> {
             java.net.HttpURLConnection c = null;
             java.io.File target = serverBadgeCacheFile(url);

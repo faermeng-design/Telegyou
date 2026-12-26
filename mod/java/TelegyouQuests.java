@@ -224,29 +224,23 @@ public class TelegyouQuests {
     }
 
     public static void count(int actionType) {
-        String event = actionType == 0 ? "message_sent" : actionType == 1 ? "message_received" : "message_activity";
-        recordServerEvent(event, event + ":" + java.util.UUID.randomUUID().toString());
-    }
-
-    public static void count(int actionType, String eventKey) {
-        String event = actionType == 0 ? "message_sent" : actionType == 1 ? "message_received" : "message_activity";
-        recordServerEvent(event, eventKey == null ? event + ":" + java.util.UUID.randomUUID().toString() : eventKey);
+        recordServerEvent(actionType == 0 ? "message_sent" : actionType == 1 ? "message_received" : "message_activity");
     }
 
     public static void countTotal() {
-        countTotal("activity:" + java.util.UUID.randomUUID().toString());
+        recordServerEvent("message_activity");
     }
 
-    public static void countTotal(String eventKey) {
-        String base = eventKey == null ? "activity:" + java.util.UUID.randomUUID().toString() : eventKey;
-        if (base.length() > 118) base = base.substring(0, 118);
-        recordServerEvent("message_activity", base + ":total");
+    // Receipts are scoped by auth_user_id. Only app opens need a stable daily key.
+    private static String receiptKey(String type) {
+        return "app_open".equals(type) ? "app:" + (System.currentTimeMillis() / 86400000L)
+                : java.util.UUID.randomUUID().toString();
     }
 
-    private static void recordServerEvent(String eventType, String eventKey) {
+    private static void recordServerEvent(String eventType) {
         if (!org.telegram.ui.TelegyouDataConsent.isPaired(ApplicationLoader.applicationContext)) return;
         try {
-            org.telegram.ui.TelegyouTestQuest.call("quest_event", new JSONObject().put("event_type", eventType).put("event_key", eventKey),
+            org.telegram.ui.TelegyouTestQuest.call("quest_event", new JSONObject().put("event_type", eventType).put("event_key", receiptKey(eventType)),
                     (result, error) -> {
                         if (error != null || result == null) return;
                         JSONArray completed = result.optJSONArray("completed");
@@ -360,7 +354,7 @@ public class TelegyouQuests {
                 @Override
                 public void run() {
                     try {
-                        recordServerEvent("app_open", "app:" + currentMyId() + ":" + (System.currentTimeMillis() / 86400000L));
+                        recordServerEvent("app_open");
                         syncServer();
                     } catch (Throwable ignored) {
                     }

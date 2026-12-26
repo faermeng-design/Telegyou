@@ -62,7 +62,7 @@ public class ProfileActionsView extends View {
     private final float[] expressiveRadii = new float[8];
 
     private boolean expressiveActions() {
-        return mode == MODE_MY_PROFILE && parentExpanded < 0.01f && org.telegram.messenger.TelegyouExpressive.design();
+        return (mode == MODE_MY_PROFILE || mode == MODE_USER) && parentExpanded < 0.01f && org.telegram.messenger.TelegyouExpressive.design();
     }
     private float parentExpanded;
 
@@ -306,19 +306,21 @@ public class ProfileActionsView extends View {
                 continue;
             }
             AndroidUtilities.rectTmp.set(action.rect);
-            AndroidUtilities.rectTmp.inset(
-                action.rect.width() / 2.0f * (1.0f - action.getScale()),
-                action.rect.height() / 2.0f * (1.0f - action.getScale())
-            );
+            float inset = (1f - action.getScale()) * 0.5f;
+            AndroidUtilities.rectTmp.inset(action.rect.width() * inset, action.rect.height() * inset);
             if (expressiveActions()) {
-                float outer = dp(24), inner = dp(10);
+                // Use the same press animation for the silhouette and glyphs.
+                float press = Utilities.clamp01(inset / 0.02f);
+                float pill = AndroidUtilities.rectTmp.height() * 0.5f;
+                float outer = AndroidUtilities.lerp(dp(24), pill, press);
+                float inner = AndroidUtilities.lerp(dp(10), pill, press);
                 float l = action == firstAction ? outer : inner;
                 float rr = action == lastAction ? outer : inner;
                 expressiveRadii[0] = expressiveRadii[1] = expressiveRadii[6] = expressiveRadii[7] = l;
                 expressiveRadii[2] = expressiveRadii[3] = expressiveRadii[4] = expressiveRadii[5] = rr;
                 expressivePath.reset();
                 expressivePath.addRoundRect(AndroidUtilities.rectTmp, expressiveRadii, android.graphics.Path.Direction.CW);
-                expressivePaint.setColor(org.telegram.messenger.TelegyouExpressive.primaryContainer(Theme.isCurrentThemeDark()));
+                expressivePaint.setColor(org.telegram.ui.TelegyouPalette.tonal());
                 expressivePaint.setAlpha((int)(255 * action.getAlpha() * alphaFraction1));
                 canvas.drawPath(expressivePath, expressivePaint);
                 continue;
@@ -394,7 +396,7 @@ public class ProfileActionsView extends View {
         // over the photo the buttons are the dimmed photo on every Android (see ProfileButtonsGlass): white icons there
         final float useFilledWhiteIcon = !isButtonColorLight ? 1 : MathUtils.clamp((parentExpanded - 0.75f) / 0.25f, 0, 1);
 
-        final int textColor = expressiveActions() ? (ColorUtils.calculateLuminance(org.telegram.messenger.TelegyouExpressive.primaryContainer(Theme.isCurrentThemeDark())) > 0.42 ? Color.BLACK : Color.WHITE) : ColorUtils.blendARGB(Color.BLACK, Color.WHITE, useFilledWhiteIcon);
+        final int textColor = expressiveActions() ? org.telegram.ui.TelegyouPalette.onTonal() : ColorUtils.blendARGB(Color.BLACK, Color.WHITE, useFilledWhiteIcon);
         if (lastColorFilter == null || lastColorFilterColor != textColor) {
             lastColorFilterColor = textColor;
             lastColorFilter = new PorterDuffColorFilter(textColor, PorterDuff.Mode.SRC_IN);

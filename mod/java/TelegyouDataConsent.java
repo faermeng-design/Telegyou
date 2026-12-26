@@ -45,6 +45,11 @@ public final class TelegyouDataConsent {
         info.setText("Квесты и инвентарь доступны после подключения. Telegram ID будет передан Supabase для сохранения бейджей, прогресса квестов, уведомлений и наград. Подтверждение выполняется ботом Telegyou. При переустановке восстановление возможно после повторного входа в тот же Telegram аккаунт.");
         info.setTextSize(15);
         info.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
+        if (TelegyouExpressive.design()) {
+            info.setTextColor(TelegyouPalette.ink());
+            info.setLineSpacing(AndroidUtilities.dp(3), 1f);
+            info.setBackground(TelegyouPalette.card(true, false, false));
+        }
         list.addView(info, TelegyouUi.matchWrap());
         TextView connect = button(c, "Подключить сохранение", () -> showConsent(c, () -> start(c)));
         list.addView(connect, TelegyouUi.matchWrap());
@@ -59,6 +64,14 @@ public final class TelegyouDataConsent {
                         new AlertDialog.Builder(c).setMessage("Привязка ещё не подтверждена. Откройте бота по ссылке из Telegyou и нажмите Start.").setPositiveButton("Понятно", null).show();
                     }
                 }));
+        if (TelegyouExpressive.design()) {
+            connect.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(10), TelegyouPalette.primary()));
+            connect.setTextColor(TelegyouPalette.onPrimary());
+            LinearLayout.LayoutParams spacing = (LinearLayout.LayoutParams) connect.getLayoutParams();
+            spacing.topMargin = spacing.bottomMargin = AndroidUtilities.dp(3);
+            check.setBackground(TelegyouPalette.card(false, true, false));
+            check.setTextColor(TelegyouPalette.ink());
+        }
         list.addView(check, TelegyouUi.matchWrap());
     }
 
@@ -67,6 +80,11 @@ public final class TelegyouDataConsent {
                 showConsent(c, () -> start(c)));
         LinearLayout.LayoutParams p = TelegyouUi.matchWrap();
         p.topMargin = AndroidUtilities.dp(8);
+        if (TelegyouExpressive.design()) {
+            settings.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24), TelegyouPalette.tonal()));
+            settings.setTextColor(TelegyouPalette.onTonal());
+            TelegyouUi.press(settings);
+        }
         list.addView(settings, p);
     }
 
@@ -80,7 +98,61 @@ public final class TelegyouDataConsent {
         return v;
     }
 
+    static boolean pairedForGoal(Context c, String id) {
+        return prefsForAccount(c, id).getBoolean("paired", false)
+                && !TelegyouAccountSession.sessionPrefs(c, id).getBoolean("requires_pairing", false);
+    }
+
     public static void openFromSettings(Context c) { showConsent(c, () -> start(c)); }
+
+    // Called on the upload worker. Never use the currently selected slot for a pending upload.
+    public static String verifiedBannerToken(Context c, String accountId) throws Exception {
+        String linkRequired = "Для публикации баннера привяжи аккаунт к серверу Telegyou.";
+        if (!prefsForAccount(c, accountId).getBoolean("paired", false)
+                || TelegyouAccountSession.sessionPrefs(c, accountId).getBoolean("requires_pairing", false)) {
+            throw new java.io.IOException(linkRequired);
+        }
+        String token = TelegyouTestQuest.accessToken(c, accountId);
+        byte[] body = new JSONObject().put("action", "account_identity").toString().getBytes("UTF-8");
+        JSONObject identity = new JSONObject(TelegyouBannerFragment.read(TelegyouBannerFragment.request(
+                "/functions/v1/test-quest", "POST", token, "application/json", body)));
+        if (!identity.optBoolean("linked", false)
+                || !accountId.equals(identity.optString("telegram_user_id", ""))) {
+            throw new java.io.IOException(linkRequired);
+        }
+        return token;
+    }
+
+    private static final String PRIVACY_TITLE = "Политика конфиденциальности";
+
+    private static void section(android.text.SpannableStringBuilder text, String title, String body) {
+        if (text.length() > 0) text.append("\n\n");
+        int start = text.length();
+        text.append(title);
+        text.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD),
+                start, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.append("\n").append(body);
+    }
+
+    public static void showPrivacy(Context c) {
+        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
+        section(text, "Подключение по желанию",
+                "Когда ты подтверждаешь привязку в боте Telegyou, сервер связывает твой Telegram ID с профилем в Supabase. Это позволяет сохранять и восстанавливать прогресс квестов, бейджи и награды. Можно выбрать «Пока нет» и подключиться позже. Без привязки квесты и инвентарь недоступны.");
+        section(text, "Что видят администраторы",
+                "В панели Telegyou доступны ID профиля, привязанный Telegram ID, имя пользователя, если оно указано, дата создания профиля, активный бейдж и количество бейджей в инвентаре. Администраторы могут искать профили, выдавать и отзывать бейджи, управлять квестами.");
+        section(text, "Какие данные получают квесты",
+                "Для активных квестов приложение может передавать тип и число действий, например открытий приложения, отправленных и полученных сообщений. Прогресс связан с твоим профилем. В этой версии события квестов не содержат ID собеседника, диалога или сообщения.");
+        section(text, "К чему есть доступ у владельцев",
+                "Владельцы с доступом к базе или резервным копиям могут видеть привязки аккаунтов, инвентарь, награды и прогресс квестов. В базе также могут храниться сведения о событиях квестов. Привязка сама по себе не даёт владельцам доступа к твоему аккаунту Telegram, чатам, контактам или файлам на устройстве. Квесты не передают текст сообщений и вложения.");
+        section(text, "Кто видит твои баннеры",
+                "Без привязки аккаунта к серверу Telegyou новый баннер виден только тебе на этом устройстве. Сама привязка не публикует баннер. Чтобы его увидели другие, нужно отдельно опубликовать его в профиле или в галерее сообщества. Ранее опубликованные баннеры могут оставаться видимыми.");
+        section(text, "Что доступно другим",
+                "Выбранный бейдж может быть виден вместе с твоим Telegram ID. Бот Telegyou получает сообщения, которые ты отправляешь ему напрямую.");
+        section(text, "Хранение и сетевые запросы",
+                "Telegyou использует Supabase для хранения данных и Cloudflare для кеширования и резервных копий. Даже без привязки приложение может загружать публичные бейджи, баннеры и статистику. При запросах сервисы получают IP-адрес. Удаление приложения не удаляет данные на сервере и в резервных копиях.");
+        new AlertDialog.Builder(c).setTitle(PRIVACY_TITLE).setMessage(text)
+                .setPositiveButton("Закрыть", null).show();
+    }
 
     private static void showConsent(Context c, Runnable accepted) {
         LinearLayout panel = new LinearLayout(c);
@@ -127,12 +199,21 @@ public final class TelegyouDataConsent {
         addConsentPoint(c, detail, "◇", "Квесты и инвентарь откроются после привязки");
 
         TextView footer = new TextView(c);
-        footer.setText("Можно отказаться сейчас и подключить позже из Квестов или Инвентаря.");
+        footer.setText("Без привязки новый баннер виден только тебе. Подключиться можно позже из квестов или инвентаря.");
         footer.setTextSize(12);
         footer.setTextColor(Theme.getColor(Theme.key_dialogTextGray));
         LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(-1, -2);
         footerParams.topMargin = AndroidUtilities.dp(12);
         panel.addView(footer, footerParams);
+
+        TextView privacy = button(c, PRIVACY_TITLE, () -> showPrivacy(c));
+        privacy.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        privacy.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24),
+                TelegyouExpressive.surfaceContainerHigh()));
+        privacy.setMinHeight(AndroidUtilities.dp(48));
+        LinearLayout.LayoutParams privacyParams = new LinearLayout.LayoutParams(-1, -2);
+        privacyParams.topMargin = AndroidUtilities.dp(12);
+        panel.addView(privacy, privacyParams);
 
         new AlertDialog.Builder(c)
                 .setTitle("Подключение к Telegyou")
