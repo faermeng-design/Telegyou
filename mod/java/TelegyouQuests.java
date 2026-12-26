@@ -171,6 +171,7 @@ public class TelegyouQuests {
                     rw.label = o.optString("label", k);
                     rw.info = o.optString("info", "");
                     rw.value = o.optString("value", "");
+                    rw.iconUrl = o.optString("icon_url", "");
                     rw.icon = o.optString("icon", "");
                     newRewards.put(k, rw);
                 }
@@ -266,6 +267,7 @@ public class TelegyouQuests {
             reward.id = q.rewardId; reward.type = TYPE_BADGE;
             reward.label = row.optString("reward_label", q.rewardId);
             reward.icon = row.optString("reward_icon", "🏅");
+            reward.iconUrl = row.optString("reward_icon_url", "");
             reward.value = q.rewardId;
         }
         AndroidUtilities.runOnUIThread(() -> {

@@ -65,15 +65,18 @@ assets_dst.mkdir(parents=True, exist_ok=True)
 badge_assets = Path("cloudflare/public/static/badges")
 drawable = Path("TMessagesProj/src/main/res/drawable-nodpi")
 drawable.mkdir(exist_ok=True, parents=True)
+for key in ("developer", "iconartist", "iconartist2", "owner", "tester", "mainchannel"):
+    shutil.copyfile(badge_assets / (key + ".png"), drawable / ("telegyou_badge_" + key + ".png"))
 shutil.copyfile(badge_assets / "million_messages.png", drawable / "telegyou_million_messages.png")
 shutil.copyfile(badge_assets / "models/million_messages_v1.glb", assets_dst / "million_messages_v1.glb")
+shutil.copyfile(badge_assets / "models/owner_v1.glb", assets_dst / "owner_v1.glb")
 for asset_name in ("model-viewer.min.js", "badge3d.html"):
     src_file = assets_src / asset_name
     if not src_file.is_file():
         raise SystemExit(f"Missing 3D badge asset: {src_file}")
     shutil.copyfile(src_file, assets_dst / asset_name)
 
-# 3. Upgrade BadgeManager hit-testing & showInfo so tapping Beta Tester in any profile
+# 3. Upgrade BadgeManager hit-testing & showInfo so tapping a supported badge in any profile
 # opens TelegyouBadge3DDialog, while all other badges preserve the existing bottom bubble.
 p_bm = msg / "BadgeManager.java"
 bm = p_bm.read_text(encoding="utf-8")
@@ -356,5 +359,5 @@ if p_set.exists():
         st = st.replace(anchor, hook, 1)
         p_set.write_text(st, encoding="utf-8")
 
-print("mod/110-badge-3d: interactive 3D Beta Tester badge installed successfully")
+print("mod/110-badge-3d: interactive 3D badges installed successfully")
 PY

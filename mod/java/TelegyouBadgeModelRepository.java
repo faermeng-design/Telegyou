@@ -416,12 +416,11 @@ public final class TelegyouBadgeModelRepository {
         String safeKey = TelegyouBadgeModelConfig.sanitizeToken(spec.badgeKey);
         String safeVer = TelegyouBadgeModelConfig.sanitizeToken(spec.version);
         File candidate = new File(dir, safeKey + "_" + safeVer + ".glb");
-        if (TelegyouPersonalGoal.KEY.equals(spec.badgeKey) && "v1".equals(spec.version)
-                && !candidate.isFile()) {
+        if (spec.isBundled() && !candidate.isFile()) {
             File tmp = null;
             try {
-                tmp = File.createTempFile("million-", ".tmp", dir);
-                try (InputStream in = app.getAssets().open("telegyou/badge3d/million_messages_v1.glb");
+                tmp = File.createTempFile("badge-", ".tmp", dir);
+                try (InputStream in = app.getAssets().open("telegyou/badge3d/" + safeKey + "_v1.glb");
                      FileOutputStream out = new FileOutputStream(tmp)) {
                     byte[] buffer = new byte[16384];
                     int n;

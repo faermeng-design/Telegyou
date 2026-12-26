@@ -37,6 +37,35 @@ import java.util.Iterator;
 public class TelegyouTyping {
 
     private static final HashMap<String, Long> LAST = new HashMap<>();
+    private static final HashMap<String, Long> mutedUntil = new HashMap<>();
+
+    private static boolean muted(int account, long userId) {
+        long now = android.os.SystemClock.elapsedRealtime();
+        Iterator<Long> deadlines = mutedUntil.values().iterator();
+        while (deadlines.hasNext()) if (deadlines.next() <= now) deadlines.remove();
+        return mutedUntil.containsKey(account + ":" + userId);
+    }
+
+    private static void mute(int account, long userId) {
+        mutedUntil.put(account + ":" + userId, android.os.SystemClock.elapsedRealtime() + 60000L);
+    }
+
+    public static void onChatLeft() {
+        mutedUntil.clear();
+    }
+
+    static void dismissForReward() {
+        if (toastView != null) {
+            View old = toastView;
+            toastView = null;
+            displayed = null;
+            ACTIVE.clear();
+            AndroidUtilities.cancelRunOnUIThread(HIDE_RUN);
+            AndroidUtilities.cancelRunOnUIThread(CYCLE_RUN);
+            if (old.getParent() instanceof ViewGroup) ((ViewGroup) old.getParent()).removeView(old);
+        }
+    }
+
     private static final long ACTIVE_TTL_MS = 7000L;
     private static final long CYCLE_MS = 2200L;
     private static final long HIDE_MS = 4500L;
@@ -62,6 +91,10 @@ public class TelegyouTyping {
     private static final Runnable CYCLE_RUN = new Runnable() {
         @Override
         public void run() {
+            if (toastView != null && toastView.isPressed()) {
+                AndroidUtilities.runOnUIThread(this, 250);
+                return;
+            }
             prune();
             if (ACTIVE.isEmpty()) {
                 hideToast();
@@ -133,6 +166,7 @@ public class TelegyouTyping {
                 if (f instanceof ChatActivity && ((ChatActivity) f).getDialogId() == userId) {
                     return;
                 }
+                if (muted(account, userId) || TelegyouQuestToast.isShowing()) return;
                 upsertTyper(account, userId, user, name, kind, now);
                 showOrUpdateToast();
             } catch (Throwable t) {
@@ -179,6 +213,8 @@ public class TelegyouTyping {
         }
     }
 
+    private static Typer displayed;
+
     private static Typer currentTyper() {
         prune();
         if (ACTIVE.isEmpty()) {
@@ -203,7 +239,7 @@ public class TelegyouTyping {
         AndroidUtilities.cancelRunOnUIThread(CYCLE_RUN);
 
         if (toastView != null && toastView.getParent() != null) {
-            updateCardContent(false);
+            if (!toastView.isPressed()) updateCardContent(false);
             AndroidUtilities.runOnUIThread(HIDE_RUN, HIDE_MS);
             if (ACTIVE.size() > 1) {
                 AndroidUtilities.runOnUIThread(CYCLE_RUN, CYCLE_MS);
@@ -267,7 +303,7 @@ public class TelegyouTyping {
             return;
         }
         toastView.setAlpha(0f);
-        toastView.setTranslationY(top ? -AndroidUtilities.dp(90) : AndroidUtilities.dp(90));
+        toastView.setTranslationY(top ? -AndroidUtilities.dp(90) : AndroidUtilities.dp(8));
         toastView.setScaleX(0.92f);
         toastView.setScaleY(0.92f);
         toastView.animate().alpha(1f).translationY(0).scaleX(1f).scaleY(1f)
@@ -280,10 +316,20 @@ public class TelegyouTyping {
         TelegyouQuestToast.attachSwipeAndClick(toastView, top, () -> {
             AndroidUtilities.cancelRunOnUIThread(HIDE_RUN);
             AndroidUtilities.cancelRunOnUIThread(CYCLE_RUN);
-            ACTIVE.clear();
+            if (displayed != null) {
+                mute(displayed.account, displayed.userId);
+                ACTIVE.remove(displayed);
+            }
+            displayed = null;
             toastView = null;
+            prune();
+            if (!ACTIVE.isEmpty()) AndroidUtilities.runOnUIThread(() -> {
+                prune();
+                if (toastView == null && !ACTIVE.isEmpty() && !TelegyouQuestToast.isShowing()
+                        && !ApplicationLoader.mainInterfacePaused) showOrUpdateToast();
+            }, 180);
         }, () -> {
-            Typer cur = currentTyper();
+            Typer cur = displayed;
             hideToast();
             if (cur != null) {
                 openChat(cur);
@@ -301,7 +347,11 @@ public class TelegyouTyping {
         if (cur == null || toastView == null) {
             return;
         }
+        final View owner = toastView;
         Runnable apply = () -> {
+            if (toastView != owner) return;
+            if (owner.isPressed()) return;
+            displayed = cur;
             if (titleView == null || subView == null || avatarView == null || countView == null) {
                 return;
             }
@@ -340,16 +390,21 @@ public class TelegyouTyping {
     }
 
     private static void hideToast() {
+        if (toastView != null && toastView.isPressed()) {
+            AndroidUtilities.runOnUIThread(HIDE_RUN, 250);
+            return;
+        }
         AndroidUtilities.cancelRunOnUIThread(HIDE_RUN);
         AndroidUtilities.cancelRunOnUIThread(CYCLE_RUN);
         final View view = toastView;
         toastView = null;
+        displayed = null;
         ACTIVE.clear();
         if (view == null || view.getParent() == null) {
             return;
         }
         boolean top = TelegyouQuestToast.isTop();
-        view.animate().alpha(0f).translationY(top ? -AndroidUtilities.dp(70) : AndroidUtilities.dp(70))
+        view.animate().alpha(0f).translationY(top ? -AndroidUtilities.dp(70) : AndroidUtilities.dp(8))
                 .setDuration(240).setListener(new AnimatorListenerAdapter() {
                     @Override
                     public void onAnimationEnd(Animator animation) {

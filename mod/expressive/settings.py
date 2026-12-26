@@ -77,12 +77,12 @@ replace('value="${state.deletedOpacity}" style="width:100%;',
 # Keep the message preview faithful to the selected Telegram marker.
 replace('${m.icon}', """${m.id === 'off' ? esc(T(m.label)) :
                   `<svg width="22" height="22" fill="currentColor" aria-hidden="true"><use href="#m3-${m.id === 'trash' ? 'delete' : m.id}"/></svg>`}""")
-replace("${T('Версия')} 1.0.0 beta • Telegyou Build", "Telegyou · 3.9.4")
+replace("${T('Версия')} 1.0.0 beta • Telegyou Build", "Telegyou · 4.0.0")
 replace('<div class="card hero-card">', """<div class="card hero-card">
         <button class="m3-shortcut" onclick="nativeOpen('release')">
           <span class="m3-sample" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
           <span>${T('Что нового')}</span>
-          <strong>3.9.4</strong>
+          <strong>4.0.0</strong>
         </button>""")
 replace("""${state.notifs.length ? '<span class="bell-dot"></span>' : ''}""", "")
 replace('<div id="notif-modal"', """<div id="settings-search" role="dialog" aria-modal="true" aria-label="Поиск по настройкам" class="modal-backdrop" onclick="if(event.target===this)closeModal('settings-search')">

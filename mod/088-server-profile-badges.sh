@@ -44,6 +44,14 @@ bmp_server_check = """            if ("million_messages".equals(name)) {
                         return remoteBmp;
                     }
                 }
+            }
+            int fallbackId = org.telegram.ui.TelegyouBadgeImage.bundled(name);
+            if (fallbackId != 0) {
+                Bitmap fallback = BitmapFactory.decodeResource(ApplicationLoader.applicationContext.getResources(), fallbackId);
+                if (fallback != null) bitmaps.put(name, fallback);
+                return fallback;
+            }
+            if (remoteUrl != null && remoteUrl.startsWith("https://")) {
                 return null; // Never substitute a legacy asset for a server URL.
             }
             File f = imageFile(name);"""
@@ -171,7 +179,7 @@ method = """    public static String tagForBadge(String key) {
             String icon = serverProfileEmojis.get(userId);
             if (icon == null || icon.isEmpty()) icon = icons.get(serverBadge);
             if (icon != null && !icon.isEmpty()) {
-                boolean hasAsset = images.containsKey(serverBadge) || svgImages.containsKey(serverBadge);
+                boolean hasAsset = org.telegram.ui.TelegyouBadgeImage.bundled(serverBadge) != 0 || images.containsKey(serverBadge) || svgImages.containsKey(serverBadge);
                 boolean hasImage = hasAsset && bitmapOf(serverBadge) != null;
                 String lbl = serverProfileLabels.get(userId);
                 if (lbl != null) labels.put(serverBadge, lbl);
@@ -195,7 +203,7 @@ method = """    public static String tagForBadge(String key) {
     }
 
     private static java.io.File serverBadgeCacheFile(String url) {
-        java.io.File dir = new java.io.File(ApplicationLoader.applicationContext.getCacheDir(), "telegyou_profile_badges");
+        java.io.File dir = new java.io.File(ApplicationLoader.applicationContext.getCacheDir(), "telegyou_profile_badges_v2");
         if (!dir.exists()) dir.mkdirs();
         return new java.io.File(dir, Integer.toHexString(url.hashCode()) + ".img");
     }

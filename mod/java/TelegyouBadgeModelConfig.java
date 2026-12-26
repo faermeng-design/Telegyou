@@ -17,6 +17,7 @@ import org.telegram.messenger.TelegyouLang;
  * Supports Beta Tester and the 1M message reward.
  */
 public final class TelegyouBadgeModelConfig {
+    public static final String BADGE_KEY_OWNER = "owner";
     public static final String BADGE_KEY_TESTER = "tester";
     public static final long BADGE_ID_TESTER = 3L;
 
@@ -31,6 +32,7 @@ public final class TelegyouBadgeModelConfig {
 
     static {
         Set<String> enabled = new HashSet<>();
+        enabled.add(BADGE_KEY_OWNER);
         enabled.add(BADGE_KEY_TESTER);
         enabled.add(TelegyouPersonalGoal.KEY);
         ENABLED_3D_BADGES = Collections.unmodifiableSet(enabled);
@@ -46,6 +48,10 @@ public final class TelegyouBadgeModelConfig {
                 "/static/badges/models/million_messages_v1.glb", "v1",
                 "54ce40253063aa7a947c760d3558bf74853ffa2d95520300addef9fb89a50b9c",
                 "1M", "За 1 миллион отправленных сообщений"));
+        map.put(BADGE_KEY_OWNER, new DefaultModel(
+                "/static/badges/models/owner_v1.glb", "v1",
+                "a01fb1832b4614cc9281bc779c7ea4758e90713a91ec553e589d81b7f5474da4",
+                "Владелец", "Владелец Telegyou"));
         DEFAULTS = Collections.unmodifiableMap(map);
     }
 
@@ -71,6 +77,11 @@ public final class TelegyouBadgeModelConfig {
         public final String version;
         public final String sha256;
 
+        public boolean isBundled() {
+            return "v1".equals(version)
+                    && (BADGE_KEY_OWNER.equals(badgeKey) || TelegyouPersonalGoal.KEY.equals(badgeKey));
+        }
+
         public Spec(String badgeKey, String modelUrl, String version, String sha256) {
             this.badgeKey = badgeKey;
             this.modelUrl = modelUrl;
@@ -92,6 +103,7 @@ public final class TelegyouBadgeModelConfig {
                 return trimmed;
             }
         }
+        if (badgeId == 2L) return BADGE_KEY_OWNER;
         if (badgeId == BADGE_ID_TESTER) {
             return BADGE_KEY_TESTER;
         }

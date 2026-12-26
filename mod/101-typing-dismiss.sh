@@ -57,6 +57,18 @@ if typing_path.is_file():
 chat_path = BASE / "java/org/telegram/ui/ChatActivity.java"
 if chat_path.is_file():
     chat = chat_path.read_text(encoding="utf-8")
+    if "telegyouNoticeInput()" not in chat:
+        anchor = "\n    public void onPause() {"
+        if chat.count(anchor) != 1:
+            raise SystemExit("ChatActivity.onPause anchor not unique")
+        chat = chat.replace(anchor, anchor + "\n        org.telegram.ui.TelegyouTyping.onChatLeft();", 1)
+        end = chat.rfind("}")
+        chat = chat[:end] + """
+    public android.view.View telegyouNoticeInput() {
+        return chatActivityEnterView;
+    }
+""" + chat[end:]
+        chat_path.write_text(chat, encoding="utf-8")
     marker = "TelegyouTyping.onChatOpened(currentAccount, getDialogId()); // telegyou:v35-dismiss-typing-on-chat-open"
     if marker not in chat:
         anchor = "    public void onResume() {\n        super.onResume();\n"

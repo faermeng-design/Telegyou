@@ -77,7 +77,7 @@ final class TelegyouPins {
                 lp.setMargins(dp(2),0,dp(2),0);
                 row.addView(tile,lp);
                 String url = b.optString("icon_url","");
-                if (url.startsWith("https://")) {
+                if (url.startsWith("https://") || TelegyouBadgeImage.bundled(key) != 0) {
                     ImageView image = new ImageView(c);
                     tile.addView(image,new LayoutParams(dp(40),dp(40),Gravity.CENTER));
                     TelegyouBadgeImage.load(c,key,url,image,dp(80));

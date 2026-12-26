@@ -21,6 +21,9 @@ const STATIC_BADGE_FILES = new Set([
   "owner.svg",
   "telegyou_notify.png",
   "tester.png",
+  "million_messages.png",
+  "models/million_messages_v1.glb",
+  "models/owner_v1.glb",
   "models/beta_tester_v4.glb",
 ]);
 

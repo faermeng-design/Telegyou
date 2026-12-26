@@ -334,7 +334,7 @@ public class TelegyouQuestsFragment extends TelegyouPage {
                     amount.setText(format.format(cur) + " / " + format.format(q.target));
                 }
                 if (rw != null) {
-                    if (rw.iconUrl != null && rw.iconUrl.startsWith("https://")) {
+                    if ((rw.iconUrl != null && rw.iconUrl.startsWith("https://")) || TelegyouBadgeImage.bundled(rw.id) != 0) {
                         ImageView rewardIcon = new ImageView(c);
                         rewardIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
                         rewardIcon.setContentDescription(TelegyouLang.t("Награда: ") + rw.label);

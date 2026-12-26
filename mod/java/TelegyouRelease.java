@@ -14,7 +14,7 @@ public final class TelegyouRelease {
     static void show(Activity a) {
         if (a == null || a.isFinishing() || a.isDestroyed()) return;
         new AlertDialog.Builder(a)
-            .setTitle("Что нового в Telegyou" + " 3.9.4 · " + BUILD)
+            .setTitle("Что нового в Telegyou" + " 4.0.0 · " + BUILD)
             .setMessage("Вход. Исправлено продолжение входа после ввода номера. Добавлены обработка ошибок Telegram, защита от запоздавших ответов и тайм-аут запроса кода."
                 + "\n\n" + "Плагины. Добавлена совместимость с API exteraGram и Kangel Plugins Manager: каталог, установка, обновление и настройки. Скачанный плагин запускается только после подтверждения."
                 + "\n\n" + "Сохранение. Установленные плагины, настройки и состояние включения сохраняются после перезапуска. Отключение движка не удаляет плагины."

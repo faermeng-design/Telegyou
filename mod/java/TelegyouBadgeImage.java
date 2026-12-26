@@ -25,14 +25,28 @@ public final class TelegyouBadgeImage {
     private static final HashMap<String, ArrayList<WeakReference<ImageView>>> LOADING = new HashMap<>();
     private TelegyouBadgeImage() {}
 
-    public static void load(Context context, String key, String url, ImageView target, int maxPixels) {
-        if (context == null || target == null || url == null || !url.startsWith("https://")) return;
-        if (TelegyouPersonalGoal.KEY.equals(key)) {
-            target.setImageResource(org.telegram.messenger.R.drawable.telegyou_million_messages);
-            return;
+    public static int bundled(String key) {
+        if (key == null) return 0;
+        switch (key) {
+            case "developer": return org.telegram.messenger.R.drawable.telegyou_badge_developer;
+            case "owner": return org.telegram.messenger.R.drawable.telegyou_badge_owner;
+            case "tester": return org.telegram.messenger.R.drawable.telegyou_badge_tester;
+            case "iconartist": return org.telegram.messenger.R.drawable.telegyou_badge_iconartist;
+            case "iconartist2": return org.telegram.messenger.R.drawable.telegyou_badge_iconartist2;
+            case "official": return org.telegram.messenger.R.drawable.telegyou_badge_mainchannel;
+            case TelegyouPersonalGoal.KEY: return org.telegram.messenger.R.drawable.telegyou_million_messages;
+            default: return 0;
         }
+    }
+
+    public static void load(Context context, String key, String url, ImageView target, int maxPixels) {
+        if (context == null || target == null) return;
+        target.setTag(null);
+        int local = bundled(key);
+        if (local != 0) target.setImageResource(local);
+        if (TelegyouPersonalGoal.KEY.equals(key) || url == null || !url.startsWith("https://")) return;
         final String resolvedUrl = TelegyouEdgeClient.rewriteAssetUrl(url);
-        final String cacheKey = resolvedUrl + ":" + Math.max(96, maxPixels);
+        final String cacheKey = "art2:" + key + ":" + resolvedUrl + ":" + Math.max(96, maxPixels);
         target.setTag(cacheKey);
         File file = cacheFile(context, cacheKey);
         Bitmap bitmap = MEMORY.get(cacheKey);
