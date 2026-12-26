@@ -14,7 +14,7 @@ import org.telegram.messenger.TelegyouLang;
 /**
  * Maps stable server badge identifiers/keys to interactive 3D GLB model specifications.
  * Supports dynamic server overrides via Cloudflare Edge / Supabase catalog without rebuilding the APK.
- * Supports Beta Tester and the 1M message reward.
+ * Supports Owner, Beta Tester and the 1M message reward.
  */
 public final class TelegyouBadgeModelConfig {
     public static final String BADGE_KEY_OWNER = "owner";
@@ -99,7 +99,7 @@ public final class TelegyouBadgeModelConfig {
     public static String normalizeBadgeKey(String badgeKey, long badgeId) {
         if (badgeKey != null) {
             String trimmed = badgeKey.trim().toLowerCase(Locale.ROOT);
-            if (!trimmed.isEmpty()) {
+            if (!trimmed.isEmpty() && !"null".equals(trimmed)) {
                 return trimmed;
             }
         }
@@ -141,7 +141,8 @@ public final class TelegyouBadgeModelConfig {
         if (resolvedUrl.isEmpty() && def != null) {
             String edge = TelegyouEdgeClient.edgeBaseUrl();
             if (!edge.isEmpty()) {
-                resolvedUrl = edge + def.relativePath;
+                // A version or checksum without a remote URL cannot override the APK asset.
+                return new Spec(key, edge + def.relativePath, def.version, def.sha256);
             }
         }
         if (resolvedUrl.isEmpty()) {
@@ -237,7 +238,8 @@ public final class TelegyouBadgeModelConfig {
         for (String v : values) {
             if (v != null) {
                 String t = v.trim();
-                if (!t.isEmpty()) return t;
+                // Android JSONObject.optString can stringify explicit JSON nulls.
+                if (!t.isEmpty() && !"null".equalsIgnoreCase(t)) return t;
             }
         }
         return "";

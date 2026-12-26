@@ -416,7 +416,11 @@ public final class TelegyouBadgeModelRepository {
         String safeKey = TelegyouBadgeModelConfig.sanitizeToken(spec.badgeKey);
         String safeVer = TelegyouBadgeModelConfig.sanitizeToken(spec.version);
         File candidate = new File(dir, safeKey + "_" + safeVer + ".glb");
-        if (spec.isBundled() && !candidate.isFile()) {
+        if (candidate.isFile()) {
+            if (validateGlbAndComputeSha256(candidate, spec.sha256) != null) return candidate;
+            candidate.delete();
+        }
+        if (spec.isBundled()) {
             File tmp = null;
             try {
                 tmp = File.createTempFile("badge-", ".tmp", dir);
@@ -426,21 +430,16 @@ public final class TelegyouBadgeModelRepository {
                     int n;
                     while ((n = in.read(buffer)) > 0) out.write(buffer, 0, n);
                 }
-                if (validateGlbAndComputeSha256(tmp, spec.sha256) != null) tmp.renameTo(candidate);
+                if (validateGlbAndComputeSha256(tmp, spec.sha256) != null && tmp.renameTo(candidate)) {
+                    return candidate;
+                }
             } catch (IOException ignored) {
                 // The standard downloader remains available.
             } finally {
                 if (tmp != null) tmp.delete();
             }
         }
-        if (!candidate.isFile()) return null;
-        String sha = validateGlbAndComputeSha256(candidate, spec.sha256);
-        if (sha == null) {
-            // Corrupted cached file: remove so it cannot cause WebGL failure or block fresh download.
-            candidate.delete();
-            return null;
-        }
-        return candidate;
+        return null;
     }
 
     private static File findValidCachedFile(Context app, TelegyouBadgeModelConfig.Spec spec, boolean allowOlderVersion) {
