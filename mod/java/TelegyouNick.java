@@ -1,0 +1,153 @@
+package org.telegram.ui;
+
+import android.graphics.*;
+import android.os.SystemClock;
+import android.text.TextPaint;
+import android.view.View;
+import java.util.WeakHashMap;
+import org.json.JSONObject;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.UserConfig;
+import org.telegram.ui.ActionBar.Theme;
+
+/** UI thread only. Views subscribe for one frame and renew only when drawn. */
+public final class TelegyouNick {
+    static final String[] IDS = {"iris", "ocean", "aurora", "neon", "silver", "sunset"};
+    static final String[] LABELS = {"Ирис", "Глубина", "Северное сияние", "Неон", "Платина", "Закат"};
+    private static final int[][] COLORS = {
+        {0xff6936be,0xffb52681}, {0xff0057bc,0xff00877b}, {0xff6934cb,0xff00817e,0xffb02a86},
+        {0xffac2378}, {0xff414858,0xff98a6b5,0xff394454,0xff808998}, {0xffb02568,0xffb54800}
+    };
+    private static final WeakHashMap<View, Boolean> frames = new WeakHashMap<>();
+    private static final WeakHashMap<View, Boolean> visibleNames = new WeakHashMap<>();
+    private static final Rect visible = new Rect();
+    private static boolean scheduled;
+    private static final Runnable tick = () -> {
+        scheduled = false;
+        for (View v : frames.keySet()) {
+            if (v != null && v.isShown() && v.getWindowVisibility() == View.VISIBLE
+                    && v.getGlobalVisibleRect(visible)) v.invalidate();
+        }
+        frames.clear();
+    };
+    private static final android.util.LongSparseArray<JSONObject> byUser = new android.util.LongSparseArray<>();
+    private static JSONObject snapshot;
+    private static Boolean showOthers;
+    static final WeakHashMap<ProfileActivity,Boolean> profiles = new WeakHashMap<>();
+    static void saved(String uid,JSONObject active) {
+        try {
+            JSONObject copy = new JSONObject();
+            if (snapshot!=null) {
+                java.util.Iterator<String> keys = snapshot.keys();
+                while (keys.hasNext()) {
+                    String key = keys.next();
+                    copy.put(key,snapshot.opt(key));
+                }
+            }
+            copy.put(uid,active);
+            update(copy);
+        } catch (org.json.JSONException ignored) {}
+    }
+    public static void update(JSONObject data) {
+        if (snapshot!=data) {
+            snapshot = data;
+            byUser.clear();
+            if (data!=null) {
+                java.util.Iterator<String> keys=data.keys();
+                while (keys.hasNext()) {
+                    String key=keys.next();
+                    try { byUser.put(Long.parseLong(key),data.optJSONObject(key)); }
+                    catch (NumberFormatException ignored) {}
+                }
+            }
+        }
+        for (ProfileActivity host : profiles.keySet()) {
+            if (host!=null) host.refreshTelegyouPlacement();
+        }
+        for (View v : visibleNames.keySet()) if (v != null) v.invalidate();
+    }
+    static boolean enabled() {
+        if (showOthers == null) showOthers = ApplicationLoader.applicationContext
+                .getSharedPreferences("telegyou",0).getBoolean("nick_effects",true);
+        return showOthers;
+    }
+    static void enable(boolean value) {
+        showOthers = value;
+        ApplicationLoader.applicationContext.getSharedPreferences("telegyou",0).edit()
+                .putBoolean("nick_effects",value).apply();
+        update(snapshot);
+    }
+    static JSONObject look(long id) {
+        return byUser.get(id);
+    }
+    static int index(String id) {
+        // Keep arbitrary RGB values distinct from the preset array indices.
+        if (id!=null && id.length()==7 && id.charAt(0)=='#') {
+            int value = 1;
+            for (int i=1;i<7;i++) {
+                int digit = Character.digit(id.charAt(i),16);
+                if (digit<0) return -1;
+                value = (value<<4) | digit;
+            }
+            return value;
+        }
+        for (int i=0;i<IDS.length;i++) if (IDS[i].equals(id)) return i;
+        return -1;
+    }
+    public static TextPaint begin(View view, TextPaint paint, long uid, int account) {
+        if (uid <= 0) return null;
+        visibleNames.put(view,Boolean.TRUE);
+        if (!enabled() && uid != UserConfig.getInstance(account).getClientUserId()) return null;
+        JSONObject look = look(uid);
+        return look == null ? null : style(view,paint,index(look.optString("s")));
+    }
+    private static final class Brush {
+        final TextPaint original = new TextPaint();
+        final Matrix matrix = new Matrix();
+        int index = -1, width;
+        boolean dark;
+        Shader shader;
+        int color;
+    }
+    private static final WeakHashMap<View,Brush> brushes = new WeakHashMap<>();
+    static TextPaint style(View v, TextPaint paint, int index) {
+        if (index < 0) return null;
+        Brush b = brushes.get(v);
+        if (b == null) brushes.put(v,b = new Brush());
+        b.original.set(paint);
+        boolean dark = Theme.isCurrentThemeDark();
+        int width = Math.max(1,Math.min(v.getWidth(),AndroidUtilities.dp(128)));
+        if (b.index != index || b.width != width || b.dark != dark) {
+            b.index = index;
+            b.width = width;
+            b.dark = dark;
+            boolean custom = index>=0x1000000;
+            int[] colors = custom ? new int[]{0xff000000 | index} : COLORS[index].clone();
+            if (dark && !custom) for (int i=0;i<colors.length;i++)
+                colors[i] = androidx.core.graphics.ColorUtils.blendARGB(colors[i],Color.WHITE,.54f);
+            b.color = colors[0];
+            b.shader = colors.length == 1
+                    ? new LinearGradient(0,0,width,0,b.color,b.color,Shader.TileMode.CLAMP)
+                    : new LinearGradient(0,0,width,0,colors,null,Shader.TileMode.MIRROR);
+        }
+        if (index == 2 || index == 4) {
+            long period = index == 2 ? 4100 : 2350;
+            b.matrix.setTranslate(2f*width*(SystemClock.uptimeMillis()%period)/period,0);
+            b.shader.setLocalMatrix(b.matrix);
+            frames.put(v,Boolean.TRUE);
+            if (!scheduled) {
+                scheduled = true;
+                AndroidUtilities.runOnUIThread(tick,40);
+            }
+        }
+        paint.setColor(b.color);
+        paint.setAlpha(b.original.getAlpha());
+        paint.setShader(b.shader);
+        if (index == 3) paint.setShadowLayer(AndroidUtilities.dp(4),0,0,b.color);
+        return b.original;
+    }
+    public static void end(TextPaint paint, TextPaint saved) {
+        if (saved != null) paint.set(saved);
+    }
+}

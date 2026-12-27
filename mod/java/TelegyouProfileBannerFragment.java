@@ -59,6 +59,9 @@ public final class TelegyouProfileBannerFragment extends BaseFragment {
         root.addView(button(context, "Выбрать и обрезать изображение", this::pickImage), lp(14));
         root.addView(button(context, "Опубликовать в профиле", this::publish), lp(8));
         root.addView(button(context, "Снять баннер", this::remove), lp(8));
+        root.addView(button(context, "Редактор профиля", () ->
+                presentFragment(TelegyouDataConsent.isPaired(context) ? new TelegyouAppearanceFragment()
+                        : new TelegyouInventoryFragment())), lp(8));
         status = text(context, TelegyouBannerNet.published(currentAccount) ? "Баннер опубликован." : "Выбранное изображение пока видно только на этом устройстве.", Theme.key_windowBackgroundWhiteGrayText);
         root.addView(status, lp(12));
         fragmentView = scroll;

@@ -19,7 +19,7 @@ if "TelegyouQuests.count(0)" in s:
 else:
     anchor = "        MessageObject retryMessageObject = sendMessageParams.retryMessageObject;\n"
     hook = anchor + (
-        "        try { if (retryMessageObject == null && peer > 0 && !DialogObject.isEncryptedDialog(peer)) {\n"
+        "        try { if (currentAccount == UserConfig.selectedAccount && retryMessageObject == null && peer > 0 && !DialogObject.isEncryptedDialog(peer)) {\n"
         "            org.telegram.messenger.TelegyouQuests.count(0);\n"
         "            org.telegram.messenger.TelegyouQuests.countTotal();\n"
         "        } } catch (Throwable ignored) {}\n"
@@ -44,7 +44,7 @@ else:
     hook = ("                if (message instanceof TLRPC.TL_messageEmpty) {\n"
             "                    continue;\n"
             "                }\n"
-            "                try { if (!message.out && message.peer_id != null && message.peer_id.user_id != 0 && !DialogObject.isEncryptedDialog(message.dialog_id)) {\n"
+            "                try { if (currentAccount == UserConfig.selectedAccount && !message.out && message.peer_id != null && message.peer_id.user_id != 0 && !DialogObject.isEncryptedDialog(message.dialog_id)) {\n"
             "                    org.telegram.messenger.TelegyouQuests.count(1);\n"
             "                    org.telegram.messenger.TelegyouQuests.countTotal();\n"
             "                } } catch (Throwable ignored) {}\n"

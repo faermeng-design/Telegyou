@@ -108,6 +108,7 @@ function normalizeSnapshot(raw, env) {
     : [];
   return {
     generated_at: raw?.generated_at || new Date().toISOString(),
+    appearance: raw?.appearance || {},
     connected_users: Number(raw?.connected_users) || 0,
     catalog,
     user_badges: raw?.user_badges && typeof raw.user_badges === "object" ? raw.user_badges : {},
@@ -155,7 +156,9 @@ async function getCachedSnapshot(env, ctx, forceRefresh = false) {
   try {
     const snapshot = await fetchSnapshotFromSupabase(env);
     const bodyText = JSON.stringify(snapshot);
-    const etag = `W/"${(await sha256Hex(bodyText)).slice(0, 16)}"`;
+    // generated_at is a freshness hint. It should not invalidate unchanged content.
+    const content = JSON.stringify({ ...snapshot, generated_at: undefined });
+    const etag = `W/"${(await sha256Hex(content)).slice(0, 16)}"`;
     const cacheResp = new Response(bodyText, {
       status: 200,
       headers: {
@@ -168,7 +171,9 @@ async function getCachedSnapshot(env, ctx, forceRefresh = false) {
     if (env.BACKUP_DB) {
       ctx.waitUntil(
         env.BACKUP_DB.prepare(
-          "INSERT INTO mirror_state (key, value_json, updated_at) VALUES ('public_snapshot', ?1, datetime('now')) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at",
+          `INSERT INTO mirror_state (key, value_json, updated_at) VALUES ('public_snapshot', ?1, datetime('now'))
+           ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at
+           WHERE json_remove(mirror_state.value_json, '$.generated_at') <> json_remove(excluded.value_json, '$.generated_at')`,
         )
           .bind(bodyText)
           .run()
@@ -323,10 +328,7 @@ async function verifySupabaseAdmin(request, env) {
   return data?.is_admin === true;
 }
 
-async function runOffsiteBackup(env, triggerSource) {
-  if (!env.BACKUP_DB) {
-    throw new Error("backup_db_binding_missing");
-  }
+async function exportSupabase(env) {
   if (!env.SUPABASE_EDGE_TOKEN) {
     throw new Error("supabase_edge_token_missing");
   }
@@ -357,6 +359,13 @@ async function runOffsiteBackup(env, triggerSource) {
     throw new Error("backup_validation_failed_empty_catalog");
   }
 
+  return backup;
+}
+
+async function runOffsiteBackup(env, triggerSource) {
+  if (!env.BACKUP_DB) throw new Error("backup_db_binding_missing");
+  const backup = await exportSupabase(env);
+  const { tables, counts } = backup;
   // Guard against accidental destructive shrink if upstream ever returned truncated tables
   const prevRow = await env.BACKUP_DB.prepare(
     "SELECT id, exported_at, payload_sha256, counts_json FROM backup_snapshots ORDER BY id DESC LIMIT 1",
@@ -736,6 +745,39 @@ export default {
             counts: r.counts_json ? JSON.parse(String(r.counts_json)) : {},
             counts_json: undefined,
           })),
+        });
+      }
+
+      if (pathname === "/v1/admin/backups/mirror" && request.method === "GET") {
+        if (!(await verifySupabaseAdmin(request, env))) {
+          return jsonResponse({ error: "admin_required" }, 403);
+        }
+        // One consistent batch. Historical payloads are deliberately excluded.
+        const names = ["mirror_state", "mirror_telegram_profiles", "mirror_telegram_entitlements", "mirror_telegram_quests"];
+        const queries = names.map(name => env.BACKUP_DB.prepare(`SELECT * FROM ${name}`));
+        queries.push(env.BACKUP_DB.prepare(
+          "SELECT id, exported_at, trigger_source, payload_sha256, payload_bytes, counts_json, created_at FROM backup_snapshots ORDER BY id"
+        ));
+        const rows = await env.BACKUP_DB.batch(queries);
+        const tables = {}, counts = {};
+        for (const [index, key] of [...names, "snapshot_index"].entries()) {
+          if (!rows[index]?.success || !Array.isArray(rows[index].results)) throw new Error("mirror_export_failed");
+          tables[key] = rows[index].results;
+          counts[key] = tables[key].length;
+        }
+        return jsonResponse({ source: "d1", exported_at: new Date().toISOString(), tables, counts }, 200, {
+          "Cache-Control": "private, no-store",
+          "Content-Disposition": 'attachment; filename="telegyou-mirror.json"',
+        });
+      }
+
+      if (pathname === "/v1/admin/backups/supabase" && request.method === "POST") {
+        if (!(await verifySupabaseAdmin(request, env))) {
+          return jsonResponse({ error: "admin_required" }, 403);
+        }
+        return jsonResponse(await exportSupabase(env), 200, {
+          "Cache-Control": "private, no-store",
+          "Content-Disposition": 'attachment; filename="telegyou-supabase.json"',
         });
       }
 

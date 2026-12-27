@@ -264,7 +264,8 @@ public class TelegyouQuests {
         q.rewardId = row.optString("reward_value", "");
         final Reward reward = q.rewardId.length() == 0 ? null : new Reward();
         if (reward != null) {
-            reward.id = q.rewardId; reward.type = TYPE_BADGE;
+            reward.id = q.rewardId;
+            reward.type = q.rewardId.startsWith("nick:") ? TYPE_FX : TYPE_BADGE;
             reward.label = row.optString("reward_label", q.rewardId);
             reward.icon = row.optString("reward_icon", "🏅");
             reward.iconUrl = row.optString("reward_icon_url", "");
@@ -385,19 +386,23 @@ public class TelegyouQuests {
     }
 
     /** Вход в Telegyou; LaunchActivity.onResume may also run on every screen unlock. */
-    private static boolean appOpenCountedThisProcess;
+    private static String lastOpenKey;
     public static synchronized void onAppOpen() {
         try { org.telegram.ui.TelegyouDataConsent.maybeShowFirstRun(); } catch (Throwable ignored) {}
-        if (appOpenCountedThisProcess) {
+        if (!org.telegram.ui.TelegyouDataConsent.isPaired(ApplicationLoader.applicationContext)) return;
+        String account = org.telegram.ui.TelegyouAccountSession.currentAccountId();
+        String key = account + ":" + receiptKey("app_open");
+        if (key.equals(lastOpenKey)) {
             if (System.currentTimeMillis() - lastFetch >= 60000L) refreshAsync(null);
             return;
         }
-        appOpenCountedThisProcess = true;
+        lastOpenKey = key;
         try {
             Utilities.globalQueue.postRunnable(new Runnable() {
                 @Override
                 public void run() {
                     try {
+                        if (!account.equals(org.telegram.ui.TelegyouAccountSession.currentAccountId())) return;
                         recordServerEvent("app_open");
                         syncServer();
                     } catch (Throwable ignored) {

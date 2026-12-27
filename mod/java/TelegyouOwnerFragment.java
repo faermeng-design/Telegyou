@@ -76,10 +76,46 @@ public final class TelegyouOwnerFragment extends BaseFragment {
         return b;
     }
 
+    private static final int EXPORT_D1 = 8041, EXPORT_SUPABASE = 8042, EXPORT_MIRROR = 8043;
+    private String exportAccount;
+
+    private String backupSource(int code) {
+        return code == EXPORT_D1 ? "latest" : code == EXPORT_MIRROR ? "mirror" : "supabase";
+    }
+
+    private void exportBackup(int code) {
+        exportAccount = TelegyouAccountSession.accountId(currentAccount);
+        android.content.Intent picker = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("application/json")
+                .putExtra(android.content.Intent.EXTRA_TITLE, "telegyou-" +
+                        backupSource(code) + "-" + System.currentTimeMillis() + ".json");
+        try { startActivityForResult(picker, code); }
+        catch (android.content.ActivityNotFoundException e) { status.setText("Нет приложения для сохранения файла"); }
+    }
+
+    @Override public void onActivityResultFragment(int code, int result, android.content.Intent data) {
+        super.onActivityResultFragment(code,result,data);
+        if (code != EXPORT_D1 && code != EXPORT_SUPABASE && code != EXPORT_MIRROR) return;
+        if (result != android.app.Activity.RESULT_OK || data == null || data.getData() == null) return;
+        final String account = exportAccount;
+        if (!TelegyouAccountSession.currentAccountId().equals(account)) return;
+        final android.net.Uri uri = data.getData();
+        if (!"content".equals(uri.getScheme())) return;
+        status.setText("Скачиваю резервную копию…");
+        TelegyouEdgeClient.downloadBackup(account,backupSource(code),uri,(answer,error) -> {
+            if (!destroyed && account.equals(TelegyouAccountSession.currentAccountId()))
+                status.setText(error == null ? "Копия сохранена" : "Ошибка загрузки. Удалите неполный файл и повторите.");
+        });
+    }
+
     private void render() {
         if (content == null || destroyed) return;
         if (content.getChildCount() > 2) content.removeViews(2, content.getChildCount() - 2);
 
+        content.addView(text(getParentActivity(), "Копии содержат личные данные. Храните их в защищённом месте.", 13, Theme.key_windowBackgroundWhiteGrayText), lp(12));
+        content.addView(button(getParentActivity(),"Скачать свежие данные Supabase",() -> exportBackup(EXPORT_SUPABASE)),lp(8));
+        content.addView(button(getParentActivity(),"Скачать последний снимок Cloudflare D1",() -> exportBackup(EXPORT_D1)),lp(8));
+        content.addView(button(getParentActivity(),"Скачать таблицы и индекс копий D1",() -> exportBackup(EXPORT_MIRROR)),lp(8));
         EditText filter = new EditText(getParentActivity());
         filter.setSingleLine(true);
         filter.setHint("Поиск по нику, Telegram ID или ID профиля");

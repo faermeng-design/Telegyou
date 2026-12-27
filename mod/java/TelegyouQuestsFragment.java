@@ -306,7 +306,8 @@ public class TelegyouQuestsFragment extends TelegyouPage {
                 int cur = q == personal ? personalProgress : Math.min(TelegyouQuests.progress(q.id), q.target);
                 boolean done = cur >= q.target;
                 TelegyouQuests.Reward rw = q == personal ? personalReward : TelegyouQuests.reward(q.rewardId);
-                String rwText = rw != null ? rw.label : "";
+                boolean nickReward = q.rewardId != null && q.rewardId.startsWith("nick:");
+                String rwText = rw != null ? (nickReward ? "Дизайн ника · " : "") + rw.label : "";
 
                 LinearLayout row = new LinearLayout(c);
                 row.setOrientation(LinearLayout.VERTICAL);
@@ -372,6 +373,14 @@ public class TelegyouQuestsFragment extends TelegyouPage {
                 LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, TelegyouUi.dp(6));
                 tp.topMargin = TelegyouUi.dp(8);
                 row.addView(track, tp);
+                if (nickReward && done) {
+                    TextView open=TelegyouUi.textRaw(c,"Открыть во вкладке «Ник»",15,TelegyouPalette.onTonal(),true);
+                    open.setBackground(Theme.createRoundRectDrawable(TelegyouUi.dp(24),TelegyouPalette.tonal()));
+                    open.setGravity(Gravity.CENTER);
+                    open.setMinHeight(TelegyouUi.dp(48));
+                    open.setOnClickListener(v -> presentFragment(TelegyouInventoryFragment.nickTab()));
+                    add(row,open,10);
+                }
 
                 LinearLayout.LayoutParams rowParams = TelegyouUi.matchWrap();
                 rowParams.topMargin = i == 0 ? 0 : TelegyouUi.dp(3);

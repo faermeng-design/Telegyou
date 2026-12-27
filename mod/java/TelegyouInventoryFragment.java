@@ -21,15 +21,24 @@ import org.telegram.messenger.FileLog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 
-/** Личный инвентарь бейджей текущего Supabase-профиля. */
+/** Личный инвентарь текущего Supabase-профиля. */
 public final class TelegyouInventoryFragment extends BaseFragment {
     private LinearLayout content;
+    private TelegyouNickInventory nick;
     private TextView status;
     private LinearLayout badgeList;
     private TelegyouPins.Editor pins;
     private boolean saving;
     private long activeBadgeId = -1;
     private boolean destroyed;
+    private boolean startOnNick;
+    private boolean badgesLoaded;
+
+    static TelegyouInventoryFragment nickTab() {
+        TelegyouInventoryFragment page = new TelegyouInventoryFragment();
+        page.startOnNick = true;
+        return page;
+    }
 
     @Override
     public View createView(Context context) {
@@ -51,6 +60,13 @@ public final class TelegyouInventoryFragment extends BaseFragment {
             gateContent.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(28));
             gateScroll.addView(gateContent, new ScrollView.LayoutParams(-1, -2));
             addHeading(context, gateScroll, gateContent);
+            android.widget.Switch effects = new android.widget.Switch(context);
+            effects.setText("Показывать чужие дизайны ников");
+            effects.setTextColor(TelegyouPalette.ink());
+            effects.setMinHeight(AndroidUtilities.dp(52));
+            effects.setChecked(TelegyouNick.enabled());
+            effects.setOnCheckedChangeListener((button,checked) -> TelegyouNick.enable(checked));
+            gateContent.addView(effects);
             TelegyouDataConsent.addGate(context, gateContent, () -> {
                 View oldView = fragmentView;
                 View nextView = createInventoryView(context);
@@ -78,14 +94,45 @@ public final class TelegyouInventoryFragment extends BaseFragment {
     }
 
     private View createInventoryView(Context context) {
+        LinearLayout root = new LinearLayout(context);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(AndroidUtilities.dp(16),AndroidUtilities.dp(10),AndroidUtilities.dp(16),AndroidUtilities.dp(12));
+        root.setBackgroundColor(TelegyouPalette.background());
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(true);
+        addHeading(context, scroll, root);
+
+        LinearLayout tabs = new LinearLayout(context);
+        tabs.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        TelegyouNickInventory.Tab badges = new TelegyouNickInventory.Tab(context,"Бейджи",true);
+        TelegyouNickInventory.Tab names = new TelegyouNickInventory.Tab(context,"Ник",false);
+        tabs.addView(badges,new LinearLayout.LayoutParams(0,-1,1));
+        tabs.addView(names,new LinearLayout.LayoutParams(0,-1,1));
+        root.addView(tabs,new LinearLayout.LayoutParams(-1,AndroidUtilities.dp(50)));
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        if (nick!=null) nick.dispose();
+        nick=new TelegyouNickInventory(context,this);
+        nick.setVisibility(View.GONE);
+        root.addView(nick,new LinearLayout.LayoutParams(-1,0,1));
+        View.OnClickListener switchTab = v -> {
+            boolean showNick=v==names;
+            badges.activate(!showNick);
+            names.activate(showNick);
+            scroll.setVisibility(showNick ? View.GONE : View.VISIBLE);
+            nick.setVisibility(showNick ? View.VISIBLE : View.GONE);
+            startOnNick=showNick;
+            if (showNick) nick.refresh();
+            else {
+                AndroidUtilities.hideKeyboard(nick);
+                if (!badgesLoaded) load();
+            }
+        };
+        badges.setOnClickListener(switchTab);
+        names.setOnClickListener(switchTab);
         content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(28));
+        content.setPadding(0,AndroidUtilities.dp(12),0,AndroidUtilities.dp(24));
         scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
-
-        addHeading(context, scroll, content);
         TextView intro = text(context, "Только ваши полученные награды. Бейджи добавляются после подтверждения владельцем или сервером.", 15, Theme.key_windowBackgroundWhiteBlackText);
         intro.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
         intro.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24), tonal()));
@@ -106,9 +153,11 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         badgeList = new LinearLayout(context);
         badgeList.setOrientation(LinearLayout.VERTICAL);
         content.addView(badgeList, new LinearLayout.LayoutParams(-1, -2));
-        fragmentView = scroll;
-        load();
-        return scroll;
+        fragmentView = root;
+        badgesLoaded=false;
+        if (startOnNick) names.performClick();
+        else load();
+        return root;
     }
 
     private static int tonal() { return TelegyouExpressive.design() ? TelegyouPalette.tonal() : Theme.getColor(Theme.key_windowBackgroundGray); }
@@ -126,6 +175,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
     }
 
     private void load() {
+        badgesLoaded=true;
         new Thread(() -> {
             try {
                 Context context = org.telegram.messenger.ApplicationLoader.applicationContext;
@@ -345,9 +395,15 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         }, "telegyou-inventory-equip").start();
     }
 
+    @Override public void onResume() {
+        super.onResume();
+        if (nick!=null && nick.getVisibility()==View.VISIBLE) nick.refresh();
+    }
+
     @Override
     public void onFragmentDestroy() {
         destroyed = true;
+        if (nick!=null) nick.dispose();
         super.onFragmentDestroy();
     }
 }

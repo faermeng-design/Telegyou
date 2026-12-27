@@ -18,6 +18,14 @@ public final class TelegyouTestQuest {
     }
 
     public static void call(String action, JSONObject params, Callback callback) {
+        execute("/functions/v1/test-quest", action, params, callback);
+    }
+
+    static void appearance(JSONObject params, Callback callback) {
+        execute("/rest/v1/rpc/appearance_control", null, params, callback);
+    }
+
+    private static void execute(String path, String action, JSONObject params, Callback callback) {
         final String account = TelegyouAccountSession.currentAccountId();
         new Thread(() -> {
             JSONObject result = null;
@@ -26,8 +34,8 @@ public final class TelegyouTestQuest {
                 Context c = ApplicationLoader.applicationContext;
                 String token = accessToken(c, account);
                 JSONObject body = params == null ? new JSONObject() : new JSONObject(params.toString());
-                body.put("action", action);
-                String response = read(request("/functions/v1/test-quest", "POST", token, body.toString()));
+                if (action != null) body.put("action", action);
+                String response = read(request(path, "POST", token, body.toString()));
                 result = new JSONObject(response);
             } catch (Throwable t) { error = t; }
             final JSONObject answer = result;

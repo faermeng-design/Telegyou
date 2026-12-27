@@ -254,6 +254,7 @@ if p_q.exists():
         rec_rep = '''    private static final Object BATCH_LOCK = new Object();
     private static final java.util.Map<String, Integer> pendingEventCounts = new java.util.HashMap<>();
     private static boolean batchScheduled = false;
+    private static String pendingAccount;
     private static final Runnable FLUSH_BATCH = TelegyouQuests::flushPendingEvents;
 
     private static boolean hasIncompleteQuestForEvent(String eventType) {
@@ -279,8 +280,13 @@ if p_q.exists():
         long delayMs = "app_open".equals(eventType) ? 2500L : 20000L;
         boolean shouldSchedule = false;
         synchronized (BATCH_LOCK) {
+            String account = org.telegram.ui.TelegyouAccountSession.currentAccountId();
+            if (!account.equals(pendingAccount)) {
+                pendingEventCounts.clear();
+                pendingAccount = account;
+            }
             int prev = pendingEventCounts.containsKey(eventType) ? pendingEventCounts.get(eventType) : 0;
-            if (prev >= 50) return;
+            if (prev >= 50 || (prev > 0 && "app_open".equals(eventType))) return;
             pendingEventCounts.put(eventType, prev + 1);
             if (!batchScheduled) {
                 batchScheduled = true;
@@ -296,6 +302,7 @@ if p_q.exists():
         final JSONArray batch = new JSONArray();
         synchronized (BATCH_LOCK) {
             batchScheduled = false;
+            if (!org.telegram.ui.TelegyouAccountSession.currentAccountId().equals(pendingAccount)) pendingEventCounts.clear();
             if (pendingEventCounts.isEmpty()) return;
             for (java.util.Map.Entry<String, Integer> entry : pendingEventCounts.entrySet()) {
                 String type = entry.getKey();

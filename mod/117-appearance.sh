@@ -1,0 +1,73 @@
+#!/bin/bash
+set -eu
+python3 - <<'PY'
+from pathlib import Path
+import sys
+sys.path.insert(0,'mod')
+from _ascii import install
+ui=Path('TMessagesProj/src/main/java/org/telegram/ui')
+for name in ('TelegyouNick','TelegyouNickInventory','TelegyouPlacement','TelegyouAppearanceFragment'):
+    install(name+'.java',str(ui)+'/')
+
+def patch(file,old,new):
+    path=ui/file
+    src=path.read_text()
+    if new in src: return
+    if src.count(old)!=1: raise ValueError((file,old,src.count(old)))
+    path.write_text(src.replace(old,new))
+
+def styled(call,paint,uid):
+    return f'''android.text.TextPaint nickPaint = {paint};
+                android.text.TextPaint savedNick = org.telegram.ui.TelegyouNick.begin(this,nickPaint,{uid},currentAccount);
+                try {{ {call} }} finally {{ org.telegram.ui.TelegyouNick.end(nickPaint,savedNick); }}'''
+
+for file,call,uid in [
+    ('Cells/DialogCell.java','SpoilerEffect.layoutDrawMaybe(nameLayout, canvas);','currentDialogId'),
+    ('Cells/ChatMessageCell.java','nameLayout.draw(canvas);','currentUser == null ? 0L : currentUser.id')]:
+    patch(file,call,styled(call,'nameLayout.getPaint()',uid))
+anchor='private class SimpleTextConnectedView extends SimpleTextView {'
+patch('Components/ChatAvatarContainer.java',anchor,anchor+'''
+        @Override protected void onDraw(Canvas canvas) {
+            if (this != titleTextView || parentFragment == null) {
+                super.onDraw(canvas);
+                return;
+            }
+            '''+styled('super.onDraw(canvas);','getTextPaint()','parentFragment.getDialogId()')+'''
+        }''')
+patch('../messenger/BadgeManager.java','private static Bitmap bitmapOf(String name)', 'public static Bitmap bitmapOf(String name)')
+
+profile='ProfileActivity.java'
+anchor='final int wasRightDrawableX = getRightDrawableX();'
+patch(profile,anchor+'\n                super.onDraw(canvas);',anchor+'\n                '+styled('super.onDraw(canvas);','getTextPaint()','userId'))
+anchor='private FrameLayout avatarContainer2;'
+patch(profile,anchor,anchor+'''
+    private TelegyouPlacement telegyouPlacement;
+    void refreshTelegyouPlacement() {
+        if (telegyouPlacement == null || avatarContainer2 == null || !avatarContainer2.isAttachedToWindow()) return;
+        updateProfileData(false);
+        needLayout(false);
+        avatarContainer2.invalidate();
+    }''')
+anchor='avatarContainer2.addView(ratingView);'
+patch(profile,anchor,anchor+'''
+        if (userId > 0 && !isBot) {
+            telegyouPlacement = new TelegyouPlacement(avatarContainer2,userId,this);
+            TelegyouNick.profiles.put(this,Boolean.TRUE);
+            TelegyouEdgeClient.ensureBadgesLoaded();
+        }''')
+anchor='''        updateExtraViews(newTop);
+        if (diff >= 1f) {'''
+patch(profile,anchor,'''        if (telegyouPlacement != null) {
+            int usable = (int) Math.min(getHeaderOnlyExtraHeight(),extraHeight-getActionsExtraHeight());
+            if (isPulledDown || currentExpandAnimatorValue > 0 || openAnimationInProgress || mediaHeaderAnimationProgress > 0) usable=0;
+            telegyouPlacement.position(avatarContainer2.getMeasuredWidth(),newTop,usable,
+                    avatarContainer,nameTextView,onlineTextView,ratingView,onlineTextView.getTextWidth());
+        }
+'''+anchor)
+anchor='nameTextView.setText(myProfile || userId == getUserConfig().getClientUserId() ? newString : org.telegram.messenger.TelegyouStreak.profileName(userId, newString, nameTextView));'
+patch(profile,anchor,'''if (TelegyouPlacement.layout(userId) != null) {
+                    nameTextView.setText(Emoji.replaceEmoji(UserObject.getUserName(user),nameTextView.getPaint().getFontMetricsInt(),false));
+                } else {
+                    '''+anchor+'''
+                }''')
+PY

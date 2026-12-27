@@ -93,6 +93,7 @@ public final class TelegyouEdgeClient {
                 if (!raw.isEmpty()) {
                     JSONObject parsed = new JSONObject(raw);
                     cachedSnapshot = parsed;
+                    AndroidUtilities.runOnUIThread(() -> TelegyouNick.update(parsed.optJSONObject("appearance")));
                     // Disk supplies catalog artwork only. Assignments require a live response.
                 }
             } catch (Throwable ignored) {}
@@ -205,7 +206,10 @@ public final class TelegyouEdgeClient {
                     throw new java.io.IOException("Refusing stale assignment backup");
                 }
                 if (code == 304 && cachedSnapshot != null) {
-                    if (lastSuccessElapsed == 0L) BadgeManager.applyEdgeSnapshot(cachedSnapshot);
+                    if (lastSuccessElapsed == 0L) {
+                        BadgeManager.applyEdgeSnapshot(cachedSnapshot);
+                        AndroidUtilities.runOnUIThread(() -> TelegyouNick.update(cachedSnapshot.optJSONObject("appearance")));
+                    }
                     lastSuccessElapsed = SystemClock.elapsedRealtime();
                     lastFetchFailed = false;
                     result = cachedSnapshot;
@@ -239,6 +243,7 @@ public final class TelegyouEdgeClient {
                         }
                     } catch (Throwable ignored) {}
                     BadgeManager.applyEdgeSnapshot(fresh);
+                    AndroidUtilities.runOnUIThread(() -> TelegyouNick.update(fresh.optJSONObject("appearance")));
                 } else {
                     throw new java.io.IOException("Edge snapshot HTTP " + code);
                 }
@@ -345,6 +350,34 @@ public final class TelegyouEdgeClient {
 
     public static void fetchAdminBackups(final TelegyouTestQuest.Callback callback) {
         adminEdgeRequest("/v1/admin/backups", "GET", callback);
+    }
+
+    static void downloadBackup(String account, String source, Uri uri, TelegyouTestQuest.Callback callback) {
+        new Thread(() -> {
+            Context context = ApplicationLoader.applicationContext;
+            HttpURLConnection conn = null;
+            Throwable error = null;
+            try {
+                String token = TelegyouTestQuest.accessToken(context,account);
+                conn = openEdge(edgeBaseUrl() + "/v1/admin/backups/" + source, "supabase".equals(source) ? "POST" : "GET");
+                conn.setInstanceFollowRedirects(false);
+                conn.setReadTimeout(45000);
+                conn.setRequestProperty("Authorization","Bearer " + token);
+                if (conn.getResponseCode() != 200) throw new java.io.IOException("Backup unavailable");
+                String body = readStream(conn, 16 * 1024 * 1024);
+                JSONObject backup = new JSONObject(body);
+                backup.getJSONObject("tables").getJSONArray("mirror".equals(source) ? "mirror_state" : "badges");
+                backup.getJSONObject("counts");
+                if (!account.equals(TelegyouAccountSession.currentAccountId())) throw new java.io.IOException("Account changed");
+                try (java.io.OutputStream out = context.getContentResolver().openOutputStream(uri,"wt")) {
+                    if (out == null) throw new java.io.IOException("Cannot open document");
+                    out.write(body.getBytes("UTF-8"));
+                }
+            } catch (Exception e) { error = e; }
+            finally { if (conn != null) conn.disconnect(); }
+            Throwable failure = error;
+            AndroidUtilities.runOnUIThread(() -> callback.done(null,failure));
+        }, "telegyou-download").start();
     }
 
     private static void adminEdgeRequest(final String path, final String method, final TelegyouTestQuest.Callback callback) {
