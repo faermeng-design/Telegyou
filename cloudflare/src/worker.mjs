@@ -2,6 +2,7 @@
 // profile banner read-cache proxy, and automated off-site Supabase -> D1 backup engine.
 
 const CORS_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, if-none-match",
   "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
@@ -21,6 +22,10 @@ const STATIC_BADGE_FILES = new Set([
   "owner.svg",
   "telegyou_notify.png",
   "tester.png",
+  "end_2026.png",
+  "models/end_2026_v1.glb",
+  "models/developer_v1.glb",
+  "models/official_v1.glb",
   "million_messages.png",
   "models/million_messages_v1.glb",
   "models/owner_v1.glb",
@@ -33,6 +38,7 @@ function jsonResponse(body, status = 200, extraHeaders = {}) {
     headers: {
       ...CORS_HEADERS,
       "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
       ...extraHeaders,
     },
   });
@@ -114,6 +120,7 @@ function normalizeSnapshot(raw, env) {
 async function fetchSnapshotFromSupabase(env) {
   const supaBase = env.SUPABASE_URL.replace(/\/+$/, "");
   const res = await fetch(`${supaBase}/rest/v1/rpc/public_edge_snapshot`, {
+    redirect: "error",
     method: "POST",
     headers: {
       apikey: env.SUPABASE_PUBLISHABLE_KEY,
@@ -202,6 +209,7 @@ async function handleStorageAssetProxy(request, env, ctx, pathname) {
 
   const supaBase = env.SUPABASE_URL.replace(/\/+$/, "");
   const upstream = await fetch(`${supaBase}/storage/v1/object/public/${rel}`, {
+    redirect: "error",
     method: "GET",
     signal: AbortSignal.timeout(12000),
   });
@@ -262,6 +270,7 @@ async function handleProfileBannerProxy(request, env, ctx, kind, userId) {
 
   const origin = (env.LEGACY_BANNER_ORIGIN || "https://telegyou-banners.worcoutapptmwww.workers.dev").replace(/\/+$/, "");
   const upstream = await fetch(`${origin}${path}`, {
+    redirect: "error",
     method: "GET",
     signal: AbortSignal.timeout(15000),
   });
@@ -299,6 +308,7 @@ async function verifySupabaseAdmin(request, env) {
   if (!auth.startsWith("Bearer ")) return false;
   const supaBase = env.SUPABASE_URL.replace(/\/+$/, "");
   const res = await fetch(`${supaBase}/functions/v1/test-quest`, {
+    redirect: "error",
     method: "POST",
     headers: {
       apikey: env.SUPABASE_PUBLISHABLE_KEY,
@@ -323,6 +333,7 @@ async function runOffsiteBackup(env, triggerSource) {
 
   const supaBase = env.SUPABASE_URL.replace(/\/+$/, "");
   const res = await fetch(`${supaBase}/rest/v1/rpc/edge_backup_export`, {
+    redirect: "error",
     method: "POST",
     headers: {
       apikey: env.SUPABASE_PUBLISHABLE_KEY,
@@ -743,6 +754,7 @@ export default {
           headers: {
             ...CORS_HEADERS,
             "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "private, no-store",
             "Content-Disposition": `attachment; filename="telegyou-backup-${row.id}.json"`,
             "X-Backup-Sha256": String(row.payload_sha256 || ""),
           },
@@ -753,7 +765,7 @@ export default {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error(JSON.stringify({ message: "worker_request_failed", path: pathname, error: message }));
-      return jsonResponse({ error: "edge_internal_error", detail: message.slice(0, 180) }, 502);
+      return jsonResponse({ error: "edge_internal_error" }, 502);
     }
   },
 

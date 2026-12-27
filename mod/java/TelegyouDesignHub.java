@@ -30,6 +30,8 @@ public final class TelegyouDesignHub extends BaseFragment {
         fragmentView = root;
         root.setBackgroundColor(Theme.isCurrentThemeDark() ? 0xff151218 : 0xfffcf9fe);
         page = new WebView(c);
+        page.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        page.setAlpha(0f);
         page.getSettings().setJavaScriptEnabled(true);
         page.getSettings().setAllowFileAccess(false);
         page.getSettings().setAllowContentAccess(false);
@@ -142,7 +144,13 @@ public final class TelegyouDesignHub extends BaseFragment {
                 s.put("labels",names(TelegyouColors.TITLES));
                 sentOptions = true;
             }
-            page.evaluateJavascript("window.syncDesign && syncDesign("+s+","+JSONObject.quote(focus)+")", null);
+            page.evaluateJavascript("window.syncDesign && syncDesign("+s+","+JSONObject.quote(focus)+")", result -> {
+                if (page != null && ready && page.getAlpha() == 0f) {
+                    page.postOnAnimation(() -> {
+                        if (page != null && ready) page.setAlpha(1f);
+                    });
+                }
+            });
         } catch (Exception e) { FileLog.e(e); }
     }
 

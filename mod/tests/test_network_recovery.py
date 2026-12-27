@@ -115,6 +115,17 @@ class Run {
         a.state=3;
         Handler.step(5000);
         assert Handler.callbacks.isEmpty();
+        // A transport can stall while the active Android network never changes.
+        a.state=4;
+        TelegyouNetworkRecovery.transportChanged(4);
+        TelegyouNetworkRecovery.transportChanged(4);
+        Handler.step(5000);
+        Handler.step(5000); Handler.step(15000); Handler.step(45000);
+        ApplicationLoader.online=false;
+        Handler.step(60000);
+        ApplicationLoader.mainInterfacePaused=true;
+        Handler.step(60000);
+        assert Handler.callbacks.isEmpty();
     }
 }
 '''

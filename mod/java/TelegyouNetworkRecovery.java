@@ -23,6 +23,22 @@ public final class TelegyouNetworkRecovery {
         return MessagesController.getGlobalNotificationsSettings().getBoolean("pushConnection", true);
     }
 
+    // A Telegram transport can drop with no Android network change (e.g. a
+    // stalled proxy). Coalesce repeated state notifications across accounts.
+    private static boolean transportPending;
+    private static final Runnable transportCheck = () -> {
+        transportPending = false;
+        if (!ApplicationLoader.mainInterfacePaused) start(false);
+    };
+
+    public static void transportChanged(int state) {
+        if (ApplicationLoader.mainInterfacePaused || transportPending ||
+                state == ConnectionsManager.ConnectionStateConnected ||
+                state == ConnectionsManager.ConnectionStateUpdating) return;
+        transportPending = true;
+        main.postDelayed(transportCheck, 5000);
+    }
+
     static void networkChanged() {
         main.removeCallbacks(handover);
         main.postDelayed(handover, 1200);
@@ -50,6 +66,8 @@ public final class TelegyouNetworkRecovery {
     }
 
     private static void start(boolean changed) {
+        main.removeCallbacks(transportCheck);
+        transportPending = false;
         main.removeCallbacks(retry);
         attempt = 0;
         recover(changed);
@@ -85,7 +103,10 @@ public final class TelegyouNetworkRecovery {
                 needsSync[account] |= changed || fresh || periodic;
                 if (!stalled && !needsSync[account]) continue;
                 cm.checkConnection();
-                if (!online) continue;
+                if (!online) {
+                    pending |= !background;
+                    continue;
+                }
                 cm.resumeNetworkMaybe();
                 if (service && pushAllowed() && (changed || fresh || (stalled && attempt == 0))) {
                     cm.setPushConnectionEnabled(true);
@@ -112,8 +133,10 @@ public final class TelegyouNetworkRecovery {
                 FileLog.e(error);
             }
         }
-        if (online && pending && attempt < RETRY_MS.length) {
+        if (pending && (online || !background) && attempt < RETRY_MS.length) {
             main.postDelayed(retry, RETRY_MS[attempt++]);
+        } else if (pending && !background) {
+            main.postDelayed(retry, 60000);
         }
     }
 }

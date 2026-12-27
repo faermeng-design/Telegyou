@@ -1,4 +1,5 @@
 #!/bin/bash
+set -e
 # Кладёт Java-классы плагинов и подключает страницу «Плагины».
 # Система плагинов - функция exteraGram (exteraSquad), github.com/exteraSquad/exteraGram, GPL-3.0.
 python3 - <<'PY'
@@ -20,6 +21,7 @@ M = "TMessagesProj/src/main/java/org/telegram/"
 A = "TMessagesProj_App/src/main/java/org/telegram/messenger/"
 C = "TMessagesProj/src/main/java/com/exteragram/messenger/plugins/"
 UI = C + "ui/components/"
+os.makedirs(A, exist_ok=True)
 os.makedirs(UI + "templates", exist_ok=True)
 for src, dst in [("UniversalFragment.java", UI + "templates/"), ("PluginCell.java", UI),
                  ("PluginCellDelegate.java", UI), ("PluginSettingsActivity.java", C + "ui/"),
@@ -112,4 +114,15 @@ else:
         print("plugins-java: ChatActivity меню плагинов подключено")
     else:
         raise RuntimeError("plugins-java: ChatActivity popup anchor not found")
+PY
+
+# This runs after the shared mod install, only in the exteraGram build.
+python3 - <<'PY'
+from pathlib import Path
+import json
+p=Path('TMessagesProj/src/main/assets/telegyou/release.json')
+if p.exists():
+    meta=json.loads(p.read_text())
+    meta['variant']='plugins'
+    p.write_text(json.dumps(meta))
 PY

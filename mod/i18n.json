@@ -3163,33 +3163,13 @@
   "Garlands. New bulbs, palettes and lighting modes. Adjust the tension of each custom strand separately.",
   "Гірлянди. Нові лампочки, палітри й режими світіння. Для кожної власної гірлянди можна окремо змінити натяг."
  ],
- "Профиль. Обновили свой и чужие профили, загрузку баннеров и значки рядом с именами. В инвентаре можно закрепить до пяти бейджей или скрыть их панель.": [
-  "Profiles. Updated profiles, banner loading and name badges. Pin up to five inventory badges or hide the panel.",
-  "Профілі. Оновили профілі, завантаження банерів і значки біля імен. Закріпіть до п’яти бейджів або сховайте панель."
- ],
- "Задания и награды. Обновили квесты и инвентарь. Бейджи владельца и бета-тестера можно вращать в 3D. Исправили загрузку модели владельца.": [
-  "Quests and rewards. Updated quests and inventory. Rotate the owner and beta tester badges in 3D. Fixed loading the owner model.",
-  "Завдання й нагороди. Оновили квести та інвентар. Бейджі власника й тестувальника можна обертати в 3D. Виправили завантаження моделі власника."
- ],
  "Уведомления. Новая награда показывается с картинкой. Удерживайте карточку секунду для перехода или смахните её. После смахивания «печатает» скрывается на минуту или до выхода из чата.": [
   "Notifications. Rewards show their artwork. Hold a card for one second to open it or swipe to dismiss. Dismissed typing alerts stay hidden for a minute or until you leave the chat.",
   "Сповіщення. Нагороди показуються із зображенням. Утримуйте картку секунду або змахніть її. Після змахування індикатор набору зникає на хвилину або до виходу з чату."
  ],
- "Стрики и звонки. Обновили статистику и цвета серий. Для завершения серии удерживайте кнопку пять секунд. На экране звонка можно выбрать кнопки вместо слайдера.": [
-  "Streaks and calls. Updated streak statistics and colors. Hold for five seconds to end a streak. Use buttons instead of a slider on incoming calls.",
-  "Серії та дзвінки. Оновили статистику й кольори серій. Для завершення серії утримуйте кнопку п’ять секунд. Для дзвінків можна обрати кнопки замість повзунка."
- ],
  "Подключение. Доработали вход по номеру, доставку сообщений в фоне, восстановление списка чатов и повторное подключение после смены сети.": [
   "Connection. Improved phone sign-in, background message delivery, chat list recovery and reconnecting after network changes.",
   "Підключення. Поліпшили вхід за номером, доставку повідомлень у фоні, відновлення списку чатів і з’єднання після зміни мережі."
- ],
- "Сервер Telegyou. Добавили восстановление привязки и политику конфиденциальности. Без привязки другие пользователи не видят ваш баннер. Ускорили загрузку общедоступных данных через Cloudflare.": [
-  "Telegyou server. Added account relinking and a privacy policy. Your banner is visible to others only after linking. Public data now loads through Cloudflare.",
-  "Сервер Telegyou. Додали відновлення прив’язки й політику конфіденційності. Без прив’язки інші не бачать ваш банер. Публічні дані завантажуються через Cloudflare."
- ],
- "Версия с плагинами. Улучшили совместимость с exteraGram и Kangel Plugins Manager, установку, обновление и сохранение настроек плагинов.": [
-  "Plugin edition. Improved compatibility with exteraGram and Kangel Plugins Manager, installation, updates and saving preferences.",
-  "Версія з плагінами. Покращили сумісність з exteraGram і Kangel Plugins Manager, встановлення, оновлення та збереження налаштувань."
  ],
  "Эффекты": [
   "Effects",
@@ -3298,5 +3278,25 @@
  "Данные и память. Для файлов от 4 МБ можно выбрать автоматическое ускорение, ускоренный режим или только Wi-Fi. Стандартный режим отключает ускорение.": [
   "Data and storage. For files of 4 MB or more, choose automatic acceleration, accelerated mode or Wi-Fi only. Standard mode disables acceleration.",
   "Дані та пам’ять. Для файлів від 4 МБ можна вибрати автоматичне прискорення, прискорений режим або лише Wi-Fi. Стандартний режим вимикає прискорення."
+ ],
+ "Не удалось загрузить историю чата. Проверь подключение и попробуй снова.": [
+  "Couldn’t load chat history. Check your connection and try again.",
+  "Не вдалося завантажити історію чату. Перевір підключення та спробуй ще раз."
+ ],
+ "Обновления. В настройках мода можно проверить наличие новой версии вручную или включить автоматические проверки. Перед установкой приложение проверяет файл и подпись APK.": [
+  "Updates. Check for a new version manually or enable automatic checks in mod settings. The app verifies the APK file and signature before installation.",
+  "Оновлення. У налаштуваннях мода можна перевірити наявність нової версії вручну або ввімкнути автоматичні перевірки. Перед установленням застосунок перевіряє файл і підпис APK."
+ ],
+ "Подключение к серверу Telegyou. Теперь можно привязать аккаунт к серверу мода и восстановить привязку. Перед подключением можно прочитать политику конфиденциальности. Без привязки ваш баннер виден только вам.": [
+  "Telegyou server. You can now link your account to the mod server or restore an existing link. Review the privacy policy before connecting. Until you link your account, only you can see your banner.",
+  "Сервер Telegyou. Тепер можна прив’язати обліковий запис до сервера мода та відновити прив’язку. Перед підключенням можна прочитати політику конфіденційності. Без прив’язки ваш банер бачите лише ви."
+ ],
+ "Профиль. Обновили оформление своего профиля и профилей собеседников. Баннеры обновляются при повторной загрузке профиля.": [
+  "Profiles. Refreshed your profile and other users’ profiles. Banners refresh when you reload the profile.",
+  "Профіль. Оновили оформлення вашого профілю та профілів співрозмовників. Банери оновлюються під час повторного завантаження профілю."
+ ],
+ "Задания и инвентарь. Обновили оформление квестов, прогресса и инвентаря.": [
+  "Quests and inventory. Updated the layout for quests, progress and inventory.",
+  "Завдання та інвентар. Оновили оформлення квестів, прогресу й інвентарю."
  ]
 }

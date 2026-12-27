@@ -14,11 +14,12 @@ class OwnerModelTest(unittest.TestCase):
             import shutil
             exec(assets, {"Path": lambda p: (Path(tmp) if p.startswith("TMessagesProj") else root) / p,
                           "shutil": shutil})
-            model = Path(tmp) / "TMessagesProj/src/main/assets/telegyou/badge3d/owner_v1.glb"
-            data = model.read_bytes()
-            self.assertEqual(data[:4], b"glTF")
             config = (mod / "java/TelegyouBadgeModelConfig.java").read_text()
-            self.assertIn(hashlib.sha256(data).hexdigest(), config)
+            for key in ("owner", "official", "developer", "end_2026", "million_messages"):
+                model = Path(tmp) / f"TMessagesProj/src/main/assets/telegyou/badge3d/{key}_v1.glb"
+                data = model.read_bytes()
+                self.assertEqual(data[:4], b"glTF")
+                self.assertIn(hashlib.sha256(data).hexdigest(), config)
 
     def test_nullable_catalog(self):
         """Android optString returns the literal "null" for JSONObject.NULL."""
@@ -45,7 +46,7 @@ class OwnerModelTest(unittest.TestCase):
     public static void main(String[] args) {
         JSONObject row=TelegyouEdgeClient.catalog;
         for(String k:new String[]{"model_url","model_version","model_sha256"}) row.put(k,null);
-        for(String key:new String[]{"owner","million_messages"}) {
+        for(String key:new String[]{"owner","million_messages","official","developer","end_2026"}) {
             Spec s=resolve(null,key,-1,row);
             assert s.isBundled() : s.version;
             assert s.sha256.equals(DEFAULTS.get(key).sha256);

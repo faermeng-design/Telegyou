@@ -33,6 +33,9 @@ public final class TelegyouBadgeModelConfig {
     static {
         Set<String> enabled = new HashSet<>();
         enabled.add(BADGE_KEY_OWNER);
+        enabled.add("official");
+        enabled.add("end_2026");
+        enabled.add("developer");
         enabled.add(BADGE_KEY_TESTER);
         enabled.add(TelegyouPersonalGoal.KEY);
         ENABLED_3D_BADGES = Collections.unmodifiableSet(enabled);
@@ -52,6 +55,18 @@ public final class TelegyouBadgeModelConfig {
                 "/static/badges/models/owner_v1.glb", "v1",
                 "a01fb1832b4614cc9281bc779c7ea4758e90713a91ec553e589d81b7f5474da4",
                 "Владелец", "Владелец Telegyou"));
+        map.put("official", new DefaultModel(
+                "/static/badges/models/official_v1.glb", "v1",
+                "9b7ab7e145f22b7e708e4774b58e543dd27df6b349bc7e9c9c48111ec19b8227",
+                "Official channel", "Официальный канал Telegyou"));
+        map.put("developer", new DefaultModel(
+                "/static/badges/models/developer_v1.glb", "v1",
+                "c1707b552523f21d89ef4954753e916cf01e51969856272feaed814bdbcb7409",
+                "Разработчик", "Разработчик Telegyou"));
+        map.put("end_2026", new DefaultModel(
+                "/static/badges/models/end_2026_v1.glb", "v1",
+                "7e9d884de2d9afe8d5981bc983f869f97b004b9acfc9eae3b6895ce51a0aae7c",
+                "Конец 2026", "Можно было получить в розыгрыше под конец 2026 года"));
         DEFAULTS = Collections.unmodifiableMap(map);
     }
 
@@ -79,7 +94,8 @@ public final class TelegyouBadgeModelConfig {
 
         public boolean isBundled() {
             return "v1".equals(version)
-                    && (BADGE_KEY_OWNER.equals(badgeKey) || TelegyouPersonalGoal.KEY.equals(badgeKey));
+                    && (BADGE_KEY_OWNER.equals(badgeKey) || TelegyouPersonalGoal.KEY.equals(badgeKey)
+                    || "end_2026".equals(badgeKey) || "official".equals(badgeKey) || "developer".equals(badgeKey));
         }
 
         public Spec(String badgeKey, String modelUrl, String version, String sha256) {

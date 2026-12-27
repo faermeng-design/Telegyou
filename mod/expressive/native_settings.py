@@ -14,6 +14,15 @@ def once(source, before, after):
 def settings(s):
     if 'telegyouQuickGrid' in s:
         return s
+    # The tab host supplies its own backdrop. When opened from ProfileActivity
+    # this fragment owns the entire surface, including gaps between cards.
+    anchor = """            protected void dispatchDraw(Canvas canvas) {
+                // the place of the avatar"""
+    s = once(s, anchor, """            protected void dispatchDraw(Canvas canvas) {
+                if (!hasMainTabs) {
+                    canvas.drawColor(getThemedColor(Theme.key_windowBackgroundGray) | 0xff000000);
+                }
+                // the place of the avatar""")
     # Keep original items and click handlers for standard mode, search and long presses.
     choices = []
     for ident in (7777, 1, 2, 3, 5):
@@ -169,6 +178,37 @@ def settings(s):
             iconBackground.setColor(iconColorTop, iconColorBottom);""".replace('DESIGN',enabled))
     return once(s,'dp(mini ? 44 : twoLines ? 60 : 50)', 'dp(mini ? 44 : '+enabled+' ? (twoLines ? 70 : 58) : twoLines ? 60 : 50)')
 
+def panel(s):
+    if 'telegyouFloating()' in s:
+        return s
+    # Telegram normally paints one glass sheet behind the entire stack. Cut out
+    # only the animated bounds of our player, keeping pinned messages etc. intact.
+    s = once(s, """        if (backgroundDrawable != null) {
+            backgroundDrawable.draw(canvas);
+        }""", """        boolean floating = callFragmentContextView != null && callFragmentContextView.telegyouFloating();
+        if (backgroundDrawable != null) {
+            int save = canvas.save();
+            if (floating) {
+                for (int i = 0; i < getEntriesCount(); i++) {
+                    final ListAnimator.Entry<AnimatedLinearLayout.Holder> e = getEntry(i);
+                    View child = e.item.view;
+                    if (e.getVisibility() > 0 && (child == callFragmentContextView || child == callFragmentContextView.getParent())) {
+                        float top = getPaddingTop() + e.getRectF().top;
+                        canvas.clipRect(0f, top, (float)getWidth(), top + e.getRectF().height(), android.graphics.Region.Op.DIFFERENCE);
+                        break;
+                    }
+                }
+            }
+            backgroundDrawable.draw(canvas);
+            canvas.restoreToCount(save);
+        }""")
+    s = once(s, '        if (callFragmentContextView != null) {\n            final int style',
+             '        if (!floating && callFragmentContextView != null) {\n            final int style')
+    return once(s, '            final int wasAlpha = Theme.dividerPaint.getAlpha();',
+                '''            if (floating && (view == callFragmentContextView || view == callFragmentContextView.getParent())) continue;
+            final int wasAlpha = Theme.dividerPaint.getAlpha();''')
+
+
 def bars(s):
     if 'telegyouFloating' in s:
         return s
@@ -177,7 +217,7 @@ def bars(s):
     private final android.graphics.Paint barPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     private int clipWidth, clipHeight;
 
-    private boolean telegyouFloating() {
+    boolean telegyouFloating() {
         return DESIGN && (currentStyle == STYLE_AUDIO_PLAYER || isCallStyle() || currentStyle == STYLE_INACTIVE_GROUP_CALL);
     }
 
@@ -202,11 +242,128 @@ def bars(s):
         canvas.drawPaint(barPaint);
     }
 
+    private final android.text.TextPaint mediaInk = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.RectF albumRect = new android.graphics.RectF();
+    private final android.graphics.Path albumMask = new android.graphics.Path();
+    private MessageObject labelMessage;
+    private int labelWidth, labelSecond = -1, labelDuration;
+    private String mediaName, mediaArtist, mediaClock;
+    private float shownSpeed;
+    private String speedText;
+    private float playRoundness;
+    private long playFrame;
+
+    private static String barTime(int seconds) {
+        return (seconds / 60) + ":" + (seconds % 60 < 10 ? "0" : "") + seconds % 60;
+    }
+
+    private int mediaEnd() {
+        View end = playbackSpeedButton != null && playbackSpeedButton.getVisibility() == VISIBLE &&
+                playbackSpeedButton.getAlpha() > 0f ? playbackSpeedButton : closeButton;
+        int edge = end.getLeft() - dp(6);
+        if (silentButton != null && silentButton.getVisibility() == VISIBLE && silentButton.getAlpha() > 0f)
+            edge = Math.min(edge, silentButton.getLeft() - dp(6));
+        return edge;
+    }
+
+    private void drawMediaLabels(Canvas c, MessageObject m) {
+        boolean voice = m.isVoice() || m.isRoundVideo();
+        float left = playButton.getRight() + dp(9);
+        float right = mediaEnd();
+        int ink = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
+        if (!voice && right - left >= dp(144)) {
+            org.telegram.messenger.audioinfo.AudioInfo info = MediaController.getInstance().getAudioInfo();
+            android.graphics.Bitmap cover = info == null ? null : info.getSmallCover();
+            if (cover != null && !cover.isRecycled()) {
+                albumRect.set(left, dp(11), left+dp(38), dp(49));
+                albumMask.rewind();
+                albumMask.addRoundRect(albumRect, dp(11), dp(11), android.graphics.Path.Direction.CW);
+                int save = c.save();
+                c.clipPath(albumMask);
+                barPaint.setAlpha(255);
+                barPaint.setFilterBitmap(true);
+                c.drawBitmap(cover,null,albumRect,barPaint);
+                c.restoreToCount(save);
+                left += dp(46);
+            }
+        }
+        int width = (int)(right-left);
+        if (width <= 0) return;
+        int duration = (int)m.getDuration();
+        int second = Math.max(0,m.audioProgressSec);
+        boolean changed = labelMessage != m || labelWidth != width || labelDuration != duration;
+        if (changed || labelSecond != second) {
+            labelSecond = second;
+            mediaClock = barTime(second) + " / " + barTime(duration);
+        }
+        boolean clock = voice && width >= dp(145) && duration < 3600;
+        if (changed) {
+            labelMessage = m;
+            labelWidth = width;
+            labelDuration = duration;
+            mediaInk.setTypeface(AndroidUtilities.bold());
+            mediaInk.setTextSize(dp(14));
+            mediaName = android.text.TextUtils.ellipsize(voice ? m.getMusicAuthor() : m.getMusicTitle(), mediaInk,
+                    Math.max(1,width-(clock ? dp(86) : 0)), android.text.TextUtils.TruncateAt.END).toString();
+            mediaInk.setTypeface(null);
+            mediaInk.setTextSize(dp(12));
+            mediaArtist = android.text.TextUtils.ellipsize(m.getMusicAuthor(),mediaInk,width,android.text.TextUtils.TruncateAt.END).toString();
+        }
+        mediaInk.setColor(ink);
+        mediaInk.setTypeface(AndroidUtilities.bold());
+        mediaInk.setTextSize(dp(14));
+        c.drawText(mediaName,left,dp(26),mediaInk);
+        mediaInk.setTypeface(null);
+        mediaInk.setAlpha(185);
+        if (clock) {
+            mediaInk.setTextSize(dp(10));
+            c.drawText(mediaClock,right-mediaInk.measureText(mediaClock),dp(25),mediaInk);
+        } else if (!voice) {
+            mediaInk.setTextSize(dp(12));
+            c.drawText(mediaArtist,left,dp(43),mediaInk);
+        }
+    }
+
+    @Override
+    protected boolean drawChild(Canvas c, View child, long time) {
+        if (currentStyle == STYLE_AUDIO_PLAYER && telegyouFloating()) {
+            MessageObject m = MediaController.getInstance().getPlayingMessageObject();
+            if (m != null && child == titleTextView) {
+                drawMediaLabels(c,m);
+                return true;
+            }
+            if (child == playbackSpeedButton && child.getAlpha() > 0) {
+                float speed = MediaController.getInstance().getPlaybackSpeed(isMusic);
+                if (speedText == null || speed != shownSpeed) {
+                    shownSpeed = speed;
+                    speedText = (speed == (int)speed ? Integer.toString((int)speed) : Float.toString(speed)) + "\u00d7";
+                }
+                float x = child.getX()+child.getWidth()/2f, y = child.getY()+child.getHeight()/2f;
+                mediaInk.setTextSize(dp(11));
+                mediaInk.setTypeface(AndroidUtilities.bold());
+                float half = Math.max(dp(17), mediaInk.measureText(speedText)/2 + dp(4));
+                barPaint.setColor(barAccent());
+                barPaint.setAlpha(child.isPressed() ? 140 : 68);
+                c.drawRoundRect(x-half,y-dp(13),x+half,y+dp(13),dp(13),dp(13),barPaint);
+                mediaInk.setColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+                c.drawText(speedText,x-mediaInk.measureText(speedText)/2,y-(mediaInk.ascent()+mediaInk.descent())/2,mediaInk);
+                return true;
+            }
+        }
+        return super.drawChild(c,child,time);
+    }
+
     private void drawAudioTrack(Canvas canvas, MessageObject message) {
         float left = dp(30), right = getWidth() - dp(30), bottom = getHeight() - dp(7);
         if (right <= left) return;
         float progress = Math.max(0f, Math.min(1f, message.audioProgress));
         int color = barAccent();
+        if (message.isVoice() || message.isRoundVideo()) {
+            left = playButton.getRight() + dp(9);
+            right = mediaEnd();
+            bottom = dp(47);
+            if (right <= left) return;
+        }
         if (message.isVoice() && message.getDocument() != null) {
             java.util.List<org.telegram.tgnet.TLRPC.DocumentAttribute> attrs = message.getDocument().attributes;
             for (int i = 0; i < attrs.size(); i++) {
@@ -220,11 +377,11 @@ def bars(s):
                     int bit = (int)((long)j * samples / count) * 5;
                     int index = bit / 8;
                     int bits = (data[index] & 255) | (index + 1 < data.length ? (data[index + 1] & 255) << 8 : 0);
-                    float height = dp(2) + dp(5) * ((bits >>> (bit % 8)) & 31) / 31f;
+                    float height = dp(2) + dp(14) * ((bits >>> (bit % 8)) & 31) / 31f;
                     barPaint.setColor(color);
                     if (j >= progress * count) barPaint.setAlpha(72);
                     float x = left + j * step;
-                    canvas.drawRoundRect(x, bottom - height, x + dp(3), bottom, dp(2), dp(2), barPaint);
+                    canvas.drawRoundRect(x, bottom - dp(8) - height/2, x + dp(3), bottom - dp(8) + height/2, dp(2), dp(2), barPaint);
                 }
                 return;
             }
@@ -237,14 +394,17 @@ def bars(s):
     }
 
 '''.replace('DESIGN',enabled)+anchor+'''
-        if (telegyouFloating()) return currentStyle == STYLE_INACTIVE_GROUP_CALL ? 68 : 56;''')
+        if (telegyouFloating()) return currentStyle == STYLE_AUDIO_PLAYER ? 64 : currentStyle == STYLE_INACTIVE_GROUP_CALL ? 68 : 56;''')
+    s = once(s, '            frameLayout.setTag(Theme.key_inappPlayerBackground);\n\n            subtitleTextView.setVisibility(GONE);', '''            frameLayout.setTag(telegyouFloating() ? null : Integer.valueOf(Theme.key_inappPlayerBackground));
+
+            subtitleTextView.setVisibility(GONE);''')
     s = once(s,'        currentStyle = style;','''        currentStyle = style;
         int inset = telegyouFloating() ? dp(14) : 0;
-        int vertical = telegyouFloating() ? dp(10) : 0;
+        int vertical = telegyouFloating() ? dp(style == STYLE_AUDIO_PLAYER ? 14 : 10) : 0;
         setPadding(inset, vertical, inset, vertical);
         setClipToPadding(!telegyouFloating());''')
-    s = s.replace('avatars.setLayoutParams(LayoutHelper.createFrame(108, getStyleHeight(),','avatars.setLayoutParams(LayoutHelper.createFrame(108, getStyleHeight() - (telegyouFloating() ? 20 : 0),')
-    s = once(s,'frameLayout.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, getStyleHeight(),','frameLayout.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, getStyleHeight() - (telegyouFloating() ? 20 : 0),')
+    s = s.replace('avatars.setLayoutParams(LayoutHelper.createFrame(108, getStyleHeight(),','avatars.setLayoutParams(LayoutHelper.createFrame(108, getStyleHeight() - (telegyouFloating() ? (style == STYLE_AUDIO_PLAYER ? 28 : 20) : 0),')
+    s = once(s,'frameLayout.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, getStyleHeight(),','frameLayout.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, getStyleHeight() - (telegyouFloating() ? (style == STYLE_AUDIO_PLAYER ? 28 : 20) : 0),')
     anchor = '        if ((currentStyle == STYLE_ACTIVE_GROUP_CALL || currentStyle == STYLE_CONNECTING_GROUP_CALL)) {'
     pos = s.index(anchor, s.index('protected void dispatchDraw(@NonNull Canvas canvas)'))
     s = s[:pos]+'''        boolean floating = telegyouFloating();
@@ -252,10 +412,30 @@ def bars(s):
         if (floating) beginFloatingBar(canvas);
 '''+s[pos:]
     anchor = '        super.dispatchDraw(canvas);\n\n        if (currentStyle == STYLE_AUDIO_PLAYER) {'
-    s = once(s,anchor,'''        if (floating && currentStyle == STYLE_AUDIO_PLAYER && playButton.getVisibility() == VISIBLE) {
+    s = once(s,anchor,'''        if (floating && isCallStyle() && muteButton.getVisibility() == VISIBLE) {
+            barPaint.setColor(getThemedColor(Theme.key_returnToCallText));
+            barPaint.setAlpha(muteButton.isPressed() ? 106 : 52);
+            canvas.drawCircle(muteButton.getX()+muteButton.getWidth()/2f, muteButton.getY()+muteButton.getHeight()/2f, dp(17), barPaint);
+            if (currentStyle == STYLE_ACTIVE_GROUP_CALL && avatars.getVisibility() != VISIBLE) {
+                float pulse = (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled()) ?
+                        0f : (android.os.SystemClock.uptimeMillis() % 1600L) / 1600f;
+                barPaint.setAlpha((int)(94 * (1 - pulse)));
+                canvas.drawCircle(dp(33),getHeight()/2f,dp(5)+dp(6)*pulse,barPaint);
+                barPaint.setAlpha(255);
+                canvas.drawCircle(dp(33),getHeight()/2f,dp(4),barPaint);
+            }
+        }
+        if (floating && currentStyle == STYLE_AUDIO_PLAYER && playButton.getVisibility() == VISIBLE) {
             barPaint.setColor(barAccent());
-            barPaint.setAlpha(58);
-            float radius = dp(isPlayingVoice() ? 18 : 13);
+            barPaint.setAlpha(playButton.isPressed() ? 150 : 80);
+            long now = android.os.SystemClock.uptimeMillis();
+            float target = MediaController.getInstance().isMessagePaused() ? 18f : 12f;
+            if (playFrame == 0 || now-playFrame > 500 || (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled())) playRoundness = target;
+            float delta = target-playRoundness;
+            playRoundness += delta * Math.min(1f, (now-playFrame)/65f);
+            playFrame = now;
+            if (Math.abs(delta) > .1f) postInvalidateOnAnimation();
+            float radius = dpf2(playRoundness);
             canvas.drawRoundRect(playButton.getLeft(),playButton.getTop(),playButton.getRight(),playButton.getBottom(),radius,radius,barPaint);
         }
         super.dispatchDraw(canvas);
@@ -300,7 +480,9 @@ def icons(res):
             '    <monochrome android:drawable="@mipmap/telegyou_mono"/>\n</adaptive-icon>\n'))
 
 if __name__ == '__main__':
-    for file, transform in [('SettingsActivity.java', settings), ('Components/FragmentContextView.java',bars)]:
+    for file, transform in [('SettingsActivity.java', settings), ('Components/FragmentContextView.java',bars),
+                            ('Components/ChatActivityTopPanelLayout.java',panel),
+                            ('Components/DialogsActivityTopPanelLayout.java',panel)]:
         path = ui / file
         path.write_text(transform(path.read_text()))
     icons(base / 'res')

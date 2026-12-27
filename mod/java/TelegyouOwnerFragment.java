@@ -216,7 +216,11 @@ public final class TelegyouOwnerFragment extends BaseFragment {
             if (iconUrl.startsWith("https://")) {
                 row.removeView(symbol);
                 row.addView(image, imageParams);
-                loadIcon(iconUrl, image);
+                if (TelegyouBadgeImage.preferBundled(badgeName)) {
+                    image.setImageResource(TelegyouBadgeImage.bundled(badgeName));
+                } else {
+                    loadIcon(iconUrl, image);
+                }
             }
             TextView label = text(getParentActivity(), fullName + "\n" + badgeName, 15, Theme.key_windowBackgroundWhiteBlackText);
             row.addView(label, new LinearLayout.LayoutParams(0, -2, 1f));

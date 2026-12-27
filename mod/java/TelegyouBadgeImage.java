@@ -25,9 +25,13 @@ public final class TelegyouBadgeImage {
     private static final HashMap<String, ArrayList<WeakReference<ImageView>>> LOADING = new HashMap<>();
     private TelegyouBadgeImage() {}
 
+    private static final java.util.concurrent.ExecutorService IMAGE_IO =
+            java.util.concurrent.Executors.newFixedThreadPool(3, r -> new Thread(r, "telegyou-image-cache"));
+
     public static int bundled(String key) {
         if (key == null) return 0;
         switch (key) {
+            case "end_2026": return org.telegram.messenger.R.drawable.telegyou_badge_end_2026;
             case "developer": return org.telegram.messenger.R.drawable.telegyou_badge_developer;
             case "owner": return org.telegram.messenger.R.drawable.telegyou_badge_owner;
             case "tester": return org.telegram.messenger.R.drawable.telegyou_badge_tester;
@@ -39,29 +43,37 @@ public final class TelegyouBadgeImage {
         }
     }
 
+    // Both 512px tiles have 54px of transparent space above and below the glyph.
+    static void fitTile(ImageView icon, String key) {
+        float scale = "owner".equals(key) || "tester".equals(key) ? 1.2f : 1f;
+        icon.setScaleX(scale);
+        icon.setScaleY(scale);
+    }
+
+    public static boolean preferBundled(String key) {
+        return TelegyouPersonalGoal.KEY.equals(key) || "end_2026".equals(key) || "official".equals(key) || "developer".equals(key);
+    }
+
     public static void load(Context context, String key, String url, ImageView target, int maxPixels) {
         if (context == null || target == null) return;
         target.setTag(null);
         int local = bundled(key);
         if (local != 0) target.setImageResource(local);
-        if (TelegyouPersonalGoal.KEY.equals(key) || url == null || !url.startsWith("https://")) return;
+        if (preferBundled(key) || url == null || !url.startsWith("https://")) return;
         final String resolvedUrl = TelegyouEdgeClient.rewriteAssetUrl(url);
         final String cacheKey = "art2:" + key + ":" + resolvedUrl + ":" + Math.max(96, maxPixels);
         target.setTag(cacheKey);
-        File file = cacheFile(context, cacheKey);
+        final Context app = context.getApplicationContext();
         Bitmap bitmap = MEMORY.get(cacheKey);
-        if ((bitmap == null || bitmap.isRecycled()) && file.exists()) {
-            bitmap = decode(file, maxPixels);
-            if (bitmap != null) MEMORY.put(cacheKey, bitmap);
-        }
-        if (bitmap != null && !bitmap.isRecycled()) {
-            target.setImageBitmap(bitmap);
-            long age = System.currentTimeMillis() - file.lastModified();
-            if (age >= 0 && age < 3600000L) return;
-        }
+        if (bitmap != null && !bitmap.isRecycled()) target.setImageBitmap(bitmap);
         synchronized (LOADING) {
             ArrayList<WeakReference<ImageView>> waiting = LOADING.get(cacheKey);
             if (waiting != null) {
+                for (int i = waiting.size() - 1; i >= 0; i--) {
+                    ImageView view = waiting.get(i).get();
+                    if (view == target) return;
+                    if (view == null) waiting.remove(i);
+                }
                 waiting.add(new WeakReference<>(target));
                 return;
             }
@@ -70,12 +82,22 @@ public final class TelegyouBadgeImage {
             LOADING.put(cacheKey, waiting);
         }
         final int targetPixels = Math.max(96, maxPixels);
-        new Thread(() -> {
+        IMAGE_IO.execute(() -> {
             HttpURLConnection connection = null;
             Bitmap loaded = null;
-            File temp = new File(file.getAbsolutePath() + ".tmp");
+            File temp = null;
             try {
+                File file = cacheFile(app, cacheKey);
+                temp = new File(file.getAbsolutePath() + ".tmp");
+                loaded = MEMORY.get(cacheKey);
+                if (loaded == null || loaded.isRecycled()) {
+                    loaded = file.isFile() ? decode(file, targetPixels) : null;
+                    if (loaded != null) MEMORY.put(cacheKey, loaded);
+                }
+                long age = System.currentTimeMillis() - file.lastModified();
+                if (loaded != null && age >= 0 && age < 3600000L) return;
                 connection = (HttpURLConnection) new URL(resolvedUrl).openConnection();
+                connection.setInstanceFollowRedirects(false);
                 connection.setConnectTimeout(8000);
                 connection.setReadTimeout(12000);
                 connection.setUseCaches(false);
@@ -93,30 +115,31 @@ public final class TelegyouBadgeImage {
                     }
                     out.flush();
                 }
-                loaded = decode(temp, targetPixels);
-                if (loaded == null) throw new java.io.IOException("Invalid image");
+                Bitmap fresh = decode(temp, targetPixels);
+                if (fresh == null) throw new java.io.IOException("Invalid image");
+                loaded = fresh;
                 if (!temp.renameTo(file)) {
                     temp.delete();
                     throw new java.io.IOException("Unable to cache image");
                 }
                 MEMORY.put(cacheKey, loaded);
             } catch (Throwable ignored) {
-                temp.delete();
+                if (temp != null) temp.delete();
             } finally {
                 if (connection != null) connection.disconnect();
 
+                final Bitmap result = loaded;
+                org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
+                    ArrayList<WeakReference<ImageView>> waiting;
+                    synchronized (LOADING) { waiting = LOADING.remove(cacheKey); }
+                    if (result == null || waiting == null) return;
+                    for (WeakReference<ImageView> ref : waiting) {
+                        ImageView view = ref.get();
+                        if (view != null && cacheKey.equals(view.getTag())) view.setImageBitmap(result);
+                    }
+                });
             }
-            final Bitmap result = loaded;
-            org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
-                ArrayList<WeakReference<ImageView>> waiting;
-                synchronized (LOADING) { waiting = LOADING.remove(cacheKey); }
-                if (result == null || waiting == null) return;
-                for (WeakReference<ImageView> ref : waiting) {
-                    ImageView view = ref.get();
-                    if (view != null && cacheKey.equals(view.getTag())) view.setImageBitmap(result);
-                }
-            });
-        }, "telegyou-image-cache").start();
+        });
     }
 
     private static File cacheFile(Context context, String key) {

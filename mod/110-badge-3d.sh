@@ -65,11 +65,11 @@ assets_dst.mkdir(parents=True, exist_ok=True)
 badge_assets = Path("cloudflare/public/static/badges")
 drawable = Path("TMessagesProj/src/main/res/drawable-nodpi")
 drawable.mkdir(exist_ok=True, parents=True)
-for key in ("developer", "iconartist", "iconartist2", "owner", "tester", "mainchannel"):
+for key in ("end_2026", "developer", "iconartist", "iconartist2", "owner", "tester", "mainchannel"):
     shutil.copyfile(badge_assets / (key + ".png"), drawable / ("telegyou_badge_" + key + ".png"))
 shutil.copyfile(badge_assets / "million_messages.png", drawable / "telegyou_million_messages.png")
-shutil.copyfile(badge_assets / "models/million_messages_v1.glb", assets_dst / "million_messages_v1.glb")
-shutil.copyfile(badge_assets / "models/owner_v1.glb", assets_dst / "owner_v1.glb")
+for model in ("million_messages_v1.glb", "owner_v1.glb", "official_v1.glb", "developer_v1.glb", "end_2026_v1.glb"):
+    shutil.copyfile(badge_assets / "models" / model, assets_dst / model)
 for asset_name in ("model-viewer.min.js", "badge3d.html"):
     src_file = assets_src / asset_name
     if not src_file.is_file():

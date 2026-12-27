@@ -24,6 +24,10 @@ class NativeSettings(unittest.TestCase):
             self.assertEqual(transformed, transform(transformed))
             self.assertIn(patch.enabled, transformed)
             if transform == patch.settings:
+                root = transformed.split('contentView = new SizeNotifierFrameLayout(context)', 1)[1]
+                before_children = root.split('super.dispatchDraw(canvas);', 1)[0]
+                self.assertIn('if (!hasMainTabs)', before_children)
+                self.assertIn('canvas.drawColor(getThemedColor(Theme.key_windowBackgroundGray) | 0xff000000)', before_children)
                 self.assertIn('onClick(action, v', transformed)
                 self.assertIn('onLongClick(action, v', transformed)
                 self.assertIn('LayoutHelper.WRAP_CONTENT', transformed)
@@ -31,6 +35,16 @@ class NativeSettings(unittest.TestCase):
                 self.assertIn('message.audioProgress', transformed)
                 self.assertIn('attrs.get(i).waveform', transformed)
                 self.assertIn('canvas.restoreToCount(barSave)', transformed)
+
+    def test_player_background(self):
+        for name in ("ChatActivityTopPanelLayout", "DialogsActivityTopPanelLayout"):
+            path = patch.ui / "Components" / (name + ".java")
+            if not path.exists():
+                self.skipTest("Requires Telegram top panels")
+            source = patch.panel(path.read_text())
+            self.assertEqual(patch.panel(source),source)
+            self.assertLess(source.index("Region.Op.DIFFERENCE"),source.index("backgroundDrawable.draw(canvas)"))
+            self.assertIn("if (!floating && callFragmentContextView", source)
 
     def test_launcher(self):
         if not Path('icon.png').exists():

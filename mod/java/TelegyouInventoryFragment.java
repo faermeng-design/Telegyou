@@ -224,6 +224,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         iconHolder.addView(fallback, new FrameLayout.LayoutParams(-1, -1));
         ImageView icon = new ImageView(getParentActivity());
         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        TelegyouBadgeImage.fitTile(icon, badge.optString("name"));
         iconHolder.addView(icon, new FrameLayout.LayoutParams(-1, -1));
         String iconUrl = badge.optString("icon_url", "");
         if (iconUrl.startsWith("https://") || TelegyouBadgeImage.bundled(badge.optString("name")) != 0) {

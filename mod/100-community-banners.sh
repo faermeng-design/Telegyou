@@ -19,7 +19,7 @@ old = '                if ("more".equals(page)) {'
 new = '''                if ("banner".equals(page)) {
                     presentFragment(new TelegyouBannerFragment());
                 } else if ("more".equals(page)) {'''
-if new not in s:
+if 'if ("banner".equals(page)) {' not in s:
     if s.count(old) != 1:
         raise SystemExit("community banners: TelegyouWebFragment route not found exactly once")
     p.write_text(s.replace(old, new, 1))

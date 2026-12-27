@@ -114,7 +114,7 @@ replace_once(
     "dialog user title")
 replace_once(
     "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java",
-    "avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(user))), user.scam",
-    "avatarContainer.setTitle(org.telegram.messenger.BadgeManager.decorateUser(user, AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(user)))), user.scam",
+    "avatarContainer.setTitle(org.telegram.messenger.TelegyouStreak.decorateName(dialog_id, AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(user)))), user.scam",
+    "avatarContainer.setTitle(org.telegram.messenger.TelegyouStreak.decorateName(dialog_id, org.telegram.messenger.BadgeManager.decorateUser(user, AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(user))))), user.scam",
     "chat user title")
 PY
