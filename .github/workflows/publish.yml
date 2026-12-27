@@ -1,0 +1,45 @@
+name: Опубликовать обновление Telegyou
+run-name: "Telegyou • ${{ inputs.action || 'очередь' }} ${{ inputs.run_id }}"
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Действие (publish — выпустить, pause — приостановить, resume — возобновить, poll — проверить очередь)
+        type: choice
+        options: [poll, publish, pause, resume]
+        required: true
+      run_id:
+        description: Номер из URL /actions/runs/… успешной сборки (для publish)
+        type: string
+      notes:
+        description: Что нового (для publish)
+        type: string
+      mandatory:
+        description: Обязательное обновление
+        type: boolean
+        default: false
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+permissions:
+  contents: write
+  actions: read
+  id-token: write
+concurrency:
+  group: telegyou-releases
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/master' && github.repository == 'faermeng-design/Telegyou' && (github.event_name == 'schedule' || github.actor == 'faermeng-design')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/release
+          sparse-checkout-cone-mode: false
+      - name: Проверить заявку и опубликовать обе версии
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/release/publish.py
