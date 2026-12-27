@@ -28,6 +28,15 @@ public class StarRatingView extends View implements Theme.Colorable {
 
     private Delegate delegate;
     private int ratingLevel;
+    private boolean sharedPill;
+
+    public void setSharedPill(boolean shared) {
+        if (sharedPill != shared) {
+            sharedPill = shared;
+            invalidate();
+        }
+    }
+
     private final android.graphics.Paint expressiveRatingPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
 
     public StarRatingView(Context context) {
@@ -101,8 +110,10 @@ public class StarRatingView extends View implements Theme.Colorable {
         if (org.telegram.messenger.TelegyouExpressive.design() && ratingLevel < 0 && colors.parentExpanded < 0.01f) {
             int container = org.telegram.ui.TelegyouPalette.warning();
             int foreground = org.telegram.ui.TelegyouPalette.onWarning();
-            expressiveRatingPaint.setColor(container);
-            canvas.drawRoundRect(0, 0, dp(24), dp(24), dp(12), dp(12), expressiveRatingPaint);
+            if (!sharedPill) {
+                expressiveRatingPaint.setColor(container);
+                canvas.drawRoundRect(0, 0, dp(24), dp(24), dp(12), dp(12), expressiveRatingPaint);
+            }
             drawable.setOuterColor(foreground);
             drawable.setInnerColor(container);
             drawable.setTextColor(foreground);

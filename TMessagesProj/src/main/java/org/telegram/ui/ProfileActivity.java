@@ -5279,8 +5279,37 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             }
 
+            private final Paint ratingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final RectF ratingBounds = new RectF();
+
+            private void drawRatingPill(Canvas canvas) {
+                // The subtitle view can span the header. Only wrap its visible text and icon.
+                int start = onlineTextView.getPaddingLeft();
+                int end = Math.min(start + onlineTextView.getTextWidth(),
+                        onlineTextView.getWidth() - onlineTextView.getPaddingRight());
+                if (end <= start || onlineTextView.getAlpha() <= 0f) return;
+                ratingBounds.set(start, 0, end, onlineTextView.getHeight());
+                onlineTextView.getMatrix().mapRect(ratingBounds);
+                ratingBounds.offset(onlineTextView.getLeft(), onlineTextView.getTop());
+                float visibility = ratingView == null ? 0f : ratingView.getVisibilityFactor() * ratingView.getAlpha();
+                if (visibility > 0f) {
+                    float iconLeft = ratingView.getX() + (ratingView.getWidth() - dp(24)) / 2f;
+                    ratingBounds.left = Math.min(ratingBounds.left, iconLeft);
+                }
+                float radius = Math.max(dp(12), ratingBounds.height() / 2f);
+                float cy = ratingBounds.centerY();
+                ratingBounds.set(ratingBounds.left - dp(8) + dp(4) * visibility, cy - radius,
+                        ratingBounds.right + dp(8), cy + radius);
+                ratingPaint.setColor(TelegyouPalette.warning());
+                ratingPaint.setAlpha(Math.round(ratingPaint.getAlpha() * onlineTextView.getAlpha() * headerTitlesAlpha));
+                canvas.drawRoundRect(ratingBounds, radius, radius, ratingPaint);
+            }
+
             @Override
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+                if (ratingPillVisible && child == onlineTextView && headerTitlesAlpha > 0f) {
+                    drawRatingPill(canvas);
+                }
                 // the selection of the media hides the profile's titles, the buttons under them stay
                 if (headerTitlesAlpha < 1f && child != actionsView && child != musicView && child != balanceView) {
                     if (headerTitlesAlpha <= 0f) {
@@ -5572,17 +5601,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         avatarContainer2.addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 109, -6, 0, 0));
 
         ratingPillVisible = false;
-        normalStatusBackground = null;
         onlineTextView = new AnimatedClickableSmallTextView(context) {
             @Override
             public void setAlpha(float alpha) {
                 super.setAlpha(alpha);
+                if (ratingPillVisible) avatarContainer2.invalidate();
                 checkPhotoDescriptionAlpha();
             }
 
             @Override
             public void setTranslationY(float translationY) {
                 super.setTranslationY(translationY);
+                if (ratingPillVisible) avatarContainer2.invalidate();
                 lastRatingViewTranslationYOffset = getRatingViewTranslationYOffset();
                 if (ratingView != null) {
                     ratingView.setTranslationY(translationY - dp(5));
@@ -5592,6 +5622,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             public void setTranslationX(float translationX) {
                 super.setTranslationX(translationX);
+                if (ratingPillVisible) avatarContainer2.invalidate();
                 lastRatingViewTranslationXOffset = getRatingViewTranslationXOffset();
                 if (ratingView != null) {
                     ratingView.setTranslationX(translationX - getRatingViewTranslationXOffset());
@@ -5621,6 +5652,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         avatarContainer2.addView(animatedStatusView);
 
         ratingView = new StarRatingView(context);
+        ratingView.setSharedPill(ratingPillVisible);
         ratingView.setLayoutParams(LayoutHelper.createFrame(32, 32, Gravity.LEFT, 109 - 6, -2, 0, 0));
         ratingView.setResourcesProvider(resourcesProvider);
         checkStarRatingVisible();
@@ -16089,7 +16121,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     /** The status from the profile data, shown under the name. */
     private CharSequence profileStatusText;
     private boolean negativeRatingStatus, ratingPillVisible;
-    private android.graphics.drawable.Drawable normalStatusBackground;
     /** Shown instead of the status while the expanded avatar is a custom or a fallback photo. */
     private CharSequence photoDescriptionText;
     private boolean showPhotoDescription;
@@ -16110,9 +16141,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 && !showPhotoDescription && !mediaHeaderVisible && org.telegram.messenger.TelegyouExpressive.design();
         if (ratingPillVisible != showPill) {
             ratingPillVisible = showPill;
-            if (showPill) normalStatusBackground = onlineTextView.getBackground();
-            onlineTextView.setBackground(showPill
-                    ? Theme.createRoundRectDrawable(dp(20), TelegyouPalette.warning()) : normalStatusBackground);
+            if (ratingView != null) ratingView.setSharedPill(showPill);
+            avatarContainer2.invalidate();
             onlineTextView.setTextColor(onlineTextColor);
         }
         if (onlineTextView.setTextAnimated(text, animated && !openAnimationInProgress) && fragmentView != null) {
