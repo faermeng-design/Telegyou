@@ -27,16 +27,21 @@ public final class TelegyouDataConsent {
     public static void maybeShowFirstRun() {
         AndroidUtilities.runOnUIThread(() -> {
             Activity activity = LaunchActivity.instance;
-            if (activity == null || isPaired(activity) || (prefs(activity).getBoolean("prompt_seen", false) && !TelegyouBannerFragment.requiresPairing(activity))) return;
+            if (activity == null || activity.isFinishing() || activity.isDestroyed()
+                    || activity.getWindow() == null || !activity.getWindow().getDecorView().isAttachedToWindow()
+                    || isPaired(activity) || (prefs(activity).getBoolean("prompt_seen", false) && !TelegyouBannerFragment.requiresPairing(activity))) return;
             try {
                 if (org.telegram.messenger.UserConfig.getInstance(org.telegram.messenger.UserConfig.selectedAccount).getClientUserId() <= 0) return;
             } catch (Throwable ignored) { return; }
-            if (TelegyouBannerFragment.requiresPairing(activity)) {
-                if (recoveryPromptShown) return;
-                recoveryPromptShown = true;
+            boolean recovery = TelegyouBannerFragment.requiresPairing(activity);
+            if (recovery && recoveryPromptShown) return;
+            try {
+                showConsent(activity, () -> start(activity));
+            } catch (android.view.WindowManager.BadTokenException ignored) {
+                return;
             }
+            if (recovery) recoveryPromptShown = true;
             prefs(activity).edit().putBoolean("prompt_seen", true).apply();
-            showConsent(activity, () -> start(activity));
         });
     }
 

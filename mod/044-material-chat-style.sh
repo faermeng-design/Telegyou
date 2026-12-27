@@ -19,37 +19,22 @@ def patch(path, old, new, what, count=1):
 # ---- 1. MessageDrawable: цвета пузырей M3, тени и радиус 22dp ----
 p = B + "ui/ActionBar/MessageDrawable.java"
 
-# 1a) setTop
-patch(p, '''        } else if (isOut) {
-            color = getColor(isSelected ? Theme.key_chat_outBubbleSelected : Theme.key_chat_outBubble);
-            gradientColor1 = getCurrentColor(Theme.key_chat_outBubbleGradient1);
-            gradientColor2 = getCurrentColor(Theme.key_chat_outBubbleGradient2);
-            gradientColor3 = getCurrentColor(Theme.key_chat_outBubbleGradient3);
-            animatedGradient = getCurrentColor(Theme.key_chat_outBubbleGradientAnimated) != 0;
-        } else {
-            color = getColor(isSelected ? Theme.key_chat_inBubbleSelected : Theme.key_chat_inBubble);''',
-'''        } else if (isOut) {
-            color = isSelected ? getColor(Theme.key_chat_outBubbleSelected) : org.telegram.messenger.TelegyouExpressive.outBubble();
-            gradientColor1 = getCurrentColor(Theme.key_chat_outBubbleGradient1);
-            gradientColor2 = getCurrentColor(Theme.key_chat_outBubbleGradient2);
-            gradientColor3 = getCurrentColor(Theme.key_chat_outBubbleGradient3);
-            animatedGradient = getCurrentColor(Theme.key_chat_outBubbleGradientAnimated) != 0;
-        } else {
-            color = isSelected ? getColor(Theme.key_chat_inBubbleSelected) : org.telegram.messenger.TelegyouExpressive.inBubble();''',
-      "setTop цвета пузырьков")
-
-# 1b) getBackgroundDrawable color & shadow
-patch(p, '''        } else if (isSelected) {
-            color = getColor(isOut ? Theme.key_chat_outBubbleSelected : Theme.key_chat_inBubbleSelected);
-        } else {
-            color = getColor(isOut ? Theme.key_chat_outBubble : Theme.key_chat_inBubble);
-        }''',
-'''        } else if (isSelected) {
-            color = getColor(isOut ? Theme.key_chat_outBubbleSelected : Theme.key_chat_inBubbleSelected);
-        } else {
-            color = isOut ? org.telegram.messenger.TelegyouExpressive.outBubble() : org.telegram.messenger.TelegyouExpressive.inBubble();
-        }''',
-      "getBackgroundDrawable цвета пузырьков")
+# Resolve bubble and text from the same per-chat provider, including animated themes.
+# Theme.getColor already applies global Telegyou colors for the default chat.
+patch(B + "ui/Cells/ChatMessageCell.java",
+      """    public int getThemedColor(int key) {
+        return Theme.getColor(key, resourcesProvider);
+    }""",
+      """    public int getThemedColor(int key) {
+        int color = Theme.getColor(key, resourcesProvider);
+        if (key == Theme.key_chat_messageTextIn || key == Theme.key_chat_messageLinkIn ||
+                key == Theme.key_chat_messageTextOut || key == Theme.key_chat_messageLinkOut) {
+            boolean out = key == Theme.key_chat_messageTextOut || key == Theme.key_chat_messageLinkOut;
+            int bubble = Theme.getColor(out ? Theme.key_chat_outBubble : Theme.key_chat_inBubble, resourcesProvider);
+            return org.telegram.messenger.TelegyouColors.readable(color, bubble);
+        }
+        return color;
+    }""", "контраст текста и фона в чатах")
 
 patch(p,
       "        int shadowColor = getColor(isOut ? Theme.key_chat_outBubbleShadow : Theme.key_chat_inBubbleShadow);",

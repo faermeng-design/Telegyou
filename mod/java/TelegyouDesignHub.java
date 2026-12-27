@@ -107,6 +107,7 @@ public final class TelegyouDesignHub extends BaseFragment {
             s.put("auto", TelegyouTheme.accentAuto());
             s.put("accent", TelegyouTheme.accentIndex());
             s.put("bg", TelegyouTheme.bgIndex());
+            s.put("fps", TelegyouSnow.snowFps());
             s.put("snow", TelegyouSnow.isOn());
             s.put("accumulate", TelegyouSnow.snowAccumulate());
             s.put("speed", TelegyouSnow.snowSpeed());
@@ -204,6 +205,7 @@ public final class TelegyouDesignHub extends BaseFragment {
             case "bg":
                 if (v < 0 || v >= TelegyouTheme.BGS.length) return;
                 TelegyouTheme.setBgIndex(v); break;
+            case "fps": TelegyouSnow.setSnowFps(v); break;
             case "snow": TelegyouSnow.setOn(on); break;
             case "accumulate": TelegyouSnow.setSnowAccumulate(on); break;
             case "speed": TelegyouSnow.setSnowSpeed(v/100f); return;

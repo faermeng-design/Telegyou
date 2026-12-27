@@ -14,14 +14,11 @@ def once(source, before, after):
 def settings(s):
     if 'telegyouQuickGrid' in s:
         return s
-    # The tab host supplies its own backdrop. When opened from ProfileActivity
-    # this fragment owns the entire surface, including gaps between cards.
+    # Clear the entire settings surface on every frame, including tab transitions.
     anchor = """            protected void dispatchDraw(Canvas canvas) {
                 // the place of the avatar"""
     s = once(s, anchor, """            protected void dispatchDraw(Canvas canvas) {
-                if (!hasMainTabs) {
-                    canvas.drawColor(getThemedColor(Theme.key_windowBackgroundGray) | 0xff000000);
-                }
+                canvas.drawColor(getThemedColor(Theme.key_windowBackgroundGray) | 0xff000000);
                 // the place of the avatar""")
     # Keep original items and click handlers for standard mode, search and long presses.
     choices = []

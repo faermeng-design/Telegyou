@@ -54,7 +54,10 @@ public class TelegyouColors {
         if (ApplicationLoader.applicationContext == null) return null;
         SharedPreferences storage = prefs();
         int[] values = new int[APP_BG + 1];
-        for (int i = 0; i < values.length; i++) values[i] = storage.getInt("g" + i, 0);
+        for (int i = 0; i < values.length; i++) {
+            try { values[i] = storage.getInt("g" + i, 0); }
+            catch (ClassCastException stale) { values[i] = 0; }
+        }
         return chosen = values;
     }
 
@@ -119,6 +122,30 @@ public class TelegyouColors {
 
     private static boolean light(int c) {
         return 0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c) > 150;
+    }
+
+    // Cache sRGB conversion once. No allocations or exponentiation in the draw loop.
+    private static final class Linear {
+        static final float[] CHANNEL = new float[256];
+        static {
+            for (int i = 0; i < 256; i++) {
+                double c = i / 255.0;
+                CHANNEL[i] = (float)(c <= .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4));
+            }
+        }
+    }
+
+    private static float luminance(int rgb) {
+        float[] c = Linear.CHANNEL;
+        return .2126f * c[(rgb >> 16) & 255] + .7152f * c[(rgb >> 8) & 255] + .0722f * c[rgb & 255];
+    }
+
+    public static int readable(int ink, int bubble) {
+        if ((bubble >>> 24) != 255) return ink;
+        float bg = luminance(bubble) + .05f;
+        float fg = luminance(ink) + .05f;
+        if ((ink >>> 24) >= 200 && Math.max(fg, bg) >= 3f * Math.min(fg, bg)) return ink;
+        return bg * bg >= .0525f ? 0xff000000 : 0xffffffff;
     }
 
     private static int on(int c) {

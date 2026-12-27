@@ -624,12 +624,18 @@ public class TelegyouExpressive {
 
     // ---- нижняя панель (вкладки) ----
 
-    public static int panelSize() { return prefs().getInt("panel_size", 1); }
+    private static int panelOption(String key, int fallback) {
+        try {
+            int value = prefs().getInt(key, fallback);
+            return value >= 0 && value <= 2 ? value : fallback;
+        } catch (ClassCastException stale) { return fallback; }
+    }
+    public static int panelSize() { return panelOption("panel_size", 1); }
     public static void cyclePanelSize() {
         prefs().edit().putInt("panel_size", (panelSize() + 1) % 3).apply();
     }
 
-    public static int tabsStyle() { return prefs().getInt("main_navigation_v3", 0); }
+    public static int tabsStyle() { return panelOption("main_navigation_v3", 0); }
 
     public static void setTabsStyle(int style) {
         prefs().edit().putInt("main_navigation_v3", Math.max(0, Math.min(2, style))).apply();

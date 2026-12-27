@@ -124,7 +124,9 @@ public final class TelegyouUpdater {
                     AlertDialog dialog=b.create();
                     dialog.setCancelable(!required);
                     dialog.setCanceledOnTouchOutside(!required);
-                    dialog.show();
+                    if(a.getWindow()==null || !a.getWindow().getDecorView().isAttachedToWindow())return;
+                    try { dialog.show(); }
+                    catch(android.view.WindowManager.BadTokenException ignored) { return; }
                 });
             }catch(Exception e){
                 if(!manual)prefs().edit().putLong("next",System.currentTimeMillis()+15*60_000L).apply();

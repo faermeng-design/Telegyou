@@ -824,6 +824,8 @@
       transition: background-color 240ms var(--spring), color 200ms ease;
     }
 
+    #fps {display:flex;width:100%}
+    #fps .seg-btn {flex:1;min-width:0;padding:0;height:40px}
     .seg-btn.is-active {
       background: var(--primary);
       color: var(--on-primary);
@@ -1024,6 +1026,10 @@
               <button data-switch="accumulate" class="m3-switch is-on" type="button" aria-label="Снег на чатах"></button>
             </div>
             <div class="slider-row">
+              <div class="slider-head"><span id="fpsTitle">FPS снега</span></div>
+              <div class="segmented" id="fps" role="group" aria-labelledby="fpsTitle"></div>
+            </div>
+            <div class="slider-row">
               <div class="slider-head"><span>Скорость снега</span><span class="slider-val-chip" id="val-speed">0.8×</span></div>
               <div class="m3-slider" data-min="0.25" data-max="2.5" data-step="0.1" data-value="0.8" data-suffix="×" data-out="val-speed"></div>
             </div>
@@ -1189,7 +1195,14 @@ for(const b of switches){
   b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
   b.parentElement.onclick=()=>k.startsWith('tabs')?send('tabs',k.slice(-1)):send(k,!state[k]);
 }
-const groups={style:all('.choice-card'),notify:all('.seg-btn')};
+const fpsButtons=[30,60,90,120,144].map(rate=>{
+  const b=document.createElement('button');
+  b.type='button'; b.className='seg-btn'; b.textContent=String(rate);
+  b.onclick=()=>send('fps',rate);
+  $('#fps').appendChild(b);
+  return b;
+});
+const groups={style:all('.choice-card'),notify:all('#notifSeg .seg-btn')};
 for(const k in groups)groups[k].forEach((b,i)=>b.onclick=()=>send(k,i));
       // 4. Connected Button Group folder bar filtering
       const folderButtons = document.querySelectorAll(".folder-btn");
@@ -1356,6 +1369,11 @@ window.syncDesign=(s,focus)=>{
     all('.app-icon-card').forEach((b,i)=>b.classList.toggle('is-active',s.icon===i));
   }
   state=s;
+  for(const b of fpsButtons){
+    const active=Number(b.textContent)===(s.fps||30);
+    b.classList.toggle('is-active',active);
+    b.setAttribute('aria-pressed',String(active));
+  }
   for(const b of switches){
     const k=b.dataset.switch,on=k.startsWith('tabs')?s.tabs===Number(k.slice(-1)):!!s[k];
     b.classList.toggle('is-on',on);

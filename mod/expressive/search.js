@@ -4,7 +4,7 @@ function openSettingsSearch() {
   const input = modal.querySelector('input');
   const list = modal.querySelector('.search-results');
   const entries = [
-    ['Что нового', 'release', 'обновление версия 4.0.0'],
+    ['Что нового', 'release', 'обновление версия 4.0.1'],
     ['Дизайн','design','внешний вид стиль и чаты оформление интерфейс эффекты design appearance'],
     ['Иконка приложения','hub:openIconsBtn','значок аватар логотип icon'],
     ['Material 3 Expressive','hub:uiStyleGrid','glassmorphism пузыри стекло м3 темы'],
@@ -18,6 +18,7 @@ function openSettingsSearch() {
     ['Фон','hub:bgChips','цвет тема'],
     ['Показывать снег','hub:snow','падающий снег снежинки snow эффекты'],
     ['Снег на чатах','hub:accumulate','сугробы накопление'],
+    ['FPS снега','hub:fps','снег фпс частота кадров плавность snow fps 30 60 90 120 144'],
     ['Скорость снега','hub:speed'],['Размер снежинок','hub:size','снег'],
     ['Интенсивность снега','hub:density','количество снежинок'],
     ['Показывать гирлянду','hub:lights','гирлянда огоньки garland'],

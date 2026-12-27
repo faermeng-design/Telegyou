@@ -26,7 +26,7 @@ class NativeSettings(unittest.TestCase):
             if transform == patch.settings:
                 root = transformed.split('contentView = new SizeNotifierFrameLayout(context)', 1)[1]
                 before_children = root.split('super.dispatchDraw(canvas);', 1)[0]
-                self.assertIn('if (!hasMainTabs)', before_children)
+                self.assertNotIn('if (!hasMainTabs)', before_children)
                 self.assertIn('canvas.drawColor(getThemedColor(Theme.key_windowBackgroundGray) | 0xff000000)', before_children)
                 self.assertIn('onClick(action, v', transformed)
                 self.assertIn('onLongClick(action, v', transformed)

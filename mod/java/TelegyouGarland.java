@@ -58,7 +58,10 @@ public class TelegyouGarland extends View {
 
     private static volatile int animation = -1;
     public static int animation() {
-        if (animation < 0) animation = prefs().getInt("animation", 0);
+        if (animation < 0) {
+            try { animation = Math.max(0, Math.min(3, prefs().getInt("animation", 0))); }
+            catch (ClassCastException stale) { animation = 0; }
+        }
         return animation;
     }
     public static void setAnimation(int mode) {

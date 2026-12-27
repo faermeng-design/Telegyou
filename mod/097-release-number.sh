@@ -9,7 +9,7 @@ number=int(os.getenv('GITHUB_RUN_NUMBER','0'))
 run=int(os.getenv('GITHUB_RUN_ID','0'))
 if number and os.getenv('GITHUB_REF')=='refs/heads/feature/plugins-7391':
     # Both jobs inherit the calling workflow's run number.
-    code=7395+number
+    code=max(7395+number, int(re.search(r"(?m)^APP_VERSION_CODE=(\d+)$", s)[1]))
     s,n=re.subn(r'(?m)^APP_VERSION_CODE=\d+$',f'APP_VERSION_CODE={code}',s)
     assert n==1
     p.write_text(s)

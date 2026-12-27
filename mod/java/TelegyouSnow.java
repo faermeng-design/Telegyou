@@ -25,7 +25,64 @@ import java.util.Random;
 public class TelegyouSnow extends View {
 
     private static final int COUNT = 120;
-    private static final long FRAME = 33;
+    private static final long ACCUMULATION_FRAME_MS = 33;
+    private static volatile int fps;
+    private long nextFrameNs;
+    private boolean framePending;
+
+    private static int validFps(int value) {
+        switch (value) {
+            case 30: case 60: case 90: case 120: case 144: return value;
+            default: return 30;
+        }
+    }
+
+    public static int snowFps() {
+        if (fps == 0) {
+            try { fps = validFps(prefs().getInt("snow_fps", 30)); }
+            catch (ClassCastException ignored) { fps = 30; }
+        }
+        return fps;
+    }
+
+    public static void setSnowFps(int value) {
+        fps = validFps(value);
+        prefs().edit().putInt("snow_fps", fps).apply();
+        TelegyouSnow layer = snowLayer.get();
+        if (layer != null) {
+            layer.nextFrameNs = 0;
+            layer.invalidate();
+        }
+    }
+
+    private final android.view.Choreographer.FrameCallback frame = this::tick;
+
+    private void scheduleFrame() {
+        if (framePending || !isAttachedToWindow()) return;
+        framePending = true;
+        android.view.Choreographer.getInstance().postFrameCallback(frame);
+    }
+
+    private void tick(long timeNs) {
+        framePending = false;
+        if (!isOn() || !isShown() || getWindowVisibility() != VISIBLE) return;
+        if (timeNs + 500000L < nextFrameNs) {
+            scheduleFrame();
+            return;
+        }
+        long period = 1000000000L / snowFps();
+        // Keep fractional display intervals without replaying missed frames.
+        if (nextFrameNs == 0 || timeNs - nextFrameNs >= period) nextFrameNs = timeNs;
+        nextFrameNs += period;
+        invalidate();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        android.view.Choreographer.getInstance().removeFrameCallback(frame);
+        framePending = false;
+        last = nextFrameNs = 0;
+        super.onDetachedFromWindow();
+    }
     private static final int TAG_INPUT_SNOW = 0x7e1e7701;
 
     private static volatile Boolean enabled;
@@ -236,7 +293,7 @@ public class TelegyouSnow extends View {
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        if (!seeded && w > 0 && h > 0) {
+        if (w > 0 && h > 0) {
             seed(w, h);
         }
     }
@@ -283,7 +340,8 @@ public class TelegyouSnow extends View {
             paint.setAlpha(i % 3 == 0 ? 200 : 125);
             canvas.drawCircle(x[i], y[i], rad, paint);
         }
-        postInvalidateDelayed(busy() ? 130L : FRAME);
+        if (busy()) postInvalidateDelayed(130L);
+        else scheduleFrame();
     }
 
     @Override
@@ -709,7 +767,7 @@ public class TelegyouSnow extends View {
         }
 
         if (anyLand || anyFall || collapsing) {
-            host.postInvalidateDelayed(FRAME);
+            host.postInvalidateDelayed(ACCUMULATION_FRAME_MS);
         } else if (total > 0.2f) {
             // сугроб лежит: редкие искорки и новые хлопья
             host.postInvalidateDelayed(Math.max(60, Math.min(250, st.nextSpawn - now)));

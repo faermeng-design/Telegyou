@@ -87,11 +87,11 @@ s = s.replace(
     'prefs(c).edit().putBoolean("paired", true).apply();',
     'markPairedForAccount(c, TelegyouAccountSession.currentAccountId());'
 )
-first_run_old = '            Activity activity = LaunchActivity.instance;\n            if (activity == null || isPaired(activity)'
+first_run_old = '            Activity activity = LaunchActivity.instance;\n            if (activity == null || activity.isFinishing()'
 first_run_new = '''            Activity activity = LaunchActivity.instance;
             if (activity != null) maybeConfirmPendingPairing(activity, null);
             if (activity != null && TelegyouAccountSession.sessionPrefs(activity).getBoolean("pairing_pending", false)) return;
-            if (activity == null || isPaired(activity)'''
+            if (activity == null || activity.isFinishing()'''
 if "maybeConfirmPendingPairing(activity, null);" not in s:
     if s.count(first_run_old) != 1: raise SystemExit("first-run pending pairing anchor missing")
     s = s.replace(first_run_old, first_run_new, 1)

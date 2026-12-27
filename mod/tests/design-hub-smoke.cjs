@@ -24,9 +24,16 @@ const assert = require('node:assert/strict');
         for(const k of ['style','effects','palette','other','all']){
           await page.locator('.folder-btn[data-tab='+k+']').click();
           assert.equal(await page.locator('section:not(.is-hidden)').count(),k==='all'?4:1);
-          assert.deepEqual(await page.evaluate(()=>Array.from(document.querySelectorAll('.m3-row,.choice-grid,.top-bar')).filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.innerText)),[]);
+          assert.deepEqual(await page.evaluate(()=>Array.from(document.querySelectorAll('.m3-row,.choice-grid,.top-bar,#fps')).filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.innerText)),[]);
         }
       }
+    }
+    await page.evaluate(()=>syncDesign(settings,'fps'));
+    for(const rate of [30,60,90,120,144]){
+      await page.getByRole('button',{name:String(rate),exact:true}).click();
+      assert.deepEqual(await page.evaluate(()=>calls.pop()),['fps',rate,0]);
+      await page.evaluate(rate=>syncDesign({...settings,fps:rate},''),rate);
+      assert.equal(await page.locator('#fps .is-active').textContent(),String(rate));
     }
     await page.evaluate(()=>syncDesign(settings,'hang'));
     await page.locator('[data-action=hang]').click();
