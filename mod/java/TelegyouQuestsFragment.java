@@ -149,6 +149,9 @@ public class TelegyouQuestsFragment extends TelegyouPage {
         }
         if (!refreshedOnOpen) {
             refreshedOnOpen = true;
+            TelegyouPersonalGoal.refresh(currentAccount, () -> {
+                if (fragmentView != null) rebuild();
+            });
             TelegyouQuests.refreshAsync(new Runnable() {
                 @Override
                 public void run() {
@@ -163,11 +166,7 @@ public class TelegyouQuestsFragment extends TelegyouPage {
             ownerStatusRequested = true;
             TelegyouTestQuest.call("admin_status", (result, error) -> {
                 isOwnerAdmin = result != null && result.optBoolean("is_admin", false);
-                if (isOwnerAdmin && fragmentView != null) {
-                    TelegyouPersonalGoal.refresh(currentAccount, () -> {
-                        if (fragmentView != null) rebuild();
-                    });
-                }
+                if (isOwnerAdmin && fragmentView != null) rebuild();
             });
         }
 
@@ -178,7 +177,7 @@ public class TelegyouQuestsFragment extends TelegyouPage {
         int ink = m3 ? TelegyouPalette.ink() : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
 
         List<TelegyouQuests.Quest> qs = new java.util.ArrayList<>(TelegyouQuests.all());
-        org.json.JSONObject goal = isOwnerAdmin ? TelegyouPersonalGoal.snapshot(currentAccount) : null;
+        org.json.JSONObject goal = TelegyouPersonalGoal.snapshot(currentAccount);
         TelegyouQuests.Quest personal = null;
         TelegyouQuests.Reward personalReward = null;
         int personalProgress = 0;
@@ -263,7 +262,7 @@ public class TelegyouQuestsFragment extends TelegyouPage {
             @Override
             public void onClick(View v) {
                 TelegyouUi.tick(v);
-                if (isOwnerAdmin) TelegyouPersonalGoal.refresh(currentAccount, () -> {
+                TelegyouPersonalGoal.refresh(currentAccount, () -> {
                     if (fragmentView != null) rebuild();
                 });
                 TelegyouQuests.forceRefresh(new Runnable() {

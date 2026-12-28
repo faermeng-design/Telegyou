@@ -33,3 +33,12 @@ class PersonalGoalTest(unittest.TestCase):
         self.assertNotIn('args[2]', code)
         self.assertNotIn('args[3]', code)
         self.assertNotIn('put("count"', code)
+
+    def test_goal_for_paired_accounts(self):
+        screen = (JAVA / 'TelegyouQuestsFragment.java').read_text()
+        self.assertLess(screen.index('!TelegyouDataConsent.isPaired'), screen.index('TelegyouPersonalGoal.refresh'))
+        self.assertLess(screen.index('TelegyouPersonalGoal.refresh'), screen.index('call("admin_status"'))
+        self.assertIn('goal = TelegyouPersonalGoal.snapshot(currentAccount);', screen)
+        self.assertEqual(screen.count('TelegyouPersonalGoal.refresh(currentAccount,'), 2)
+        self.assertNotIn('if (isOwnerAdmin) TelegyouPersonalGoal.refresh', screen)
+        self.assertIn('if (isOwnerAdmin) {\n            LinearLayout adminCard', screen)
