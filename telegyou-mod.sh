@@ -388,6 +388,6 @@ PY
 for f in mod/*.sh; do
   if [ -e "$f" ]; then
     echo ">>> модуль $f"
-    bash "$f" || echo "WARNING: модуль $f завершился с ошибкой"
+    bash "$f"
   fi
 done

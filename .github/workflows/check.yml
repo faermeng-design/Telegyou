@@ -1,5 +1,8 @@
 name: Quick Java check
+
 on:
+  pull_request:
+    branches: [master]
   workflow_dispatch:
 
 jobs:
@@ -11,23 +14,65 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Reject tracked signing material
+        run: |
+          if git ls-files | grep -Eiq '(^|/)([^/]+\.(keystore|jks|p12|pfx)|keystore\.properties)$'; then
+            echo "::error::Signing material must not be committed"
+            exit 1
+          fi
+
+      - name: Validate shell patch scripts
+        run: |
+          bash -n telegyou-mod.sh telegyou-ui.sh plugins/apply.sh
+          find mod plugins -type f -name '*.sh' -print0 | xargs -0 -n1 bash -n
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
           cache: gradle
 
-      - name: Put API keys
+      - name: Check keys
+        if: github.event_name == 'workflow_dispatch'
         env:
           APP_ID: ${{ secrets.APP_ID }}
           APP_HASH: ${{ secrets.APP_HASH }}
         run: |
-          APP_ID=$(echo "$APP_ID" | tr -d '[:space:]')
-          APP_HASH=$(echo "$APP_HASH" | tr -d '[:space:]')
-          printf '%s = %s\n' "APP_ID" "$APP_ID" "APP_HASH" "$APP_HASH" > API_KEYS
-          F=TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
-          sed -i "s/APP_ID = [0-9]*;/APP_ID = $APP_ID;/" $F || true
-          sed -i "s/APP_HASH = \"[0-9a-f]*\";/APP_HASH = \"$APP_HASH\";/" $F || true
+          case "$APP_ID" in ''|*[!0-9]*) echo "::error::APP_ID is missing or invalid"; exit 1;; esac
+          if ! [[ "$APP_HASH" =~ ^[0-9a-fA-F]{32}$ ]]; then
+            echo "::error::APP_HASH is missing or invalid"
+            exit 1
+          fi
+
+      - name: Put API keys
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          APP_HASH: ${{ secrets.APP_HASH }}
+        run: |
+          APP_ID=$(printf '%s' "$APP_ID" | tr -d '[:space:]')
+          APP_HASH=$(printf '%s' "$APP_HASH" | tr -d '[:space:]')
+          python3 - <<'PY'
+          import os, re, sys
+          path = "TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java"
+          with open(path, encoding="utf-8") as f:
+              source = f.read()
+          source, id_count = re.subn(
+              r"public static int APP_ID = [0-9]+;",
+              "public static int APP_ID = " + os.environ["APP_ID"].strip() + ";",
+              source, count=1
+          )
+          source, hash_count = re.subn(
+              r'public static String APP_HASH = "[^"]*";',
+              'public static String APP_HASH = "' + os.environ["APP_HASH"].strip() + '";',
+              source, count=1
+          )
+          if id_count != 1 or hash_count != 1:
+              sys.exit("Could not safely inject APP_ID/APP_HASH into BuildVars.java")
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(source)
+          print("APP_ID and APP_HASH injected")
+          PY
 
       - name: Apply Telegyou mod
         run: bash telegyou-mod.sh && bash telegyou-ui.sh
@@ -35,9 +80,9 @@ jobs:
       - name: Install NDK and accept licenses
         run: |
           SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
-          NDK=$(grep -E "^\s*ndkVersion" TMessagesProj/build.gradle | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" || true)
-          yes | $SDKM --licenses > /dev/null || true
-          if [ -n "$NDK" ]; then $SDKM "ndk;$NDK"; fi
+          NDK=$(grep -E "^\\s*ndkVersion" TMessagesProj/build.gradle | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" || true)
+          yes | "$SDKM" --licenses > /dev/null || true
+          if [ -n "$NDK" ]; then "$SDKM" "ndk;$NDK"; fi
 
       - name: Compile Java only
         run: |
