@@ -4,7 +4,6 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.*;
 import android.text.InputFilter;
-import android.text.TextPaint;
 import android.view.*;
 import android.widget.*;
 import org.json.JSONObject;
@@ -60,7 +59,12 @@ final class TelegyouNickInventory extends LinearLayout {
     private final float[] hsv = new float[3];
     private final TextView[] choices = new TextView[TelegyouNick.IDS.length];
     private String current="", draft="";
-    private TextView sample, save, plain;
+    private TelegyouNick.Sample sample;
+    private ImageView badgeIcon;
+    private TextView badgeText;
+    private JSONObject badge;
+    private boolean badgeKnown;
+    private TextView save, plain;
     private EditText hex;
     private Picker picker;
     private SeekBar hue;
@@ -132,14 +136,10 @@ final class TelegyouNickInventory extends LinearLayout {
         return t;
     }
 
-    private TextView design(LinearLayout parent, int index) {
-        TextView t=new TextView(getContext()) {
-            @Override protected void onDraw(Canvas canvas) {
-                TextPaint original=TelegyouNick.style(this,getPaint(),index);
-                try { super.onDraw(canvas); } finally { TelegyouNick.end(getPaint(),original); }
-            }
-        };
-        t.setText(TelegyouNick.LABELS[index]);
+    private TextView design(LinearLayout parent, int index, boolean owned) {
+        TextView t=new TelegyouNick.Sample(getContext(),index,owned);
+        t.setAlpha(owned ? 1f : .68f);
+        t.setText(TelegyouNick.label(index));
         t.setTextSize(17);
         t.setTypeface(org.telegram.messenger.AndroidUtilities.bold());
         t.setGravity(Gravity.CENTER_VERTICAL);
@@ -152,25 +152,57 @@ final class TelegyouNickInventory extends LinearLayout {
         return t;
     }
 
+    void setBadge(JSONObject active) {
+        badgeKnown=true;
+        badge=active;
+        if (badgeIcon==null) return;
+        badgeIcon.setVisibility(GONE);
+        badgeText.setVisibility(GONE);
+        if (badge==null) return;
+        String key=badge.optString("name"), url=badge.optString("icon_url");
+        if (url.startsWith("https://") || TelegyouBadgeImage.bundled(key)!=0) {
+            badgeIcon.setVisibility(VISIBLE);
+            badgeIcon.setContentDescription(badge.optString("display_name",key));
+            TelegyouBadgeImage.load(getContext(),key,url,badgeIcon,dp(128));
+        } else {
+            badgeText.setText(badge.optString("icon_emoji",org.telegram.messenger.BadgeManager.iconOf(key)));
+            badgeText.setVisibility(VISIBLE);
+        }
+    }
+
     private void render(JSONObject designs) {
         removeViews(1,getChildCount()-1);
         java.util.Arrays.fill(choices,null);
         Context c=getContext();
-        sample=new TextView(c) {
-            @Override protected void onDraw(Canvas canvas) {
-                TextPaint original=TelegyouNick.style(this,getPaint(),TelegyouNick.index(draft));
-                try { super.onDraw(canvas); } finally { TelegyouNick.end(getPaint(),original); }
-            }
-        };
+        LinearLayout preview=new LinearLayout(c);
+        preview.setGravity(Gravity.CENTER);
+        preview.setPadding(dp(12),0,dp(12),0);
+        preview.setBackground(Theme.createRoundRectDrawable(dp(24),TelegyouPalette.high()));
+        addView(preview,new LayoutParams(-1,dp(58)));
+        badgeIcon=new ImageView(c);
+        badgeText=TelegyouUi.textRaw(c,"",18,TelegyouPalette.ink(),false);
+        sample=new TelegyouNick.Sample(c,-1,false);
         sample.setText(UserObject.getUserName(host.getUserConfig().getCurrentUser()));
         sample.setTextSize(23);
-        sample.setSingleLine();
-        sample.setEllipsize(android.text.TextUtils.TruncateAt.END);
         sample.setGravity(Gravity.CENTER);
-        sample.setTextColor(TelegyouPalette.ink());
-        sample.setTypeface(org.telegram.messenger.AndroidUtilities.bold());
-        sample.setBackground(Theme.createRoundRectDrawable(dp(24),TelegyouPalette.high()));
-        addView(sample,new LayoutParams(-1,dp(58)));
+        sample.setPadding(dp(6),0,dp(6),0);
+        preview.addView(sample,new LayoutParams(-2,-1));
+        preview.addView(badgeIcon,new LayoutParams(dp(28),dp(28)));
+        preview.addView(badgeText,new LayoutParams(-2,-2));
+        if (!badgeKnown) {
+            String key=org.telegram.messenger.BadgeManager.badgeOf(host.getUserConfig().getClientUserId());
+            if (key!=null) {
+                try {
+                    badge=new JSONObject().put("name",key).put("icon_url",
+                            TelegyouBadgeModelConfig.resolveStaticIconUrl(key,-1L,null));
+                } catch (JSONException ignored) {}
+            }
+        }
+        setBadge(badge);
+        preview.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            int limit=Math.max(1,r-l-dp(24)-(badge==null ? 0 : dp(36)));
+            if (sample.getMaxWidth()!=limit) sample.setMaxWidth(limit);
+        });
         ScrollView scroll=new ScrollView(c);
         addView(scroll,new LayoutParams(-1,0,1));
         LinearLayout list=new LinearLayout(c);
@@ -231,12 +263,12 @@ final class TelegyouNickInventory extends LinearLayout {
                 if (q==null || q.optBoolean("owned")!=(pass==0)) continue;
                 if (pass==0) {
                     unlocked++;
-                    TextView choice=design(list,i);
+                    TextView choice=design(list,i,true);
                     choices[i]=choice;
                     choice.setOnClickListener(v -> select(id));
                 } else {
                     choices[i]=null;
-                    TextView card=design(list,i);
+                    TextView card=design(list,i,false);
                     card.setOnClickListener(v -> host.presentFragment(new TelegyouQuestsFragment()));
                     label(list,q.optString("title")+"  ·  "+q.optInt("progress")+" / "+q.optInt("target")
                             +"\n"+q.optString("description"),14);
@@ -252,7 +284,6 @@ final class TelegyouNickInventory extends LinearLayout {
             if (!draft.equals(current)) status.setText("Сначала сохраните выбор или верните текущий дизайн");
             else request(false);
         });
-        option(list,"Редактор профиля").setOnClickListener(v -> host.presentFragment(new TelegyouAppearanceFragment()));
         save=option(this,"Сохранить");
         save.setGravity(Gravity.CENTER);
         save.setTextColor(TelegyouPalette.onPrimary());
@@ -286,21 +317,24 @@ final class TelegyouNickInventory extends LinearLayout {
 
     private void select(String value) {
         if (busy) return;
+        boolean onlyColor=draft.startsWith("#") && value.startsWith("#");
         draft=value;
-        sample.invalidate();
         int style=TelegyouNick.index(value);
-        String name=value.isEmpty() ? "Цвет темы" : value.startsWith("#") || style<0 ? value : TelegyouNick.LABELS[style];
+        sample.preset=style;
+        sample.invalidate();
+        String name=value.isEmpty() ? "Цвет темы" : value.startsWith("#") || style<0 ? value : TelegyouNick.label(style);
         boolean changed=!current.equals(draft);
         status.setText((changed ? "Предпросмотр  ·  " : "Установлено  ·  ")+name);
         status.setOnClickListener(null);
+        save.setEnabled(changed);
+        save.setAlpha(changed ? 1f : .5f);
+        if (onlyColor) return;
         plain.setBackground(TelegyouPalette.card(true,true,value.isEmpty()));
         for (int i=0;i<choices.length;i++) if (choices[i]!=null) {
             choices[i].setSelected(i==style);
             choices[i].setBackground(TelegyouPalette.card(true,true,i==style));
-            choices[i].setText((i==style ? "✓  " : "")+TelegyouNick.LABELS[i]);
+            choices[i].setText((i==style ? "✓  " : "")+TelegyouNick.label(i));
         }
-        save.setEnabled(changed);
-        save.setAlpha(changed ? 1f : .5f);
     }
 
     private final class Picker extends View {

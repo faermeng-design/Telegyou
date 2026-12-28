@@ -41,6 +41,19 @@ else:
     open(p, "w", encoding="utf-8").write(s)
     print("speed: TMessagesProj: нативный код оптимизирован, отладка выключена")
 
+# Both application variants require Android 6.0 (API 23). APS2 packs
+# dynamic relocations without dropping any ABI or changing executable code.
+from pathlib import Path
+cmake = Path("TMessagesProj/jni/CMakeLists.txt")
+if cmake.exists() and "--pack-dyn-relocs" not in cmake.read_text():
+    with cmake.open("a") as out:
+        out.write("""
+if(ANDROID AND CMAKE_SYSTEM_VERSION GREATER_EQUAL 23)
+    target_link_options(${NATIVE_LIB} PRIVATE "-Wl,--pack-dyn-relocs=android")
+    target_link_options(twidget PRIVATE "-Wl,--pack-dyn-relocs=android")
+endif()
+""")
+
 # 3) Правила R8 для классов мода
 p = "TMessagesProj/proguard-rules.pro"
 try:

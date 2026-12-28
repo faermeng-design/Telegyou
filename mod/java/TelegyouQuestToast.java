@@ -83,12 +83,8 @@ public class TelegyouQuestToast {
             dark = Theme.isCurrentThemeDark();
         } catch (Throwable ignored) {
         }
-        int acc = accent();
-        int surface = dark ? mix(0xFF211F26, acc, 0.16f) : mix(0xFFF7F2FA, acc, 0.12f);
-        int onSurface = dark ? 0xFFE6E0E9 : 0xFF1D1B20;
-        int onSurfaceVar = dark ? 0xFFCAC4D0 : 0xFF49454F;
-        int tonal = dark ? mix(0xFF2B2930, acc, 0.45f) : mix(0xFFFFFFFF, acc, 0.28f);
-        return new int[]{surface, onSurface, onSurfaceVar, tonal, dark ? 1 : 0};
+        return new int[]{TelegyouPalette.high(),TelegyouPalette.ink(),TelegyouPalette.muted(),
+                TelegyouPalette.tonal(),dark ? 1 : 0};
     }
 
     public static LinearLayout buildCard(Context c, int surface) {
@@ -308,11 +304,16 @@ public class TelegyouQuestToast {
         Context c = a;
         LinearLayout card = buildCard(c, surface);
 
-        // медаль слева
-        View medal = new View(c);
-        medal.setBackground(new MedalDrawable(tonal, dark ? 0xFFFFFFFF : mix(0xFF000000, acc, 0.75f)));
-        if (inventory) medal = rewardImage(c, badgeKey, url, medal.getBackground());
-        card.addView(medal, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        String key=inventory ? badgeKey : reward==null ? null : reward.value;
+        boolean nick=key!=null && key.startsWith("nick:");
+        if (nick) {
+            card.addView(TelegyouNick.reward(c,key,true),new LinearLayout.LayoutParams(dp(56),dp(40)));
+        } else {
+            View medal = new View(c);
+            medal.setBackground(new MedalDrawable(tonal, dark ? 0xFFFFFFFF : mix(0xFF000000, acc, 0.75f)));
+            if (inventory) medal = rewardImage(c, badgeKey, url, medal.getBackground());
+            card.addView(medal, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        }
 
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -339,13 +340,14 @@ public class TelegyouQuestToast {
             LinearLayout rw = new LinearLayout(c);
             rw.setOrientation(LinearLayout.VERTICAL);
             rw.setGravity(Gravity.CENTER_HORIZONTAL);
-            View pic = new View(c);
-            pic.setBackground(new RewardDrawable(reward, tonal));
-            if (reward.type == TelegyouQuests.TYPE_BADGE || !TextUtils.isEmpty(reward.iconUrl)) {
-                String key = TextUtils.isEmpty(reward.value) ? reward.id : reward.value;
-                pic = rewardImage(c, key, reward.iconUrl, pic.getBackground());
+            if (!nick) {
+                View pic = new View(c);
+                pic.setBackground(new RewardDrawable(reward, tonal));
+                if (reward.type == TelegyouQuests.TYPE_BADGE || !TextUtils.isEmpty(reward.iconUrl)) {
+                    pic = rewardImage(c, TextUtils.isEmpty(key) ? reward.id : key, reward.iconUrl, pic.getBackground());
+                }
+                rw.addView(pic, new LinearLayout.LayoutParams(dp(36), dp(36)));
             }
-            rw.addView(pic, new LinearLayout.LayoutParams(dp(36), dp(36)));
             TextView lbl = new TextView(c);
             String l = reward.label != null ? reward.label : "";
             if (reward.icon != null && reward.icon.length() > 0 && l.startsWith(reward.icon)) {

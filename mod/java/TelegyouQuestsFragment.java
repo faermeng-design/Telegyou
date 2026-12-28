@@ -334,7 +334,9 @@ public class TelegyouQuestsFragment extends TelegyouPage {
                     amount.setText(format.format(cur) + " / " + format.format(q.target));
                 }
                 if (rw != null) {
-                    if ((rw.iconUrl != null && rw.iconUrl.startsWith("https://")) || TelegyouBadgeImage.bundled(rw.id) != 0) {
+                    if (nickReward) {
+                        top.addView(TelegyouNick.reward(c,q.rewardId,done),new LinearLayout.LayoutParams(TelegyouUi.dp(54),TelegyouUi.dp(36)));
+                    } else if ((rw.iconUrl != null && rw.iconUrl.startsWith("https://")) || TelegyouBadgeImage.bundled(rw.id) != 0) {
                         ImageView rewardIcon = new ImageView(c);
                         rewardIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
                         rewardIcon.setContentDescription(TelegyouLang.t("Награда: ") + rw.label);

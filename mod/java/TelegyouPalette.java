@@ -2,6 +2,8 @@ package org.telegram.ui;
 
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import androidx.core.graphics.ColorUtils;
+import org.telegram.messenger.TelegyouExpressive;
 import android.widget.TextView;
 import org.telegram.ui.ActionBar.Theme;
 import static org.telegram.messenger.AndroidUtilities.dp;
@@ -12,17 +14,20 @@ public final class TelegyouPalette {
     private static int color(int light, int dark) {
         return Theme.isCurrentThemeDark() ? dark : light;
     }
-    public static int background() { return color(0xfffcf9fe, 0xff151218); }
-    public static int surface() { return color(0xfff3edf7, 0xff1f1b25); }
-    public static int high() { return color(0xffece4f2, 0xff26202e); }
-    public static int track() { return color(0xffe5dceb, 0xff2f283a); }
-    public static int primary() { return color(0xff6d5a88, 0xffd4c1ef); }
-    public static int onPrimary() { return color(0xffffffff, 0xff2b1f3d); }
-    public static int tonal() { return color(0xffebe1f7, 0xff433756); }
-    public static int onTonal() { return color(0xff2f2242, 0xfff2eafc); }
-    public static int ink() { return color(0xff3a3342, 0xffe8e1ee); }
-    public static int muted() { return color(0xff6f667a, 0xffa99fb5); }
-    public static int outline() { return color(0xffe2d8ea, 0xff3a3246); }
+    private static int tint(float weight) {
+        return ColorUtils.blendARGB(background(), primary(), weight);
+    }
+    public static int background() { return Theme.getColor(Theme.key_windowBackgroundWhite); }
+    public static int surface() { return tint(Theme.isCurrentThemeDark() ? .09f : .05f); }
+    public static int high() { return tint(Theme.isCurrentThemeDark() ? .16f : .10f); }
+    public static int track() { return tint(.21f); }
+    public static int primary() { return TelegyouExpressive.m3Accent(Theme.isCurrentThemeDark()); }
+    public static int onPrimary() { return TelegyouExpressive.onM3Accent(Theme.isCurrentThemeDark()); }
+    public static int tonal() { return tint(Theme.isCurrentThemeDark() ? .26f : .16f); }
+    public static int onTonal() { return ColorUtils.blendARGB(ink(),primary(),.22f); }
+    public static int ink() { return Theme.getColor(Theme.key_windowBackgroundWhiteBlackText); }
+    public static int muted() { return ColorUtils.blendARGB(ink(),background(),.27f); }
+    public static int outline() { return tint(.25f); }
     public static int sage() { return color(0xffe3efe8, 0xff25332a); }
     public static int onSage() { return color(0xff4a6b57, 0xff9ec4ab); }
     public static int warning() { return color(0xfff6e4e4, 0xff362426); }

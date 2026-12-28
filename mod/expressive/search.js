@@ -4,7 +4,7 @@ function openSettingsSearch() {
   const input = modal.querySelector('input');
   const list = modal.querySelector('.search-results');
   const entries = [
-    ['Что нового', 'release', 'обновление версия 4.0.1'],
+    ['Что нового', 'release', 'обновление версия 4.0.2'],
     ['Дизайн','design','внешний вид стиль и чаты оформление интерфейс эффекты design appearance'],
     ['Иконка приложения','hub:openIconsBtn','значок аватар логотип icon'],
     ['Material 3 Expressive','hub:uiStyleGrid','glassmorphism пузыри стекло м3 темы'],

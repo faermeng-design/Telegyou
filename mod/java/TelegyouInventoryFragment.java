@@ -102,6 +102,13 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         scroll.setFillViewport(true);
         addHeading(context, scroll, root);
 
+        TextView edit=TelegyouUi.textRaw(context,"Редактор профиля",16,TelegyouPalette.onPrimary(),true);
+        edit.setGravity(Gravity.CENTER);
+        edit.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24),TelegyouPalette.primary()));
+        edit.setOnClickListener(v -> TelegyouProfileEditor.open(this));
+        LinearLayout.LayoutParams editParams=new LinearLayout.LayoutParams(-1,AndroidUtilities.dp(48));
+        editParams.bottomMargin=AndroidUtilities.dp(10);
+        root.addView(edit,editParams);
         LinearLayout tabs = new LinearLayout(context);
         tabs.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         TelegyouNickInventory.Tab badges = new TelegyouNickInventory.Tab(context,"Бейджи",true);
@@ -196,6 +203,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
                     badgeList.removeAllViews();
                     saving = false;
                     activeBadgeId = selectedId;
+                    nick.setBadge(null);
                     if (rows.length() == 0) {
                         status.setText("Инвентарь пока пуст. Награды появятся здесь после выдачи.");
                         return;
@@ -227,6 +235,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         long badgeId = badge.optLong("id", row.optLong("badge_id", -1));
         if (badgeId <= 0) return;
         boolean equipped = activeBadgeId == badgeId;
+        if (equipped) nick.setBadge(badge);
         LinearLayout card = new LinearLayout(getParentActivity());
         card.setOrientation(LinearLayout.HORIZONTAL);
         boolean expressive = TelegyouExpressive.design();

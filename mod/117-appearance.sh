@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0,'mod')
 from _ascii import install
 ui=Path('TMessagesProj/src/main/java/org/telegram/ui')
-for name in ('TelegyouNick','TelegyouNickInventory','TelegyouPlacement','TelegyouAppearanceFragment'):
+for name in ('TelegyouNick','TelegyouNickInventory','TelegyouPlacement','TelegyouProfileEditor'):
     install(name+'.java',str(ui)+'/')
 
 def patch(file,old,new):
@@ -42,6 +42,23 @@ patch(profile,anchor+'\n                super.onDraw(canvas);',anchor+'\n       
 anchor='private FrameLayout avatarContainer2;'
 patch(profile,anchor,anchor+'''
     private TelegyouPlacement telegyouPlacement;
+    private boolean editTelegyouOnReturn;
+    private TelegyouProfileEditor telegyouEditor;
+
+    boolean requestTelegyouEditor(long id) {
+        if (userId!=id || id!=getUserConfig().getClientUserId()) return false;
+        editTelegyouOnReturn=true;
+        return true;
+    }
+
+    void closeTelegyouEditor(TelegyouProfileEditor editor) {
+        if (telegyouEditor!=editor) return;
+        telegyouEditor=null;
+        telegyouPlacement.draft=null;
+        ((FrameLayout)fragmentView).removeView(editor);
+        refreshTelegyouPlacement();
+    }
+
     void refreshTelegyouPlacement() {
         if (telegyouPlacement == null || avatarContainer2 == null || !avatarContainer2.isAttachedToWindow()) return;
         updateProfileData(false);
@@ -65,9 +82,32 @@ patch(profile,anchor,'''        if (telegyouPlacement != null) {
         }
 '''+anchor)
 anchor='nameTextView.setText(myProfile || userId == getUserConfig().getClientUserId() ? newString : org.telegram.messenger.TelegyouStreak.profileName(userId, newString, nameTextView));'
-patch(profile,anchor,'''if (TelegyouPlacement.layout(userId) != null) {
+patch(profile,anchor,'''if ((telegyouPlacement!=null && telegyouPlacement.draft!=null) || TelegyouPlacement.layout(userId) != null) {
                     nameTextView.setText(Emoji.replaceEmoji(UserObject.getUserName(user),nameTextView.getPaint().getFontMetricsInt(),false));
                 } else {
                     '''+anchor+'''
                 }''')
+anchor='userId = arguments.getLong("user_id", 0);'
+patch(profile,anchor,anchor+'\n        editTelegyouOnReturn=arguments.getBoolean("telegyou_edit",false);')
+anchor='super.onBecomeFullyVisible();'
+patch(profile,anchor,anchor+'''
+        if (editTelegyouOnReturn && telegyouPlacement!=null && telegyouEditor==null &&
+                userId==getUserConfig().getClientUserId()) {
+            editTelegyouOnReturn=false;
+            layoutManager.scrollToPositionWithOffset(0,getHeaderExtraHeight()-listView.getPaddingTop());
+            telegyouEditor=new TelegyouProfileEditor(this,telegyouPlacement);
+            ((FrameLayout)fragmentView).addView(telegyouEditor,new FrameLayout.LayoutParams(-1,-1));
+            telegyouEditor.load();
+        }''')
+anchor='public boolean canBeginSlide() {'
+patch(profile,anchor,anchor+'\n        if (telegyouEditor!=null) return false;')
+anchor='public boolean onBackPressed(boolean invoked) {'
+patch(profile,anchor,anchor+'\n        if (telegyouEditor!=null) { if (invoked) telegyouEditor.confirm(false); return false; }')
+anchor='super.onFragmentDestroy();'
+patch(profile,anchor,anchor+'''
+        TelegyouNick.profiles.remove(this);
+        if (telegyouEditor!=null) {
+            telegyouEditor.disposed=true;
+            telegyouEditor=null;
+        }''')
 PY
