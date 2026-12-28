@@ -156,7 +156,37 @@ public final class TelegyouUpdater {
         return info!=null && info.isConnected() && info.getType()==ConnectivityManager.TYPE_WIFI;
     }
     private static File updateDir(Context c){return new File(c.getFilesDir(),"cache/updates");}
+    // Check each redirect before opening it. Only GitHub release storage
+    // should receive a signed asset request.
+    private static HttpURLConnection releaseFile(String address) throws IOException {
+        URL next=new URL(address);
+        for(int hop=0;hop<=4;hop++){
+            String host=next.getHost().toLowerCase(java.util.Locale.ROOT);
+            check("https".equals(next.getProtocol()) && next.getUserInfo()==null &&
+                    (next.getPort()==-1 || next.getPort()==443) &&
+                    ("github.com".equals(host) || "release-assets.githubusercontent.com".equals(host)
+                    || "objects.githubusercontent.com".equals(host)
+                    || "github-releases.githubusercontent.com".equals(host)));
+            HttpURLConnection connection=(HttpURLConnection)next.openConnection();
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(30000);
+            connection.setInstanceFollowRedirects(false);
+            boolean success=false;
+            try {
+                int code=connection.getResponseCode();
+                if(code==200){success=true;return connection;}
+                check(code==301 || code==302 || code==303 || code==307 || code==308);
+                String location=connection.getHeaderField("Location");
+                check(location!=null);
+                next=new URL(next,location);
+            } finally {
+                if(!success)connection.disconnect();
+            }
+        }
+        throw new IOException("Too many redirects");
+    }
     private static void download(Activity a,JSONObject update,String variant){
+        if(!alive(a) || a.getWindow()==null || !a.getWindow().getDecorView().isAttachedToWindow())return;
         if(!networkAllowed(a)){say(a,"Подключись к Wi-Fi или измени настройки обновлений.");return;}
         if(!downloading.compareAndSet(false,true)){say(a,"Обновление уже скачивается");return;}
         AtomicBoolean cancel=new AtomicBoolean();
@@ -166,7 +196,8 @@ public final class TelegyouUpdater {
         progress.setMax(100);
         progress.setCanceledOnTouchOutside(false);
         progress.setOnCancelListener(d->cancel.set(true));
-        progress.show();
+        try {progress.show();}
+        catch(android.view.WindowManager.BadTokenException closed){downloading.set(false);return;}
         new Thread(()->{
             File file=new File(updateDir(a),"update.apk");
             boolean ok=false;
@@ -179,10 +210,7 @@ public final class TelegyouUpdater {
                 file.getParentFile().mkdirs();
                 String url="https://github.com/faermeng-design/Telegyou/releases/download/"+tag+"/"+variant+".apk";
                 MessageDigest hash=MessageDigest.getInstance("SHA-256");
-                HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
-                c.setConnectTimeout(15000);
-                c.setReadTimeout(30000);
-                c.setInstanceFollowRedirects(true);
+                HttpURLConnection c=releaseFile(url);
                 try {
                     check(c.getResponseCode()==200 && "https".equals(c.getURL().getProtocol()));
                     try(InputStream in=c.getInputStream();OutputStream out=new FileOutputStream(file)){
@@ -210,10 +238,12 @@ public final class TelegyouUpdater {
                 PackageManager pm=a.getPackageManager();
                 PackageInfo apk=pm.getPackageArchiveInfo(file.getPath(),PackageManager.GET_SIGNATURES);
                 PackageInfo self=pm.getPackageInfo(a.getPackageName(),PackageManager.GET_SIGNATURES);
-                check(apk!=null && a.getPackageName().equals(apk.packageName) && apk.versionCode>=self.versionCode &&
+                check(apk!=null && a.getPackageName().equals(apk.packageName) && apk.versionCode>self.versionCode &&
                       self.signatures!=null && self.signatures.length>0 && Arrays.equals(self.signatures,apk.signatures));
                 JSONObject latest=fetch(true);
-                check(latest!=null && tag.equals(latest.getString("tag")) && !cancel.get());
+                check(latest!=null && tag.equals(latest.getString("tag")) && !cancel.get()
+                        && latest.getInt("build")==update.getInt("build")
+                        && digest.toString().equals(latest.getJSONObject(variant).getString("sha256")));
                 ok=true;
             }catch(Exception ignored){}
             final boolean verified=ok;

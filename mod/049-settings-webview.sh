@@ -1567,10 +1567,23 @@ public class TelegyouWebFragment extends BaseFragment {
         FrameLayout root = new FrameLayout(context);
         root.setBackgroundColor(hostBgColor());
         fragmentView = root;
-        web = new WebView(context);
+        loaded=false;
+        try {
+            web = new WebView(context);
+        } catch (RuntimeException | LinkageError missingProvider) {
+            web=null;
+            showWebFailure(root);
+            return root;
+        }
         web.setBackgroundColor(Color.TRANSPARENT);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setBlockNetworkLoads(true);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setDomStorageEnabled(true);
         web.addJavascriptInterface(new Bridge(), "TgyNative");
         web.setWebViewClient(new WebViewClient() {
@@ -1588,7 +1601,22 @@ public class TelegyouWebFragment extends BaseFragment {
             }
 
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) { return true; }
+
+            @Override public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                if (view.getParent() instanceof ViewGroup) ((ViewGroup)view.getParent()).removeView(view);
+                if (web==view) {
+                    loaded=false;
+                    web=null;
+                    showWebFailure(root);
+                }
+                view.destroy();
+                return true;
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
+                if (view!=web || !PAGE.equals(url)) return;
                 loaded = true;
                 updateFont();
             }
@@ -1598,6 +1626,17 @@ public class TelegyouWebFragment extends BaseFragment {
         root.addView(web, lp);
         web.loadUrl(PAGE);
         return root;
+    }
+
+    private void showWebFailure(FrameLayout root) {
+        android.widget.TextView notice=TelegyouUi.textRaw(root.getContext(),
+                "Не удалось открыть настройки. Проверьте Android System WebView и откройте экран снова.",
+                16,TelegyouPalette.ink(),false);
+        root.setBackgroundColor(TelegyouPalette.background());
+        notice.setGravity(android.view.Gravity.CENTER);
+        notice.setPadding(AndroidUtilities.dp(24),0,AndroidUtilities.dp(24),0);
+        notice.setOnClickListener(v -> finishFragment());
+        root.addView(notice,new FrameLayout.LayoutParams(-1,-1));
     }
 
     private void updateFont() {
@@ -1633,6 +1672,7 @@ public class TelegyouWebFragment extends BaseFragment {
             if (p != null) {
                 p.removeView(web);
             }
+            web.removeJavascriptInterface("TgyNative");
             web.destroy();
             web = null;
         }

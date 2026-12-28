@@ -118,7 +118,9 @@ public final class TelegyouNick {
         return -1;
     }
     public static TextPaint begin(View view, TextPaint paint, long uid, int account) {
-        if (uid <= 0) return null;
+        // Telegram can render a cell off the UI thread. Never share its
+        // mutable TextPaint or animation queue with the main renderer.
+        if (uid <= 0 || paint==null || android.os.Looper.myLooper()!=android.os.Looper.getMainLooper()) return null;
         visibleNames.put(view,Boolean.TRUE);
         if (!enabled() && uid != UserConfig.getInstance(account).getClientUserId()) return null;
         Integer preset=styles.get(uid);
@@ -137,7 +139,7 @@ public final class TelegyouNick {
         return style(v,paint,index,Math.min(v.getWidth(),AndroidUtilities.dp(128)),false);
     }
     private static TextPaint style(View v,TextPaint paint,int index,int width,boolean glow) {
-        if (index < 0) return null;
+        if (index < 0 || (index >= IDS.length && index < 0x1000000)) return null;
         Brush b = brushes.get(v);
         if (b == null) brushes.put(v,b = new Brush());
         b.original.set(paint);

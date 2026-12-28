@@ -72,15 +72,29 @@ patch(profile,anchor,anchor+'''
             TelegyouNick.profiles.put(this,Boolean.TRUE);
             TelegyouEdgeClient.ensureBadgesLoaded();
         }''')
+# Telegram recomputes different subsets of the transforms in scroll and
+# expansion callbacks. Neither may use our previous output as its input.
+for method in ('private void needLayout(boolean animated) {',
+               'private void setAvatarExpandProgress(float animatedFracture) {'):
+    patch(profile,method,method+'''
+        if (telegyouPlacement != null) telegyouPlacement.restoreNative();''')
+applyPlacement='''        if (telegyouPlacement != null && avatarContainer != null && nameTextView != null && onlineTextView != null) {
+            float telegyouPull=(extraHeight-getHeaderExtraHeight()) /
+                    (float)Math.max(1,avatarContainer2.getMeasuredWidth()-newTop-getHeaderOnlyExtraHeight());
+            telegyouPlacement.position(avatarContainer2.getMeasuredWidth(),newTop,getHeaderOnlyExtraHeight(),
+                    avatarContainer,nameTextView,onlineTextView,ratingView,onlineTextView.getTextWidth(),
+                    openAnimationInProgress ? 0f : TelegyouPlacement.weight(diff,
+                            TelegyouPlacement.photoProgress(telegyouPull,currentExpandAnimatorValue),mediaHeaderAnimationProgress));
+        }
+'''
 anchor='''        updateExtraViews(newTop);
         if (diff >= 1f) {'''
-patch(profile,anchor,'''        if (telegyouPlacement != null) {
-            int usable = (int) Math.min(getHeaderOnlyExtraHeight(),extraHeight-getActionsExtraHeight());
-            if (isPulledDown || currentExpandAnimatorValue > 0 || openAnimationInProgress || mediaHeaderAnimationProgress > 0) usable=0;
-            telegyouPlacement.position(avatarContainer2.getMeasuredWidth(),newTop,usable,
-                    avatarContainer,nameTextView,onlineTextView,ratingView,onlineTextView.getTextWidth());
-        }
-'''+anchor)
+patch(profile,anchor,applyPlacement+anchor)
+anchor='''        fixAvatarImageInCenter();
+        avatarContainer.requestLayout();
+
+        if (giftsView != null) {'''
+patch(profile,anchor,anchor.replace('        if (giftsView',applyPlacement+'        if (giftsView'))
 anchor='nameTextView.setText(myProfile || userId == getUserConfig().getClientUserId() ? newString : org.telegram.messenger.TelegyouStreak.profileName(userId, newString, nameTextView));'
 patch(profile,anchor,'''if ((telegyouPlacement!=null && telegyouPlacement.draft!=null) || TelegyouPlacement.layout(userId) != null) {
                     nameTextView.setText(Emoji.replaceEmoji(UserObject.getUserName(user),nameTextView.getPaint().getFontMetricsInt(),false));

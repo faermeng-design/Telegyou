@@ -25,18 +25,55 @@ import org.telegram.messenger.FileLog;
  */
 public final class TelegyouEdgeClient {
     private static final String PREFS = "telegyou_edge_cache";
-    private static final String USER_AGENT = "Telegyou/1.0 (Android)";
-    private static final long SNAPSHOT_TTL_MS = 45_000L;
-    private static final long ERROR_BACKOFF_MS = 20_000L;
+    private static final String USER_AGENT = "Telegyou/4.1.0 (Android)";
+    private static final long SNAPSHOT_TTL_MS = 120 * 60_000L;
+    private static final long DAY_MS = 86_400_000L;
+    private static int failures;
+    private static volatile long quotaUntilElapsed;
+    private static long manualAfterElapsed;
+    private static volatile boolean invalidationQueued;
+
+    // Cloudflare counts even 304 responses. Keep freshness across process restarts.
+    static long remaining(long deadline,long now,long maximum) {
+        long delay=deadline-now;
+        return delay>0 && delay<=maximum ? delay : 0L;
+    }
+
+    static long backoff(int failures,boolean daily,long utcMillis) {
+        if (daily) return DAY_MS-(utcMillis % DAY_MS);
+        return Math.min(1800000L,120_000L << Math.min(failures,4));
+    }
+
+    private static SharedPreferences cachePrefs() {
+        return ApplicationLoader.applicationContext.getSharedPreferences(PREFS,Context.MODE_PRIVATE);
+    }
+
+    public static boolean quotaPaused() {
+        ensureDiskLoaded();
+        return SystemClock.elapsedRealtime()<quotaUntilElapsed;
+    }
+
+    public static void pauseOnLimit(HttpURLConnection c,int code) {
+        if (code!=429) return;
+        boolean daily=false;
+        try {
+            String error=readStream(c,64*1024);
+            daily=error.contains("1027") || error.contains("exceeded its free usage limit");
+        } catch (Exception ignored) {}
+        long wall=System.currentTimeMillis();
+        long delay=(daily ? backoff(0,true,wall) : SNAPSHOT_TTL_MS)
+                + java.util.concurrent.ThreadLocalRandom.current().nextInt(120_000);
+        quotaUntilElapsed=SystemClock.elapsedRealtime()+delay;
+        cachePrefs().edit().putLong("quota_until",wall+delay).apply();
+    }
     private static final ExecutorService EXEC = Executors.newSingleThreadExecutor();
 
     private static final Object LOCK = new Object();
     private static volatile JSONObject cachedSnapshot;
     private static volatile String cachedEtag = "";
-    private static volatile long lastSuccessElapsed = 0L;
+    private static volatile long freshUntilElapsed;
     private static volatile long retryAfterElapsed = 0L;
     private static volatile boolean diskLoaded = false;
-    private static volatile boolean lastFetchFailed = false;
     private static boolean fetchInFlight = false;
     private static boolean forcePending;
     private static final List<TelegyouTestQuest.Callback> waiters = new ArrayList<>();
@@ -48,6 +85,30 @@ public final class TelegyouEdgeClient {
         return raw.replaceAll("/+$", "");
     }
 
+    private static final String STATIC_BADGES = "https://telegyou-static.pages.dev/static/badges/";
+    private static final java.util.Set<String> PAGE_FILES = new java.util.HashSet<>(java.util.Arrays.asList(
+            "developer.png",
+            "developer.svg",
+            "end_2026.png",
+            "end_2026.svg",
+            "iconartist.png",
+            "iconartist.svg",
+            "iconartist2.png",
+            "iconartist_anim.webp",
+            "mainchannel.png",
+            "mainchannel.svg",
+            "million_messages.png",
+            "models/beta_tester_v4.glb",
+            "models/developer_v1.glb",
+            "models/end_2026_v1.glb",
+            "models/million_messages_v1.glb",
+            "models/official_v1.glb",
+            "models/owner_v1.glb",
+            "owner.png",
+            "owner.svg",
+            "telegyou_notify.png",
+            "tester.png"));
+
     public static String rewriteAssetUrl(String url) {
         if (url == null || url.isEmpty()) return "";
         String edge = edgeBaseUrl();
@@ -57,8 +118,12 @@ public final class TelegyouEdgeClient {
         // Older snapshots reference a generic wrench instead of the developer plane.
         String asset = url.split("[?#]", 2)[0];
         if (asset.equals(edge + "/static/badges/developer.svg") || asset.equals(badgePrefix + "developer.svg")) {
-            return edge + "/static/badges/developer.png?v=6";
+            return STATIC_BADGES + "developer.png?v=6";
         }
+        String edgePrefix = edge + "/static/badges/";
+        String file = asset.startsWith(edgePrefix) ? asset.substring(edgePrefix.length())
+                : asset.startsWith(badgePrefix) ? asset.substring(badgePrefix.length()) : "";
+        if (PAGE_FILES.contains(file)) return STATIC_BADGES + file + url.substring(asset.length());
         if (url.startsWith(badgePrefix)) {
             return edge + "/static/badges/" + url.substring(badgePrefix.length());
         }
@@ -83,20 +148,30 @@ public final class TelegyouEdgeClient {
         if (diskLoaded) return;
         synchronized (LOCK) {
             if (diskLoaded) return;
-            diskLoaded = true;
             try {
                 Context c = ApplicationLoader.applicationContext;
                 if (c == null) return;
                 SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+                long wall=System.currentTimeMillis(), elapsed=SystemClock.elapsedRealtime();
+                quotaUntilElapsed=elapsed+remaining(p.getLong("quota_until",0),wall,DAY_MS+120_000L);
+                retryAfterElapsed=elapsed+remaining(p.getLong("retry_until",0),wall,SNAPSHOT_TTL_MS);
                 String raw = p.getString("snapshot_json", "");
                 cachedEtag = p.getString("snapshot_etag", "");
                 if (!raw.isEmpty()) {
                     JSONObject parsed = new JSONObject(raw);
                     cachedSnapshot = parsed;
                     AndroidUtilities.runOnUIThread(() -> TelegyouNick.update(parsed.optJSONObject("appearance")));
-                    // Disk supplies catalog artwork only. Assignments require a live response.
+                    long fresh=remaining(p.getLong("valid_until",0),wall,SNAPSHOT_TTL_MS);
+                    if (fresh>0 && parsed.optJSONObject("catalog")!=null && parsed.optJSONObject("user_badges")!=null) {
+                        freshUntilElapsed=elapsed+fresh;
+                        EXEC.execute(() -> { if (cachedSnapshot==parsed) BadgeManager.applyEdgeSnapshot(parsed); });
+                    }
                 }
-            } catch (Throwable ignored) {}
+            } catch (Exception ignored) {
+                cachedEtag="";
+            } finally {
+                diskLoaded=ApplicationLoader.applicationContext!=null;
+            }
         }
     }
 
@@ -115,57 +190,54 @@ public final class TelegyouEdgeClient {
     }
 
     public static boolean shouldFallbackToDirectSupabase() {
-        ensureDiskLoaded();
-        return lastFetchFailed && lastSuccessElapsed == 0L;
+        // Do not fan out a failed public snapshot into one RPC per visible contact.
+        return TelegyouBannerConfig.EDGE_URL==null || TelegyouBannerConfig.EDGE_URL.isEmpty();
     }
 
     public static void ensureBadgesLoaded() {
-        ensureDiskLoaded();
-        long now = SystemClock.elapsedRealtime();
-        if (cachedSnapshot != null && lastSuccessElapsed > 0L && now - lastSuccessElapsed < SNAPSHOT_TTL_MS) {
-            return;
+        if (diskLoaded) {
+            long now=SystemClock.elapsedRealtime();
+            if (now<freshUntilElapsed || now<retryAfterElapsed || invalidationQueued) return;
         }
-        if (now < retryAfterElapsed) {
-            return;
-        }
-        fetchSnapshotAsync(false, null);
+        ensureSnapshot(null);
     }
 
     public static void ensureSnapshot(TelegyouTestQuest.Callback callback) {
         ensureDiskLoaded();
-        long now = SystemClock.elapsedRealtime();
-        JSONObject current = cachedSnapshot;
-        if (current != null && lastSuccessElapsed > 0L && now - lastSuccessElapsed < SNAPSHOT_TTL_MS) {
-            if (callback != null) AndroidUtilities.runOnUIThread(() -> callback.done(current, null));
-            return;
-        }
-        fetchSnapshotAsync(false, callback);
+        fetchSnapshotAsync(false,callback);
     }
 
     public static void invalidateAndRefreshBadges() {
-        EXEC.execute(() -> {
-            HttpURLConnection conn = null;
+        ensureDiskLoaded();
+        synchronized (LOCK) {
+            if (quotaPaused()) return;
+            freshUntilElapsed=0L;
+            cachePrefs().edit().remove("valid_until").apply();
+            if (invalidationQueued || SystemClock.elapsedRealtime()<retryAfterElapsed) return;
+            invalidationQueued=true;
+        }
+        // A single edit can trigger several UI callbacks.
+        AndroidUtilities.runOnUIThread(() -> EXEC.execute(() -> {
+            if (quotaPaused()) { invalidationQueued=false; return; }
+            HttpURLConnection conn=null;
             try {
-                String edge = edgeBaseUrl();
+                String edge=edgeBaseUrl();
                 if (!edge.isEmpty()) {
-                    conn = openEdge(edge + "/v1/badges/invalidate", "POST");
-                    conn.getResponseCode();
+                    conn=openEdge(edge+"/v1/badges/invalidate","POST");
+                    pauseOnLimit(conn,conn.getResponseCode());
                 }
-            } catch (Throwable ignored) {
+            } catch (Exception ignored) {
             } finally {
-                if (conn != null) conn.disconnect();
+                if (conn!=null) conn.disconnect();
             }
-            synchronized (LOCK) {
-                cachedEtag = "";
-                lastSuccessElapsed = 0L;
-                retryAfterElapsed = 0L;
-            }
-            fetchSnapshotAsync(true, null);
-        });
+            cachedEtag="";
+            fetchSnapshotAsync(true,null);
+            invalidationQueued=false;
+        }),750);
     }
 
     public static void invalidateProfileBannerAsync(final long userId) {
-        if (userId <= 0) return;
+        if (userId <= 0 || quotaPaused()) return;
         EXEC.execute(() -> {
             HttpURLConnection conn = null;
             try {
@@ -181,8 +253,41 @@ public final class TelegyouEdgeClient {
         });
     }
 
+    private static final String STANDBY_URL = "https://br-royal-queen-bhm824gb-cosmetics.compute.c-10.eu-central-1.aws.neon.tech/v1/snapshot";
+
+    private static HttpURLConnection openSnapshot(String edge, boolean force) throws Exception {
+        if (!quotaPaused()) {
+            HttpURLConnection primary = null;
+            try {
+                primary = openEdge(edge + "/v1/snapshot", "GET");
+                primary.setInstanceFollowRedirects(false);
+                if (!force && cachedEtag != null && !cachedEtag.isEmpty() && cachedSnapshot != null)
+                    primary.setRequestProperty("If-None-Match", cachedEtag);
+                int status = primary.getResponseCode();
+                pauseOnLimit(primary, status);
+                if ((status == 200 || status == 304)
+                        && !"D1-FALLBACK".equals(primary.getHeaderField("X-Telegyou-Cache"))) return primary;
+            } catch (java.io.IOException unavailable) {
+                // One standby attempt per shared snapshot request.
+            }
+            if (primary != null) primary.disconnect();
+        }
+        // No account identifiers, authorization headers, or primary validators on the standby.
+        HttpURLConnection standby = openEdge(STANDBY_URL, "GET");
+        standby.setInstanceFollowRedirects(false);
+        return standby;
+    }
+
     private static void fetchSnapshotAsync(final boolean force, final TelegyouTestQuest.Callback callback) {
         synchronized (LOCK) {
+            long now=SystemClock.elapsedRealtime();
+            JSONObject current=cachedSnapshot;
+            if (now<retryAfterElapsed ||
+                    ((!force || now<quotaUntilElapsed) && current!=null && (invalidationQueued || now<freshUntilElapsed))) {
+                if (callback!=null) AndroidUtilities.runOnUIThread(() -> callback.done(current,
+                        current==null ? new java.io.IOException("Snapshot temporarily unavailable") : null));
+                return;
+            }
             if (callback != null) waiters.add(callback);
             if (fetchInFlight) {
                 forcePending |= force;
@@ -197,21 +302,16 @@ public final class TelegyouEdgeClient {
             try {
                 String edge = edgeBaseUrl();
                 if (edge.isEmpty()) throw new IllegalStateException("Edge URL not configured");
-                conn = openEdge(edge + "/v1/snapshot", "GET");
-                if (!force && cachedEtag != null && !cachedEtag.isEmpty() && cachedSnapshot != null) {
-                    conn.setRequestProperty("If-None-Match", cachedEtag);
-                }
+                conn = openSnapshot(edge, force);
                 int code = conn.getResponseCode();
-                if ("D1-FALLBACK".equals(conn.getHeaderField("X-Telegyou-Cache"))) {
-                    throw new java.io.IOException("Refusing stale assignment backup");
-                }
                 if (code == 304 && cachedSnapshot != null) {
-                    if (lastSuccessElapsed == 0L) {
+                    if (freshUntilElapsed == 0L) {
                         BadgeManager.applyEdgeSnapshot(cachedSnapshot);
                         AndroidUtilities.runOnUIThread(() -> TelegyouNick.update(cachedSnapshot.optJSONObject("appearance")));
                     }
-                    lastSuccessElapsed = SystemClock.elapsedRealtime();
-                    lastFetchFailed = false;
+
+                    cachePrefs().edit().putLong("valid_until",System.currentTimeMillis()+SNAPSHOT_TTL_MS)
+                            .remove("retry_until").apply();
                     result = cachedSnapshot;
                 } else if (code >= 200 && code < 300) {
                     String body = readStream(conn, 512 * 1024);
@@ -226,12 +326,11 @@ public final class TelegyouEdgeClient {
                             && incoming.substring(0, 19).compareTo(previous.substring(0, 19)) < 0) {
                         throw new java.io.IOException("Outdated badge snapshot");
                     }
-                    String etag = conn.getHeaderField("ETag");
+                    String etag = STANDBY_URL.equals(conn.getURL().toString()) ? "" : conn.getHeaderField("ETag");
                     if (etag == null) etag = "";
                     cachedSnapshot = fresh;
                     cachedEtag = etag;
-                    lastSuccessElapsed = SystemClock.elapsedRealtime();
-                    lastFetchFailed = false;
+
                     result = fresh;
                     try {
                         Context c = ApplicationLoader.applicationContext;
@@ -239,6 +338,8 @@ public final class TelegyouEdgeClient {
                             c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                                     .putString("snapshot_json", body)
                                     .putString("snapshot_etag", etag)
+                                    .putLong("valid_until",System.currentTimeMillis()+SNAPSHOT_TTL_MS)
+                                    .remove("retry_until")
                                     .apply();
                         }
                     } catch (Throwable ignored) {}
@@ -247,9 +348,15 @@ public final class TelegyouEdgeClient {
                 } else {
                     throw new java.io.IOException("Edge snapshot HTTP " + code);
                 }
+                failures=0;
+                retryAfterElapsed=0L;
+                freshUntilElapsed=SystemClock.elapsedRealtime()+SNAPSHOT_TTL_MS;
             } catch (Throwable t) {
-                lastFetchFailed = true;
-                retryAfterElapsed = SystemClock.elapsedRealtime() + ERROR_BACKOFF_MS;
+                long delay=backoff(failures++,false,System.currentTimeMillis())
+                        + java.util.concurrent.ThreadLocalRandom.current().nextInt(60_000);
+                retryAfterElapsed=SystemClock.elapsedRealtime()+delay;
+                if (ApplicationLoader.applicationContext!=null)
+                    cachePrefs().edit().putLong("retry_until",System.currentTimeMillis()+delay).apply();
                 if (result == null) failure = t;
             } finally {
                 if (conn != null) conn.disconnect();
@@ -260,8 +367,10 @@ public final class TelegyouEdgeClient {
                 fetchInFlight = false;
                 if (forcePending) {
                     forcePending = false;
-                    fetchSnapshotAsync(true, null);
-                    return;
+                    if (SystemClock.elapsedRealtime()>=Math.max(retryAfterElapsed,quotaUntilElapsed)) {
+                        fetchSnapshotAsync(true,null);
+                        return;
+                    }
                 }
                 toNotify = new ArrayList<>(waiters);
                 waiters.clear();
@@ -319,8 +428,11 @@ public final class TelegyouEdgeClient {
                     return;
                 } catch (Throwable ignored) {}
             }
-            if (connected) {
+            if (connected && shouldFallbackToDirectSupabase()) {
                 TelegyouTestQuest.call("server_stats", callback);
+            } else if (connected) {
+                try { callback.done(new JSONObject().put("connected",true),null); }
+                catch (org.json.JSONException e) { callback.done(null,e); }
             } else {
                 callback.done(null, err != null ? err : new java.io.IOException("Edge stats unavailable"));
             }
@@ -328,14 +440,16 @@ public final class TelegyouEdgeClient {
     }
 
     public static void communityBanners(final boolean forceRefresh, final TelegyouTestQuest.Callback callback) {
-        if (forceRefresh) {
-            synchronized (LOCK) {
-                cachedEtag = "";
-                lastSuccessElapsed = 0L;
-                retryAfterElapsed = 0L;
+        ensureDiskLoaded();
+        boolean refresh=false;
+        if (forceRefresh) synchronized (LOCK) {
+            long now=SystemClock.elapsedRealtime();
+            if (now>=manualAfterElapsed) {
+                manualAfterElapsed=now+600_000L;
+                refresh=true;
             }
         }
-        fetchSnapshotAsync(forceRefresh, (snap, err) -> {
+        fetchSnapshotAsync(refresh, (snap, err) -> {
             if (snap != null && snap.optJSONArray("community_banners") != null) {
                 callback.done(snap, null);
                 return;

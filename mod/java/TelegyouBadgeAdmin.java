@@ -39,7 +39,7 @@ import java.util.Iterator;
  * Telegyou: выдача бейджей владельцем прямо из приложения.
  * Бейджи хранятся в badges.json в ветке «badges» репозитория; приложение меняет файл через GitHub API
  * токеном владельца (он хранится только на этом телефоне). Все пользователи мода видят бейджи
- * после обновления списка (до 30 минут или после перезапуска).
+ * после обновления списка.
  */
 public class TelegyouBadgeAdmin extends TelegyouPage {
 
@@ -219,7 +219,7 @@ public class TelegyouBadgeAdmin extends TelegyouPage {
                     body.put("content", Base64.encodeToString(json.getBytes("UTF-8"), Base64.NO_WRAP));
                     JSONObject r = new JSONObject(http("PUT", "https://api.github.com/repos/" + REPO + "/contents/badges.json", body.toString()));
                     sha = r.getJSONObject("content").getString("sha");
-                    st = TelegyouLang.t("Готово! Другие пользователи увидят изменения в течение 30 минут");
+                    st = TelegyouLang.t("Готово! Другие пользователи увидят изменения при следующем обновлении оформления");
                     BadgeManager.forceRefresh();
                 } catch (Throwable e) {
                     st = TelegyouLang.t("Ошибка: ") + e.getMessage();

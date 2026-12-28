@@ -40,8 +40,53 @@ final class TelegyouPlacement {
 
     boolean inBanner(float y) { return y>=top && y<=top+height; }
 
+    // Smooth endpoints prevent a visible kink when the direction reverses.
+    static float weight(float expandedHeader,float photo,float media) {
+        float t=Math.max(0f,Math.min(1f,expandedHeader)) *
+                (1f-Math.max(0f,Math.min(1f,Math.max(photo,media))));
+        return t*t*(3f-2f*t);
+    }
+
+    // Drag starts before Telegram launches its full-photo animator at 33%.
+    // Combine the two continuous inputs, including a reversal mid-animation.
+    static float photoProgress(float drag,float animated) {
+        float follow=Math.min(.33f,Math.max(0f,drag));
+        return follow+(1f-follow)*animated;
+    }
+
+    private float mix;
+    private final float[] nativePose=new float[12];
+    private boolean applied;
+
+    private void capture(View v,int i) {
+        nativePose[i]=v.getTranslationX();
+        nativePose[i+1]=v.getTranslationY();
+        nativePose[i+2]=v.getScaleX();
+        nativePose[i+3]=v.getScaleY();
+    }
+
+    private void restore(View v,int i) {
+        v.setTranslationX(nativePose[i]);
+        v.setTranslationY(nativePose[i+1]);
+        v.setScaleX(nativePose[i+2]);
+        v.setScaleY(nativePose[i+3]);
+    }
+
+    void restoreNative() {
+        if (!applied) return;
+        applied=false;
+        restore(avatar,0);
+        restore(name,4);
+        restore(status,8);
+        if (rating!=null) {
+            rating.setScaleX(nativePose[10]);
+            rating.setScaleY(nativePose[11]);
+        }
+    }
+
     void reapply() {
-        if (avatar!=null) position(width,top,height,avatar,name,status,rating,statusWidth);
+        restoreNative();
+        if (avatar!=null) position(width,top,height,avatar,name,status,rating,statusWidth,mix);
     }
 
     private void place(int part,View v, JSONArray item, int width, int height, int top, int w, int h) {
@@ -61,10 +106,38 @@ final class TelegyouPlacement {
             boxes[part].set(x-left,y,x+w*scale,y+h*scale);
             spaces[part].set(0,top,width-w*scale,top+height-h*scale);
         }
-        v.setScaleX(scale);
-        v.setScaleY(scale);
+
         float tx = x-v.getLeft()-v.getPivotX()*(1-scale);
         float ty = y-v.getTop()-v.getPivotY()*(1-scale);
+        if (part==0) {
+            int frameWidth=v.getLayoutParams().width, frameHeight=v.getLayoutParams().height;
+            float sx=scale*w/(frameWidth>0 ? frameWidth : w);
+            float sy=scale*h/(frameHeight>0 ? frameHeight : h);
+            tx=x-v.getLeft()-v.getPivotX()*(1-sx);
+            ty=y-v.getTop()-v.getPivotY()*(1-sy);
+            v.setTranslationX(v.getTranslationX()*(1-mix)+tx*mix);
+            v.setTranslationY(v.getTranslationY()*(1-mix)+ty*mix);
+            v.setScaleX(v.getScaleX()*(1-mix)+sx*mix);
+            v.setScaleY(v.getScaleY()*(1-mix)+sy*mix);
+            return;
+        }
+        if (part==2 || part==3) {
+            // Extras have no native counterpart. Fold into the moving title.
+            v.setAlpha(mix);
+            v.setClickable(mix>.65f);
+            float folded=.55f*scale;
+            float centerX=name.getX()+name.getPivotX()*(1-name.getScaleX())+name.getWidth()*name.getScaleX()/2;
+            float centerY=name.getY()+name.getPivotY()*(1-name.getScaleY())+name.getHeight()*name.getScaleY()/2;
+            tx=tx*mix+(centerX-v.getLeft()-w/2f)*(1-mix);
+            ty=ty*mix+(centerY-v.getTop()-h/2f)*(1-mix);
+            scale=folded+(scale-folded)*mix;
+        } else {
+            tx=v.getTranslationX()*(1-mix)+tx*mix;
+            ty=v.getTranslationY()*(1-mix)+ty*mix;
+            scale=v.getScaleX()*(1-mix)+scale*mix;
+        }
+        v.setScaleX(scale);
+        v.setScaleY(scale);
         if (v.getTranslationX()!=tx) v.setTranslationX(tx);
         if (v.getTranslationY()!=ty) v.setTranslationY(ty);
     }
@@ -96,7 +169,9 @@ final class TelegyouPlacement {
         return view;
     }
 
-    void position(int width,int top,int height,View avatar,View name,View status,View rating,int statusWidth) {
+    void position(int width,int top,int height,View avatar,View name,View status,View rating,int statusWidth,float weight) {
+        restoreNative();
+        mix=weight;
         this.width=width;
         this.height=height;
         this.top=top;
@@ -106,7 +181,7 @@ final class TelegyouPlacement {
         this.rating=rating;
         this.statusWidth=statusWidth;
         JSONArray p = draft!=null ? draft : layout(uid);
-        if (p==null || height<dp(72)) {
+        if (p==null || mix<=0 || width<=0 || height<=0) {
             if (rating!=null) {
                 rating.setScaleX(1);
                 rating.setScaleY(1);
@@ -115,7 +190,13 @@ final class TelegyouPlacement {
             streak.setVisibility(View.INVISIBLE);
             return;
         }
-        place(0,avatar,p.optJSONArray(0),width,height,top,avatar.getWidth(),avatar.getHeight());
+        capture(avatar,0);
+        capture(name,4);
+        capture(status,8);
+        applied=true;
+        // The native photo view grows to fill the screen. Interpolate its
+        // rendered size from the fixed 100dp editing frame, not its layout size.
+        place(0,avatar,p.optJSONArray(0),width,height,top,dp(100),dp(100));
         place(1,name,p.optJSONArray(1),width,height,top,name.getWidth(),name.getHeight());
         JSONObject look = TelegyouNick.look(uid);
         if (previous!=look || editing!=(draft!=null) || days<0) {

@@ -23,16 +23,58 @@ final class TelegyouPins {
 
     interface Callback { void loaded(JSONArray badges); }
 
+    // Public pins only. All mutations of the cache and waiter lists run on the UI thread.
+    private static final class Entry {
+        final JSONArray badges;
+        final long until = android.os.SystemClock.elapsedRealtime() + 15 * 60000L;
+        Entry(JSONArray value) { badges = value; }
+    }
+    private static final android.util.LruCache<Long,Entry> cache = new android.util.LruCache<>(128);
+    private static final Map<Long,List<Callback>> waiting = new HashMap<>();
+    private static long retryAt;
+
     static void load(long user, Callback callback) {
-        pool.execute(() -> {
-            try {
-                JSONArray badges = new JSONArray(rpc("profile_badge_pins",
-                        new JSONObject().put("p_telegram_id", user), null));
-                AndroidUtilities.runOnUIThread(() -> callback.loaded(badges));
-            } catch (Exception ignored) {
-                AndroidUtilities.runOnUIThread(() -> callback.loaded(new JSONArray()));
+        AndroidUtilities.runOnUIThread(() -> {
+            long now = android.os.SystemClock.elapsedRealtime();
+            Entry entry = cache.get(user);
+            if (entry != null && now < entry.until) {
+                callback.loaded(entry.badges);
+                return;
             }
+            List<Callback> group = waiting.get(user);
+            if (group != null) {
+                group.add(callback);
+                return;
+            }
+            if (now < retryAt || waiting.size() >= 16) {
+                callback.loaded(new JSONArray());
+                return;
+            }
+            List<Callback> callbacks = new ArrayList<>();
+            callbacks.add(callback);
+            waiting.put(user, callbacks);
+            pool.execute(() -> {
+                JSONArray value = null;
+                try {
+                    value = new JSONArray(rpc("profile_badge_pins",
+                            new JSONObject().put("p_telegram_id", user), null));
+                } catch (Exception ignored) {}
+                final JSONArray badges = value;
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (waiting.get(user) != callbacks) return;
+                    waiting.remove(user);
+                    if (badges != null) cache.put(user, new Entry(badges));
+                    else retryAt = android.os.SystemClock.elapsedRealtime() + 120000L;
+                    for (Callback cb : callbacks) cb.loaded(badges == null ? new JSONArray() : badges);
+                });
+            });
         });
+    }
+
+    private static void invalidate(long user) {
+        cache.remove(user);
+        List<Callback> callbacks = waiting.remove(user);
+        if (callbacks != null) for (Callback cb : callbacks) cb.loaded(new JSONArray());
     }
 
     private static TextView label(Context c, String text) {
@@ -170,6 +212,7 @@ final class TelegyouPins {
                     JSONArray ids = result.getJSONArray("ids");
                     boolean hide = result.getBoolean("hidden");
                     AndroidUtilities.runOnUIThread(() -> {
+                        if (!"read".equals(action)) TelegyouPins.invalidate(Long.parseLong(account));
                         selected.clear();
                         for (int i=0;i<ids.length();i++) selected.add(ids.optLong(i));
                         hidden = hide;

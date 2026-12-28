@@ -77,10 +77,19 @@ public class TelegyouSnow extends View {
         invalidate();
     }
 
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        snowLayer = new java.lang.ref.WeakReference<>(this);
+        nextPowerCheck = 0;
+        invalidate();
+    }
+
     @Override protected void onDetachedFromWindow() {
         android.view.Choreographer.getInstance().removeFrameCallback(frame);
         framePending = false;
         last = nextFrameNs = 0;
+        removeCallbacks(resumeSnow);
+        delayedFrame = false;
         super.onDetachedFromWindow();
     }
     private static final int TAG_INPUT_SNOW = 0x7e1e7701;
@@ -92,16 +101,36 @@ public class TelegyouSnow extends View {
     private static java.lang.ref.WeakReference<TelegyouSnow> snowLayer = new java.lang.ref.WeakReference<>(null);
     private static long nextPowerCheck;
     private static boolean powerSave;
+    private static boolean animationsEnabled = true;
 
     private static boolean motionAllowed(Context c) {
-        if (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled()) return false;
         long now = SystemClock.uptimeMillis();
         if (now >= nextPowerCheck) {
             powerSave = isPowerSave(c);
+            try {
+                animationsEnabled = android.os.Build.VERSION.SDK_INT >= 26
+                        ? android.animation.ValueAnimator.areAnimatorsEnabled()
+                        : android.provider.Settings.Global.getFloat(c.getContentResolver(),
+                                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f;
+            } catch (RuntimeException unavailable) {
+                animationsEnabled = true;
+            }
             nextPowerCheck = now + 1000L;
         }
-        return !powerSave;
+        return animationsEnabled && !powerSave;
     }
+
+    private static long frameDelay(boolean animate, boolean saving, boolean busy) {
+        if (!animate) return 2000L;
+        if (busy) return 130L;
+        return saving ? 67L : 0L;
+    }
+
+    private boolean delayedFrame;
+    private final Runnable resumeSnow = () -> {
+        delayedFrame = false;
+        invalidate();
+    };
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float[] x = new float[COUNT];
@@ -273,7 +302,6 @@ public class TelegyouSnow extends View {
 
     public TelegyouSnow(Context c) {
         super(c);
-        snowLayer = new java.lang.ref.WeakReference<>(this);
         setClickable(false);
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -300,11 +328,15 @@ public class TelegyouSnow extends View {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (delayedFrame) {
+            removeCallbacks(resumeSnow);
+            delayedFrame = false;
+        }
         int w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) {
             return;
         }
-        if (!isOn() || !isShown() || getWindowVisibility() != VISIBLE || !motionAllowed(getContext())) {
+        if (!isOn() || !isShown() || getWindowVisibility() != VISIBLE) {
             last = 0;
             return;
         }
@@ -312,8 +344,10 @@ public class TelegyouSnow extends View {
         if (!seeded) {
             seed(w, h);
         }
-        float dt = last == 0 ? 0 : Math.min(0.1f, (now - last) / 1000f);
-        last = now;
+        motionAllowed(getContext());
+        boolean animate = animationsEnabled;
+        float dt = !animate || last == 0 ? 0 : Math.min(0.1f, (now - last) / 1000f);
+        last = animate ? now : 0;
         boolean dark = true;
         try {
             dark = Theme.isCurrentThemeDark();
@@ -340,14 +374,21 @@ public class TelegyouSnow extends View {
             paint.setAlpha(i % 3 == 0 ? 200 : 125);
             canvas.drawCircle(x[i], y[i], rad, paint);
         }
-        if (busy()) postInvalidateDelayed(130L);
-        else scheduleFrame();
+        long delay = frameDelay(animate, powerSave, busy());
+        if (delay > 0) {
+            nextFrameNs = 0;
+            // Keep the seeded layer visible even when Android disables animations.
+            delayedFrame = postDelayed(resumeSnow, delay);
+        } else {
+            scheduleFrame();
+        }
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && isOn()) {
+            snowLayer = new java.lang.ref.WeakReference<>(this);
             nextPowerCheck = 0;
             last = 0;
             invalidate();

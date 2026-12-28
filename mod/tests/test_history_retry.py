@@ -23,13 +23,13 @@ class Run {
     static class TLRPC { static class TL_error { int code; TL_error(int n){code=n;} } }
     ArrayList<Integer> waitingForLoad=new ArrayList<>(), messages=new ArrayList<>();
     int state=3, requests, dialog_id=1, chatMode, MODE_DEFAULT, mergeDialogId, initialMessagesSize, classGuid, threadMessageId, replyMaxReadId, lastLoadIndex=3;
-    boolean firstLoading=true, loadInfo, isTopic;
+    boolean isPaused, firstLoading=true, loadInfo, isTopic;
     Object currentEncryptedChat;
     boolean isThreadChat(){return false;}
     Run getConnectionsManager(){return this;}
     int getConnectionState(){return state;}
     Run getMessagesController(){return this;}
-    void loadMessages(Object... args){ requests++; assert args.length==16 && args[6].equals(false); }
+    void retryTelegyouHistory(Object... args){ requests++; assert args.length==7 && args[5].equals(telegyouHistoryIndex); }
 ''' + methods + '''
         }
     }
@@ -40,6 +40,8 @@ class Run {
         TLRPC.TL_error timeout=new TLRPC.TL_error(500);
         c.telegyouHistoryFailed(2,timeout);
         c.telegyouHistoryFailed(1,new TLRPC.TL_error(420));
+        assert c.telegyouHistoryIndex==-1;
+        c.telegyouHistoryIndex=1;
         assert AndroidUtilities.pending==null;
         c.telegyouHistoryFailed(1,timeout);
         assert AndroidUtilities.delay==1500;
@@ -50,12 +52,20 @@ class Run {
         c.telegyouRetryHistory();
         assert c.requests==1 && c.waitingForLoad.contains(2) && c.waitingForLoad.contains(3);
         assert !c.waitingForLoad.contains(1);
-        c.telegyouHistoryFailed(3,timeout);
+        assert AndroidUtilities.delay==15000;
+        AndroidUtilities.pending.run();
         assert AndroidUtilities.delay==4500;
         Runnable late=AndroidUtilities.pending;
         c.telegyouStopHistory();
         late.run();
         assert AndroidUtilities.pending==null && c.requests==1;
+        c.telegyouHistoryIndex=3; c.isPaused=true;
+        c.telegyouExpired();
+        AndroidUtilities.pending.run();
+        assert c.telegyouHistoryPaused && c.requests==1;
+        c.isPaused=false; c.dialog_id=7;
+        c.telegyouRetryHistory();
+        assert c.requests==1;
     }
 }
 '''

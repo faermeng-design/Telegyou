@@ -121,7 +121,7 @@ public class TelegyouQuests {
     /** Никогда не блокирует вызывающий поток (может вызываться из BadgeManager.decorate). */
     public static void refresh() {
         ensureLoaded();
-        if (System.currentTimeMillis() - lastFetch < REFRESH_MS && quests.size() > 0) {
+        if (System.currentTimeMillis() - lastFetch < REFRESH_MS) {
             return;
         }
         if (loading) {
@@ -393,7 +393,7 @@ public class TelegyouQuests {
         String account = org.telegram.ui.TelegyouAccountSession.currentAccountId();
         String key = account + ":" + receiptKey("app_open");
         if (key.equals(lastOpenKey)) {
-            if (System.currentTimeMillis() - lastFetch >= 60000L) refreshAsync(null);
+            refresh();
             return;
         }
         lastOpenKey = key;

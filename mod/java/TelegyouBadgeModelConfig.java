@@ -158,7 +158,7 @@ public final class TelegyouBadgeModelConfig {
             String edge = TelegyouEdgeClient.edgeBaseUrl();
             if (!edge.isEmpty()) {
                 // A version or checksum without a remote URL cannot override the APK asset.
-                return new Spec(key, edge + def.relativePath, def.version, def.sha256);
+                return new Spec(key, TelegyouEdgeClient.rewriteAssetUrl(edge + def.relativePath), def.version, def.sha256);
             }
         }
         if (resolvedUrl.isEmpty()) {

@@ -29,7 +29,13 @@ public final class TelegyouDesignHub extends BaseFragment {
         FrameLayout root = new FrameLayout(c);
         fragmentView = root;
         root.setBackgroundColor(Theme.isCurrentThemeDark() ? 0xff151218 : 0xfffcf9fe);
-        page = new WebView(c);
+        try {
+            page = new WebView(c);
+        } catch (RuntimeException | LinkageError missingProvider) {
+            page=null;
+            showWebFailure(root);
+            return root;
+        }
         page.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         page.setAlpha(0f);
         page.getSettings().setJavaScriptEnabled(true);
@@ -49,6 +55,16 @@ public final class TelegyouDesignHub extends BaseFragment {
                     return new android.webkit.WebResourceResponse("image/webp", null, c.getResources().openRawResource(id));
                 } catch (RuntimeException ignored) { return null; }
             }
+            @Override public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                if (view.getParent() instanceof ViewGroup) ((ViewGroup)view.getParent()).removeView(view);
+                if (page==view) {
+                    ready=iconsOpen=false;
+                    page=null;
+                    showWebFailure(root);
+                }
+                view.destroy();
+                return true;
+            }
             @Override public void onPageFinished(WebView v, String url) {
                 if (page != v) return;
                 ready = true;
@@ -62,6 +78,17 @@ public final class TelegyouDesignHub extends BaseFragment {
         TelegyouGarland.strip(root, TelegyouGarland.EDGE_TOP, lp.topMargin, 3, .7f);
         page.loadUrl("file:///android_asset/telegyou/design.html");
         return root;
+    }
+
+    private void showWebFailure(FrameLayout root) {
+        android.widget.TextView notice=TelegyouUi.textRaw(root.getContext(),
+                "Не удалось открыть настройки. Проверьте Android System WebView и откройте экран снова.",
+                16,TelegyouPalette.ink(),false);
+        root.setBackgroundColor(TelegyouPalette.background());
+        notice.setGravity(android.view.Gravity.CENTER);
+        notice.setPadding(AndroidUtilities.dp(24),0,AndroidUtilities.dp(24),0);
+        notice.setOnClickListener(v -> finishFragment());
+        root.addView(notice,new FrameLayout.LayoutParams(-1,-1));
     }
 
     @Override public boolean onBackPressed(boolean invoked) {

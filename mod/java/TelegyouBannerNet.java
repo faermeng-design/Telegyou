@@ -44,7 +44,7 @@ public class TelegyouBannerNet {
     }
     private static final HashMap<Long, Request> LOADING = new HashMap<>();
     private static final HashMap<Long, Request> VIDEO_LOADING = new HashMap<>();
-    private static final long REFRESH_MS = 60_000L;
+    private static final long REFRESH_MS = 30 * 60_000L;
     private static final ExecutorService NET = Executors.newFixedThreadPool(4);
     private static final ExecutorService VIDEO_NET = Executors.newFixedThreadPool(2);
 
@@ -136,7 +136,7 @@ public class TelegyouBannerNet {
         Entry old = CACHE.get(userId);
         NET.execute(() -> {
             Entry e = new Entry();
-            long ttl = 15_000L;
+            long ttl = 120_000L;
             boolean confirmed = false;
             HttpURLConnection c = null;
             try {
@@ -159,7 +159,7 @@ public class TelegyouBannerNet {
                         posterCacheFile(userId).delete();
                         prefs().edit().remove("video_" + userId).apply();
                     }
-                    ttl = 30_000L;
+                    ttl = REFRESH_MS;
                     confirmed = true;
                 } else throw new java.io.IOException("Banner HTTP " + code);
             } catch (Exception failure) {
@@ -201,7 +201,7 @@ public class TelegyouBannerNet {
     // only clears the uploader's Cloudflare location.
     private static HttpURLConnection openRead(String path, boolean revalidate) throws Exception {
         String edge = org.telegram.ui.TelegyouEdgeClient.edgeBaseUrl();
-        if (!revalidate && !edge.isEmpty()) {
+        if (!revalidate && !edge.isEmpty() && !org.telegram.ui.TelegyouEdgeClient.quotaPaused()) {
             HttpURLConnection ec = null;
             try {
                 ec = (HttpURLConnection) new URL(edge + path).openConnection();
@@ -210,6 +210,7 @@ public class TelegyouBannerNet {
                 ec.setUseCaches(false);
                 ec.setRequestProperty("User-Agent", "Telegyou/1.0 (Android)");
                 int code = ec.getResponseCode();
+                org.telegram.ui.TelegyouEdgeClient.pauseOnLimit(ec, code);
                 if (code == 200 || code == 404) return ec;
             } catch (Exception ignored) {}
             if (ec != null) ec.disconnect();

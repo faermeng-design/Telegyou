@@ -164,10 +164,29 @@ replacement = '''    private static void pairingRequest(String action, Callback 
         return accessToken(c, TelegyouAccountSession.currentAccountId());
     }
 
-    private static long authRetryAfter;
+    private static final class RetryDelayed extends java.io.IOException {
+        RetryDelayed() { super("Authentication retry delayed"); }
+    }
 
     public static synchronized String accessToken(Context c, String accountId) throws Exception {
-        return resolveAccessToken(c, accountId, false);
+        android.content.SharedPreferences prefs = TelegyouAccountSession.sessionPrefs(c, accountId);
+        try {
+            String token = resolveAccessToken(c, accountId, false);
+            if (prefs.contains("auth_retry_wall"))
+                prefs.edit().remove("auth_retry_wall").remove("auth_failures").apply();
+            return token;
+        } catch (RetryDelayed delayed) {
+            throw delayed;
+        } catch (java.io.IOException error) {
+            if (!isRevokedSession(error) && !prefs.getBoolean("requires_pairing", false)) {
+                int failures = Math.max(0, Math.min(4, prefs.getInt("auth_failures", 0)));
+                long delay = Math.min(3600000L, 300000L << failures)
+                        + java.util.concurrent.ThreadLocalRandom.current().nextInt(120000);
+                prefs.edit().putLong("auth_retry_wall", System.currentTimeMillis() + delay)
+                        .putInt("auth_failures", failures + 1).apply();
+            }
+            throw error;
+        }
     }
 
     private static synchronized String resolveAccessToken(Context c, String accountId, boolean ignoreCooldown) throws Exception {
@@ -175,15 +194,16 @@ replacement = '''    private static void pairingRequest(String action, Callback 
         if (p.getBoolean("requires_pairing", false)) {
             throw new java.io.IOException("refresh_token_already_used: pairing required");
         }
-        if (!ignoreCooldown && android.os.SystemClock.elapsedRealtime() < authRetryAfter) {
-            throw new java.io.IOException("Authentication retry delayed");
-        }
         TelegyouSessionStore tokens = TelegyouSessionStore.read(p, accountId);
         String access = tokens.access;
         String refresh = tokens.refresh;
         long expires = p.getLong("expires", 0);
         if (!refresh.isEmpty() && expires > System.currentTimeMillis() + 60000L && !access.isEmpty()) {
             return access;
+        }
+        long delay = p.getLong("auth_retry_wall", 0L) - System.currentTimeMillis();
+        if (!ignoreCooldown && delay > 0 && delay <= 3720000L) {
+            throw new RetryDelayed();
         }
         if (refresh.isEmpty() && access.isEmpty()) {
             try {
@@ -199,24 +219,15 @@ replacement = '''    private static void pairingRequest(String action, Callback 
         if (!refresh.isEmpty()) {
             try {
                 data = refreshSession(p, accountId, refresh);
-                authRetryAfter = 0L;
                 return data.optString("access_token", "");
             } catch (java.io.IOException e) {
                 if (isRevokedSession(e)) {
                     p.edit().putBoolean("requires_pairing", true).remove("recovery_session_created").apply();
-                } else {
-                    authRetryAfter = android.os.SystemClock.elapsedRealtime() + 60000L;
                 }
                 throw e;
             }
         } else {
-            try {
-                data = new JSONObject(read(request("/auth/v1/signup", "POST", null, "{}")));
-                authRetryAfter = 0L;
-            } catch (java.io.IOException e) {
-                authRetryAfter = android.os.SystemClock.elapsedRealtime() + 60000L;
-                throw e;
-            }
+            data = new JSONObject(read(request("/auth/v1/signup", "POST", null, "{}")));
         }
         access = data.optString("access_token", "");
         if (access.isEmpty()) throw new IllegalStateException("Не удалось создать Supabase-сессию");
@@ -245,7 +256,6 @@ replacement = '''    private static void pairingRequest(String action, Callback 
             if (!refresh.isEmpty()) {
                 try {
                     JSONObject refreshed = refreshSession(recovery, accountId, refresh);
-                    authRetryAfter = 0L;
                     String nextAccess = refreshed.optString("access_token", "");
                     if (!nextAccess.isEmpty()) return nextAccess;
                 } catch (java.io.IOException e) {
@@ -269,7 +279,6 @@ replacement = '''    private static void pairingRequest(String action, Callback 
         if (access.isEmpty() || refresh.isEmpty() || user == null) {
             throw new java.io.IOException("Incomplete recovery session");
         }
-        authRetryAfter = 0L;
         TelegyouSessionStore.write(p, accountId, access, refresh)
             .putLong("expires", System.currentTimeMillis() + data.optLong("expires_in", 3600) * 1000L)
             .putString("user", user.toString())
@@ -312,13 +321,11 @@ replacement = '''    private static void pairingRequest(String action, Callback 
             JSONObject refreshed;
             try {
                 refreshed = refreshSession(legacy, "legacy", legacyRefresh);
-                authRetryAfter = 0L;
             } catch (java.io.IOException e) {
                 if (isRevokedSession(e)) {
                     legacy.edit().putBoolean("invalid_refresh", true).putBoolean("requires_pairing", true).apply();
                     return false;
                 }
-                authRetryAfter = android.os.SystemClock.elapsedRealtime() + 60000L;
                 throw e;
             }
             legacyAccess = refreshed.optString("access_token", "");

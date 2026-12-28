@@ -1015,9 +1015,9 @@
   "Saving…",
   "Зберігаю…"
  ],
- "Готово! Другие пользователи увидят изменения в течение 30 минут": [
-  "Done! Other users will see the change within 30 minutes",
-  "Готово! Інші користувачі побачать зміни протягом 30 хвилин"
+ "Готово! Другие пользователи увидят изменения при следующем обновлении оформления": [
+  "Done! Other users will see the change when their app next refreshes profile designs",
+  "Готово! Інші користувачі побачать зміни після наступного оновлення оформлення"
  ],
  "Ищу…": [
   "Searching…",
@@ -3507,20 +3507,108 @@
   "Could not save. Tap ✓ again",
   "Не вдалося зберегти. Натисніть ✓ ще раз"
  ],
- "Инвентарь и квесты используют цвета темы. Во вкладке «Ник» можно подобрать цвет или примерить дизайн вместе с бейджем.": [
-  "Inventory and quests now match your theme. Choose a color or preview a design with your badge in the Name tab.",
-  "Інвентар і квести використовують кольори теми. У вкладці «Нік» можна вибрати колір або приміряти дизайн разом із бейджем."
- ],
- "Редактор профиля теперь открывается из верхней части инвентаря. Перетаскивайте элементы прямо на баннере и меняйте их размер.": [
-  "Open the profile editor at the top of your inventory. Drag and resize elements directly on the banner.",
-  "Відкрийте редактор профілю вгорі інвентарю. Перетягуйте елементи просто на банері та змінюйте їхній розмір."
- ],
- "Нажмите ✓ для сохранения или ✕ для отмены и подтвердите выбор.": [
-  "Tap ✓ to save or ✕ to cancel, then confirm.",
-  "Натисніть ✓ для збереження або ✕ для скасування та підтвердьте вибір."
- ],
  "Изменить": [
   "Edit",
   "Змінити"
+ ],
+ "Профиль. Аватар, ник и статус плавно переходят из выбранных позиций в компактную шапку и на раскрытую фотографию. Бейдж и стрик плавно скрываются.": [
+  "Profile. Your avatar, name and status move smoothly from your layout into the compact header and expanded photo. The badge and streak fade out.",
+  "Профіль. Аватар, нік і статус плавно переходять з обраних позицій у компактну шапку та на розгорнуте фото. Бейдж і стрік плавно зникають."
+ ],
+ "Чаты. Если список диалогов или история не отвечают, приложение повторяет запрос. После восстановления связи загрузка истории продолжается.": [
+  "Chats. The app retries stalled requests for dialogs or message history and resumes history loading when the connection returns.",
+  "Чати. Якщо список діалогів або історія не відповідають, застосунок повторює запит. Після відновлення зв’язку завантаження історії продовжується."
+ ],
+ "Настройки. При сбое Android System WebView появится подсказка. Страница настроек больше не имеет доступа к файлам устройства и сети.": [
+  "Settings. A message explains what to do if Android System WebView fails. The settings page cannot access device files or the network.",
+  "Налаштування. У разі збою Android System WebView з’явиться підказка. Сторінка налаштувань більше не має доступу до файлів пристрою та мережі."
+ ],
+ "Обновления. Перед установкой приложение проверяет адреса загрузки и повторно сверяет файл с подписанным описанием выпуска.": [
+  "Updates. The app checks download addresses and verifies the file against the signed release information again before installation.",
+  "Оновлення. Перед встановленням застосунок перевіряє адреси завантаження й повторно звіряє файл із підписаним описом випуску."
+ ],
+ "Не удалось открыть настройки. Проверьте Android System WebView и откройте экран снова.": [
+  "Settings could not open. Check Android System WebView and reopen this screen.",
+  "Не вдалося відкрити налаштування. Перевірте Android System WebView і знову відкрийте цей екран."
+ ],
+ "Экономия трафика. Оформление и бейджи хранятся в кеше до 2 часов. Если основной сервер недоступен, приложение запрашивает резервную копию оформления.": [
+  "Data usage. Profile designs and badges are cached for up to 2 hours. If the main server is unavailable, the app requests a backup copy of profile designs.",
+  "Економія трафіку. Оформлення й бейджі зберігаються в кеші до 2 годин. Якщо основний сервер недоступний, застосунок запитує резервну копію оформлення."
+ ],
+ "Экспорт и импорт настроек": [
+  "Export and import settings",
+  "Експорт та імпорт налаштувань"
+ ],
+ "Общие настройки и параметры текущего аккаунта. Файл не зашифрован и может содержать шрифт, имя питомца и идентификаторы чатов для архива и гирлянд. Храните его у себя. Сессии, пароли, прокси и переписка не переносятся.": [
+  "Global settings and preferences for this account. The file is unencrypted and may contain a font, pet name and chat IDs for the archive and garlands. Keep it private. Sessions, passwords, proxies and messages are excluded.",
+  "Загальні налаштування та параметри поточного акаунта. Файл не зашифрований і може містити шрифт, ім’я улюбленця та ідентифікатори чатів для архіву й гірлянд. Зберігайте його в себе. Сеанси, паролі, проксі та листування не переносяться."
+ ],
+ "Экспорт": [
+  "Export",
+  "Експорт"
+ ],
+ "Импорт": [
+  "Import",
+  "Імпорт"
+ ],
+ "Не удалось перенести настройки. Проверьте файл и доступ к хранилищу.": [
+  "Could not transfer settings. Check the file and storage access.",
+  "Не вдалося перенести налаштування. Перевірте файл і доступ до сховища."
+ ],
+ "Настройки экспортированы": [
+  "Settings exported",
+  "Налаштування експортовано"
+ ],
+ "Восстановить настройки?": [
+  "Restore settings?",
+  "Відновити налаштування?"
+ ],
+ "Изменения параметров": [
+  "Settings changes",
+  "Зміни параметрів"
+ ],
+ "Из них сбросов к исходным значениям": [
+  "Of these, reset to default",
+  "З них скинуто до початкових значень"
+ ],
+ "Шрифт из копии": [
+  "Font from backup",
+  "Шрифт із копії"
+ ],
+ "Стандартный шрифт": [
+  "Default font",
+  "Стандартний шрифт"
+ ],
+ "Общие настройки затронут все аккаунты. Проверьте источник файла. Импорт может изменить приватность мода и уведомления.": [
+  "Global settings affect all accounts. Check the file source. Importing may change mod privacy settings and notifications.",
+  "Загальні налаштування вплинуть на всі акаунти. Перевірте джерело файлу. Імпорт може змінити приватність мода та сповіщення."
+ ],
+ "Восстановить": [
+  "Restore",
+  "Відновити"
+ ],
+ "Настройки восстановлены": [
+  "Settings restored",
+  "Налаштування відновлено"
+ ],
+ "Полностью закройте и снова откройте приложение, чтобы применить все изменения.": [
+  "Fully close and reopen the app to apply all changes.",
+  "Повністю закрийте й знову відкрийте застосунок, щоб застосувати всі зміни."
+ ],
+ "Telegyou и Telegram": [
+  "Telegyou and Telegram",
+  "Telegyou і Telegram"
+ ],
+ "Вход и регистрация. Если проверка номера через Google недоступна, приложение запрашивает другой способ у Telegram. Через 45 секунд без ответа можно повторить попытку. При ошибке двухэтапной проверки кнопка продолжения остаётся доступной.": [
+  "Login and registration. If Google verification is unavailable, the app asks Telegram for another method. Retry after 45 seconds without a response. The continue button stays available if two-step verification fails.",
+  "Вхід і реєстрація. Якщо перевірка номера через Google недоступна, застосунок запитує інший спосіб у Telegram. Через 45 секунд без відповіді можна повторити спробу. Після помилки двоетапної перевірки кнопка продовження залишається доступною."
+ ],
+ "Снег. Снежинки снова появляются после возвращения в приложение. В режиме энергосбережения они падают с пониженной частотой кадров, а при отключённых системных анимациях остаются неподвижными.": [
+  "Snow. Snowflakes reappear when you return to the app. They fall at a lower frame rate in power saving mode and stay still when system animations are off.",
+  "Сніг. Сніжинки знову з’являються після повернення в застосунок. У режимі енергозбереження вони падають зі зниженою частотою кадрів, а за вимкнених системних анімацій залишаються нерухомими."
+ ],
+ "Экспорт и импорт. Сохраните настройки Telegyou и Telegram в файл .tgy вместе со шрифтом и выбором иконки. Перед восстановлением видно, сколько параметров изменится. Пароли, сеансы и переписка в копию не входят.": [
+  "Export and import. Save Telegyou and Telegram settings, your font and icon choice in a .tgy file. Review how many preferences will change before restoring. Passwords, sessions and messages are excluded.",
+  "Експорт та імпорт. Збережіть налаштування Telegyou і Telegram у файл .tgy разом зі шрифтом і вибором іконки. Перед відновленням видно, скільки параметрів зміниться. Паролі, сеанси й листування до копії не входять."
  ]
 }

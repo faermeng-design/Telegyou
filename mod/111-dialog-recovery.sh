@@ -50,13 +50,27 @@ edit("messenger/MessagesController.java", [
         resetFailures = 0;"""),
 ("            resetingDialogs = true;", """            resetingDialogs = true;
             final int generation = ++resetGeneration;
-            final long owner = getUserConfig().getClientUserId();"""),
+            final long owner = getUserConfig().getClientUserId();
+            final java.util.concurrent.atomic.AtomicInteger remaining = new java.util.concurrent.atomic.AtomicInteger(2);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (generation != resetGeneration || !resetingDialogs) return;
+                loadingDialogs.clear();
+                pageFailures.clear();
+            });
+            Utilities.stageQueue.postRunnable(() -> {
+                if (remaining.get()>0 && resetingDialogs && generation==resetGeneration
+                        && owner!=0 && owner==getUserConfig().getClientUserId()) {
+                    failDialogReset(generation,owner,true);
+                }
+            }, 25000);"""),
 ("                if (response != null) {\n                    resetDialogsPinned = (TLRPC.TL_messages_peerDialogs) response;", """                if (generation != resetGeneration) return;
+                remaining.decrementAndGet();
                 if (error != null || !(response instanceof TLRPC.TL_messages_peerDialogs)) {
                     failDialogReset(generation, owner, error == null || error.code < 0 || error.code >= 500);
                 } else {
                     resetDialogsPinned = (TLRPC.TL_messages_peerDialogs) response;"""),
 ("                if (error == null) {\n                    resetDialogsAll = (TLRPC.messages_Dialogs) response;", """                if (generation != resetGeneration) return;
+                remaining.decrementAndGet();
                 if (error != null || !(response instanceof TLRPC.messages_Dialogs)) {
                     failDialogReset(generation, owner, error == null || error.code < 0 || error.code >= 500);
                 } else {
@@ -67,27 +81,46 @@ edit("messenger/MessagesController.java", [
                 applyDialogsNotificationsSettings"""),
 ("            getConnectionsManager().sendRequest(req, (response, error) -> {\n                if (error == null) {\n                    TLRPC.messages_Dialogs dialogsRes = (TLRPC.messages_Dialogs) response;", """            final long pageOwner = getUserConfig().getClientUserId();
             final int pageGeneration = resetGeneration;
-            getConnectionsManager().sendRequest(req, (response, error) -> {
-                if (pageOwner != getUserConfig().getClientUserId()) return;
+            final java.util.concurrent.atomic.AtomicBoolean pendingPage = new java.util.concurrent.atomic.AtomicBoolean(true);
+            final java.util.function.Consumer<Boolean> pageFailed = retryable -> {
+                if (pageGeneration != resetGeneration || pageOwner != getUserConfig().getClientUserId()) return;
+                loadingDialogs.put(folderId, false);
+                int failures = pageFailures.get(folderId) + 1;
+                pageFailures.put(folderId, failures);
+                if (!retryable || failures > 2) return;
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (pageGeneration == resetGeneration && pageOwner != 0
+                            && getUserConfig().getClientUserId() == pageOwner
+                            && pageFailures.get(folderId) == failures && !loadingDialogs.get(folderId)
+                            && !serverDialogsEndReached.get(folderId)) {
+                        loadDialogs(folderId, offset, count, false, onEmptyCallback);
+                    }
+                }, failures == 1 ? 3000 : 12000);
+            };
+            final int pageToken = getConnectionsManager().sendRequest(req, (response, error) -> {
+                if (!pendingPage.compareAndSet(true,false) || pageGeneration != resetGeneration ||
+                        pageOwner != getUserConfig().getClientUserId()) return;
                 if (error != null || !(response instanceof TLRPC.messages_Dialogs)) {
-                    AndroidUtilities.runOnUIThread(() -> {
-                        if (pageOwner != getUserConfig().getClientUserId()) return;
-                        loadingDialogs.put(folderId, false);
-                        int failures = pageFailures.get(folderId) + 1;
-                        pageFailures.put(folderId, failures);
-                        if (failures > 2 || (error != null && error.code >= 0 && error.code < 500)) return;
-                        AndroidUtilities.runOnUIThread(() -> {
-                            if (pageGeneration == resetGeneration && pageOwner != 0
-                                    && getUserConfig().getClientUserId() == pageOwner
-                                    && pageFailures.get(folderId) == failures && !loadingDialogs.get(folderId)
-                                    && !serverDialogsEndReached.get(folderId)) {
-                                loadDialogs(folderId, offset, count, false, onEmptyCallback);
-                            }
-                        }, failures == 1 ? 3000 : 12000);
-                    });
+                    AndroidUtilities.runOnUIThread(() -> pageFailed.accept(error == null || error.code < 0
+                            || error.code == 408 || error.code >= 500));
                 } else {
-                    AndroidUtilities.runOnUIThread(() -> pageFailures.delete(folderId));
-                    TLRPC.messages_Dialogs dialogsRes = (TLRPC.messages_Dialogs) response;""")
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (pageGeneration==resetGeneration) pageFailures.delete(folderId);
+                    });
+                    TLRPC.messages_Dialogs dialogsRes = (TLRPC.messages_Dialogs) response;"""),
+("""                        AndroidUtilities.runOnUIThread(onEmptyCallback);
+                    }
+                }
+            });""", """                        AndroidUtilities.runOnUIThread(onEmptyCallback);
+                    }
+                }
+            });
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!pendingPage.compareAndSet(true,false) || pageGeneration != resetGeneration
+                        || pageOwner != getUserConfig().getClientUserId()) return;
+                getConnectionsManager().cancelRequest(pageToken,true);
+                pageFailed.accept(true);
+            }, 20000);""")
 ])
 
 edit("ui/DialogsActivity.java", [

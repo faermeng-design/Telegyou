@@ -530,6 +530,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     @Override
     public void onFragmentDestroy() {
+        cancelSmsCheck();
         super.onFragmentDestroy();
         for (int a = 0; a < views.length; a++) {
             if (views[a] != null) {
@@ -1376,7 +1377,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         if (!doneButtonVisible[currentDoneType]) {
             return;
         }
-        if (radialProgressView.getTag() != null) {
+        if (radialProgressView.getTag() != null || (currentViewNum == VIEW_PHONE_INPUT
+                && doneProgressVisible[currentDoneType] && (progressRequestId != 0 || isRequestingFirebaseSms))) {
+            final int pendingPage = currentViewNum;
+            final int pendingSms = smsGeneration;
+            final int pendingRequest = progressRequestId;
             if (getParentActivity() == null) {
                 return;
             }
@@ -1385,6 +1390,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             builder.setMessage(getString("StopLoading", R.string.StopLoading));
             builder.setPositiveButton(getString("WaitMore", R.string.WaitMore), null);
             builder.setNegativeButton(getString("Stop", R.string.Stop), (dialogInterface, i) -> {
+                if (pendingPage != currentViewNum || pendingSms != smsGeneration || pendingRequest != progressRequestId) return;
+                cancelSmsCheck();
                 views[currentViewNum].onCancelPressed();
                 needHideProgress(true);
             });
@@ -1530,6 +1537,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     }
 
     public void setPage(@ViewNumber int page, boolean animated, Bundle params, boolean back) {
+        if (isRequestingFirebaseSms) {
+            cancelSmsCheck();
+            needHideProgress(true);
+        }
         boolean needFloatingButton = page == VIEW_PHONE_INPUT || page == VIEW_REGISTER || page == VIEW_PASSWORD ||
                 page == VIEW_NEW_PASSWORD_STAGE_1 || page == VIEW_NEW_PASSWORD_STAGE_2 || page == VIEW_ADD_EMAIL || page == VIEW_CODE_PHRASE || page == VIEW_CODE_WORD;
         if (page == currentViewNum) {
@@ -1723,13 +1734,56 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         fillNextCodeParams(params, res, true);
     }
 
-    private void resendCodeFromSafetyNet(Bundle params, TLRPC.auth_SentCode res, String reason) {
-        if (!isRequestingFirebaseSms) {
-            return;
-        }
-        needHideProgress(false);
-        isRequestingFirebaseSms = false;
+    // Both verification and Telegram's fallback can outlive the screen that started them.
+    // Own their callbacks on the UI thread, independently of the first sendCode request.
+    private int smsGeneration;
+    private Runnable smsDeadline;
 
+    private void cancelSmsCheck() {
+        ++smsGeneration;
+        isRequestingFirebaseSms = false;
+        if (smsDeadline != null) {
+            AndroidUtilities.cancelRunOnUIThread(smsDeadline);
+            smsDeadline = null;
+        }
+    }
+
+    private int beginSmsCheck() {
+        cancelSmsCheck();
+        final int generation = smsGeneration;
+        isRequestingFirebaseSms = true;
+        smsDeadline = () -> {
+            if (generation != smsGeneration) return;
+            cancelSmsCheck();
+            needHideProgress(true);
+            if (getParentActivity() != null && !getParentActivity().isFinishing()) {
+                needShowAlert(getString(R.string.AppName), getString(R.string.ErrorOccurred) + " (TIMEOUT)");
+            }
+        };
+        AndroidUtilities.runOnUIThread(smsDeadline, 45000);
+        return generation;
+    }
+
+    private void requestVerifiedSms(int generation, Bundle params, TLRPC.auth_SentCode res,
+                                    boolean animate, TLRPC.TL_auth_requestFirebaseSms req, String failure) {
+        if (generation != smsGeneration) return;
+        progressRequestId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) ->
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (generation != smsGeneration) return;
+                    if (response instanceof TLRPC.TL_boolTrue) {
+                        cancelSmsCheck();
+                        needHideProgress(false);
+                        res.type.verifiedFirebase = true;
+                        fillNextCodeParams(params, res, animate);
+                    } else {
+                        resendCodeFromSafetyNet(generation, params, res, failure);
+                    }
+                }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
+    }
+
+    private void resendCodeFromSafetyNet(int generation, Bundle params, TLRPC.auth_SentCode res, String reason) {
+        if (generation != smsGeneration || !isRequestingFirebaseSms) return;
+        final int fallback = beginSmsCheck();
         TLRPC.TL_auth_resendCode req = new TLRPC.TL_auth_resendCode();
         req.phone_number = params.getString("phoneFormated");
         req.phone_code_hash = res.phone_code_hash;
@@ -1737,17 +1791,21 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             req.flags |= 1;
             req.reason = reason;
         }
-        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
-            if (response != null && !(((TLRPC.auth_SentCode) response).type instanceof TLRPC.TL_auth_sentCodeTypeFirebaseSms)) {
-                AndroidUtilities.runOnUIThread(() -> fillNextCodeParams(params, (TLRPC.auth_SentCode) response));
-            } else {
+        progressRequestId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) ->
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (getParentActivity() == null || getParentActivity().isFinishing() || getContext() == null) {
+                    if (fallback != smsGeneration) return;
+                    cancelSmsCheck();
+                    needHideProgress(false);
+                    if (getParentActivity() == null || getParentActivity().isFinishing() || getContext() == null) return;
+                    if (response instanceof TLRPC.auth_SentCode
+                            && !(((TLRPC.auth_SentCode) response).type instanceof TLRPC.TL_auth_sentCodeTypeFirebaseSms)) {
+                        fillNextCodeParams(params, (TLRPC.auth_SentCode) response);
                         return;
                     }
+                    boolean flood = error != null && error.text != null && error.text.startsWith("FLOOD_WAIT");
                     new AlertDialog.Builder(getContext())
                             .setTitle(getString(R.string.RestorePasswordNoEmailTitle))
-                            .setMessage(getString(R.string.SafetyNetErrorOccurred))
+                            .setMessage(getString(flood ? R.string.FloodWait : R.string.SafetyNetErrorOccurred))
                             .setPositiveButton(getString(R.string.OK), (dialog, which) -> {
                                 forceDisableSafetyNet = true;
                                 if (currentViewNum != VIEW_PHONE_INPUT) {
@@ -1755,9 +1813,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                 }
                             })
                             .show();
-                });
-            }
-        }, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
+                }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
     }
 
     public static String errorString(Throwable e) {
@@ -1790,8 +1846,118 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         fillNextCodeParams(params, res, true);
     }
 
+    private void startSmsVerification(int generation, Bundle params, TLRPC.auth_SentCode res, boolean animate) {
+        if (PushListenerController.GooglePushListenerServiceProvider.INSTANCE.hasServices()
+                && (res.type.play_integrity_nonce != null || res.type.nonce != null)) {
+            TLRPC.TL_auth_sentCodeTypeFirebaseSms r = (TLRPC.TL_auth_sentCodeTypeFirebaseSms) res.type;
+            final String phone = params.getString("phoneFormated");
+            if (r.play_integrity_nonce != null) {
+                IntegrityManager integrityManager = IntegrityManagerFactory.create(getContext());
+                final String nonce = new String(Base64.encode(r.play_integrity_nonce, Base64.URL_SAFE | Base64.NO_WRAP));
+                Task<IntegrityTokenResponse> integrityTokenResponse = integrityManager.requestIntegrityToken(IntegrityTokenRequest.builder().setNonce(nonce).setCloudProjectNumber(r.play_integrity_project_id).build());
+                integrityTokenResponse
+                    .addOnSuccessListener(result -> {
+                        if (generation != smsGeneration) return;
+                        final String token = result.token();
+
+                        if (token == null) {
+                            FileLog.d("Resend firebase sms because integrity token = null");
+                            resendCodeFromSafetyNet(generation, params, res, "PLAYINTEGRITY_TOKEN_NULL");
+                            return;
+                        }
+
+                        TLRPC.TL_auth_requestFirebaseSms req = new TLRPC.TL_auth_requestFirebaseSms();
+                        req.phone_number = phone;
+                        req.phone_code_hash = res.phone_code_hash;
+                        req.play_integrity_token = token;
+                        req.flags |= 4;
+
+                        requestVerifiedSms(generation, params, res, animate, req, "PLAYINTEGRITY_REQUESTFIREBASESMS_FALSE");
+                    })
+                    .addOnFailureListener(e -> {
+                        final String reason = "PLAYINTEGRITY_EXCEPTION_" + errorString(e);
+                        FileLog.e("{"+reason+"} Resend firebase sms because integrity threw error", e);
+                        resendCodeFromSafetyNet(generation, params, res, reason);
+                    });
+            } else {
+                SafetyNet.getClient(ApplicationLoader.applicationContext).attest(res.type.nonce, BuildVars.SAFETYNET_KEY)
+                .addOnSuccessListener(attestationResponse -> {
+                    if (generation != smsGeneration) return;
+                    String jws = attestationResponse.getJwsResult();
+
+                    if (jws != null) {
+                        TLRPC.TL_auth_requestFirebaseSms req = new TLRPC.TL_auth_requestFirebaseSms();
+                        req.phone_number = phone;
+                        req.phone_code_hash = res.phone_code_hash;
+                        req.safety_net_token = jws;
+                        req.flags |= 1;
+
+                        String[] spl = jws.split("\\.");
+                        if (spl.length >= 2) {
+                            try {
+                                JSONObject obj = new JSONObject(new String(Base64.decode(spl[1].getBytes(StandardCharsets.UTF_8), 0)));
+                                final boolean basicIntegrity = obj.optBoolean("basicIntegrity");
+                                final boolean ctsProfileMatch = obj.optBoolean("ctsProfileMatch");
+                                if (basicIntegrity && ctsProfileMatch) {
+                                    requestVerifiedSms(generation, params, res, animate, req, "SAFETYNET_REQUESTFIREBASESMS_FALSE");
+                                } else {
+                                    if (!basicIntegrity && !ctsProfileMatch) {
+                                        FileLog.d("{SAFETYNET_BASICINTEGRITY_CTSPROFILEMATCH_FALSE} Resend firebase sms because ctsProfileMatch = false and basicIntegrity = false");
+                                        resendCodeFromSafetyNet(generation, params, res, "SAFETYNET_BASICINTEGRITY_CTSPROFILEMATCH_FALSE");
+                                    } else if (!basicIntegrity) {
+                                        FileLog.d("{SAFETYNET_BASICINTEGRITY_FALSE} Resend firebase sms because basicIntegrity = false");
+                                        resendCodeFromSafetyNet(generation, params, res, "SAFETYNET_BASICINTEGRITY_FALSE");
+                                    } else if (!ctsProfileMatch) {
+                                        FileLog.d("{SAFETYNET_CTSPROFILEMATCH_FALSE} Resend firebase sms because ctsProfileMatch = false");
+                                        resendCodeFromSafetyNet(generation, params, res, "SAFETYNET_CTSPROFILEMATCH_FALSE");
+                                    }
+                                }
+                            } catch (JSONException | IllegalArgumentException e) {
+                                FileLog.e(e);
+
+                                FileLog.d("{SAFETYNET_JSON_EXCEPTION} Resend firebase sms because of exception");
+                                resendCodeFromSafetyNet(generation, params, res, "SAFETYNET_JSON_EXCEPTION");
+                            }
+                        } else {
+                            FileLog.d("{SAFETYNET_CANT_SPLIT} Resend firebase sms because can't split JWS token");
+                            resendCodeFromSafetyNet(generation, params, res, "SAFETYNET_CANT_SPLIT");
+                        }
+                    } else {
+                        FileLog.d("{SAFETYNET_NULL_JWS} Resend firebase sms because JWS = null");
+                        resendCodeFromSafetyNet(generation, params, res, "SAFETYNET_NULL_JWS");
+                    }
+                })
+                .addOnFailureListener(e -> {
+                    FileLog.e(e);
+
+                    final String reason = "SAFETYNET_EXCEPTION_" + errorString(e);
+                    FileLog.d("{"+reason+"} Resend firebase sms because of safetynet exception");
+                    resendCodeFromSafetyNet(generation, params, res, reason);
+                });
+            }
+        } else {
+            FileLog.d("{GOOGLE_PLAY_SERVICES_NOT_AVAILABLE} Resend firebase sms because firebase is not available");
+            resendCodeFromSafetyNet(generation, params, res, "GOOGLE_PLAY_SERVICES_NOT_AVAILABLE");
+        }
+    }
+
     private boolean isRequestingFirebaseSms;
     private void fillNextCodeParams(Bundle params, TLRPC.auth_SentCode res, boolean animate) {
+        if (res instanceof TLRPC.TL_auth_sentCodeSuccess) {
+            final TLRPC.auth_Authorization auth = ((TLRPC.TL_auth_sentCodeSuccess) res).authorization;
+            if (auth instanceof TLRPC.TL_auth_authorizationSignUpRequired) {
+                final TLRPC.TL_auth_authorizationSignUpRequired authorization = (TLRPC.TL_auth_authorizationSignUpRequired) auth;
+                if (authorization.terms_of_service != null) {
+                    currentTermsOfService = authorization.terms_of_service;
+                }
+                setPage(VIEW_REGISTER, true, params, false);
+            } else if (auth instanceof TLRPC.TL_auth_authorization) {
+                onAuthSuccess((TLRPC.TL_auth_authorization) auth);
+            } else {
+                needShowAlert(getString(R.string.AppName), getString(R.string.ErrorOccurred));
+            }
+            return;
+        }
         if (res instanceof TLRPC.TL_auth_sentCodePaymentRequired) {
             final TLRPC.TL_auth_sentCodePaymentRequired auth = (TLRPC.TL_auth_sentCodePaymentRequired) res;
             params.putString("product", auth.store_product);
@@ -1804,121 +1970,18 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             setPage(VIEW_PAY, true, params, true);
             return;
         }
-        if (res.type instanceof TLRPC.TL_auth_sentCodeTypeFirebaseSms && !res.type.verifiedFirebase && !isRequestingFirebaseSms) {
-            if (PushListenerController.GooglePushListenerServiceProvider.INSTANCE.hasServices()) {
-                TLRPC.TL_auth_sentCodeTypeFirebaseSms r = (TLRPC.TL_auth_sentCodeTypeFirebaseSms) res.type;
-                needShowProgress(0);
-                isRequestingFirebaseSms = true;
-                final String phone = params.getString("phoneFormated");
-                if (r.play_integrity_nonce != null) {
-                    IntegrityManager integrityManager = IntegrityManagerFactory.create(getContext());
-                    final String nonce = new String(Base64.encode(r.play_integrity_nonce, Base64.URL_SAFE));
-                    FileLog.d("getting classic integrity with nonce = " + nonce);
-                    Task<IntegrityTokenResponse> integrityTokenResponse = integrityManager.requestIntegrityToken(IntegrityTokenRequest.builder().setNonce(nonce).setCloudProjectNumber(r.play_integrity_project_id).build());
-                    integrityTokenResponse
-                        .addOnSuccessListener(result -> {
-                            final String token = result.token();
-
-                            if (token == null) {
-                                FileLog.d("Resend firebase sms because integrity token = null");
-                                resendCodeFromSafetyNet(params, res, "PLAYINTEGRITY_TOKEN_NULL");
-                                return;
-                            }
-
-                            TLRPC.TL_auth_requestFirebaseSms req = new TLRPC.TL_auth_requestFirebaseSms();
-                            req.phone_number = phone;
-                            req.phone_code_hash = res.phone_code_hash;
-                            req.play_integrity_token = token;
-                            req.flags |= 4;
-
-                            ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
-                                if (response instanceof TLRPC.TL_boolTrue) {
-                                    needHideProgress(false);
-                                    isRequestingFirebaseSms = false;
-                                    res.type.verifiedFirebase = true;
-                                    AndroidUtilities.runOnUIThread(() -> fillNextCodeParams(params, res, animate));
-                                } else {
-                                    FileLog.d("{PLAYINTEGRITY_REQUESTFIREBASESMS_FALSE} Resend firebase sms because auth.requestFirebaseSms = false");
-                                    resendCodeFromSafetyNet(params, res, "PLAYINTEGRITY_REQUESTFIREBASESMS_FALSE");
-                                }
-                            }, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
-                        })
-                        .addOnFailureListener(e -> {
-                            final String reason = "PLAYINTEGRITY_EXCEPTION_" + errorString(e);
-                            FileLog.e("{"+reason+"} Resend firebase sms because integrity threw error", e);
-                            resendCodeFromSafetyNet(params, res, reason);
-                        });
-                } else {
-                    SafetyNet.getClient(ApplicationLoader.applicationContext).attest(res.type.nonce, BuildVars.SAFETYNET_KEY)
-                    .addOnSuccessListener(attestationResponse -> {
-                        String jws = attestationResponse.getJwsResult();
-
-                        if (jws != null) {
-                            TLRPC.TL_auth_requestFirebaseSms req = new TLRPC.TL_auth_requestFirebaseSms();
-                            req.phone_number = phone;
-                            req.phone_code_hash = res.phone_code_hash;
-                            req.safety_net_token = jws;
-                            req.flags |= 1;
-
-                            String[] spl = jws.split("\\.");
-                            if (spl.length > 0) {
-                                try {
-                                    JSONObject obj = new JSONObject(new String(Base64.decode(spl[1].getBytes(StandardCharsets.UTF_8), 0)));
-                                    final boolean basicIntegrity = obj.optBoolean("basicIntegrity");
-                                    final boolean ctsProfileMatch = obj.optBoolean("ctsProfileMatch");
-                                    if (basicIntegrity && ctsProfileMatch) {
-                                        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
-                                            if (response instanceof TLRPC.TL_boolTrue) {
-                                                needHideProgress(false);
-                                                isRequestingFirebaseSms = false;
-                                                res.type.verifiedFirebase = true;
-                                                AndroidUtilities.runOnUIThread(() -> fillNextCodeParams(params, res, animate));
-                                            } else {
-                                                FileLog.d("{SAFETYNET_REQUESTFIREBASESMS_FALSE} Resend firebase sms because auth.requestFirebaseSms = false");
-                                                resendCodeFromSafetyNet(params, res, "SAFETYNET_REQUESTFIREBASESMS_FALSE");
-                                            }
-                                        }, ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
-                                    } else {
-                                        if (!basicIntegrity && !ctsProfileMatch) {
-                                            FileLog.d("{SAFETYNET_BASICINTEGRITY_CTSPROFILEMATCH_FALSE} Resend firebase sms because ctsProfileMatch = false and basicIntegrity = false");
-                                            resendCodeFromSafetyNet(params, res, "SAFETYNET_BASICINTEGRITY_CTSPROFILEMATCH_FALSE");
-                                        } else if (!basicIntegrity) {
-                                            FileLog.d("{SAFETYNET_BASICINTEGRITY_FALSE} Resend firebase sms because basicIntegrity = false");
-                                            resendCodeFromSafetyNet(params, res, "SAFETYNET_BASICINTEGRITY_FALSE");
-                                        } else if (!ctsProfileMatch) {
-                                            FileLog.d("{SAFETYNET_CTSPROFILEMATCH_FALSE} Resend firebase sms because ctsProfileMatch = false");
-                                            resendCodeFromSafetyNet(params, res, "SAFETYNET_CTSPROFILEMATCH_FALSE");
-                                        }
-                                    }
-                                } catch (JSONException e) {
-                                    FileLog.e(e);
-
-                                    FileLog.d("{SAFETYNET_JSON_EXCEPTION} Resend firebase sms because of exception");
-                                    resendCodeFromSafetyNet(params, res, "SAFETYNET_JSON_EXCEPTION");
-                                }
-                            } else {
-                                FileLog.d("{SAFETYNET_CANT_SPLIT} Resend firebase sms because can't split JWS token");
-                                resendCodeFromSafetyNet(params, res, "SAFETYNET_CANT_SPLIT");
-                            }
-                        } else {
-                            FileLog.d("{SAFETYNET_NULL_JWS} Resend firebase sms because JWS = null");
-                            resendCodeFromSafetyNet(params, res, "SAFETYNET_NULL_JWS");
-                        }
-                    })
-                    .addOnFailureListener(e -> {
-                        FileLog.e(e);
-
-                        final String reason = "SAFETYNET_EXCEPTION_" + errorString(e);
-                        FileLog.d("{"+reason+"} Resend firebase sms because of safetynet exception");
-                        resendCodeFromSafetyNet(params, res, reason);
-                    });
-                }
-            } else {
-                FileLog.d("{GOOGLE_PLAY_SERVICES_NOT_AVAILABLE} Resend firebase sms because firebase is not available");
-                resendCodeFromSafetyNet(params, res, "GOOGLE_PLAY_SERVICES_NOT_AVAILABLE");
+        if (res.type instanceof TLRPC.TL_auth_sentCodeTypeFirebaseSms && !res.type.verifiedFirebase) {
+            if (isRequestingFirebaseSms) return;
+            needShowProgress(0);
+            final int generation = beginSmsCheck();
+            try {
+                startSmsVerification(generation, params, res, animate);
+            } catch (RuntimeException unavailable) {
+                resendCodeFromSafetyNet(generation, params, res, "GOOGLE_PLAY_SERVICES_NOT_AVAILABLE");
             }
             return;
         }
+
 
         params.putString("phoneHash", res.phone_code_hash);
         if (res.next_type instanceof TLRPC.TL_auth_codeTypeCall) {
@@ -1985,6 +2048,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     params.putString("beginning", res.type.beginning);
                 }
                 setPage(VIEW_CODE_PHRASE, animate, params, false);
+            } else {
+                needHideProgress(false);
+                needShowAlert(getString(R.string.AppName), getString(R.string.UpdateAppAlert));
             }
         }
     }
@@ -3093,28 +3159,19 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     return;
                 }
                 if (error == null) {
-                    if (response instanceof TLRPC.TL_auth_sentCodeSuccess) {
-                        final TLRPC.auth_Authorization auth = ((TLRPC.TL_auth_sentCodeSuccess) response).authorization;
-                        if (auth instanceof TLRPC.TL_auth_authorizationSignUpRequired) {
-                            final TLRPC.TL_auth_authorizationSignUpRequired authorization = (TLRPC.TL_auth_authorizationSignUpRequired) auth;
-                            if (authorization.terms_of_service != null) {
-                                currentTermsOfService = authorization.terms_of_service;
-                            }
-                            setPage(VIEW_REGISTER, true, params, false);
-                        } else {
-                            onAuthSuccess((TLRPC.TL_auth_authorization) auth);
-                        }
-                    } else {
-                        fillNextCodeParams(params, (TLRPC.auth_SentCode) response);
-                    }
+                    fillNextCodeParams(params, (TLRPC.auth_SentCode) response);
                 } else {
                     if (error.text != null) {
                         if (error.text.contains("SESSION_PASSWORD_NEEDED")) {
                             TL_account.getPassword req2 = new TL_account.getPassword();
-                            ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
-                                nextPressed = false;
-                                showDoneButton(false, true);
-                                if (error1 == null) {
+                            nextPressed = true;
+                            final int passwordAttempt = ++sendCodeAttempt;
+                            int passwordRequest = ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
+                                if (passwordAttempt != sendCodeAttempt) return;
+                                clearSendCodeAttempt();
+                                if (getParentActivity() == null || currentViewNum != VIEW_PHONE_INPUT || views[currentViewNum] != this) return;
+                                needHideProgress(false);
+                                if (error1 == null && response1 instanceof TL_account.Password) {
                                     TL_account.Password password = (TL_account.Password) response1;
                                     if (!TwoStepVerificationActivity.canHandleCurrentPassword(password, true)) {
                                         AlertsCreator.showUpdateAppAlert(getParentActivity(), getString("UpdateAppAlert", R.string.UpdateAppAlert), true);
@@ -3127,9 +3184,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                     bundle.putString("phoneFormated", phone);
                                     setPage(VIEW_PASSWORD, true, bundle, false);
                                 } else {
-                                    needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), error1.text);
+                                    needShowAlert(getString(R.string.RestorePasswordNoEmailTitle),
+                                            error1 == null || TextUtils.isEmpty(error1.text) ? getString(R.string.ErrorOccurred) : error1.text);
                                 }
                             }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
+                            watchPhoneRequest(passwordAttempt, passwordRequest);
+                            return;
                         } else if (error.text.contains("PHONE_NUMBER_INVALID")) {
                             needShowInvalidAlert(LoginActivity.this, phone, phoneInputData, false);
                         } else if (error.text.contains("PHONE_PASSWORD_FLOOD")) {
@@ -3155,6 +3215,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     needHideProgress(false);
                 }
             }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagTryDifferentDc | ConnectionsManager.RequestFlagEnableUnauthorized);
+            watchPhoneRequest(attempt, reqId);
+        }
+
+        private void watchPhoneRequest(int attempt, int reqId) {
             needShowProgress(reqId);
             sendCodeTimeout = () -> {
                 if (attempt != sendCodeAttempt) return;
@@ -3319,6 +3383,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         @Override
         public void onDestroyActivity() {
+            clearSendCodeAttempt();
             super.onDestroyActivity();
             if (cancelRequestingPasskey != null) {
                 cancelRequestingPasskey.run();
@@ -3428,7 +3493,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         private boolean canStartAutoLogin() {
             final Activity activity = getParentActivity();
-            return !fpnvDestroyed && !nextPressed && currentViewNum == VIEW_PHONE_INPUT && activity != null && !activity.isFinishing();
+            return !fpnvDestroyed && !nextPressed && !isRequestingFirebaseSms && currentViewNum == VIEW_PHONE_INPUT && activity != null && !activity.isFinishing();
         }
 
         private void requestLoginViaFirebasePhoneNumberVerification() {
@@ -9291,7 +9356,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             nextCodeAuth = null;
             nextPressed = false;
             isResendingCode = false;
-            isRequestingFirebaseSms = false;
+            cancelSmsCheck();
             timeText.invalidate();
 
             final int a = currentType == AUTH_TYPE_WORD ? 0 : 1;

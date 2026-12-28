@@ -43,20 +43,42 @@ fail = 'NotificationCenter.loadingMessagesFailed, classGuid, req, error)'
 assert block.count(fail) == 2
 s = s[:start] + block.replace(fail,fail[:-1]+', loadIndex)') + s[end:]
 
+# On a stalled peer lookup, retry history directly with the original unread mode.
+anchor='    private void loadMessagesInternal(long dialogId,'
+s=once(s,anchor,'''    public void retryTelegyouHistory(long dialogId, long mergeId, boolean info, int count,
+                                      int guid, int index, boolean topic) {
+        loadMessagesInternal(dialogId,mergeId,info,count,0,0,false,0,guid,LOAD_FROM_UNREAD,
+                0,0,0L,index,0,0,0,false,0,false,true,topic,null,0L);
+    }
+
+'''+anchor)
 anchor = '    public void firstLoadMessages() {'
 c = once(c,anchor,to_ascii('''    private int telegyouHistoryIndex = -1, telegyouHistoryAttempts;
     private long telegyouHistoryDialog;
-    private boolean telegyouHistoryOffline;
+    private boolean telegyouHistoryOffline, telegyouHistoryPaused, telegyouHistoryPrompt;
+    private final Runnable telegyouHistoryTimeout = this::telegyouExpired;
+
+    private void telegyouArmHistory() {
+        AndroidUtilities.cancelRunOnUIThread(telegyouHistoryTimeout);
+        AndroidUtilities.runOnUIThread(telegyouHistoryTimeout, 15000);
+    }
+
+    private void telegyouExpired() {
+        if (telegyouWaitingHistory()) telegyouHistoryFailed(telegyouHistoryIndex,null);
+    }
+
     private final Runnable telegyouHistoryRetry = this::telegyouRetryHistory;
 
     private boolean telegyouWaitingHistory() {
         return telegyouHistoryIndex >= 0 && dialog_id == telegyouHistoryDialog &&
                 firstLoading && messages.isEmpty() && waitingForLoad.contains(telegyouHistoryIndex)
-                && chatMode == MODE_DEFAULT && !isThreadChat() && currentEncryptedChat == null;
+                && chatMode == MODE_DEFAULT && threadMessageId==0 && !isThreadChat() && currentEncryptedChat == null;
     }
 
     private void telegyouStopHistory() {
         AndroidUtilities.cancelRunOnUIThread(telegyouHistoryRetry);
+        AndroidUtilities.cancelRunOnUIThread(telegyouHistoryTimeout);
+        telegyouHistoryPaused = telegyouHistoryPrompt = false;
         telegyouHistoryIndex = -1;
         telegyouHistoryOffline = false;
         telegyouHistoryAttempts = 0;
@@ -64,25 +86,31 @@ c = once(c,anchor,to_ascii('''    private int telegyouHistoryIndex = -1, telegyo
 
     private void telegyouRetryHistory() {
         if (!telegyouWaitingHistory()) return;
+        if (isPaused) { telegyouHistoryPaused=true; return; }
+        telegyouHistoryPaused=false;
         int state = getConnectionsManager().getConnectionState();
         telegyouHistoryOffline = state != ConnectionsManager.ConnectionStateConnected
                 && state != ConnectionsManager.ConnectionStateUpdating;
         if (telegyouHistoryOffline) return;
+        AndroidUtilities.cancelRunOnUIThread(telegyouHistoryRetry);
         waitingForLoad.remove(Integer.valueOf(telegyouHistoryIndex));
         telegyouHistoryIndex = lastLoadIndex++;
         waitingForLoad.add(telegyouHistoryIndex);
-        getMessagesController().loadMessages(dialog_id, mergeDialogId, loadInfo, initialMessagesSize,
-                0, 0, false, 0, classGuid, MessagesController.LOAD_FROM_UNREAD, 0, chatMode,
-                threadMessageId, replyMaxReadId, telegyouHistoryIndex, isTopic);
+        telegyouArmHistory();
+        getMessagesController().retryTelegyouHistory(dialog_id,mergeDialogId,loadInfo,
+                initialMessagesSize,classGuid,telegyouHistoryIndex,isTopic);
     }
 
     private void telegyouHistoryFailed(int index, TLRPC.TL_error error) {
         if (index != telegyouHistoryIndex || !telegyouWaitingHistory()) return;
-        boolean temporary = error.code < 0 || error.code >= 500 || error.code == 408;
-        if (!temporary) return;
+        AndroidUtilities.cancelRunOnUIThread(telegyouHistoryTimeout);
+        boolean temporary = error==null || error.code < 0 || error.code >= 500 || error.code == 408;
+        if (!temporary) { telegyouStopHistory(); return; }
         AndroidUtilities.cancelRunOnUIThread(telegyouHistoryRetry);
         if (telegyouHistoryAttempts < 2) {
             AndroidUtilities.runOnUIThread(telegyouHistoryRetry, ++telegyouHistoryAttempts == 1 ? 1500 : 4500);
+        } else if (isPaused) {
+            telegyouHistoryPaused=telegyouHistoryPrompt=true;
         } else if (getParentActivity() != null && !isPaused) {
             AlertDialog.Builder retry = new AlertDialog.Builder(getParentActivity(), themeDelegate);
             retry.setMessage(org.telegram.messenger.TelegyouLang.t("Не удалось загрузить историю чата. Проверь подключение и попробуй снова."));
@@ -103,9 +131,10 @@ anchor='        firstMessagesLoaded = true;\n        final Runnable load = () ->
 c=once(c,anchor,anchor+'''
             telegyouStopHistory();
             if (chatMode == MODE_DEFAULT && !historyPreloaded && startLoadFromDate == 0 &&
-                    startLoadFromMessageId == 0 && !isThreadChat() && currentEncryptedChat == null) {
+                    startLoadFromMessageId == 0 && threadMessageId==0 && !isThreadChat() && currentEncryptedChat == null) {
                 telegyouHistoryIndex = lastLoadIndex;
                 telegyouHistoryDialog = dialog_id;
+                telegyouArmHistory();
             }''')
 anchor='    public void onFragmentDestroy() {'
 c=once(c,anchor,anchor+'\n        telegyouStopHistory();')
@@ -119,9 +148,21 @@ c=c[:pos]+'''                if (args.length > 3 && args[3] instanceof Integer &
 '''+c[pos:]
 anchor='        } else if (id == NotificationCenter.didUpdateConnectionState) {\n            int state = ConnectionsManager.getInstance(account).getConnectionState();'
 c=once(c,anchor,anchor+'''
-            if (account == currentAccount && telegyouHistoryOffline && state == ConnectionsManager.ConnectionStateConnected) {
+            if (account == currentAccount && telegyouHistoryOffline &&
+                    (state == ConnectionsManager.ConnectionStateConnected || state == ConnectionsManager.ConnectionStateUpdating)) {
                 telegyouRetryHistory();
             }''')
+anchor='        activityResumeTime = System.currentTimeMillis();'
+c=once(c,anchor,anchor+'''
+        if ((telegyouHistoryPaused || telegyouHistoryOffline) && telegyouWaitingHistory()) {
+            AndroidUtilities.cancelRunOnUIThread(telegyouHistoryRetry);
+            if (telegyouHistoryPrompt) {
+                telegyouHistoryPaused=telegyouHistoryPrompt=false;
+                telegyouExpired();
+            } else {
+                AndroidUtilities.runOnUIThread(telegyouHistoryRetry, 250);
+            }
+        }''')
 mc.write_text(s)
 chat.write_text(c)
 PY

@@ -51,7 +51,7 @@ public final class TelegyouBadgeImage {
     }
 
     public static boolean preferBundled(String key) {
-        return TelegyouPersonalGoal.KEY.equals(key) || "end_2026".equals(key) || "official".equals(key) || "developer".equals(key);
+        return bundled(key)!=0;
     }
 
     public static void load(Context context, String key, String url, ImageView target, int maxPixels) {
@@ -95,7 +95,8 @@ public final class TelegyouBadgeImage {
                     if (loaded != null) MEMORY.put(cacheKey, loaded);
                 }
                 long age = System.currentTimeMillis() - file.lastModified();
-                if (loaded != null && age >= 0 && age < 3600000L) return;
+                if (loaded != null && age >= 0 && age < 86400000L) return;
+                if (TelegyouEdgeClient.quotaPaused() && resolvedUrl.startsWith(TelegyouEdgeClient.edgeBaseUrl()+"/")) return;
                 connection = (HttpURLConnection) new URL(resolvedUrl).openConnection();
                 connection.setInstanceFollowRedirects(false);
                 connection.setConnectTimeout(8000);

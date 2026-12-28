@@ -25,7 +25,16 @@ public final class TelegyouTestQuest {
         execute("/rest/v1/rpc/appearance_control", null, params, callback);
     }
 
+    // A service outage affects all accounts. Never suppress events, pairing or edits.
+    private static volatile long readsPausedUntil;
+
     private static void execute(String path, String action, JSONObject params, Callback callback) {
+        if (android.os.SystemClock.elapsedRealtime() < readsPausedUntil &&
+                ("quest_sync".equals(action) || "server_stats".equals(action) || "admin_status".equals(action))) {
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(() ->
+                    callback.done(null, new java.io.IOException("Service temporarily unavailable")));
+            return;
+        }
         final String account = TelegyouAccountSession.currentAccountId();
         new Thread(() -> {
             JSONObject result = null;
@@ -83,6 +92,7 @@ public final class TelegyouTestQuest {
             throw new IllegalStateException("Supabase не настроен");
         HttpURLConnection c = (HttpURLConnection) new URL(base + path).openConnection();
         c.setRequestMethod(method);
+        c.setInstanceFollowRedirects(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(18000);
         c.setRequestProperty("apikey", TelegyouBannerConfig.PUBLISHABLE_KEY);
@@ -93,6 +103,10 @@ public final class TelegyouTestQuest {
             try (java.io.OutputStream out = c.getOutputStream()) { out.write(json.getBytes("UTF-8")); }
         }
         int code = c.getResponseCode();
+        if ("/functions/v1/test-quest".equals(path) && (code == 429 || code >= 500)) {
+            readsPausedUntil = android.os.SystemClock.elapsedRealtime() + 300000L
+                    + java.util.concurrent.ThreadLocalRandom.current().nextInt(60000);
+        }
         if (code < 200 || code >= 300) throw new java.io.IOException("Supabase HTTP " + code + ": " + read(c));
         return c;
     }
