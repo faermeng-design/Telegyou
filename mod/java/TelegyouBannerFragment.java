@@ -250,12 +250,13 @@ public final class TelegyouBannerFragment extends BaseFragment {
     private static String baseUrl() { return TelegyouBannerConfig.PROJECT_URL.trim().replaceAll("/+$", ""); }
 
     static HttpURLConnection request(String path, String method, String token, String contentType, byte[] body) throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) new URL(baseUrl() + path).openConnection();
+        boolean neon=token!=null && token.startsWith("tg1_") || path.equals("/rest/v1/rpc/profile_badge_pins");
+        HttpURLConnection connection = (HttpURLConnection) new URL((neon?TelegyouTestQuest.API:baseUrl()) + path).openConnection();
         connection.setRequestMethod(method);
         connection.setConnectTimeout(12000);
         connection.setReadTimeout(18000);
         connection.setInstanceFollowRedirects(false);
-        connection.setRequestProperty("apikey", TelegyouBannerConfig.PUBLISHABLE_KEY);
+        if (!neon) connection.setRequestProperty("apikey", TelegyouBannerConfig.PUBLISHABLE_KEY);
         if (token != null) connection.setRequestProperty("Authorization", "Bearer " + token);
         if (contentType != null) connection.setRequestProperty("Content-Type", contentType);
         if ("POST".equals(method) && path.startsWith("/rest/v1/profiles")) connection.setRequestProperty("Prefer", "resolution=merge-duplicates,return=minimal");

@@ -15,9 +15,9 @@ import android.widget.TextView;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 
-/** Explicit opt-in and Telegram-backed Supabase account pairing for quests and inventory. */
+/** Explicit opt-in and Telegram-backed Neon account pairing for quests and inventory. */
 public final class TelegyouDataConsent {
-    private static final String PREFS = "telegyou_data_consent";
+    private static final String PREFS = "telegyou_neon_consent";
     // Show at most one automatic recovery prompt per process.
     private static boolean recoveryPromptShown;
     private TelegyouDataConsent() {}
@@ -76,7 +76,7 @@ public final class TelegyouDataConsent {
                 if (v.getViewTreeObserver().isAlive()) v.getViewTreeObserver().removeOnWindowFocusChangeListener(focus);
             }
         });
-        info.setText("Квесты и инвентарь доступны после подключения. Telegram ID будет передан Supabase для сохранения бейджей, прогресса квестов, уведомлений и наград. Подтверждение выполняется ботом Telegyou. При переустановке восстановление возможно после повторного входа в тот же Telegram аккаунт.");
+        info.setText("Квесты и инвентарь доступны после подключения. Telegram ID будет передан Neon для сохранения бейджей, прогресса квестов, уведомлений и наград. Подтверждение выполняется ботом Telegyou. При переустановке восстановление возможно после повторного входа в тот же Telegram аккаунт.");
         info.setTextSize(15);
         info.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16));
         if (TelegyouExpressive.design()) {
@@ -87,16 +87,7 @@ public final class TelegyouDataConsent {
         list.addView(info, TelegyouUi.matchWrap());
         TextView connect = button(c, "Подключить сохранение", () -> showConsent(c, () -> start(c)));
         list.addView(connect, TelegyouUi.matchWrap());
-        TextView check = button(c, "Я подтвердил в Telegram — проверить", () ->
-                TelegyouTestQuest.pairingStatus((result, error) -> {
-                    if (error == null && result != null && result.optBoolean("linked", false)) {
-                        finishGate.run();
-                    } else if (error != null) {
-                        new AlertDialog.Builder(c).setMessage("Не удалось проверить подключение к серверу. Повторите попытку позже или подключитесь заново.").setPositiveButton("Понятно", null).show();
-                    } else {
-                        new AlertDialog.Builder(c).setMessage("Привязка ещё не подтверждена. Откройте бота по ссылке из Telegyou и нажмите Start.").setPositiveButton("Понятно", null).show();
-                    }
-                }));
+        TextView check = button(c, "Ввести код от бота", () -> enterCode(c));
         if (TelegyouExpressive.design()) {
             connect.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(10), TelegyouPalette.primary()));
             connect.setTextColor(TelegyouPalette.onPrimary());
@@ -119,7 +110,7 @@ public final class TelegyouDataConsent {
     }
 
     static boolean pairedForGoal(Context c, String id) {
-        return prefsForAccount(c, id).getBoolean("paired", false)
+        return TelegyouTestQuest.linked(c,id) && prefsForAccount(c, id).getBoolean("paired", false)
                 && !TelegyouAccountSession.sessionPrefs(c, id).getBoolean("requires_pairing", false);
     }
 
@@ -157,7 +148,7 @@ public final class TelegyouDataConsent {
     public static void showPrivacy(Context c) {
         android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
         section(text, "Подключение по желанию",
-                "Когда ты подтверждаешь привязку в боте Telegyou, сервер связывает твой Telegram ID с профилем в Supabase. Это позволяет сохранять и восстанавливать прогресс квестов, бейджи и награды. Можно выбрать «Пока нет» и подключиться позже. Без привязки квесты и инвентарь недоступны.");
+                "Когда ты подтверждаешь привязку в боте Telegyou, сервер связывает твой Telegram ID с профилем в Neon. Это позволяет сохранять и восстанавливать прогресс квестов, бейджи и награды. Можно выбрать «Пока нет» и подключиться позже. Без привязки квесты и инвентарь недоступны.");
         section(text, "Что видят администраторы",
                 "В панели Telegyou доступны ID профиля, привязанный Telegram ID, имя пользователя, если оно указано, дата создания профиля, активный бейдж и количество бейджей в инвентаре. Администраторы могут искать профили, выдавать и отзывать бейджи, управлять квестами.");
         section(text, "Какие данные получают квесты",
@@ -169,7 +160,7 @@ public final class TelegyouDataConsent {
         section(text, "Что доступно другим",
                 "Выбранный бейдж может быть виден вместе с твоим Telegram ID. Закреплённые бейджи доступны всем по твоему Telegram ID. Если скрыть панель, сервер сохранит выбор. Бейдж рядом с именем останется видимым. Бот Telegyou получает сообщения, которые ты отправляешь ему напрямую.");
         section(text, "Хранение и сетевые запросы",
-                "Telegyou использует Supabase для хранения данных и Cloudflare для кеширования и резервных копий. Даже без привязки приложение может загружать публичные бейджи, баннеры и статистику. При запросах сервисы получают IP-адрес. Удаление приложения не удаляет данные на сервере и в резервных копиях.");
+                "Telegyou использует Neon для хранения данных, Supabase для проверки кода бота и Cloudflare для кеширования и резервных копий. Даже без привязки приложение может загружать публичные бейджи, баннеры и статистику. При запросах сервисы получают IP-адрес. Удаление приложения не удаляет данные на сервере и в резервных копиях.");
         new AlertDialog.Builder(c).setTitle(PRIVACY_TITLE).setMessage(text)
                 .setPositiveButton("Закрыть", null).show();
     }
@@ -199,7 +190,7 @@ public final class TelegyouDataConsent {
         panel.addView(heading, new LinearLayout.LayoutParams(-1, -2));
 
         TextView message = new TextView(c);
-        message.setText("С согласия Telegram ID будет передан Supabase и привязан к профилю. Так сохраняются бейджи, квесты, уведомления и награды; после переустановки сервер сможет найти прежние данные, когда ты снова подтвердишь Telegram.");
+        message.setText("С согласия Telegram ID будет передан Neon и привязан к профилю. Так сохраняются бейджи, квесты, уведомления и награды; после переустановки сервер сможет найти прежние данные, когда ты снова подтвердишь Telegram.");
         message.setTextSize(14);
         message.setLineSpacing(AndroidUtilities.dp(3), 1f);
         message.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
@@ -266,14 +257,37 @@ public final class TelegyouDataConsent {
     }
 
     private static void start(Context c) {
-        TelegyouTestQuest.startTelegramPairing((result, error) -> {
-            if (error != null || result == null || result.optString("bot_url").isEmpty()) {
-                new AlertDialog.Builder(c).setMessage("Не удалось открыть безопасное подключение. Проверьте соединение и повторите попытку.").setPositiveButton("Понятно", null).show();
-                return;
-            }
-            try {
-                c.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(result.getString("bot_url"))));
-            } catch (Throwable ignored) {}
-        });
+        String account=TelegyouAccountSession.currentAccountId();
+        try {
+            String url=TelegyouTestQuest.beginLogin(c,account);
+            enterCode(c);
+            c.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));
+        } catch (Exception error) {
+            android.widget.Toast.makeText(c,"Не удалось открыть бота",android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private static void enterCode(Context c) {
+        String account=TelegyouAccountSession.currentAccountId();
+        if (!TelegyouAccountSession.sessionPrefs(c,account).contains("challenge")) {
+            android.widget.Toast.makeText(c,"Сначала нажмите «Подключить сохранение»",android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        android.widget.EditText code=new android.widget.EditText(c);
+        code.setSingleLine(true);
+        code.setHint("Код от бота");
+        code.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
+        code.setHintTextColor(TelegyouPalette.muted());
+        code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        new AlertDialog.Builder(c).setTitle("Подключение Telegyou")
+            .setMessage("Нажмите Start в боте, скопируйте код и вставьте его сюда. Код действует 10 минут.")
+            .setView(code).setNegativeButton("Отмена",null)
+            .setPositiveButton("Подключить",(dialog,which)->{
+                if (!account.equals(TelegyouAccountSession.currentAccountId())) return;
+                TelegyouTestQuest.redeem(account,code.getText().toString(),(result,error)->{
+                    android.widget.Toast.makeText(c,error==null ? "Аккаунт привязан" :
+                        "Код не принят. Проверьте аккаунт, код и соединение.",android.widget.Toast.LENGTH_LONG).show();
+                });
+            }).show();
     }
 }

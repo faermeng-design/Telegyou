@@ -103,6 +103,13 @@ patch(profile,anchor,'''if ((telegyouPlacement!=null && telegyouPlacement.draft!
                 }''')
 anchor='userId = arguments.getLong("user_id", 0);'
 patch(profile,anchor,anchor+'\n        editTelegyouOnReturn=arguments.getBoolean("telegyou_edit",false);')
+# Route the complete gesture to the editor before Telegram's photo/scroll handlers.
+anchor = """public boolean dispatchTouchEvent(MotionEvent ev) {
+                if (pinchToZoomHelper.isInOverlayMode()) {"""
+patch(profile,anchor,anchor.replace("                if (pinch", """                if (telegyouEditor!=null && telegyouEditor.isAttachedToWindow()) {
+                    return telegyouEditor.dispatchTouchEvent(ev);
+                }
+                if (pinch"""))
 anchor='super.onBecomeFullyVisible();'
 patch(profile,anchor,anchor+'''
         if (editTelegyouOnReturn && telegyouPlacement!=null && telegyouEditor==null &&

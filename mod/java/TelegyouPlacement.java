@@ -22,12 +22,62 @@ final class TelegyouPlacement {
         return result;
     }
 
+    // Only the owner can see an unsynced layout. Empty string means a confirmed reset.
+    private static final android.util.LongSparseArray<JSONArray> local = new android.util.LongSparseArray<>();
+    private static final android.util.LongSparseArray<Boolean> loaded = new android.util.LongSparseArray<>();
+
+    private static android.content.SharedPreferences localPrefs() {
+        return org.telegram.messenger.ApplicationLoader.applicationContext
+                .getSharedPreferences("telegyou_local_placement", 0);
+    }
+
+    static boolean pending(long uid) {
+        if (uid<=0 || uid!=org.telegram.messenger.UserConfig.getInstance(
+                org.telegram.messenger.UserConfig.selectedAccount).getClientUserId()) return false;
+        if (loaded.get(uid)==null) {
+            String raw=localPrefs().getString(Long.toString(uid),null);
+            if (raw!=null) {
+                try {
+                    JSONArray value=raw.isEmpty() ? null : new JSONArray(raw);
+                    if (value==null || valid(value)) local.put(uid,value);
+                } catch (org.json.JSONException ignored) {}
+            }
+            loaded.put(uid,true);
+        }
+        return local.indexOfKey(uid)>=0;
+    }
+
+    static void saveLocal(long uid, JSONArray value) {
+        localPrefs().edit().putString(Long.toString(uid),value==null ? "" : value.toString()).apply();
+        loaded.put(uid,true);
+        local.put(uid,value);
+    }
+
+    static void synced(long uid) {
+        localPrefs().edit().remove(Long.toString(uid)).apply();
+        local.remove(uid);
+    }
+
     static JSONArray layout(long uid) {
+        if (pending(uid)) return local.get(uid);
+        return remoteLayout(uid);
+    }
+
+    static JSONArray remoteLayout(long uid) {
         JSONObject look = TelegyouNick.look(uid);
         JSONArray p = look == null ? null : look.optJSONArray("p");
-        if (p == null || p.length()!=5) return null;
-        for (int i=0;i<5;i++) if (p.optJSONArray(i)==null || p.optJSONArray(i).length()!=3) return null;
-        return p;
+        return valid(p) ? p : null;
+    }
+
+    private static boolean valid(JSONArray p) {
+        if (p==null || p.length()!=5) return false;
+        for (int i=0;i<5;i++) {
+            JSONArray row=p.optJSONArray(i);
+            if (row==null || row.length()!=3) return false;
+            int x=row.optInt(0,-1), y=row.optInt(1,-1), scale=row.optInt(2,-1);
+            if (x<0 || x>1000 || y<0 || y>1000 || scale<600 || scale>1600) return false;
+        }
+        return true;
     }
 
     JSONArray draft;
@@ -171,7 +221,7 @@ final class TelegyouPlacement {
 
     void position(int width,int top,int height,View avatar,View name,View status,View rating,int statusWidth,float weight) {
         restoreNative();
-        mix=weight;
+        mix=draft!=null ? 1f : weight;
         this.width=width;
         this.height=height;
         this.top=top;

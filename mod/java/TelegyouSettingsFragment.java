@@ -168,8 +168,13 @@ public class TelegyouSettingsFragment extends TelegyouPage {
             int count = result.optInt("connected_users", 0);
             counterValue.setText(String.valueOf(count));
             boolean connected = result.optBoolean("connected", false);
+            if (result.optBoolean("unverified",false)) {
+                serverConnectionText.setText("Не удалось проверить подключение к серверу Telegyou.");
+                serverConnectButton.setVisibility(View.GONE);
+                return;
+            }
             serverConnectionText.setText(connected
-                    ? "Сервер подключён"
+                    ? (result.optBoolean("cached",false) ? "Аккаунт привязан. Данные из кеша" : "Аккаунт привязан")
                     : "Вы не подключены к серверу Telegyou");
             serverConnectButton.setVisibility(connected ? View.GONE : View.VISIBLE);
         });

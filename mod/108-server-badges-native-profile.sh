@@ -95,18 +95,20 @@ if home.exists():
         markup_anchor = m_ver.group(1)
         markup = markup_anchor + """
         <div class="server-count-pill${window.telegyouStats && window.telegyouStats.connected ? '' : ' is-disconnected'}" id="serverCountCard" role="status" aria-live="polite">
-          <span class="server-count-caption">Подключено пользователей</span>
+          <span class="server-count-caption">${window.telegyouStats ? window.telegyouStats.caption : 'Подключено пользователей'}</span>
           <strong class="server-count-value" id="serverCountValue">${window.telegyouStats ? window.telegyouStats.label : '—'}</strong>
         </div>"""
         h = h.replace(markup_anchor, markup, 1)
         js_anchor = """syncFromNative();
 setupDockDrag();"""
-        js_new = """window.updateServerStatus = function(connected, count) { // telegyou:server-count-card
+        js_new = """window.updateServerStatus = function(connected, count, state) { // telegyou:server-count-card
   var label = Number.isSafeInteger(count) && count >= 0 ? count.toLocaleString('ru-RU') : '—';
-  window.telegyouStats = {connected: !!connected, label: label};
+  var caption = state === 2 ? 'Связь не подтверждена' : state === 1 ? 'Пользователей по последним данным' : 'Подключено пользователей';
+  window.telegyouStats = {connected: !!connected, label: label, caption: caption};
   var card = document.getElementById('serverCountCard');
   var value = document.getElementById('serverCountValue');
   if (!card || !value) return;
+  card.querySelector('.server-count-caption').textContent = caption;
   value.textContent = label;
   card.classList.toggle('is-disconnected', !connected);
 };

@@ -15,10 +15,12 @@ if p.exists():
             org.telegram.ui.TelegyouTestQuest.call("server_stats", (result, error) -> {
                 if (web == null) return;
                 boolean connected = error == null && result != null && result.optBoolean("connected", false);
+                int state = error!=null || result==null || result.optBoolean("unverified",false)
+                        ? 2 : (result.optBoolean("cached",false) ? 1 : 0);
                 int count = error == null && result != null ? result.optInt("connected_users", -1) : -1;
                 AndroidUtilities.runOnUIThread(() -> {
                     if (web != null) web.evaluateJavascript(
-                            "window.updateServerStatus && window.updateServerStatus(" + connected + "," + count + ");", null);
+                            "window.updateServerStatus && window.updateServerStatus(" + connected + "," + count + "," + state + ");", null);
                 });
             });
         }

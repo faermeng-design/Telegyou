@@ -24,7 +24,7 @@ import org.telegram.messenger.FileLog;
  * Offloads public badge lookups, server stats, and asset downloads from Supabase Free quotas.
  */
 public final class TelegyouEdgeClient {
-    private static final String PREFS = "telegyou_edge_cache";
+    private static final String PREFS = "telegyou_neon_cache_v1";
     private static final String USER_AGENT = "Telegyou/4.1.0 (Android)";
     private static final long SNAPSHOT_TTL_MS = 120 * 60_000L;
     private static final long DAY_MS = 86_400_000L;
@@ -73,6 +73,7 @@ public final class TelegyouEdgeClient {
     private static volatile String cachedEtag = "";
     private static volatile long freshUntilElapsed;
     private static volatile long retryAfterElapsed = 0L;
+    private static volatile boolean standbySnapshot;
     private static volatile boolean diskLoaded = false;
     private static boolean fetchInFlight = false;
     private static boolean forcePending;
@@ -157,6 +158,7 @@ public final class TelegyouEdgeClient {
                 retryAfterElapsed=elapsed+remaining(p.getLong("retry_until",0),wall,SNAPSHOT_TTL_MS);
                 String raw = p.getString("snapshot_json", "");
                 cachedEtag = p.getString("snapshot_etag", "");
+                standbySnapshot=p.getBoolean("standby",false);
                 if (!raw.isEmpty()) {
                     JSONObject parsed = new JSONObject(raw);
                     cachedSnapshot = parsed;
@@ -210,30 +212,15 @@ public final class TelegyouEdgeClient {
     public static void invalidateAndRefreshBadges() {
         ensureDiskLoaded();
         synchronized (LOCK) {
-            if (quotaPaused()) return;
             freshUntilElapsed=0L;
             cachePrefs().edit().remove("valid_until").apply();
-            if (invalidationQueued || SystemClock.elapsedRealtime()<retryAfterElapsed) return;
+            if (invalidationQueued) return;
             invalidationQueued=true;
         }
-        // A single edit can trigger several UI callbacks.
-        AndroidUtilities.runOnUIThread(() -> EXEC.execute(() -> {
-            if (quotaPaused()) { invalidationQueued=false; return; }
-            HttpURLConnection conn=null;
-            try {
-                String edge=edgeBaseUrl();
-                if (!edge.isEmpty()) {
-                    conn=openEdge(edge+"/v1/badges/invalidate","POST");
-                    pauseOnLimit(conn,conn.getResponseCode());
-                }
-            } catch (Exception ignored) {
-            } finally {
-                if (conn!=null) conn.disconnect();
-            }
-            cachedEtag="";
-            fetchSnapshotAsync(true,null);
+        AndroidUtilities.runOnUIThread(()->{
             invalidationQueued=false;
-        }),750);
+            fetchSnapshotAsync(true,null);
+        },800);
     }
 
     public static void invalidateProfileBannerAsync(final long userId) {
@@ -256,7 +243,7 @@ public final class TelegyouEdgeClient {
     private static final String STANDBY_URL = "https://br-royal-queen-bhm824gb-cosmetics.compute.c-10.eu-central-1.aws.neon.tech/v1/snapshot";
 
     private static HttpURLConnection openSnapshot(String edge, boolean force) throws Exception {
-        if (!quotaPaused()) {
+        {
             HttpURLConnection primary = null;
             try {
                 primary = openEdge(edge + "/v1/snapshot", "GET");
@@ -264,7 +251,7 @@ public final class TelegyouEdgeClient {
                 if (!force && cachedEtag != null && !cachedEtag.isEmpty() && cachedSnapshot != null)
                     primary.setRequestProperty("If-None-Match", cachedEtag);
                 int status = primary.getResponseCode();
-                pauseOnLimit(primary, status);
+
                 if ((status == 200 || status == 304)
                         && !"D1-FALLBACK".equals(primary.getHeaderField("X-Telegyou-Cache"))) return primary;
             } catch (java.io.IOException unavailable) {
@@ -283,7 +270,7 @@ public final class TelegyouEdgeClient {
             long now=SystemClock.elapsedRealtime();
             JSONObject current=cachedSnapshot;
             if (now<retryAfterElapsed ||
-                    ((!force || now<quotaUntilElapsed) && current!=null && (invalidationQueued || now<freshUntilElapsed))) {
+                    (!force && current!=null && (invalidationQueued || now<freshUntilElapsed))) {
                 if (callback!=null) AndroidUtilities.runOnUIThread(() -> callback.done(current,
                         current==null ? new java.io.IOException("Snapshot temporarily unavailable") : null));
                 return;
@@ -302,7 +289,7 @@ public final class TelegyouEdgeClient {
             try {
                 String edge = edgeBaseUrl();
                 if (edge.isEmpty()) throw new IllegalStateException("Edge URL not configured");
-                conn = openSnapshot(edge, force);
+                conn = openSnapshot(TelegyouTestQuest.API, force);
                 int code = conn.getResponseCode();
                 if (code == 304 && cachedSnapshot != null) {
                     if (freshUntilElapsed == 0L) {
@@ -326,7 +313,8 @@ public final class TelegyouEdgeClient {
                             && incoming.substring(0, 19).compareTo(previous.substring(0, 19)) < 0) {
                         throw new java.io.IOException("Outdated badge snapshot");
                     }
-                    String etag = STANDBY_URL.equals(conn.getURL().toString()) ? "" : conn.getHeaderField("ETag");
+                    standbySnapshot=STANDBY_URL.equals(conn.getURL().toString());
+                    String etag = standbySnapshot ? "" : conn.getHeaderField("ETag");
                     if (etag == null) etag = "";
                     cachedSnapshot = fresh;
                     cachedEtag = etag;
@@ -338,6 +326,7 @@ public final class TelegyouEdgeClient {
                             c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                                     .putString("snapshot_json", body)
                                     .putString("snapshot_etag", etag)
+                                    .putBoolean("standby",standbySnapshot)
                                     .putLong("valid_until",System.currentTimeMillis()+SNAPSHOT_TTL_MS)
                                     .remove("retry_until")
                                     .apply();
@@ -367,7 +356,7 @@ public final class TelegyouEdgeClient {
                 fetchInFlight = false;
                 if (forcePending) {
                     forcePending = false;
-                    if (SystemClock.elapsedRealtime()>=Math.max(retryAfterElapsed,quotaUntilElapsed)) {
+                    if (SystemClock.elapsedRealtime()>=retryAfterElapsed) {
                         fetchSnapshotAsync(true,null);
                         return;
                     }
@@ -399,7 +388,7 @@ public final class TelegyouEdgeClient {
         final boolean paired = TelegyouDataConsent.isPaired(app);
         final boolean requiresPairing = session.getBoolean("requires_pairing", false);
         final boolean hasAccountToken = TelegyouSessionStore.hasSession(session);
-        final boolean hasLegacyToken = TelegyouSessionStore.hasSession(TelegyouAccountSession.legacySessionPrefs(app));
+        final boolean hasLegacyToken = false;
 
         if (!paired && !requiresPairing && (hasAccountToken || hasLegacyToken)) {
             TelegyouTestQuest.call("server_stats", (result, error) -> {
@@ -410,19 +399,21 @@ public final class TelegyouEdgeClient {
                     callback.done(result, null);
                     return;
                 }
-                replyStatsFromEdge(false, callback);
+                replyStatsFromEdge(false, true, callback);
             });
             return;
         }
-        replyStatsFromEdge(paired && !requiresPairing, callback);
+        replyStatsFromEdge(paired && !requiresPairing, false, callback);
     }
 
-    private static void replyStatsFromEdge(final boolean connected, final TelegyouTestQuest.Callback callback) {
+    private static void replyStatsFromEdge(final boolean connected, final boolean unknown, final TelegyouTestQuest.Callback callback) {
         ensureSnapshot((snap, err) -> {
             if (snap != null && snap.optInt("connected_users", -1) >= 0) {
                 try {
                     JSONObject out = new JSONObject();
                     out.put("connected", connected);
+                    out.put("unverified",unknown);
+                    out.put("cached",standbySnapshot || SystemClock.elapsedRealtime()>=freshUntilElapsed);
                     out.put("connected_users", snap.optInt("connected_users", -1));
                     callback.done(out, null);
                     return;
@@ -431,7 +422,7 @@ public final class TelegyouEdgeClient {
             if (connected && shouldFallbackToDirectSupabase()) {
                 TelegyouTestQuest.call("server_stats", callback);
             } else if (connected) {
-                try { callback.done(new JSONObject().put("connected",true),null); }
+                try { callback.done(new JSONObject().put("connected",true).put("cached",true),null); }
                 catch (org.json.JSONException e) { callback.done(null,e); }
             } else {
                 callback.done(null, err != null ? err : new java.io.IOException("Edge stats unavailable"));
@@ -473,7 +464,7 @@ public final class TelegyouEdgeClient {
             Throwable error = null;
             try {
                 String token = TelegyouTestQuest.accessToken(context,account);
-                conn = openEdge(edgeBaseUrl() + "/v1/admin/backups/" + source, "supabase".equals(source) ? "POST" : "GET");
+                conn = openEdge(TelegyouTestQuest.API + "/v1/admin/backups/" + source, "supabase".equals(source) ? "POST" : "GET");
                 conn.setInstanceFollowRedirects(false);
                 conn.setReadTimeout(45000);
                 conn.setRequestProperty("Authorization","Bearer " + token);
@@ -505,7 +496,8 @@ public final class TelegyouEdgeClient {
                 String token = TelegyouTestQuest.accessToken(c, accountId);
                 String edge = edgeBaseUrl();
                 if (edge.isEmpty()) throw new IllegalStateException("Cloudflare Edge URL не настроен");
-                conn = openEdge(edge + path, method);
+                conn = openEdge(TelegyouTestQuest.API + path, method);
+                conn.setInstanceFollowRedirects(false);
                 conn.setRequestProperty("Authorization", "Bearer " + token);
                 if ("POST".equals(method)) {
                     conn.setDoOutput(true);

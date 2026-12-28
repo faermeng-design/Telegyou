@@ -119,7 +119,7 @@ class Update403(unittest.TestCase):
                 assert backoff(0,false,0)==120000;
                 assert backoff(10,false,0)==1800000;
                 quotaUntilElapsed=DAY_MS+100;
-                fetchSnapshotAsync(true,Test::done);
+                fetchSnapshotAsync(false,Test::done);
                 cachedSnapshot=null;
                 fetchSnapshotAsync(false,Test::done);
                 assert requests==13 && callbacks==1 && fetchInFlight;
@@ -171,9 +171,9 @@ class Update403(unittest.TestCase):
                     assert c.getRequestProperty("Authorization")==null;
                     assert !c.getInstanceFollowRedirects();
                 }
-                assert paused;
-                requests=0;
-                assert openSnapshot(base,false).getURL().toString().equals(STANDBY_URL);
+                assert !paused;
+                paused=true; status=200; requests=0;
+                assert openSnapshot(base,false).getURL().toString().startsWith(base);
                 assert requests==1;
             }
         }""")

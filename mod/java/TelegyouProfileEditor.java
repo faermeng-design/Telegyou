@@ -25,10 +25,6 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 final class TelegyouProfileEditor extends FrameLayout {
     static void open(BaseFragment from) {
         if (from.getParentLayout()==null || from.getParentActivity()==null) return;
-        if (!TelegyouDataConsent.isPaired(from.getParentActivity())) {
-            from.presentFragment(new TelegyouInventoryFragment());
-            return;
-        }
         AndroidUtilities.hideKeyboard(from.getFragmentView());
         long uid=from.getUserConfig().getClientUserId();
         BaseFragment previous=from.getParentLayout().getBackgroundFragment();
@@ -57,6 +53,7 @@ final class TelegyouProfileEditor extends FrameLayout {
     private JSONArray draft;
     private String original;
     private int selected;
+    private boolean touched, pending;
     private boolean saving,dragging,custom,guideX,guideY,preview;
     boolean disposed;
     private float dx,dy;
@@ -126,9 +123,10 @@ final class TelegyouProfileEditor extends FrameLayout {
         cancel.setOnClickListener(v -> confirm(false));
         reset=button(actions,"Сбросить",false,2);
         reset.setOnClickListener(v -> {
+            touched=true;
             draft=TelegyouPlacement.defaults();
             custom=false;
-            placement.draft=null;
+            placement.draft=draft;
             host.refreshTelegyouPlacement();
             hint.setText("Стандартное расположение");
             select(0);
@@ -160,29 +158,37 @@ final class TelegyouProfileEditor extends FrameLayout {
 
     void load() {
         if (disposed || !account.equals(TelegyouAccountSession.currentAccountId())) return;
-        hint.setOnClickListener(null);
+        long uid=host.getUserConfig().getClientUserId();
+        pending=TelegyouPlacement.pending(uid);
+        begin(TelegyouPlacement.layout(uid));
+        if (pending || !TelegyouDataConsent.isPaired(getContext())) return;
         JSONObject body=new JSONObject();
         try { body.put("op","inventory"); } catch (JSONException e) { return; }
         TelegyouTestQuest.appearance(body,(result,error) -> {
-            if (disposed || !account.equals(TelegyouAccountSession.currentAccountId())) return;
+            if (disposed || saving || touched || dragging || preview ||
+                    !account.equals(TelegyouAccountSession.currentAccountId())) return;
             if (result==null || !account.equals(result.optString("uid"))) {
-                hint.setText("Ошибка загрузки. Нажмите, чтобы повторить");
-                hint.setOnClickListener(v -> load());
+                hint.setText("Сервер недоступен. Можно редактировать");
                 return;
             }
-            JSONObject active=result.optJSONObject("active");
-            TelegyouNick.saved(account,active);
-            JSONArray positions=TelegyouPlacement.layout(host.getUserConfig().getClientUserId());
-            custom=positions!=null;
-            original=custom ? positions.toString() : "";
-            try { draft=custom ? new JSONArray(original) : TelegyouPlacement.defaults(); }
-            catch (JSONException e) { return; }
-            placement.draft=draft;
-            host.refreshTelegyouPlacement();
-            hint.setText("Перетащите элемент на баннере");
-            controls(true);
-            select(0);
+            TelegyouNick.saved(account,result.optJSONObject("active"));
+            begin(TelegyouPlacement.remoteLayout(uid));
         });
+    }
+
+    private void begin(JSONArray positions) {
+        custom=positions!=null;
+        original=custom ? positions.toString() : "";
+        try { draft=custom ? new JSONArray(original) : TelegyouPlacement.defaults(); }
+        catch (JSONException e) { draft=TelegyouPlacement.defaults(); }
+        placement.draft=draft;
+        host.refreshTelegyouPlacement();
+        post(() -> {
+            if (!disposed) { host.refreshTelegyouPlacement(); invalidate(); }
+        });
+        hint.setText(pending ? "На телефоне. Нажмите ✓ для отправки" : "Перетащите элемент на баннере");
+        controls(true);
+        select(selected);
     }
 
     private void select(int i) {
@@ -199,6 +205,7 @@ final class TelegyouProfileEditor extends FrameLayout {
     }
 
     private void changed() {
+        touched=true;
         if (!custom) hint.setText("Перетащите элемент на баннере");
         custom=true;
         if (placement.draft==null) {
@@ -253,6 +260,7 @@ final class TelegyouProfileEditor extends FrameLayout {
                     if (i<0) return true;
                     select(i);
                 }
+                touched=true;
                 dragging=true;
                 dx=x-placement.boxes[selected].left;
                 dy=y-placement.boxes[selected].top;
@@ -279,12 +287,13 @@ final class TelegyouProfileEditor extends FrameLayout {
 
     void confirm(boolean save) {
         if (saving || disposed || (save && draft==null)) return;
+        boolean linked=TelegyouDataConsent.isPaired(getContext());
         host.showDialog(new AlertDialog.Builder(getContext())
                 .setTitle(save ? "Сохранить расположение?" : "Выйти без сохранения?")
-                .setMessage(save ? "Новое расположение увидят пользователи Telegyou." : "Изменения расположения будут потеряны.")
+                .setMessage(save ? (linked ? "Сохранить на телефоне и отправить на сервер? Если сервер недоступен, повторите отправку через ✓." : "Сохранить только на этом телефоне? Для отправки нужна привязка аккаунта.") : "Изменения расположения будут потеряны.")
                 .setNegativeButton("Продолжить редактирование",null)
                 .setPositiveButton(save ? "Сохранить" : "Выйти",(d,i) -> {
-                    if (!save || original.equals(custom ? draft.toString() : "")) close();
+                    if (!save || (!pending && original.equals(custom ? draft.toString() : ""))) close();
                     else persist();
                 }).create());
     }
@@ -296,18 +305,26 @@ final class TelegyouProfileEditor extends FrameLayout {
             body.put("op","layout");
             if (custom) body.put("placement",draft);
         } catch (JSONException e) { return; }
+        final long uid=host.getUserConfig().getClientUserId();
+        if (uid<=0 || !account.equals(Long.toString(uid))) return;
+        final Context app=getContext().getApplicationContext();
+        final JSONArray submitted=custom ? draft : null;
+        TelegyouPlacement.saveLocal(uid,submitted);
+        boolean linked=TelegyouDataConsent.isPaired(app);
         saving=true;
-        controls(false);
-        hint.setText("Сохраняю…");
+        close();
+        if (!linked) return;
         TelegyouTestQuest.appearance(body,(result,error) -> {
-            saving=false;
-            if (result!=null && account.equals(result.optString("uid"))) {
+            if (!account.equals(TelegyouAccountSession.currentAccountId()) ||
+                    !TelegyouPlacement.pending(uid) || TelegyouPlacement.layout(uid)!=submitted) return;
+            boolean ok=result!=null && account.equals(result.optString("uid"));
+            if (ok) {
+                TelegyouPlacement.synced(uid);
                 TelegyouNick.saved(account,result.optJSONObject("active"));
                 TelegyouEdgeClient.invalidateAndRefreshBadges();
-                if (!disposed) close();
-            } else if (!disposed) {
-                controls(true);
-                hint.setText("Не удалось сохранить. Нажмите ✓ ещё раз");
+            } else {
+                android.widget.Toast.makeText(app,"Сохранено на телефоне. Для отправки откройте редактор и нажмите ✓.",
+                        android.widget.Toast.LENGTH_LONG).show();
             }
         });
     }

@@ -3610,5 +3610,93 @@
  "Экспорт и импорт. Сохраните настройки Telegyou и Telegram в файл .tgy вместе со шрифтом и выбором иконки. Перед восстановлением видно, сколько параметров изменится. Пароли, сеансы и переписка в копию не входят.": [
   "Export and import. Save Telegyou and Telegram settings, your font and icon choice in a .tgy file. Review how many preferences will change before restoring. Passwords, sessions and messages are excluded.",
   "Експорт та імпорт. Збережіть налаштування Telegyou і Telegram у файл .tgy разом зі шрифтом і вибором іконки. Перед відновленням видно, скільки параметрів зміниться. Паролі, сеанси й листування до копії не входять."
+ ],
+ "Редактор профиля. Элементы можно двигать без подключения. При сбое расположение сохраняется на телефоне. Для повторной отправки нажмите ✓ в редакторе.": [
+  "Profile editor. Move elements offline. If the server is unavailable, your phone keeps the layout. Tap ✓ in the editor to retry.",
+  "Редактор профілю. Елементи можна рухати без підключення. У разі збою розташування зберігається на телефоні. Щоб повторити надсилання, натисніть ✓ у редакторі."
+ ],
+ "Сервер недоступен. Можно редактировать": [
+  "Server unavailable. Editing still works",
+  "Сервер недоступний. Можна редагувати"
+ ],
+ "На телефоне. Нажмите ✓ для отправки": [
+  "Saved locally. Tap ✓ to sync",
+  "На телефоні. Натисніть ✓ для надсилання"
+ ],
+ "Сохранить на телефоне и отправить на сервер? Если сервер недоступен, повторите отправку через ✓.": [
+  "Save on this phone and send to the server? If unavailable, tap ✓ to retry.",
+  "Зберегти на телефоні й надіслати на сервер? Якщо сервер недоступний, повторіть надсилання через ✓."
+ ],
+ "Сохранить только на этом телефоне? Для отправки нужна привязка аккаунта.": [
+  "Save on this phone only? Link your account to sync.",
+  "Зберегти лише на цьому телефоні? Для надсилання прив’яжіть обліковий запис."
+ ],
+ "Сохранено на телефоне. Для отправки откройте редактор и нажмите ✓.": [
+  "Saved locally. Open the editor and tap ✓ to sync.",
+  "Збережено на телефоні. Для надсилання відкрийте редактор і натисніть ✓."
+ ],
+ "Аккаунт привязан. Данные из кеша": [
+  "Account linked. Cached data",
+  "Обліковий запис прив’язано. Дані з кешу"
+ ],
+ "Аккаунт привязан": [
+  "Account linked",
+  "Обліковий запис прив’язано"
+ ],
+ "Связь не подтверждена": [
+  "Connection unverified",
+  "З’єднання не підтверджено"
+ ],
+ "Пользователей по последним данным": [
+  "Last known user count",
+  "Користувачів за останніми даними"
+ ],
+ "Квесты и инвентарь доступны после подключения. Telegram ID будет передан Neon для сохранения бейджей, прогресса квестов, уведомлений и наград. Подтверждение выполняется ботом Telegyou. При переустановке восстановление возможно после повторного входа в тот же Telegram аккаунт.": [
+  "Connect to access quests and inventory. Neon receives your Telegram ID to save badges, quest progress, notifications and rewards. Verify through the Telegyou bot. After reinstalling, sign in with the same Telegram account to restore data.",
+  "Підключіться для доступу до завдань та інвентарю. Neon отримає ваш Telegram ID для збереження бейджів, прогресу, сповіщень і нагород. Підтвердження відбувається через бота Telegyou. Після перевстановлення увійдіть до того самого акаунта Telegram для відновлення даних."
+ ],
+ "Ввести код от бота": [
+  "Enter code from bot",
+  "Ввести код від бота"
+ ],
+ "Когда ты подтверждаешь привязку в боте Telegyou, сервер связывает твой Telegram ID с профилем в Neon. Это позволяет сохранять и восстанавливать прогресс квестов, бейджи и награды. Можно выбрать «Пока нет» и подключиться позже. Без привязки квесты и инвентарь недоступны.": [
+  "Confirming in the Telegyou bot links your Telegram ID to your Neon profile so you can save and restore quests, badges and rewards. Choose “Not now” to connect later. Quests and inventory require a linked account.",
+  "Підтвердження в боті Telegyou пов’язує ваш Telegram ID із профілем у Neon для збереження й відновлення прогресу, бейджів і нагород. Можна вибрати «Поки ні» й підключитися пізніше. Без прив’язки завдання й інвентар недоступні."
+ ],
+ "Telegyou использует Neon для хранения данных, Supabase для проверки кода бота и Cloudflare для кеширования и резервных копий. Даже без привязки приложение может загружать публичные бейджи, баннеры и статистику. При запросах сервисы получают IP-адрес. Удаление приложения не удаляет данные на сервере и в резервных копиях.": [
+  "Telegyou uses Neon for storage, Supabase for bot code verification and Cloudflare for caching and backups. Public badges, banners and statistics may load even without linking. Services receive your IP address. Uninstalling leaves server data and backups intact.",
+  "Telegyou використовує Neon для збереження даних, Supabase для перевірки коду бота та Cloudflare для кешування й резервних копій. Публічні бейджі, банери й статистика можуть завантажуватися без прив’язки. Сервіси отримують вашу IP-адресу. Видалення застосунку не видаляє серверні дані й резервні копії."
+ ],
+ "С согласия Telegram ID будет передан Neon и привязан к профилю. Так сохраняются бейджи, квесты, уведомления и награды; после переустановки сервер сможет найти прежние данные, когда ты снова подтвердишь Telegram.": [
+  "With your consent, Neon receives your Telegram ID and links it to your profile to save badges, quests, notifications and rewards. Verify your Telegram account again after reinstalling to recover saved data.",
+  "За вашою згодою Neon отримає ваш Telegram ID і прив’яже його до профілю для збереження бейджів, завдань, сповіщень і нагород. Після перевстановлення знову підтвердьте акаунт Telegram для відновлення даних."
+ ],
+ "Не удалось открыть бота": [
+  "Could not open bot",
+  "Не вдалося відкрити бота"
+ ],
+ "Сначала нажмите «Подключить сохранение»": [
+  "Tap “Connect storage” first",
+  "Спершу натисніть «Підключити збереження»"
+ ],
+ "Код от бота": [
+  "Code from bot",
+  "Код від бота"
+ ],
+ "Подключение Telegyou": [
+  "Connect Telegyou",
+  "Підключення Telegyou"
+ ],
+ "Нажмите Start в боте, скопируйте код и вставьте его сюда. Код действует 10 минут.": [
+  "Tap Start in the bot, copy the code and paste it here. It expires in 10 minutes.",
+  "Натисніть Start у боті, скопіюйте код і вставте сюди. Код діє 10 хвилин."
+ ],
+ "Код не принят. Проверьте аккаунт, код и соединение.": [
+  "Code rejected. Check your account, code and connection.",
+  "Код не прийнято. Перевірте акаунт, код і з’єднання."
+ ],
+ "Переезд на Neon. Чтобы вернуть доступ к инвентарю и квестам, подключите аккаунт заново и введите код из бота. Некоторые сохранения после сбоя могут отсутствовать.": [
+  "Move to Neon. Reconnect your account and enter the bot code to access inventory and quests. Some saved data may be missing after the outage.",
+  "Перехід на Neon. Щоб повернути доступ до інвентарю й завдань, знову підключіть акаунт і введіть код від бота. Після збою деякі збереження можуть бути відсутні."
  ]
 }

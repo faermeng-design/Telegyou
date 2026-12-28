@@ -60,6 +60,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
             gateContent.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(28));
             gateScroll.addView(gateContent, new ScrollView.LayoutParams(-1, -2));
             addHeading(context, gateScroll, gateContent);
+            addEditor(context,gateContent);
             android.widget.Switch effects = new android.widget.Switch(context);
             effects.setText("Показывать чужие дизайны ников");
             effects.setTextColor(TelegyouPalette.ink());
@@ -93,6 +94,16 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         list.addView(heading);
     }
 
+    private void addEditor(Context context, LinearLayout list) {
+        TextView edit=TelegyouUi.textRaw(context,"Редактор профиля",16,TelegyouPalette.onPrimary(),true);
+        edit.setGravity(Gravity.CENTER);
+        edit.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24),TelegyouPalette.primary()));
+        edit.setOnClickListener(v -> TelegyouProfileEditor.open(this));
+        LinearLayout.LayoutParams editParams=new LinearLayout.LayoutParams(-1,AndroidUtilities.dp(48));
+        editParams.bottomMargin=AndroidUtilities.dp(10);
+        list.addView(edit,editParams);
+    }
+
     private View createInventoryView(Context context) {
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -102,13 +113,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         scroll.setFillViewport(true);
         addHeading(context, scroll, root);
 
-        TextView edit=TelegyouUi.textRaw(context,"Редактор профиля",16,TelegyouPalette.onPrimary(),true);
-        edit.setGravity(Gravity.CENTER);
-        edit.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24),TelegyouPalette.primary()));
-        edit.setOnClickListener(v -> TelegyouProfileEditor.open(this));
-        LinearLayout.LayoutParams editParams=new LinearLayout.LayoutParams(-1,AndroidUtilities.dp(48));
-        editParams.bottomMargin=AndroidUtilities.dp(10);
-        root.addView(edit,editParams);
+        addEditor(context,root);
         LinearLayout tabs = new LinearLayout(context);
         tabs.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         TelegyouNickInventory.Tab badges = new TelegyouNickInventory.Tab(context,"Бейджи",true);

@@ -8,7 +8,7 @@ import java.net.URL;
 import org.json.JSONObject;
 import org.telegram.messenger.ApplicationLoader;
 
-/** JWT-authenticated calls to the server-authoritative test quest. */
+/** Telegram-verified calls to the server-authoritative test quest. */
 public final class TelegyouTestQuest {
     public interface Callback { void done(JSONObject result, Throwable error); }
     private TelegyouTestQuest() {}
@@ -66,36 +66,77 @@ public final class TelegyouTestQuest {
         } catch (Throwable t) { callback.done(null, t); }
     }
 
-    public static void startTelegramPairing(Callback callback) { pairingRequest("pairing_start", callback); }
-    public static void pairingStatus(Callback callback) { pairingRequest("pairing_status", callback); }
-    private static void pairingRequest(String action, Callback callback) {
-        new Thread(() -> {
-            JSONObject result = null; Throwable error = null;
-            try {
-                Context c = ApplicationLoader.applicationContext;
-                String token = TelegyouBannerFragment.pairingAccessToken(c);
-                JSONObject body = new JSONObject().put("action", action);
-                result = new JSONObject(read(request("/functions/v1/telegram-pairing", "POST", token, body.toString())));
-            } catch (Throwable t) { error = t; }
-            final JSONObject answer = result; final Throwable failure = error;
-            org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> callback.done(answer, failure));
-        }, "telegyou-telegram-pairing").start();
+    static final String API="https://br-old-surf-bgsj6xs8-telegyou.compute.c-9.eu-central-1.aws.neon.tech";
+
+    static boolean linked(Context c,String account) {
+        android.content.SharedPreferences p=TelegyouAccountSession.sessionPrefs(c,account);
+        return !p.getBoolean("requires_pairing",false) && p.getLong("expires",0)>System.currentTimeMillis()
+                && TelegyouSessionStore.hasSession(p);
     }
 
-    private static String accessToken(Context c) throws Exception {
-        return TelegyouBannerFragment.anonymousAccessToken(c);
+    public static synchronized String accessToken(Context c,String account) throws Exception {
+        if (!linked(c,account)) throw new java.io.IOException("Pairing required");
+        String token=TelegyouSessionStore.read(TelegyouAccountSession.sessionPrefs(c,account),account).access;
+        if (!token.startsWith("tg1_")) throw new java.io.IOException("Invalid session");
+        return token;
+    }
+
+    static JSONObject authUser(Context c,String account) throws Exception {
+        accessToken(c,account);
+        return new JSONObject().put("id",account);
+    }
+
+    public static void pairingStatus(Callback callback) {
+        call("account_identity",(r,e)->{
+            if (e==null && r!=null && TelegyouAccountSession.currentAccountId().equals(r.optString("telegram_user_id"))) {
+                callback.done(r,null);
+            } else callback.done(null,new java.io.IOException("Pairing required"));
+        });
+    }
+
+    static String beginLogin(Context c,String account) {
+        String nonce="n1_"+(System.currentTimeMillis()/1000L)+"_"+java.util.UUID.randomUUID().toString().replace("-","");
+        TelegyouAccountSession.sessionPrefs(c,account).edit().putString("challenge",nonce).apply();
+        return "https://t.me/TelegyouServerconnectionbot?start="+nonce;
+    }
+
+    static void redeem(final String account,final String input,final Callback callback) {
+        final Context app=ApplicationLoader.applicationContext;
+        final android.content.SharedPreferences p=TelegyouAccountSession.sessionPrefs(app,account);
+        final String nonce=p.getString("challenge","");
+        new Thread(()->{
+            JSONObject accepted=null;
+            try {
+                String code=input.trim().toLowerCase(java.util.Locale.ROOT);
+                if (!code.matches("[a-f0-9]{20}") || nonce.isEmpty()) throw new java.io.IOException();
+                String body=new JSONObject().put("uid",account).put("nonce",nonce).put("code",code).toString();
+                JSONObject reply=new JSONObject(read(request("/v1/login","POST",null,body)));
+                String token=reply.getString("access_token");
+                if (!account.equals(reply.getString("uid")) || !reply.getBoolean("linked")
+                        || !token.matches("tg1_[a-f0-9]{64}") || !nonce.equals(p.getString("challenge","")))
+                    throw new java.io.IOException();
+                TelegyouSessionStore.write(p,account,token,"neon")
+                    .putLong("expires",System.currentTimeMillis()+89L*86400000L).remove("challenge")
+                    .remove("requires_pairing").apply();
+                TelegyouDataConsent.markPairedForAccount(app,account);
+                accepted=new JSONObject().put("linked",true);
+            } catch (Exception ignored) {}
+            final JSONObject result=accepted;
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(()->{
+                if (!account.equals(TelegyouAccountSession.currentAccountId())) return;
+                if (result!=null) TelegyouEdgeClient.invalidateAndRefreshBadges();
+                callback.done(result,result==null ? new java.io.IOException("Login failed") : null);
+            });
+        },"telegyou-link").start();
     }
 
     private static HttpURLConnection request(String path, String method, String token, String json) throws Exception {
-        String base = TelegyouBannerConfig.PROJECT_URL.trim().replaceAll("/+$", "");
-        if (!base.startsWith("https://") || TelegyouBannerConfig.PUBLISHABLE_KEY.isEmpty())
-            throw new IllegalStateException("Supabase не настроен");
-        HttpURLConnection c = (HttpURLConnection) new URL(base + path).openConnection();
+        HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();
         c.setRequestMethod(method);
         c.setInstanceFollowRedirects(false);
         c.setConnectTimeout(12000);
         c.setReadTimeout(18000);
-        c.setRequestProperty("apikey", TelegyouBannerConfig.PUBLISHABLE_KEY);
+
         if (token != null) c.setRequestProperty("Authorization", "Bearer " + token);
         if (json != null) {
             c.setDoOutput(true);
@@ -107,7 +148,7 @@ public final class TelegyouTestQuest {
             readsPausedUntil = android.os.SystemClock.elapsedRealtime() + 300000L
                     + java.util.concurrent.ThreadLocalRandom.current().nextInt(60000);
         }
-        if (code < 200 || code >= 300) throw new java.io.IOException("Supabase HTTP " + code + ": " + read(c));
+        if (code < 200 || code >= 300) throw new java.io.IOException("Telegyou HTTP " + code + ": " + read(c));
         return c;
     }
 
