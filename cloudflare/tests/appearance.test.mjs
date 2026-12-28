@@ -84,3 +84,20 @@ test('D1 export includes all four mirror tables and a lightweight index', async 
     mirror_telegram_quests:1,snapshot_index:1,
   });
 });
+
+test('missing bundled goal art comes from a pinned revision and is cached', async t => {
+  let cached;
+  globalThis.caches = {default:{ match:async () => cached?.clone(), put:async (key,v) => {cached=v;} }};
+  t.after(() => { delete globalThis.caches; });
+  const mock = t.mock.method(globalThis,'fetch', async url => {
+    assert.match(url, /^https:\/\/raw\.githubusercontent\.com\/faermeng-design\/Telegyou\/[a-f0-9]{40}\/cloudflare\/public\/static\/badges\/models\/million_messages_v1\.glb$/);
+    return new Response('model');
+  });
+  const bindings={ASSETS:{fetch:async()=>new Response(null,{status:404})}};
+  for(let i=0;i<2;i++) {
+    const res=await worker.fetch(new Request('https://edge.example/static/badges/models/million_messages_v1.glb'),bindings,ctx);
+    assert.equal(res.headers.get('Content-Type'),'model/gltf-binary');
+    assert.equal(await res.text(),'model');
+  }
+  assert.equal(mock.mock.callCount(),1);
+});

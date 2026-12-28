@@ -23,6 +23,7 @@ const STATIC_BADGE_FILES = new Set([
   "telegyou_notify.png",
   "tester.png",
   "end_2026.png",
+  "end_2026.svg",
   "models/end_2026_v1.glb",
   "models/developer_v1.glb",
   "models/official_v1.glb",
@@ -195,6 +196,26 @@ async function getCachedSnapshot(env, ctx, forceRefresh = false) {
     }
     throw err;
   }
+}
+
+// An existing ASSETS deployment may predate a new badge. Only resolve known
+// packaged files, from the same immutable source revision as the Android build.
+async function packagedBadge(file, ctx) {
+  if (!STATIC_BADGE_FILES.has(file)) return null;
+  const revision = "71112c50a7afdd4ef96d5cb2b9c7f348783a96a2";
+  const key = new Request(`https://telegyou-edge.internal/packaged/${revision}/${file}`);
+  const cached = await caches.default.match(key);
+  if (cached) return cached;
+  const source = `https://raw.githubusercontent.com/faermeng-design/Telegyou/${revision}/cloudflare/public/static/badges/${file}`;
+  const res = await fetch(source, { redirect: "error", signal: AbortSignal.timeout(10000) });
+  if (res.status !== 200) return null;
+  const mime = {png:"image/png", svg:"image/svg+xml", webp:"image/webp", glb:"model/gltf-binary"};
+  const result = new Response(res.body, {headers:{
+    "Content-Type": mime[file.split(".").pop()],
+    "Cache-Control": "public, max-age=86400, s-maxage=604800",
+  }});
+  ctx.waitUntil(caches.default.put(key, result.clone()));
+  return result;
 }
 
 async function handleStorageAssetProxy(request, env, ctx, pathname) {
@@ -563,9 +584,12 @@ export default {
           return jsonResponse({ error: "method_not_allowed" }, 405);
         }
         const isGlb = pathname.toLowerCase().endsWith(".glb");
-        if (env.ASSETS) {
-          const assetResp = await env.ASSETS.fetch(request);
-          if (assetResp.status !== 404) {
+        {
+          let assetResp = env.ASSETS ? await env.ASSETS.fetch(request) : null;
+          if ((!assetResp || assetResp.status === 404) && pathname.startsWith("/static/badges/")) {
+            assetResp = await packagedBadge(pathname.slice("/static/badges/".length), ctx);
+          }
+          if (assetResp && assetResp.status !== 404) {
             const headers = new Headers(assetResp.headers);
             for (const [k, v] of Object.entries(CORS_HEADERS)) headers.set(k, v);
             if (isGlb) {

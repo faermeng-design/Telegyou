@@ -105,11 +105,14 @@ revoke all on function public.backup_before_appearance() from public,anon,authen
 create function public.edge_backup_export() returns jsonb language plpgsql security definer set search_path='' as $$
 declare
   data jsonb := public.backup_before_appearance(); -- retains the private edge token check
+  -- Restore the goal with a new ticket. Never export a live one-time credential.
+  goals jsonb := coalesce((select jsonb_agg(to_jsonb(g) - 'ticket' order by telegram_user_id)
+    from private.message_goal g),'[]');
   looks jsonb := coalesce((select jsonb_agg(a order by uid) from private.appearance a),'[]');
 begin
   return data || jsonb_build_object('schema_version',2,
-    'tables',(data->'tables') || jsonb_build_object('appearance',looks),
-    'counts',(data->'counts') || jsonb_build_object('appearance',jsonb_array_length(looks)));
+    'tables',(data->'tables') || jsonb_build_object('appearance',looks,'message_goal',goals),
+    'counts',(data->'counts') || jsonb_build_object('appearance',jsonb_array_length(looks),'message_goal',jsonb_array_length(goals)));
 end $$;
 revoke all on function public.edge_backup_export() from public,authenticated;
 grant execute on function public.edge_backup_export() to anon;

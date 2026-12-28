@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 const db = new PGlite()
 await db.exec(`create role anon; create role authenticated; create schema private; create schema auth;
 create function auth.uid() returns int language sql as $$select current_setting('test.uid')::int$$;
+create table private.message_goal(telegram_user_id bigint,progress integer,ticket uuid);
+insert into private.message_goal values(102,1100,gen_random_uuid());
 create table profile_links(telegram_user_id bigint primary key,auth_user_id int);
 create table badge_admins(telegram_user_id bigint);
 create table quest_definitions(id text primary key,title text,description text,event_type text,
@@ -64,7 +66,10 @@ await assert.rejects(rpc("'equip','iris'"))
 await db.exec("set test.uid='2'")
 await assert.rejects(query('edge_backup_export()'))
 await db.exec('set role anon')
-assert.equal((await query('edge_backup_export()')).counts.appearance,1)
+const backup=await query('edge_backup_export()')
+assert.equal(backup.counts.appearance,1)
+assert.deepEqual(backup.tables.message_goal,[{telegram_user_id:102,progress:1100}])
+assert.equal((await query('public_edge_snapshot()')).message_goal,undefined)
 await assert.rejects(rpc("'inventory'"))
 await db.exec('set role authenticated')
 assert.deepEqual((await rpc("'equip'")).active,{p:layout})
