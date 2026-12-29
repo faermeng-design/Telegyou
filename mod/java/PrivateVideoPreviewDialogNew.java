@@ -17,7 +17,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.SeekBar;
+import org.telegram.ui.TelegyouZoom;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import org.telegram.messenger.AndroidUtilities;
@@ -39,9 +39,9 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
     private final VoIPTextureView camera;
     private final Grid grid;
     private final LinearLayout screenStub;
-    private final TextView title,info,permission,positiveButton,zoomLabel;
+    private final TextView title,info,permission,positiveButton,gridToggle;
     private final TextView[] modes=new TextView[3];
-    private final LinearLayout cameraOptions;
+    private final TelegyouZoom cameraOptions;
     private boolean dismissed,rendererReady,cameraCreated,cameraReady,requestingCapture,opened,gridEnabled;
     private int page=1,pendingCamera=-1,bottomPadding;
     private final VoIPService owner;
@@ -55,29 +55,33 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
         LinearLayout header=new LinearLayout(context);header.setGravity(Gravity.CENTER_VERTICAL);
         TextView back=button("‹");back.setTextSize(30);back.setContentDescription(tr("Закрыть предпросмотр"));back.setOnClickListener(v->dismiss(false,false));header.addView(back,new LinearLayout.LayoutParams(dp(48),dp(48)));
         TextView heading=text("Предпросмотр трансляции",18);heading.setTypeface(AndroidUtilities.bold());header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
-        ImageView logo=logo(context);header.addView(logo,new LinearLayout.LayoutParams(dp(34),dp(34)));content.addView(header,new LinearLayout.LayoutParams(-1,dp(54)));
-        title=text("Трансляция экрана",20);title.setTypeface(AndroidUtilities.bold());title.setPadding(dp(6),dp(12),dp(6),dp(4));content.addView(title);
-        info=text("",13);info.setTextColor(TelegyouPalette.muted());info.setPadding(dp(12),dp(10),dp(12),dp(10));info.setBackground(round(TelegyouPalette.surface(),18));content.addView(info,new LinearLayout.LayoutParams(-1,-2));
-        permission=button("Разрешить захват Telegyou");permission.setOnClickListener(v->showCapturePolicy());content.addView(permission,new LinearLayout.LayoutParams(-1,dp(48)));
+        heading.setSingleLine(true);heading.setEllipsize(android.text.TextUtils.TruncateAt.END);heading.setTextSize(16);
+        TextView ready=button("●  Готово");ready.setTextSize(12);ready.setTextColor(TelegyouPalette.onSage());ready.setBackground(round(TelegyouPalette.sage(),18));header.addView(ready,new LinearLayout.LayoutParams(-2,dp(36)));
+        content.addView(header,new LinearLayout.LayoutParams(-1,dp(54)));
+        title=text("Трансляция экрана",22);title.setTypeface(AndroidUtilities.bold());title.setGravity(17);title.setPadding(0,dp(18),0,dp(8));
+        info=text("",14);info.setGravity(17);info.setMaxWidth(dp(280));info.setTextColor(TelegyouPalette.muted());
+        permission=button("Разрешить захват Telegyou");permission.setOnClickListener(v->showCapturePolicy());
         stage=new FrameLayout(context);stage.setBackground(round(TelegyouPalette.high(),28));stage.setClipToOutline(true);stage.setClipChildren(true);
         LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,dp(240));vp.topMargin=dp(12);vp.bottomMargin=dp(12);content.addView(stage,vp);
         camera=new VoIPTextureView(context,false,false,true,true);camera.scaleType=VoIPTextureView.SCALE_TYPE_FIT;camera.renderer.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT);camera.renderer.setRotateTextureWithScreen(true);camera.renderer.setUseCameraRotation(true);camera.clipToTexture=true;stage.addView(camera,new LayoutParams(-1,-1));
         screenStub=new LinearLayout(context);screenStub.setOrientation(LinearLayout.VERTICAL);screenStub.setGravity(Gravity.CENTER);screenStub.setPadding(dp(24),dp(16),dp(24),dp(16));screenStub.setBackgroundColor(TelegyouPalette.high());
-        ImageView symbol=logo(context);screenStub.addView(symbol,new LinearLayout.LayoutParams(dp(64),dp(64)));
-        TextView screenName=text("Telegyou",22);screenName.setTypeface(AndroidUtilities.bold());screenName.setGravity(Gravity.CENTER);screenName.setPadding(0,dp(12),0,dp(8));screenStub.addView(screenName);
-        TextView description=text("Передача экрана начнётся после разрешения Android",14);description.setGravity(Gravity.CENTER);description.setTextColor(TelegyouPalette.muted());screenStub.addView(description);stage.addView(screenStub,new LayoutParams(-1,-1));
+        FrameLayout hero=new FrameLayout(context);
+        ImageView symbol=logo(context);symbol.setBackground(round(TelegyouPalette.tonal(),32));symbol.setPadding(dp(21),dp(21),dp(21),dp(21));
+        hero.addView(symbol,new LayoutParams(dp(98),dp(98),17));
+        TextView cast=button("▣");cast.setTextSize(20);cast.setPadding(0,0,0,0);cast.setBackground(round(TelegyouPalette.primary(),12));cast.setTextColor(TelegyouPalette.onPrimary());
+        hero.addView(cast,new LayoutParams(dp(34),dp(34),Gravity.BOTTOM|Gravity.END));
+        screenStub.addView(hero,new LinearLayout.LayoutParams(dp(110),dp(110)));
+        screenStub.addView(title);screenStub.addView(info);screenStub.addView(permission);stage.addView(screenStub,new LayoutParams(-1,-1));
         grid=new Grid(context);grid.setVisibility(GONE);stage.addView(grid,new LayoutParams(-1,-1));
-        cameraOptions=new LinearLayout(context);cameraOptions.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout toggles=new LinearLayout(context);TextView gridToggle=button("Сетка");gridToggle.setOnClickListener(v->{boolean on=!gridEnabled;gridEnabled=on;grid.setVisibility(on?VISIBLE:GONE);gridToggle.setSelected(on);gridToggle.setBackground(round(on?TelegyouPalette.tonal():TelegyouPalette.surface(),24));});toggles.addView(gridToggle,new LinearLayout.LayoutParams(0,dp(48),1));
-        TextView blur=button("Размытый фон");blur.setSelected(true);blur.setBackground(round(TelegyouPalette.tonal(),24));blur.setOnClickListener(v->{boolean on=!blur.isSelected();blur.setSelected(on);if(camera.blurRenderer!=null)camera.blurRenderer.setVisibility(on?VISIBLE:GONE);blur.setBackground(round(on?TelegyouPalette.tonal():TelegyouPalette.surface(),24));});LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(48),1);bp.leftMargin=dp(8);toggles.addView(blur,bp);cameraOptions.addView(toggles);
-        zoomLabel=text("Масштаб предпросмотра 1×",12);zoomLabel.setGravity(Gravity.CENTER);zoomLabel.setTextColor(TelegyouPalette.muted());cameraOptions.addView(zoomLabel);
-        SeekBar zoom=new SeekBar(context);zoom.setMax(100);zoom.setProgress(20);zoom.setContentDescription(tr("Масштаб предпросмотра"));zoom.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-            public void onProgressChanged(SeekBar bar,int value,boolean user){float scale=.5f+value*.025f;camera.renderer.setScaleX(scale);camera.renderer.setScaleY(scale);zoomLabel.setText(String.format(java.util.Locale.getDefault(),tr("Масштаб предпросмотра %.1f×"),scale));}
-            public void onStartTrackingTouch(SeekBar bar){}public void onStopTrackingTouch(SeekBar bar){}
-        });cameraOptions.addView(zoom,new LinearLayout.LayoutParams(-1,dp(32)));content.addView(cameraOptions);
+        gridToggle=button("Сетка");gridToggle.setBackground(round(0xaa19171e,18));gridToggle.setTextColor(0xffffffff);
+        gridToggle.setOnClickListener(v->{gridEnabled=!gridEnabled;grid.setVisibility(gridEnabled?VISIBLE:GONE);gridToggle.setBackground(round(gridEnabled?TelegyouPalette.primary():0xaa19171e,18));gridToggle.setTextColor(gridEnabled?TelegyouPalette.onPrimary():0xffffffff);});
+        LayoutParams gt=new LayoutParams(-2,dp(36),Gravity.TOP|Gravity.END);gt.setMargins(0,dp(12),dp(14),0);stage.addView(gridToggle,gt);
+        cameraOptions=new TelegyouZoom(context,f->{camera.renderer.animate().scaleX(f).scaleY(f).setDuration(160).start();});
+        LayoutParams zp=new LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);zp.bottomMargin=dp(16);stage.addView(cameraOptions,zp);
         LinearLayout segments=new LinearLayout(context);segments.setPadding(dp(4),dp(4),dp(4),dp(4));segments.setBackground(round(TelegyouPalette.surface(),26));
-        String[] labels={"Экран","Фронтальная","Основная"};for(int i=0;i<3;i++){final int index=i;modes[i]=button(labels[i]);modes[i].setSingleLine(true);modes[i].setTextSize(12);modes[i].setOnClickListener(v->select(index,true));segments.addView(modes[i],new LinearLayout.LayoutParams(0,dp(48),1));}content.addView(segments,new LinearLayout.LayoutParams(-1,dp(56)));
-        positiveButton=button("Включить трансляцию");positiveButton.setTypeface(AndroidUtilities.bold());positiveButton.setTextColor(TelegyouPalette.onPrimary());positiveButton.setBackground(round(TelegyouPalette.primary(),28));positiveButton.setOnClickListener(v->apply());LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(56));pp.topMargin=dp(12);content.addView(positiveButton,pp);
+        String[] labels={"Экран","Фронтальная","Основная"};for(int i=0;i<3;i++){final int index=i;modes[i]=button(labels[i]);modes[i].setSingleLine(true);modes[i].setTextSize(12);modes[i].setOnClickListener(v->select(index,true));segments.addView(modes[i],new LinearLayout.LayoutParams(0,dp(48),1));}
+        positiveButton=button("Включить трансляцию");positiveButton.setTypeface(AndroidUtilities.bold());positiveButton.setTextColor(TelegyouPalette.onPrimary());positiveButton.setBackground(round(TelegyouPalette.primary(),28));positiveButton.setOnClickListener(v->apply());LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(52));content.addView(positiveButton,pp);
+        LinearLayout.LayoutParams dock=new LinearLayout.LayoutParams(-1,dp(52));dock.topMargin=dp(10);content.addView(segments,dock);
         select(screenFirst?0:1,false);
     }
     private void fitPreview(){
@@ -88,7 +92,7 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
             LinearLayout.LayoutParams p=(LinearLayout.LayoutParams)child.getLayoutParams();chrome+=child.getMeasuredHeight()+p.topMargin+p.bottomMargin;
         }
         LinearLayout.LayoutParams p=(LinearLayout.LayoutParams)stage.getLayoutParams();
-        int height=Math.max(dp(140),getHeight()-chrome-p.topMargin-p.bottomMargin);
+        int height=Math.max(dp(page==0?310:180),getHeight()-chrome-p.topMargin-p.bottomMargin);
         if(p.height!=height){p.height=height;stage.setLayoutParams(p);}
     }
     @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);post(this::fitPreview);}
@@ -112,12 +116,13 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
     }
     public void showScreenPage(){select(0,false);}
     private void select(int selected,boolean animate){
-        if(dismissed||requestingCapture)return;
+        if(dismissed||requestingCapture||owner==null||owner!=VoIPService.getSharedInstance())return;
         page=selected;
         for(int i=0;i<3;i++){modes[i].setSelected(i==page);modes[i].setTextColor(i==page?TelegyouPalette.onTonal():TelegyouPalette.muted());modes[i].setBackground(round(i==page?TelegyouPalette.tonal():android.graphics.Color.TRANSPARENT,22));}
         boolean screen=page==0;title.setText(tr(screen?"Трансляция экрана":"Предпросмотр камеры"));
         info.setText(tr(screen?(captureBlocked()?"Защита экрана включена. Содержимое Telegyou может быть скрыто при записи.":"Будет передаваться содержимое выбранного экрана или приложения, включая уведомления."):"Изображение камеры передаётся только после подтверждения."));
-        permission.setVisibility(screen&&captureBlocked()?VISIBLE:GONE);screenStub.setVisibility(screen?VISIBLE:GONE);camera.setVisibility(screen?INVISIBLE:VISIBLE);cameraOptions.setVisibility(screen?GONE:VISIBLE);grid.setVisibility(!screen&&gridEnabled?VISIBLE:GONE);
+        permission.setVisibility(screen&&captureBlocked()?VISIBLE:GONE);screenStub.setVisibility(screen?VISIBLE:GONE);camera.setVisibility(screen?INVISIBLE:VISIBLE);cameraOptions.setVisibility(screen?GONE:VISIBLE);gridToggle.setVisibility(page==1?VISIBLE:GONE);grid.setVisibility(page==1&&gridEnabled?VISIBLE:GONE);
+        if(camera.blurRenderer!=null)camera.blurRenderer.setVisibility(page==2?VISIBLE:GONE);
         positiveButton.setText(tr(screen?"Включить трансляцию":"Включить камеру"));positiveButton.setEnabled(screen||cameraReady);
         if(!screen)prepareCamera();
         if(animate){stage.animate().cancel();stage.setAlpha(.65f);stage.animate().alpha(1).setDuration(180).start();}
@@ -143,7 +148,7 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
         camera.renderer.setMirror(front);
     }
     private void apply(){
-        if(dismissed||requestingCapture)return;
+        if(dismissed||requestingCapture||owner==null||owner!=VoIPService.getSharedInstance())return;
         if(page!=0){
             Activity a=activity();if(a==null)return;
             if(Build.VERSION.SDK_INT>=23&&a.checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){pendingCamera=page;a.requestPermissions(new String[]{Manifest.permission.CAMERA},102);return;}
@@ -153,12 +158,12 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
         MediaProjectionManager manager=(MediaProjectionManager)a.getSystemService(Context.MEDIA_PROJECTION_SERVICE);
         if(manager==null)return;
         requestingCapture=true;positiveButton.setEnabled(false);positiveButton.setText(tr("Разрешите доступ к экрану"));
-        try{a.startActivityForResult(manager.createScreenCaptureIntent(),LaunchActivity.SCREEN_CAPTURE_REQUEST_CODE);}
+        try{LaunchActivity.telegyouProjectionOwner=new java.lang.ref.WeakReference<>(owner);a.startActivityForResult(manager.createScreenCaptureIntent(),LaunchActivity.SCREEN_CAPTURE_REQUEST_CODE);}
         catch(RuntimeException failure){onScreenCaptureCancelled();}
     }
     public void onScreenCaptureCancelled(){if(dismissed)return;requestingCapture=false;positiveButton.setEnabled(true);positiveButton.setText(tr("Включить трансляцию"));info.setText(tr("Трансляция не начата. Можно повторить разрешение или закрыть предпросмотр."));}
     public void dismiss(boolean screencast,boolean apply){
-        if(dismissed)return;dismissed=true;requestingCapture=false;beforeClosed();
+        if(dismissed)return;if(requestingCapture&&!apply)LaunchActivity.telegyouProjectionOwner=new java.lang.ref.WeakReference<>(null);dismissed=true;requestingCapture=false;beforeClosed();
         onDismiss(screencast,apply);
         animate().cancel();animate().alpha(0).translationY(dp(14)).setDuration(180).withEndAction(()->{ViewGroup p=(ViewGroup)getParent();if(p!=null)p.removeView(this);}).start();
     }

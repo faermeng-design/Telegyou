@@ -87,6 +87,17 @@ public final class TelegyouBadgeImage {
             Bitmap loaded = null;
             File temp = null;
             try {
+                if (resolvedUrl.contains("/assets/banners/")) {
+                    loaded=MEMORY.get(cacheKey);
+                    if(loaded!=null&&!loaded.isRecycled())return;
+                    StringBuilder name=new StringBuilder();
+                    for(byte b:java.security.MessageDigest.getInstance("SHA-256").digest(key.getBytes("UTF-8")))
+                        name.append(String.format(java.util.Locale.ROOT,"%02x",b&255));
+                    try(InputStream localArt=app.getAssets().open("telegyou/gallery/"+name+".webp")){
+                        loaded=BitmapFactory.decodeStream(localArt);
+                        if(loaded!=null){MEMORY.put(cacheKey,loaded);return;}
+                    }catch(java.io.IOException missing){ /* Try disk and CDN for other posts. */ }
+                }
                 File file = cacheFile(app, cacheKey);
                 temp = new File(file.getAbsolutePath() + ".tmp");
                 loaded = MEMORY.get(cacheKey);
@@ -133,10 +144,13 @@ public final class TelegyouBadgeImage {
                 org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
                     ArrayList<WeakReference<ImageView>> waiting;
                     synchronized (LOADING) { waiting = LOADING.remove(cacheKey); }
-                    if (result == null || waiting == null) return;
+                    if (waiting == null) return;
                     for (WeakReference<ImageView> ref : waiting) {
                         ImageView view = ref.get();
-                        if (view != null && cacheKey.equals(view.getTag())) view.setImageBitmap(result);
+                        if (view != null && cacheKey.equals(view.getTag())) {
+                            if(result!=null)view.setImageBitmap(result);
+                            else if(resolvedUrl.contains("/assets/banners/"))view.setVisibility(android.view.View.GONE);
+                        }
                     }
                 });
             }

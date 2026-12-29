@@ -117,12 +117,13 @@ public final class TelegyouBannerFragment extends BaseFragment {
         String url = baseUrl() + "/storage/v1/object/public/" + TelegyouBannerConfig.BUCKET + "/" + Uri.encode(path, "/");
         ImageView image = new ImageView(getParentActivity());
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        image.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(20), Theme.getColor(Theme.key_windowBackgroundWhiteGrayText)));
+        image.setClipToOutline(true);
+        image.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(20), TelegyouPalette.surface()));
         LinearLayout.LayoutParams lp = matchWrap();
         lp.height = AndroidUtilities.dp(190);
         lp.topMargin = AndroidUtilities.dp(12);
         content.addView(image, lp);
-        TelegyouBadgeImage.load(getParentActivity(), path, url, image, AndroidUtilities.dp(1200));
+        TelegyouBadgeImage.load(getParentActivity(), path, url, image, 1200);
     }
 
     private void upload(Uri uri) {
