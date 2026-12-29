@@ -36,7 +36,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implements VoIPService.StateListener {
     private final LinearLayout content;
     private final FrameLayout stage;
-    private final VoIPTextureView camera;
+    private VoIPTextureView camera;
     private final Grid grid;
     private final LinearLayout screenStub;
     private final TextView title,info,permission,positiveButton,gridToggle;
@@ -63,7 +63,6 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
         permission=button("Разрешить захват Telegyou");permission.setOnClickListener(v->showCapturePolicy());
         stage=new FrameLayout(context);stage.setBackground(round(TelegyouPalette.high(),28));stage.setClipToOutline(true);stage.setClipChildren(true);
         LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,dp(240));vp.topMargin=dp(12);vp.bottomMargin=dp(12);content.addView(stage,vp);
-        camera=new VoIPTextureView(context,false,false,true,true);camera.scaleType=VoIPTextureView.SCALE_TYPE_FIT;camera.renderer.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT);camera.renderer.setRotateTextureWithScreen(true);camera.renderer.setUseCameraRotation(true);camera.clipToTexture=true;stage.addView(camera,new LayoutParams(-1,-1));
         screenStub=new LinearLayout(context);screenStub.setOrientation(LinearLayout.VERTICAL);screenStub.setGravity(Gravity.CENTER);screenStub.setPadding(dp(24),dp(16),dp(24),dp(16));screenStub.setBackgroundColor(TelegyouPalette.high());
         FrameLayout hero=new FrameLayout(context);
         ImageView symbol=logo(context);symbol.setBackground(round(TelegyouPalette.tonal(),32));symbol.setPadding(dp(21),dp(21),dp(21),dp(21));
@@ -76,7 +75,7 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
         gridToggle=button("Сетка");gridToggle.setBackground(round(0xaa19171e,18));gridToggle.setTextColor(0xffffffff);
         gridToggle.setOnClickListener(v->{gridEnabled=!gridEnabled;grid.setVisibility(gridEnabled?VISIBLE:GONE);gridToggle.setBackground(round(gridEnabled?TelegyouPalette.primary():0xaa19171e,18));gridToggle.setTextColor(gridEnabled?TelegyouPalette.onPrimary():0xffffffff);});
         LayoutParams gt=new LayoutParams(-2,dp(36),Gravity.TOP|Gravity.END);gt.setMargins(0,dp(12),dp(14),0);stage.addView(gridToggle,gt);
-        cameraOptions=new TelegyouZoom(context,f->{camera.renderer.animate().scaleX(f).scaleY(f).setDuration(160).start();});
+        cameraOptions=new TelegyouZoom(context,f->{if(camera!=null)camera.renderer.animate().scaleX(f).scaleY(f).setDuration(160).start();});
         LayoutParams zp=new LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);zp.bottomMargin=dp(16);stage.addView(cameraOptions,zp);
         LinearLayout segments=new LinearLayout(context);segments.setPadding(dp(4),dp(4),dp(4),dp(4));segments.setBackground(round(TelegyouPalette.surface(),26));
         String[] labels={"Экран","Фронтальная","Основная"};for(int i=0;i<3;i++){final int index=i;modes[i]=button(labels[i]);modes[i].setSingleLine(true);modes[i].setTextSize(12);modes[i].setOnClickListener(v->select(index,true));segments.addView(modes[i],new LinearLayout.LayoutParams(0,dp(48),1));}
@@ -121,27 +120,41 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
         for(int i=0;i<3;i++){modes[i].setSelected(i==page);modes[i].setTextColor(i==page?TelegyouPalette.onTonal():TelegyouPalette.muted());modes[i].setBackground(round(i==page?TelegyouPalette.tonal():android.graphics.Color.TRANSPARENT,22));}
         boolean screen=page==0;title.setText(tr(screen?"Трансляция экрана":"Предпросмотр камеры"));
         info.setText(tr(screen?(captureBlocked()?"Защита экрана включена. Содержимое Telegyou может быть скрыто при записи.":"Будет передаваться содержимое выбранного экрана или приложения, включая уведомления."):"Изображение камеры передаётся только после подтверждения."));
-        permission.setVisibility(screen&&captureBlocked()?VISIBLE:GONE);screenStub.setVisibility(screen?VISIBLE:GONE);camera.setVisibility(screen?INVISIBLE:VISIBLE);cameraOptions.setVisibility(screen?GONE:VISIBLE);gridToggle.setVisibility(page==1?VISIBLE:GONE);grid.setVisibility(page==1&&gridEnabled?VISIBLE:GONE);
-        if(camera.blurRenderer!=null)camera.blurRenderer.setVisibility(page==2?VISIBLE:GONE);
+        permission.setVisibility(screen&&captureBlocked()?VISIBLE:GONE);screenStub.setVisibility(screen?VISIBLE:GONE);if(camera!=null)camera.setVisibility(screen?INVISIBLE:VISIBLE);cameraOptions.setVisibility(screen?GONE:VISIBLE);gridToggle.setVisibility(page==1?VISIBLE:GONE);grid.setVisibility(page==1&&gridEnabled?VISIBLE:GONE);
+        if(camera!=null&&camera.blurRenderer!=null)camera.blurRenderer.setVisibility(page==2?VISIBLE:GONE);
         positiveButton.setText(tr(screen?"Включить трансляцию":"Включить камеру"));positiveButton.setEnabled(screen||cameraReady);
-        if(!screen)prepareCamera();
+        if(!screen)post(this::prepareCamera);else pendingCamera=-1;
         if(animate){stage.animate().cancel();stage.setAlpha(.65f);stage.animate().alpha(1).setDuration(180).start();}
     }
     private void prepareCamera(){
+        if(dismissed||page==0||!isAttachedToWindow())return;
+        try { startCamera(); } catch(RuntimeException error) {
+            org.telegram.messenger.FileLog.e(error);
+            if(!dismissed){
+                select(0,false);
+                info.setText(tr("Камера недоступна"));
+            }
+        }
+    }
+    private void startCamera(){
         Activity a=activity();if(a==null||owner==null||owner!=VoIPService.getSharedInstance())return;
         if(Build.VERSION.SDK_INT>=23&&a.checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
             pendingCamera=page;positiveButton.setText(tr("Разрешить камеру"));positiveButton.setEnabled(true);return;
         }
         pendingCamera=-1;
         if(page!=0)positiveButton.setText(tr("Включить камеру"));
-        if(!cameraCreated){owner.createCaptureDevice(false);cameraCreated=true;}
+        if(camera==null){
+            Context context=getContext();
+        camera=new VoIPTextureView(context,false,false,true,false);camera.scaleType=VoIPTextureView.SCALE_TYPE_FIT;camera.renderer.setScalingType(RendererCommon.ScalingType.SCALE_ASPECT_FIT);camera.renderer.setRotateTextureWithScreen(true);camera.renderer.setUseCameraRotation(true);camera.clipToTexture=true;stage.addView(camera,0,new LayoutParams(-1,-1));
+        }
         if(!rendererReady){
             camera.renderer.init(VideoCapturerDevice.getEglBase().getEglBaseContext(),new RendererCommon.RendererEvents(){
                 public void onFirstFrameRendered(){AndroidUtilities.runOnUIThread(()->{if(!dismissed && page!=0 && owner.isFrontFaceCamera()==(page==1) && !owner.isSwitchingCamera()){cameraReady=true;positiveButton.setEnabled(true);}});}
                 public void onFrameResolutionChanged(int w,int h,int rotation){}
             });rendererReady=true;
-            if(camera.blurRenderer!=null)camera.renderer.setBackgroundRenderer(camera.blurRenderer);
+            if(camera!=null&&camera.blurRenderer!=null)camera.renderer.setBackgroundRenderer(camera.blurRenderer);
         }
+        if(!cameraCreated){owner.createCaptureDevice(false);cameraCreated=true;}
         owner.setLocalSink(camera.renderer,false);
         boolean front=page==1;
         if(owner.isFrontFaceCamera()!=front&&!owner.isSwitchingCamera()){cameraReady=false;positiveButton.setEnabled(false);owner.switchCamera();}
@@ -172,9 +185,9 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
     @Override protected void onDetachedFromWindow(){if(owner!=null)owner.unregisterStateListener(this);animate().cancel();if(rendererReady)camera.renderer.release();super.onDetachedFromWindow();}
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused&&pendingCamera>0&&!dismissed)prepareCamera();}
     @Override public void onCameraFirstFrameAvailable(){if(!dismissed && page!=0 && owner!=null && owner.isFrontFaceCamera()==(page==1) && !owner.isSwitchingCamera()){cameraReady=true;positiveButton.setEnabled(true);}}
-    @Override public void onCameraSwitch(boolean front){if(!dismissed){camera.renderer.setMirror(front);if(page!=0){if(front==(page==1)){cameraReady=true;positiveButton.setEnabled(true);}else prepareCamera();}}}
+    @Override public void onCameraSwitch(boolean front){if(!dismissed&&camera!=null){camera.renderer.setMirror(front);if(page!=0){if(front==(page==1)){cameraReady=true;positiveButton.setEnabled(true);}else prepareCamera();}}}
     @Override public void onStateChanged(int state){if(state==VoIPService.STATE_ENDED||state==VoIPService.STATE_FAILED)dismiss(false,false);}
-    public void update(){if(owner!=null)camera.renderer.setMirror(owner.isFrontFaceCamera());}
+    public void update(){if(owner!=null&&camera!=null)camera.renderer.setMirror(owner.isFrontFaceCamera());}
     protected void onDismiss(boolean screencast,boolean apply){}
     protected int[] getFloatingViewLocation(){return new int[]{0,0,0};}
     protected boolean isHasVideoOnMainScreen(){return false;}

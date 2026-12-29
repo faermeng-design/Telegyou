@@ -334,6 +334,10 @@ public class TelegyouGarland extends View {
         attachStrip(host, edge, offsetPx, sagDp, scale, null);
     }
 
+    public static void belowHeader(View host,View header) {
+        if(header!=null)attachStrip(host,EDGE_TOP,0,4,.75f,header);
+    }
+
     private static void attachStrip(final View host, int edge, int offsetPx, float sagDp, float scale, View panel) {
         try {
             if (host == null) {
@@ -414,6 +418,10 @@ public class TelegyouGarland extends View {
                 host.getLocationInWindow(hostXY);
                 panel.getLocationInWindow(panelXY);
                 float panelTop = Math.min(H, panelXY[1] - hostXY[1]);
+                if(edge==EDGE_TOP){
+                    y0=panelTop+panel.getHeight()+dp(3);
+                    c.clipRect(0,y0-dp(2),W,H);
+                }else{
                 float limit = panelTop - dp(5);
                 if (limit <= dp(16)) {
                     c.restoreToCount(saved);
@@ -421,6 +429,7 @@ public class TelegyouGarland extends View {
                 }
                 c.clipRect(0, 0, W, limit);
                 y0 = limit - sag - dp(10) * scale;
+                }
             }
 
             path.reset();

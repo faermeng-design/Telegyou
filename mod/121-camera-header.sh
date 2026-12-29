@@ -14,8 +14,18 @@ def edit(file,old,new):
  if s.count(old)!=1:raise ValueError((file,old[:70],s.count(old)))
  p.write_text(s.replace(old,new))
 bar='ui/ActionBar/ActionBar'
+edit('ui/ActionBar/ActionBarMenu','''                        mlp.leftMargin = -dp(5);
+                        mlp.rightMargin = -dp(5);''','''                        int margin=parentActionBar!=null && parentActionBar.telegyouHeader && !isActionMode ? 0 : -dp(5);
+                        mlp.leftMargin = margin;
+                        mlp.rightMargin = margin;''')
+edit(bar,'        return super.dispatchTouchEvent(ev);','''        if(telegyouHeader)postInvalidateOnAnimation();
+        return super.dispatchTouchEvent(ev);''')
+edit('ui/ChatActivity','        TelegyouGarland.strip(actionBar, TelegyouGarland.EDGE_BOTTOM, 0, 4, 0.75f); // telegyou:newyear','        // Chat lights are anchored to the panel from the content overlay.')
+edit('ui/ChatActivity','        fragmentView = contentView = new ChatActivityFragmentView(context, parentLayout);','''        fragmentView = contentView = new ChatActivityFragmentView(context, parentLayout);
+        TelegyouGarland.belowHeader(contentView, actionBar);''')
 edit(bar,'    public boolean doNotDrawCenterGlass;', '''    public boolean doNotDrawCenterGlass;
-    private boolean telegyouHeader;
+    boolean telegyouHeader;
+    private final java.util.WeakHashMap<View,org.telegram.ui.Components.AnimatedFloat> headerPress=new java.util.WeakHashMap<>();
     private android.graphics.drawable.Drawable headerArtwork;
     private final android.graphics.Path artworkClip=new android.graphics.Path();
     private final android.graphics.RectF headerRect=new android.graphics.RectF();
@@ -26,11 +36,19 @@ edit(bar,'    public boolean doNotDrawCenterGlass;', '''    public boolean doNot
     }
     private void drawHeaderPart(Canvas c,float x,float y,float w,View button,boolean center){
         if(w<=0)return;
-        boolean pressed=button!=null && button.isPressed();
-        int color=center?org.telegram.ui.TelegyouPalette.surface():pressed?org.telegram.ui.TelegyouPalette.track():org.telegram.ui.TelegyouPalette.high();
-        float radius=dp(pressed?10:16);
+        float press=0;
+        if(button!=null){
+            org.telegram.ui.Components.AnimatedFloat value=headerPress.get(button);
+            if(value==null){
+                value=new org.telegram.ui.Components.AnimatedFloat(0f,this,0,180,org.telegram.ui.Components.CubicBezierInterpolator.EASE_OUT_QUINT);
+                headerPress.put(button,value);
+            }
+            press=value.set(button.isPressed()?1f:0f);
+        }
+        int color=center?org.telegram.ui.TelegyouPalette.surface():androidx.core.graphics.ColorUtils.blendARGB(org.telegram.ui.TelegyouPalette.high(),org.telegram.ui.TelegyouPalette.track(),press);
+        float radius=dp(16)-dp(6)*press;
         headerRect.set(x,y,x+w,y+dp(46));
-        if(pressed)headerRect.inset(dp(1.4f),dp(1.4f));
+        headerRect.inset(dp(1.4f)*press,dp(1.4f)*press);
         c.drawRoundRect(headerRect,radius,radius,Theme.fillingPaint(color));
         if(center && headerArtwork!=null){
             artworkClip.rewind();artworkClip.addRoundRect(headerRect,radius,radius,android.graphics.Path.Direction.CW);
@@ -44,19 +62,28 @@ edit(bar,'    public boolean doNotDrawCenterGlass;', '''    public boolean doNot
     }''')
 edit('ui/ChatActivity','        avatarContainer.setGlassMode();','''        avatarContainer.setGlassMode();
         if (!inPreviewMode && !inBubbleMode) actionBar.enableTelegyouHeader();''')
+edit(bar,'        if (menu != null && menu.getVisibility() != GONE) {\n            int menuWidth;', '''        if (menu != null && menu.getVisibility() != GONE) {
+            if(telegyouHeader && !menu.searchFieldVisible()){
+                for(int i=0;i<menu.getChildCount();i++){
+                    View child=menu.getChildAt(i);
+                    if(child instanceof ActionBarMenuItem && ((ActionBarMenuItem)child).iconView!=null && child.getLayoutParams().width>0)
+                        child.getLayoutParams().width=dp(52);
+                }
+            }
+            int menuWidth;''')
 edit(bar,'        final int b = t + s + p * 2;', '''        final int b = t + s + p * 2;
         final boolean flat=telegyouHeader && searchFactor==0 && actionModeFactor==0 && !glassOnlyBack;
         if(flat){
             float edge=dp(8), y=t+p;
-            if(hasBackButton)drawHeaderPart(canvas,edge,y,s,backButtonImageView,false);
+            if(hasBackButton)drawHeaderPart(canvas,backButtonImageView.getX()+(backButtonImageView.getWidth()-s)/2f,y,s,backButtonImageView,false);
             float end=getWidth()-edge;
             if(menu!=null && !doNotDrawGlassMenu && !isMenuPillInOverlay() && menuWidth>0){
                 for(int i=menu.getChildCount()-1;i>=0;i--){
                     View item=menu.getChildAt(i);
                     if(item.getVisibility()!=VISIBLE || item.getWidth()<=0 || item.getAlpha()==0)continue;
                     float x=menu.getX()+item.getX()+(item.getWidth()-s)/2f;
-                    x=Math.min(x,end-s);
-                    drawHeaderPart(canvas,x,y,s,item,false);end=x-p;
+
+                    drawHeaderPart(canvas,x,y,s,item,false);end=Math.min(end,x-p);
                 }
             }
             float start=hasBackButton?edge+s+p:edge;
@@ -94,6 +121,22 @@ edit(dev,'''                        videoCapturer.startCapture(size.x, size.y, C
                             try {audioRecord.initDeviceAudioRecord(projection);}
                             catch(RuntimeException failure){FileLog.e(failure);}
                         }''')
+voip='ui/VoIPFragment'
+edit(voip,'                    openSharePage = share;\n                    if (Build.VERSION.SDK_INT >= 23 && activity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {','''                    openSharePage = share;
+                    if (!share && Build.VERSION.SDK_INT >= 23 && activity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {''')
+edit(voip,'                    windowView.setLockOnScreen(true);\n                    int[] locVideoButton = new int[2];\n                    bottomVideoBtn.getLocationOnScreen(locVideoButton); // asdf','''                    if (activity==null || activity.isFinishing() || windowView==null || fragmentView==null || !fragmentView.isAttachedToWindow()) return;
+                    try {
+                    windowView.setLockOnScreen(true);
+                    int[] locVideoButton = new int[2];''')
+edit(voip,'                    fragmentView.addView(previewDialog);\n                    if (openSharePage) previewDialog.showScreenPage();\n                    openSharePage = false;', '''                    fragmentView.addView(previewDialog,new FrameLayout.LayoutParams(-1,-1));
+                    } catch (RuntimeException failure) {
+                        org.telegram.messenger.FileLog.e(failure);
+                        PrivateVideoPreviewDialogNew failed=previewDialog;
+                        previewDialog=null;
+                        windowView.setLockOnScreen(false);
+                        if(failed!=null && failed.getParent()==fragmentView)fragmentView.removeView(failed);
+                        android.widget.Toast.makeText(activity,org.telegram.messenger.TelegyouLang.t("Предпросмотр недоступен"),0).show();
+                    } finally {openSharePage=false;}''')
 edit(dev,'        return ((ScreenCapturerAndroid) instance[1].videoCapturer).getMediaProjection();','''        VideoCapturerDevice activeScreen=instance[1];
         if(activeScreen==null || !(activeScreen.videoCapturer instanceof ScreenCapturerAndroid))return null;
         return ((ScreenCapturerAndroid) activeScreen.videoCapturer).getMediaProjection();''')
@@ -139,45 +182,102 @@ edit(round+'RoundVideoSession','    public boolean setZoom(float progress) {',''
     }
     public boolean setZoom(float progress) {''')
 cam='ui/Components/InstantCameraView2'
-edit(cam,'    private float zoomProgress;', '''    private float zoomProgress;
-    private org.telegram.ui.TelegyouZoom lens;
-    private android.widget.TextView rateButton;
-    private void rateMenu(boolean show,int fps){
-        RoundVideoSession current=session;
-        if(current==null)return;
-        current.liveRates(fps,rates->{
-            if(current!=session || !isAttachedToWindow() || rateButton.getVisibility()!=VISIBLE)return;
-            rateButton.setText(rates[0]>0?rates[0]+" FPS":"FPS");
-            if(!show)return;
-            android.widget.PopupMenu popup=new android.widget.PopupMenu(getContext(),rateButton);
-            int i=1;
-            for(int choice:new int[]{30,60,90,120,144}){
-                popup.getMenu().add(0,choice,i,choice+" FPS").setEnabled(rates[i++]!=0).setCheckable(true).setChecked(choice==rates[0]);
-            }
-            popup.setOnMenuItemClickListener(item->{rateMenu(false,item.getItemId());return true;});
-            popup.show();
-        });
-    }''')
+edit(cam,'    private float zoomProgress;', '    private float zoomProgress;\n'+Path('mod/java/RoundDock.java.inc').read_text())
+edit(cam,'        buttonsLayout.setOrientation(LinearLayout.HORIZONTAL);','''        buttonsLayout.setOrientation(LinearLayout.VERTICAL);
+        buttonsLayout.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout tools=new LinearLayout(context);
+        tools.setGravity(Gravity.CENTER);
+        buttonsLayout.addView(tools,new LinearLayout.LayoutParams(-1,dp(48)));''')
+edit(cam,'        buttonsLayout.setPadding(dp(6), dp(6), dp(6), dp(6));','        buttonsLayout.setPadding(0,0,0,0);')
+edit(cam,'                56,\n                Gravity.LEFT | Gravity.BOTTOM,\n                1,','''                116,
+                Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM,
+                0,''')
+for button in ['switchCameraButton','flashButton']:
+ edit(cam,f'        buttonsLayout.addView({button}, LayoutHelper.createLinear(44, 44));',f'        dockAdd(tools,{button},48,48,5);')
 edit(cam,'        textureView.setOnTouchListener(this::handleZoomTouch);','''        textureView.setOnTouchListener(this::handleZoomTouch);
-        lens=new org.telegram.ui.TelegyouZoom(context,f->{
-            if(session==null||capabilities==null)return;
-            float max=capabilities.getMaximumZoomRatio();
-            zoomProgress=max<=1?0:clamp((f-1)/(max-1),0,1);
-            session.setZoom(zoomProgress);
-        });
-        lens.range(1,1);lens.setVisibility(GONE);
-        addView(lens,LayoutHelper.createFrame(-2,-2,Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM,0,0,0,64));
-        rateButton=new android.widget.TextView(context);rateButton.setText("FPS");rateButton.setGravity(17);
-        rateButton.setTypeface(AndroidUtilities.bold());rateButton.setTextSize(14);
-        rateButton.setTextColor(org.telegram.ui.TelegyouPalette.onTonal());
-        rateButton.setBackground(org.telegram.ui.ActionBar.Theme.createSimpleSelectorRoundRectDrawable(dp(22),org.telegram.ui.TelegyouPalette.tonal(),org.telegram.ui.TelegyouPalette.track()));
-        rateButton.setOnClickListener(v->rateMenu(true,0));rateButton.setVisibility(GONE);
-        addView(rateButton,LayoutHelper.createFrame(88,44,Gravity.RIGHT|Gravity.BOTTOM,0,0,10,6));''')
+        installDock(context,tools);''')
+edit(cam,'        BlurredBackgroundDrawable drawable = factory.create(buttonsLayout, colorProvider);\n        drawable.setPadding(dp(6));\n        drawable.setRadius(dp(21));\n        buttonsLayout.setBackground(drawable);','        buttonsLayout.setBackground(null);')
+edit(cam,'        dispatchAnimationState(open, fromPaused);','''        if(!open&&ratePopup!=null)ratePopup.dismiss();
+        dispatchAnimationState(open, fromPaused);''')
+edit(cam,'        setVisibility(VISIBLE);','''        setVisibility(VISIBLE);
+        buttonsLayout.setAlpha(1f);
+        timerTick=-1;updateClock(0);
+        rateButton.setText("FPS");
+        zoomButton.setText("1.0×");
+        pausedLabel.setVisibility(GONE);
+        cameraLabel.setVisibility(INVISIBLE);
+        sendRound.setEnabled(false);sendRound.setAlpha(.45f);''')
 edit(cam,'            stateInfo = info;', '''            stateInfo = info;
             boolean recording=info.getState()==RoundVideoSession.State.RECORDING;
-            rateButton.setVisibility(recording?VISIBLE:GONE);lens.setVisibility(recording?VISIBLE:GONE);
-            if(recording&&previous!=info.getState()){lens.sync(1);rateMenu(false,0);}''')
+            boolean paused=info.getState()==RoundVideoSession.State.PREVIEWING;
+            pausedLabel.setVisibility(paused?VISIBLE:GONE);
+            sendRound.setEnabled(recording||paused);sendRound.setAlpha(recording||paused?1f:.45f);
+            if(!recording)updateClock(info.getRecordedDurationMs());
+            if(recording&&previous!=info.getState())rateMenu(false,0);''')
 edit(cam,'            capabilities = cameraCapabilities;', '''            capabilities = cameraCapabilities;
-            lens.range(1,Math.min(5,cameraCapabilities.getMaximumZoomRatio()));lens.sync(1);
+            cameraLabel.setText(cameraCapabilities.getActiveFacing()==RoundVideoSession.CameraFacing.FRONT?"Front":"Back");
+            cameraLabel.setVisibility(VISIBLE);
+            zoomButton.setText("1.0×");
             rateMenu(false,0);''')
+edit(cam,'        lastVisibleDurationMs = duration;', '''        lastVisibleDurationMs = duration;
+        updateClock(duration);''')
+edit(cam,'        if (textureViewSize != newSize) {','''        newSize=Math.max(dp(48),Math.min(Math.min(dp(300),(int)(MeasureSpec.getSize(widthMeasureSpec)*.84f)-dp(28)),
+                MeasureSpec.getSize(heightMeasureSpec)-getPaddingBottom()-dp(172)));
+        if (textureViewSize != newSize) {''')
+edit(cam,'        cameraContainer.setTranslationY(animationTranslationY + panTranslationY);','        cameraContainer.setTranslationY(animationTranslationY + panTranslationY - dp(62));')
+edit(cam,'        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {\n            if (zoomResetAnimator', '''        tapDetector.onTouchEvent(event);
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            if (zoomResetAnimator''')
+edit(cam,'''            if (stateInfo.getState() == RoundVideoSession.State.PREVIEWING) {
+                togglePreviewMuted();
+            }''','            // Single tap toggles recording. Long press toggles playback sound.')
+edit(cam,'        flashButton.setEnabled(cameraControls','''        if(zoomButton!=null){
+            zoomButton.setEnabled(cameraControls);
+            boolean lit=stateInfo!=null&&stateInfo.isFlashEnabled();
+            if(flashTint!=lit){
+                flashTint=lit;
+                flashButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(16),lit?0xff382f4e:0xff24212e,0xff3b354a));
+            }
+        }
+        flashButton.setEnabled(cameraControls''')
+edit('ui/ChatActivity','        instantCameraView.setClipToPadding(false);','''        instantCameraView.setClipToPadding(false);
+        if(instantCameraView instanceof org.telegram.ui.Components.InstantCameraView2){
+            ((org.telegram.ui.Components.InstantCameraView2)instantCameraView).roundAction=send->{
+                if(chatActivityEnterView!=null)chatActivityEnterView.roundDockAction(send,instantCameraView.isPaused());
+            };
+        }''')
+edit('ui/Components/ChatActivityEnterView','    public void cancelRecordingAudioVideo() {','''    public void roundDockAction(boolean send,boolean paused){
+        if(paused){
+            if(videoToSendMessageObject==null)return;
+            if(send)sendMessage();
+            else if(recordDeleteImageView!=null)recordDeleteImageView.performClick();
+            return;
+        }
+        if(!hasRecordVideo||!isInVideoMode()||delegate==null)return;
+        if(!send){cancelRecordingAudioVideo();return;}
+        if(!recordingAudioVideo)return;
+        if(AlertsCreator.needsPaidMessageAlert(currentAccount,dialog_id)||isInScheduleMode()){
+            delegate.toggleVideoRecordingPause();
+            return;
+        }
+        delegate.needStartRecordVideo(1,true,0,0,voiceOnce?0x7FFFFFFF:0,effectId,0);
+        sendButton.setEffect(effectId=0);
+        recordingAudioVideo=false;
+        messageTransitionIsRunning=false;
+        AndroidUtilities.runOnUIThread(moveToSendStateRunnable=()->{
+            moveToSendStateRunnable=null;
+            updateRecordInterface(RECORD_STATE_SENDING,true);
+        },200);
+    }
+
+    public void cancelRecordingAudioVideo() {''')
+ring='ui/Components/RoundVideoProgressView'
+edit(ring,'        canvas.drawOval(arcBounds, backgroundPaint);','''        float sweep=progress*360;
+        float gap=progress>0?7:0;
+        if(sweep+2*gap<360)canvas.drawArc(arcBounds,-90+sweep+gap,360-sweep-2*gap,false,backgroundPaint);''')
+edit(ring,'        configureStroke(progressPaint, 1f);','''        configureStroke(progressPaint, 1f);
+        backgroundPaint.setColor(0xff2d2938);
+        progressPaint.setColor(0xffd0bcff);''')
+p=root/(ring+'.java')
+p.write_text(p.read_text().replace('AndroidUtilities.dp(3)','AndroidUtilities.dp(8)').replace('alpha * 0.20f','alpha * 1f'))
 PY

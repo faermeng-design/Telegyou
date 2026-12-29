@@ -174,7 +174,7 @@ final class TelegyouCallView extends LinearLayout {
                 addView(new Slide(c), new LayoutParams(-1,dp(76)));
             } else {
                 LinearLayout replies = row(66);
-                TextView no = chip(retry ? "Закрыть" : "Отклонить", DECLINE, retry ? "Закрыть" : "Отклонить", () -> actions.answer(false));
+                TextView no = chip(retry ? "Отмена" : "Отклонить", DECLINE, retry ? "Отмена" : "Отклонить", () -> actions.answer(false));
                 TextView yes = chip(retry ? "Повторить" : "Ответить", ACCEPT, retry ? "Повторить" : "Ответить", () -> actions.answer(true));
                 tint(no,red,night ? 0xff2d0b10 : Color.WHITE);
                 tint(yes,green,night ? 0xff122e20 : Color.WHITE);
@@ -348,7 +348,23 @@ final class TelegyouCallView extends LinearLayout {
         return p;
     }
     private TextView label(String text,int size,int color) {
-        TextView v=new TextView(getContext());
+        TextView v=new TextView(getContext()) {
+            @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
+                super.onSizeChanged(w,h,oldW,oldH);
+                Drawable[] d=getCompoundDrawables();
+                if(d[0] instanceof Symbol){
+                    int icon=d[0].getBounds().width()+getCompoundDrawablePadding();
+                    int width=Math.round(getPaint().measureText(getText().toString()));
+                    int side=Math.max(dp(3),(w-icon-width)/2);
+                    setPadding(side,0,side,0);
+                }else if(d[1] instanceof Symbol){
+                    int block=d[1].getBounds().height()+getCompoundDrawablePadding()+getLineHeight();
+                    int top=Math.max(0,(h-block)/2);
+                    setPadding(0,top,0,top);
+                }
+            }
+        };
+        v.setIncludeFontPadding(false);
         v.setText(text);
         v.setTextSize(size);
         v.setTextColor(color);
@@ -368,10 +384,8 @@ final class TelegyouCallView extends LinearLayout {
             else {
                 icon.setBounds(0,0,dp(21),dp(21));
                 v.setCompoundDrawables(icon,null,null,null);
-                v.setCompoundDrawablePadding(dp(svg==ENDCALL ? 10 : incoming && (svg==ACCEPT || svg==DECLINE) ? 9 : 4));
+                v.setCompoundDrawablePadding(dp((svg==ACCEPT || svg==DECLINE) ? 7 : 4));
                 if (svg==ENDCALL || svg==DECLINE || svg==ACCEPT) v.setTextSize(15);
-                int pad = svg==ENDCALL ? Math.max(dp(12), (Math.min(dp(480),getResources().getDisplayMetrics().widthPixels-dp(32))-dp(198))/2) : dp(9);
-                v.setPadding(pad,0,pad,0);
             }
         }
         if (!(v.getBackground() instanceof Symbol)) v.setBackground(TelegyouUi.round(surface,36));
