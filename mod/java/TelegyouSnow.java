@@ -50,8 +50,7 @@ public class TelegyouSnow extends View {
         prefs().edit().putInt("snow_fps", fps).apply();
         TelegyouSnow layer = snowLayer.get();
         if (layer != null) {
-            layer.nextFrameNs = 0;
-            layer.invalidate();
+            layer.restartFrames();
         }
     }
 
@@ -77,20 +76,35 @@ public class TelegyouSnow extends View {
         invalidate();
     }
 
-    @Override protected void onAttachedToWindow() {
-        super.onAttachedToWindow();
-        snowLayer = new java.lang.ref.WeakReference<>(this);
+    private void stopFrames() {
+        if (frame != null) android.view.Choreographer.getInstance().removeFrameCallback(frame);
+        framePending = false;
+        last = nextFrameNs = 0;
+        if (resumeSnow != null) removeCallbacks(resumeSnow);
+        delayedFrame = false;
+    }
+
+    private void restartFrames() {
+        stopFrames();
         nextPowerCheck = 0;
         invalidate();
     }
 
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        snowLayer = new java.lang.ref.WeakReference<>(this);
+        restartFrames();
+    }
+
     @Override protected void onDetachedFromWindow() {
-        android.view.Choreographer.getInstance().removeFrameCallback(frame);
-        framePending = false;
-        last = nextFrameNs = 0;
-        removeCallbacks(resumeSnow);
-        delayedFrame = false;
+        stopFrames();
         super.onDetachedFromWindow();
+    }
+
+    @Override protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility == VISIBLE) restartFrames();
+        else stopFrames();
     }
     private static final int TAG_INPUT_SNOW = 0x7e1e7701;
 
@@ -162,7 +176,7 @@ public class TelegyouSnow extends View {
     public static void setOn(boolean on) {
         enabled = on;
         TelegyouSnow layer = snowLayer.get();
-        if (layer != null) layer.postInvalidate();
+        if (layer != null) layer.post(layer::restartFrames);
         try { prefs().edit().putBoolean("snow", on).apply(); } catch (Throwable ignored) { }
     }
 
@@ -194,16 +208,21 @@ public class TelegyouSnow extends View {
         try { prefs().edit().putBoolean("snow_accum", on).apply(); } catch (Throwable ignored) { }
     }
 
+    private static float finiteSetting(float value, float low, float high, float fallback) {
+        if (Float.isNaN(value) || Float.isInfinite(value)) return fallback;
+        return Math.max(low, Math.min(high, value));
+    }
+
     public static float snowSpeed() {
         float current = speedValue;
         if (current > 0) return current;
         try {
-            return speedValue = Math.max(0.25f, Math.min(2.5f, prefs().getFloat("snow_speed", 1f)));
+            return speedValue = finiteSetting(prefs().getFloat("snow_speed", 1f), 0.25f, 2.5f, 1f);
         } catch (RuntimeException ignored) { return 1f; }
     }
 
     public static void setSnowSpeed(float speed) {
-        speedValue = Math.max(0.25f, Math.min(2.5f, speed));
+        speedValue = finiteSetting(speed, 0.25f, 2.5f, 1f);
         try { prefs().edit().putFloat("snow_speed", speedValue).apply(); }
         catch (RuntimeException ignored) { }
     }
@@ -212,12 +231,12 @@ public class TelegyouSnow extends View {
         float current = sizeValue;
         if (current > 0) return current;
         try {
-            return sizeValue = Math.max(0.5f, Math.min(2.2f, prefs().getFloat("snow_size", 1f)));
+            return sizeValue = finiteSetting(prefs().getFloat("snow_size", 1f), 0.5f, 2.2f, 1f);
         } catch (RuntimeException ignored) { return 1f; }
     }
 
     public static void setSnowSize(float size) {
-        sizeValue = Math.max(0.5f, Math.min(2.2f, size));
+        sizeValue = finiteSetting(size, 0.5f, 2.2f, 1f);
         try { prefs().edit().putFloat("snow_size", sizeValue).apply(); }
         catch (RuntimeException ignored) { }
     }
@@ -389,19 +408,15 @@ public class TelegyouSnow extends View {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && isOn()) {
             snowLayer = new java.lang.ref.WeakReference<>(this);
-            nextPowerCheck = 0;
-            last = 0;
-            invalidate();
+            restartFrames();
         }
     }
 
     @Override
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
-        if (visibility == VISIBLE) {
-            last = 0;
-            invalidate();
-        }
+        if (visibility == VISIBLE) restartFrames();
+        else stopFrames();
     }
 
     // ---- сугроб на поле ввода (живой: хлопья падают и наметают сугроб, снег оседает и осыпается) ----

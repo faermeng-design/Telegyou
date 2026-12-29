@@ -15,6 +15,7 @@ msg = base / "messenger"
 install("TelegyouBannerConfig.java", str(ui) + "/")
 install("TelegyouBadgeImage.java", str(ui) + "/")
 install("TelegyouEdgeClient.java", str(ui) + "/")
+install("TelegyouEventOutbox.java", str(msg) + "/")
 
 # 1. BadgeManager: bulk Cloudflare Edge snapshot apply + zero per-user POST spam
 p_bm = msg / "BadgeManager.java"
@@ -289,16 +290,18 @@ if p_q.exists():
     qs = p_q.read_text(encoding="utf-8")
     if "flushPendingEvents()" not in qs:
         rec_pat = re.compile(r"(?ms)^    private static void recordServerEvent\(String eventType\) \{.*?^    \}")
-        rec_rep = '''    private static final Object BATCH_LOCK = new Object();
-    private static final java.util.Map<String, Integer> pendingEventCounts = new java.util.HashMap<>();
-    private static boolean batchScheduled = false;
-    private static String pendingAccount;
+        rec_rep = '''    private static final java.util.Set<String> eventSending = new java.util.HashSet<>();
+    private static int eventRetry;
+    private static boolean eventFlushScheduled;
+    private static void scheduleEventFlush(long delay) {
+        if(!eventFlushScheduled) {eventFlushScheduled=true;AndroidUtilities.runOnUIThread(FLUSH_BATCH,delay);}
+    }
     private static final Runnable FLUSH_BATCH = TelegyouQuests::flushPendingEvents;
 
     private static boolean hasIncompleteQuestForEvent(String eventType) {
         if (lastFetch <= 0L) return true;
         List<Quest> current = quests;
-        if (current == null || current.isEmpty()) return false;
+        if (current == null || current.isEmpty()) return true;
         int code = "message_sent".equals(eventType) ? 0
                 : "message_received".equals(eventType) ? 1
                 : "message_activity".equals(eventType) ? 2 : QUEST_OPEN;
@@ -315,64 +318,60 @@ if p_q.exists():
     private static void recordServerEvent(String eventType) {
         if (!org.telegram.ui.TelegyouDataConsent.isPaired(ApplicationLoader.applicationContext)) return;
         if (!hasIncompleteQuestForEvent(eventType)) return;
-        long delayMs = "app_open".equals(eventType) ? 2500L : 20000L;
-        boolean shouldSchedule = false;
-        synchronized (BATCH_LOCK) {
-            String account = org.telegram.ui.TelegyouAccountSession.currentAccountId();
-            if (!account.equals(pendingAccount)) {
-                pendingEventCounts.clear();
-                pendingAccount = account;
-            }
-            int prev = pendingEventCounts.containsKey(eventType) ? pendingEventCounts.get(eventType) : 0;
-            if (prev >= 50 || (prev > 0 && "app_open".equals(eventType))) return;
-            pendingEventCounts.put(eventType, prev + 1);
-            if (!batchScheduled) {
-                batchScheduled = true;
-                shouldSchedule = true;
-            }
-        }
-        if (shouldSchedule) {
-            AndroidUtilities.runOnUIThread(FLUSH_BATCH, delayMs);
-        }
+        final String account=org.telegram.ui.TelegyouAccountSession.currentAccountId();
+        final String key=receiptKey(eventType);
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                TelegyouEventOutbox.add(account,eventType,key);
+                AndroidUtilities.runOnUIThread(() -> scheduleEventFlush("app_open".equals(eventType)?2500L:20000L));
+            } catch(Exception error) { FileLog.e(error); }
+        });
     }
 
     public static void flushPendingEvents() {
-        final JSONArray batch = new JSONArray();
-        synchronized (BATCH_LOCK) {
-            batchScheduled = false;
-            if (!org.telegram.ui.TelegyouAccountSession.currentAccountId().equals(pendingAccount)) pendingEventCounts.clear();
-            if (pendingEventCounts.isEmpty()) return;
-            for (java.util.Map.Entry<String, Integer> entry : pendingEventCounts.entrySet()) {
-                String type = entry.getKey();
-                int cnt = Math.max(1, Math.min(50, entry.getValue()));
-                String key = receiptKey(type);
-                try {
-                    batch.put(new JSONObject().put("event_type", type).put("event_key", key).put("count", cnt));
-                } catch (Throwable ignored) {}
-            }
-            pendingEventCounts.clear();
-        }
-        if (batch.length() == 0) return;
-        try {
-            org.telegram.ui.TelegyouTestQuest.call("quest_events_batch", new JSONObject().put("events", batch),
-                    (result, error) -> {
-                        if (error != null || result == null) return;
-                        JSONArray completed = result.optJSONArray("completed");
-                        if (completed != null) {
-                            for (int i = 0; i < completed.length(); i++) {
-                                JSONObject row = completed.optJSONObject(i);
-                                if (row != null) showServerNotification(row);
-                            }
-                        }
-                        if (result.optJSONArray("quests") != null) {
-                            applyServerSnapshot(result);
-                        } else if (completed != null && completed.length() > 0) {
-                            syncServer();
-                        }
+        eventFlushScheduled=false;
+        final String account=org.telegram.ui.TelegyouAccountSession.currentAccountId();
+        if (!org.telegram.ui.TelegyouDataConsent.isPaired(ApplicationLoader.applicationContext) || !eventSending.add(account)) return;
+        Utilities.globalQueue.postRunnable(() -> {
+            try {
+                final JSONArray batch=TelegyouEventOutbox.take(account);
+                final JSONObject body=new JSONObject().put("events",batch);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if(batch.length()==0 || !account.equals(org.telegram.ui.TelegyouAccountSession.currentAccountId())) { eventSending.remove(account);return; }
+                    org.telegram.ui.TelegyouTestQuest.call("quest_events_batch",body,(result,error) -> {
+                        Utilities.globalQueue.postRunnable(() -> {
+                            boolean success=error==null && result!=null && !result.has("error");
+                            try { if(success)TelegyouEventOutbox.ack(account,batch); }
+                            catch(Exception disk) { success=false;FileLog.e(disk); }
+                            final boolean acknowledged=success;
+                            AndroidUtilities.runOnUIThread(() -> {
+                                eventSending.remove(account);
+                                if(acknowledged && account.equals(org.telegram.ui.TelegyouAccountSession.currentAccountId())) {
+                                    eventRetry=0;
+                                    if(result.optJSONArray("quests")!=null)applyServerSnapshot(result);
+                                    JSONArray completed=result.optJSONArray("completed");
+                                    if(completed!=null)for(int i=0;i<completed.length();i++) {
+                                        JSONObject row=completed.optJSONObject(i);if(row!=null)showServerNotification(row);
+                                    }
+                                }
+                                if(account.equals(org.telegram.ui.TelegyouAccountSession.currentAccountId())) {
+                                    long delay=acknowledged?3000L:Math.min(900000L,20000L << Math.min(eventRetry++,6));
+                                    scheduleEventFlush(delay);
+                                }
+                            });
+                        });
                     });
-        } catch (Throwable ignored) {}
-    }'''
+                });
+            } catch(Exception error) {
+                FileLog.e(error);
+                AndroidUtilities.runOnUIThread(() -> { eventSending.remove(account);scheduleEventFlush(60000L); });
+            }
+        });
+    }
+
+'''
         qs, n = rec_pat.subn(rec_rep, qs, count=1)
+        qs=qs.replace('    public static synchronized void onAppOpen() {', '    public static synchronized void onAppOpen() {\n        AndroidUtilities.runOnUIThread(() -> scheduleEventFlush(2500L));')
         if n != 1:
             raise SystemExit("TelegyouQuests recordServerEvent anchor missing")
         p_q.write_text(to_ascii(qs), encoding="ascii")

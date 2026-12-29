@@ -24,7 +24,7 @@ class Rendering {
 """
         source += snow[snow.index('private static int validFps'):snow.index('public static int snowFps')]
         start = snow.index('private void tick(')
-        source += snow[start:snow.index('@Override', start)]
+        source += snow[start:snow.index('private void stopFrames()', start)]
         source += colors[colors.index('private static final class Linear'):colors.index('private static int on(')]
         source += """
     public static void main(String[] args) {
