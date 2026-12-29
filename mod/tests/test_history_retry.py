@@ -29,7 +29,7 @@ class Run {
     Run getConnectionsManager(){return this;}
     int getConnectionState(){return state;}
     Run getMessagesController(){return this;}
-    void retryTelegyouHistory(Object... args){ requests++; assert args.length==7 && args[5].equals(telegyouHistoryIndex); }
+    void retryTelegyouHistory(Object... args){ requests++; assert args.length==10 && args[7].equals((long)threadMessageId) && args[8].equals(replyMaxReadId) && args[9].equals(telegyouHistoryAnchor) && args[5].equals(telegyouHistoryIndex); }
 ''' + methods + '''
         }
     }
@@ -63,9 +63,16 @@ class Run {
         c.telegyouExpired();
         AndroidUtilities.pending.run();
         assert c.telegyouHistoryPaused && c.requests==1;
-        c.isPaused=false; c.dialog_id=7;
+        c.isPaused=false;
+        c.isTopic=true; c.threadMessageId=77; c.replyMaxReadId=120; c.telegyouHistoryAnchor=123;
         c.telegyouRetryHistory();
-        assert c.requests==1;
+        assert c.requests==1; // switched topic
+        c.telegyouHistoryThread=77;
+        c.telegyouRetryHistory();
+        assert c.requests==2;
+        c.dialog_id=7;
+        c.telegyouRetryHistory();
+        assert c.requests==2;
     }
 }
 '''

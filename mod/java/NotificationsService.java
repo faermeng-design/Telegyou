@@ -128,6 +128,12 @@ public class NotificationsService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        // Meet the Android foreground deadline before loading accounts or translations.
+        if (Build.VERSION.SDK_INT >= 26 && !promote(true)) {
+            foregroundStartFailed = true;
+            stopSelf();
+            return;
+        }
         ApplicationLoader.postInitApplication();
         SharedPreferences sp = prefs(this);
         if (sp.getLong("born", 0) == 0) {
@@ -138,6 +144,10 @@ public class NotificationsService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (foregroundStartFailed) {
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
         ensurePetEnabled(this);
         if (!isEnabled()) {
             // Службу запустили через startForegroundService: Android требует startForeground(),
@@ -390,7 +400,7 @@ public class NotificationsService extends Service {
         return PendingIntent.getService(this, code, i, flags);
     }
 
-    private Notification buildNotification() {
+    private Notification buildNotification(boolean starting) {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26 && nm != null && nm.getNotificationChannel(CHANNEL) == null) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Telegyou", NotificationManager.IMPORTANCE_LOW);
@@ -402,8 +412,6 @@ public class NotificationsService extends Service {
         Intent open = new Intent(this, org.telegram.ui.LaunchActivity.class);
         open.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent openPi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        String[] m = mood(this);
-        m[1] = TelegyouLang.t(m[1]);
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL);
         int telegyouIcon = getResources().getIdentifier("telegyou_notify", "drawable", getPackageName());
         b.setSmallIcon(telegyouIcon != 0 ? telegyouIcon : R.drawable.notification);
@@ -415,6 +423,9 @@ public class NotificationsService extends Service {
         b.setPriority(NotificationCompat.PRIORITY_LOW);
         b.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE);
         b.setContentIntent(openPi);
+        if (starting) return b.setContentTitle("Telegyou").build();
+        String[] m = mood(this);
+        m[1] = TelegyouLang.t(m[1]);
         b.setDeleteIntent(actionIntent(ACT_REPOST, 3));
         b.setContentTitle(m[0] + "  " + petName(this));
         b.setContentText(m[1]);
@@ -426,8 +437,12 @@ public class NotificationsService extends Service {
     }
 
     private boolean goForeground() {
+        return promote(false);
+    }
+
+    private boolean promote(boolean starting) {
         try {
-            Notification n = buildNotification();
+            Notification n = buildNotification(starting);
             if (Build.VERSION.SDK_INT >= 34) {
                 try {
                     startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING);

@@ -43,18 +43,26 @@ fail = 'NotificationCenter.loadingMessagesFailed, classGuid, req, error)'
 assert block.count(fail) == 2
 s = s[:start] + block.replace(fail,fail[:-1]+', loadIndex)') + s[end:]
 
+# Replies and monoforum requests also need a load index.
+a=s.index('TLRPC.TL_messages_getSavedHistory req',s.index('private void loadMessagesInternal('))
+b=s.index('TLRPC.TL_messages_getScheduledHistory req',a)
+assert s[a:b].count(fail)==2
+s=s[:a]+s[a:b].replace(fail,fail[:-1]+', loadIndex)')+s[b:]
+
 # On a stalled peer lookup, retry history directly with the original unread mode.
 anchor='    private void loadMessagesInternal(long dialogId,'
 s=once(s,anchor,'''    public void retryTelegyouHistory(long dialogId, long mergeId, boolean info, int count,
-                                      int guid, int index, boolean topic) {
-        loadMessagesInternal(dialogId,mergeId,info,count,0,0,false,0,guid,LOAD_FROM_UNREAD,
-                0,0,0L,index,0,0,0,false,0,false,true,topic,null,0L);
+                                      int guid, int index, boolean topic, long thread, int readId, int anchor) {
+        loadMessagesInternal(dialogId,mergeId,info,count,anchor,0,false,0,guid,
+                anchor == 0 ? LOAD_FROM_UNREAD : LOAD_AROUND_MESSAGE,
+                0,0,thread,index,thread == 0 ? 0 : readId,0,0,false,0,topic,true,topic,null,0L);
     }
 
 '''+anchor)
 anchor = '    public void firstLoadMessages() {'
 c = once(c,anchor,to_ascii('''    private int telegyouHistoryIndex = -1, telegyouHistoryAttempts;
-    private long telegyouHistoryDialog;
+    private long telegyouHistoryDialog, telegyouHistoryThread;
+    private int telegyouHistoryAnchor;
     private boolean telegyouHistoryOffline, telegyouHistoryPaused, telegyouHistoryPrompt;
     private final Runnable telegyouHistoryTimeout = this::telegyouExpired;
 
@@ -72,7 +80,7 @@ c = once(c,anchor,to_ascii('''    private int telegyouHistoryIndex = -1, telegyo
     private boolean telegyouWaitingHistory() {
         return telegyouHistoryIndex >= 0 && dialog_id == telegyouHistoryDialog &&
                 firstLoading && messages.isEmpty() && waitingForLoad.contains(telegyouHistoryIndex)
-                && chatMode == MODE_DEFAULT && threadMessageId==0 && !isThreadChat() && currentEncryptedChat == null;
+                && chatMode == MODE_DEFAULT && threadMessageId == telegyouHistoryThread && currentEncryptedChat == null;
     }
 
     private void telegyouStopHistory() {
@@ -98,7 +106,7 @@ c = once(c,anchor,to_ascii('''    private int telegyouHistoryIndex = -1, telegyo
         waitingForLoad.add(telegyouHistoryIndex);
         telegyouArmHistory();
         getMessagesController().retryTelegyouHistory(dialog_id,mergeDialogId,loadInfo,
-                initialMessagesSize,classGuid,telegyouHistoryIndex,isTopic);
+                initialMessagesSize,classGuid,telegyouHistoryIndex,isTopic,telegyouHistoryThread,replyMaxReadId,telegyouHistoryAnchor);
     }
 
     private void telegyouHistoryFailed(int index, TLRPC.TL_error error) {
@@ -131,7 +139,9 @@ anchor='        firstMessagesLoaded = true;\n        final Runnable load = () ->
 c=once(c,anchor,anchor+'''
             telegyouStopHistory();
             if (chatMode == MODE_DEFAULT && !historyPreloaded && startLoadFromDate == 0 &&
-                    startLoadFromMessageId == 0 && threadMessageId==0 && !isThreadChat() && currentEncryptedChat == null) {
+                    migrated_to == 0 && (isTopic || (threadMessageId == 0 && !isThreadChat())) && currentEncryptedChat == null) {
+                telegyouHistoryThread = threadMessageId;
+                telegyouHistoryAnchor = startLoadFromMessageId;
                 telegyouHistoryIndex = lastLoadIndex;
                 telegyouHistoryDialog = dialog_id;
                 telegyouArmHistory();
