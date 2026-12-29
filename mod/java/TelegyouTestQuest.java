@@ -100,6 +100,11 @@ public final class TelegyouTestQuest {
         return "https://t.me/TelegyouServerconnectionbot?start="+nonce;
     }
 
+    static void cancelLogin(Context c,String account,String challenge) {
+        android.content.SharedPreferences p=TelegyouAccountSession.sessionPrefs(c,account);
+        if(challenge.equals(p.getString("challenge","")))p.edit().remove("challenge").apply();
+    }
+
     static void redeem(final String account,final String input,final Callback callback) {
         final Context app=ApplicationLoader.applicationContext;
         final android.content.SharedPreferences p=TelegyouAccountSession.sessionPrefs(app,account);
@@ -108,24 +113,28 @@ public final class TelegyouTestQuest {
             JSONObject accepted=null;
             try {
                 String code=input.trim().toLowerCase(java.util.Locale.ROOT);
-                if (!code.matches("[a-f0-9]{20}") || nonce.isEmpty()) throw new java.io.IOException();
+                if(!code.matches("[a-f0-9]{20}")||nonce.isEmpty())throw new java.io.IOException();
                 String body=new JSONObject().put("uid",account).put("nonce",nonce).put("code",code).toString();
                 JSONObject reply=new JSONObject(read(request("/v1/login","POST",null,body)));
-                String token=reply.getString("access_token");
-                if (!account.equals(reply.getString("uid")) || !reply.getBoolean("linked")
-                        || !token.matches("tg1_[a-f0-9]{64}") || !nonce.equals(p.getString("challenge","")))
-                    throw new java.io.IOException();
-                TelegyouSessionStore.write(p,account,token,"neon")
-                    .putLong("expires",System.currentTimeMillis()+89L*86400000L).remove("challenge")
-                    .remove("requires_pairing").apply();
-                TelegyouDataConsent.markPairedForAccount(app,account);
-                accepted=new JSONObject().put("linked",true);
-            } catch (Exception ignored) {}
-            final JSONObject result=accepted;
+                if(!account.equals(reply.getString("uid"))||!reply.getBoolean("linked")
+                        ||!reply.getString("access_token").matches("tg1_[a-f0-9]{64}"))throw new java.io.IOException();
+                accepted=reply;
+            }catch(Exception ignored){}
+            final JSONObject reply=accepted;
+            // Commit on the UI queue so cancellation and credential installation cannot race.
             org.telegram.messenger.AndroidUtilities.runOnUIThread(()->{
-                if (!account.equals(TelegyouAccountSession.currentAccountId())) return;
-                if (result!=null) TelegyouEdgeClient.invalidateAndRefreshBadges();
-                callback.done(result,result==null ? new java.io.IOException("Login failed") : null);
+                if(!account.equals(TelegyouAccountSession.currentAccountId())||!nonce.equals(p.getString("challenge",""))){
+                    callback.done(null,new java.io.IOException("Pairing cancelled"));return;
+                }
+                try {
+                    if(reply==null)throw new java.io.IOException();
+                    TelegyouSessionStore.write(p,account,reply.getString("access_token"),"neon")
+                        .putLong("expires",System.currentTimeMillis()+89L*86400000L).remove("challenge")
+                        .remove("requires_pairing").apply();
+                    TelegyouDataConsent.markPairedForAccount(app,account);
+                    TelegyouEdgeClient.invalidateAndRefreshBadges();
+                    callback.done(new JSONObject().put("linked",true),null);
+                }catch(Exception error){callback.done(null,new java.io.IOException("Login failed"));}
             });
         },"telegyou-link").start();
     }

@@ -256,38 +256,35 @@ public final class TelegyouDataConsent {
         list.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
+    private static Activity pairingActivity(Context c) {
+        while(c instanceof android.content.ContextWrapper){
+            if(c instanceof Activity)return (Activity)c;
+            c=((android.content.ContextWrapper)c).getBaseContext();
+        }
+        return LaunchActivity.instance;
+    }
+
     private static void start(Context c) {
+        Activity activity=pairingActivity(c);
+        if(activity==null||activity.isFinishing())return;
         String account=TelegyouAccountSession.currentAccountId();
         try {
-            String url=TelegyouTestQuest.beginLogin(c,account);
-            enterCode(c);
-            c.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));
-        } catch (Exception error) {
-            android.widget.Toast.makeText(c,"Не удалось открыть бота",android.widget.Toast.LENGTH_LONG).show();
+            String url=TelegyouTestQuest.beginLogin(activity,account);
+            TelegyouConnectPanel.show(activity,account);
+            Intent intent=new Intent(Intent.ACTION_VIEW,Uri.parse(url)).setPackage(activity.getPackageName());
+            activity.startActivity(intent);
+        } catch(Exception error){
+            android.widget.Toast.makeText(activity,"Не удалось открыть бота. Попробуйте ещё раз.",android.widget.Toast.LENGTH_LONG).show();
         }
     }
 
     private static void enterCode(Context c) {
+        Activity activity=pairingActivity(c);
+        if(activity==null)return;
         String account=TelegyouAccountSession.currentAccountId();
-        if (!TelegyouAccountSession.sessionPrefs(c,account).contains("challenge")) {
-            android.widget.Toast.makeText(c,"Сначала нажмите «Подключить сохранение»",android.widget.Toast.LENGTH_LONG).show();
-            return;
+        if(!TelegyouAccountSession.sessionPrefs(c,account).contains("challenge")){
+            android.widget.Toast.makeText(c,"Сначала нажмите «Подключить сохранение»",android.widget.Toast.LENGTH_LONG).show();return;
         }
-        android.widget.EditText code=new android.widget.EditText(c);
-        code.setSingleLine(true);
-        code.setHint("Код от бота");
-        code.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
-        code.setHintTextColor(TelegyouPalette.muted());
-        code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        new AlertDialog.Builder(c).setTitle("Подключение Telegyou")
-            .setMessage("Нажмите Start в боте, скопируйте код и вставьте его сюда. Код действует 10 минут.")
-            .setView(code).setNegativeButton("Отмена",null)
-            .setPositiveButton("Подключить",(dialog,which)->{
-                if (!account.equals(TelegyouAccountSession.currentAccountId())) return;
-                TelegyouTestQuest.redeem(account,code.getText().toString(),(result,error)->{
-                    android.widget.Toast.makeText(c,error==null ? "Аккаунт привязан" :
-                        "Код не принят. Проверьте аккаунт, код и соединение.",android.widget.Toast.LENGTH_LONG).show();
-                });
-            }).show();
+        TelegyouConnectPanel.show(activity,account);
     }
 }
