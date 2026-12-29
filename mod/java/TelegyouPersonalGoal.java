@@ -21,6 +21,7 @@ public final class TelegyouPersonalGoal {
         final LruCache<Integer,Boolean> seen = new LruCache<>(128);
         volatile JSONObject data;
         volatile long retryAfter;
+        long refreshedAt;
         long lastSend = -1000;
         boolean pending;
     }
@@ -43,7 +44,10 @@ public final class TelegyouPersonalGoal {
         String id = TelegyouAccountSession.accountId(account);
         State s = state(id);
         IO.execute(() -> {
-            try { sync(id, s, null); }
+            try {
+                long now = SystemClock.elapsedRealtime();
+                if (s.data == null || now - s.refreshedAt >= 30000L) sync(id, s, null);
+            }
             catch (Exception ignored) { s.retryAfter = SystemClock.elapsedRealtime() + 5000; }
             AndroidUtilities.runOnUIThread(callback);
         });
@@ -107,6 +111,7 @@ public final class TelegyouPersonalGoal {
             return;
         }
         result.put("quest_id", KEY).put("reward_value", KEY).put("reward_label", "1M");
+        s.refreshedAt = SystemClock.elapsedRealtime();
         s.data = result;
         s.retryAfter = result.optInt("progress") >= result.optInt("target") ? Long.MAX_VALUE : 0;
     }

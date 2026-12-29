@@ -164,7 +164,7 @@ n_mark = '''      <div class="card" onclick="nativeOpen('pet')" style="cursor:po
 
       ${state.isOwner ? `<div class="card row-card" onclick="nativeOpen('badges')">
         <div class="icon-badge" style="margin:0;">''' + CROWN_SVG + '''</div>
-        <div><div class="tile-title">${T('Панель владельца')}</div><p class="subtext">${T('Бейджи и проверка стриков')}</p></div>
+        <div><div class="tile-title">${T('Панель владельца')}</div><p class="subtext">${T('Пользователи и выдача бейджей')}</p></div>
       </div>` : ''}
 
       <!-- telegyou:settingsmerge -->

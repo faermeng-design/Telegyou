@@ -44,6 +44,9 @@ public class TelegyouBannerNet {
     }
     private static final HashMap<Long, Request> LOADING = new HashMap<>();
     private static final HashMap<Long, Request> VIDEO_LOADING = new HashMap<>();
+    // Bitmap cache holds only 12 posters. Retain cheap, confirmed misses across
+    // evictions and restarts without keeping an unbounded map in memory.
+    private static final long ABSENT_MS = 2 * 60 * 60_000L;
     private static final long REFRESH_MS = 30 * 60_000L;
     private static final ExecutorService NET = Executors.newFixedThreadPool(4);
     private static final ExecutorService VIDEO_NET = Executors.newFixedThreadPool(2);
@@ -156,10 +159,12 @@ public class TelegyouBannerNet {
                 } else if (code == 404) {
                     synchronized (TelegyouBannerNet.class) {
                         if (LOADING.get(userId) != request) return;
-                        posterCacheFile(userId).delete();
+                        File absent = posterCacheFile(userId);
+                        absent.delete();
+                        try { absent.createNewFile(); } catch (java.io.IOException ignored) {}
                         prefs().edit().remove("video_" + userId).apply();
                     }
-                    ttl = REFRESH_MS;
+                    ttl = publishedHere(userId) ? REFRESH_MS : ABSENT_MS;
                     confirmed = true;
                 } else throw new java.io.IOException("Banner HTTP " + code);
             } catch (Exception failure) {
@@ -229,7 +234,15 @@ public class TelegyouBannerNet {
 
     private static Entry readCachedEntry(long userId) {
         File f = posterCacheFile(userId);
-        if (!f.exists() || f.length() <= 0 || f.length() > MAX_DOWNLOAD) return null;
+        if (!f.exists() || f.length() > MAX_DOWNLOAD) return null;
+        if (f.length() == 0) {
+            long modified = f.lastModified(), now = System.currentTimeMillis();
+            long until = modified + (publishedHere(userId) ? REFRESH_MS : ABSENT_MS);
+            if (modified > now || until <= now) return null;
+            Entry empty = new Entry();
+            empty.until = until;
+            return empty;
+        }
         try {
             byte[] data;
             try (java.io.FileInputStream in = new java.io.FileInputStream(f)) { data = read(in, MAX_DOWNLOAD); }

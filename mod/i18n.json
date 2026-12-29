@@ -3698,5 +3698,33 @@
  "Переезд на Neon. Чтобы вернуть доступ к инвентарю и квестам, подключите аккаунт заново и введите код из бота. Некоторые сохранения после сбоя могут отсутствовать.": [
   "Move to Neon. Reconnect your account and enter the bot code to access inventory and quests. Some saved data may be missing after the outage.",
   "Перехід на Neon. Щоб повернути доступ до інвентарю й завдань, знову підключіть акаунт і введіть код від бота. Після збою деякі збереження можуть бути відсутні."
+ ],
+ "Выдать бейдж боту, каналу или чату": [
+  "Give a badge to a bot, channel or chat",
+  "Видати бейдж боту, каналу або чату"
+ ],
+ "Снять бейдж у бота, канала или чата": [
+  "Remove a badge from a bot, channel or chat",
+  "Зняти бейдж із бота, каналу або чату"
+ ],
+ "Введите @username или числовой ID чата.": [
+  "Enter a @username or numeric chat ID.",
+  "Введіть @username або числовий ID чату."
+ ],
+ "@username или ID чата": [
+  "@username or chat ID",
+  "@username або ID чату"
+ ],
+ "Поиск по Telegram ID пользователя": [
+  "Search by Telegram user ID",
+  "Пошук за Telegram ID користувача"
+ ],
+ "Пользователям, ботам, каналам и чатам": [
+  "For users, bots, channels and chats",
+  "Користувачам, ботам, каналам і чатам"
+ ],
+ "Инвентарь и профиль. Бейджи и выбранный значок загружаются вместе. Приложение реже запрашивает баннеры и прогресс квеста «1 миллион сообщений». В панели владельца можно выдавать бейджи чатам по ID.": [
+  "Inventory and profile. Badges and the selected icon now load together. The app checks banners and progress on the “1 million messages” quest less often. The owner can assign badges to chats by ID.",
+  "Інвентар і профіль. Бейджі та вибрана позначка завантажуються разом. Застосунок рідше запитує банери й прогрес завдання «1 мільйон повідомлень». Власник може видавати бейджі чатам за ID."
  ]
 }

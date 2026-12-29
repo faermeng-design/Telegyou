@@ -184,6 +184,44 @@ if p_web.exists():
         if ws.count(old_wstats) != 1:
             raise SystemExit("TelegyouWebFragment server_stats anchor missing")
         ws = ws.replace(old_wstats, new_wstats, 1)
+        ws = ws.replace('TelegyouBadgeAdmin.isOwner(currentAccount)', 'canManageBadges()')
+        marker = 'public class TelegyouWebFragment extends BaseFragment {'
+        if ws.count(marker) != 1: raise SystemExit('web owner gate anchor missing')
+        ws = ws.replace(marker, marker + '''
+    private volatile String badgeOwnerAccount;
+    private String checkedBadgeAccount;
+    private long checkBadgesAfter;
+
+    private boolean canManageBadges() {
+        String id = TelegyouAccountSession.currentAccountId();
+        return id.equals(badgeOwnerAccount) && id.equals(TelegyouAccountSession.accountId(currentAccount))
+            && TelegyouTestQuest.linked(org.telegram.messenger.ApplicationLoader.applicationContext, id);
+    }
+
+    private void checkBadgeOwner() {
+        String id = TelegyouAccountSession.currentAccountId();
+        if (!id.equals(TelegyouAccountSession.accountId(currentAccount))
+                || !TelegyouTestQuest.linked(org.telegram.messenger.ApplicationLoader.applicationContext, id)) {
+            checkedBadgeAccount = badgeOwnerAccount = null;
+            return;
+        }
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (id.equals(checkedBadgeAccount) && now < checkBadgesAfter) return;
+        checkedBadgeAccount = id;
+        checkBadgesAfter = now + 300000L;
+        TelegyouTestQuest.call("admin_status", (reply,error) -> {
+            if (!id.equals(checkedBadgeAccount) || !id.equals(TelegyouAccountSession.currentAccountId())) return;
+            if (error != null) checkBadgesAfter = android.os.SystemClock.elapsedRealtime() + 30000L;
+            boolean allowed = error == null && reply != null && reply.optBoolean("is_admin")
+                && id.equals(reply.optString("telegram_user_id"));
+            boolean changed = allowed != id.equals(badgeOwnerAccount);
+            badgeOwnerAccount = allowed ? id : null;
+            if (changed && web != null && loaded) web.evaluateJavascript("refreshFromNative()", null);
+        });
+    }
+''')
+        ws = ws.replace(new_wstats, '            AndroidUtilities.runOnUIThread(TelegyouWebFragment.this::checkBadgeOwner);\n' + new_wstats)
+        ws = ws.replace('} else if ("badges".equals(page)) {', '} else if ("badges".equals(page) && canManageBadges()) {')
         p_web.write_text(to_ascii(ws), encoding="ascii")
 
 # 3. TelegyouBannerFragment: community banners list & images via Cloudflare CDN cache

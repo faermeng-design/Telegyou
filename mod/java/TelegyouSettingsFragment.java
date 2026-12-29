@@ -179,7 +179,7 @@ public class TelegyouSettingsFragment extends TelegyouPage {
             serverConnectButton.setVisibility(connected ? View.GONE : View.VISIBLE);
         });
         if (ownerAdmin) {
-            list.addView(tile(c, TelegyouUi.STAR, "Выдача бейджей", "Пользователям, ботам и каналам", new TelegyouUi.OnClick() {
+            list.addView(tile(c, TelegyouUi.STAR, "Выдача бейджей", "Пользователям, ботам, каналам и чатам", new TelegyouUi.OnClick() {
                 @Override public void run() { presentFragment(new TelegyouOwnerFragment()); }
             }), TelegyouUi.matchWrap());
         }

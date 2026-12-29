@@ -270,15 +270,15 @@ if p.exists():
     if "chooseRevokeBadge(id, title, telegram)" not in s:
         if s.count(user_anchor) != 1: raise SystemExit("owner user revoke button anchor missing")
         s = s.replace(user_anchor, user_new, 1)
-    entity_anchor = to_ascii('''        content.addView(button(getParentActivity(), "Выдать бейдж боту или каналу", () -> {
+    entity_anchor = to_ascii('''        content.addView(button(getParentActivity(), "Выдать бейдж боту, каналу или чату", () -> {
             entityUsername = entityInput.getText().toString().trim();
             chooseEntityBadge(entityUsername);
         }), lp(6));
 ''')
-    entity_button = to_ascii('''        content.addView(button(getParentActivity(), "Снять бейдж у бота или канала", () ->
+    entity_button = to_ascii('''        content.addView(button(getParentActivity(), "Снять бейдж у бота, канала или чата", () ->
                 removeEntityBadge(entityInput.getText().toString().trim())), lp(6));
 ''')
-    if to_ascii("Снять бейдж у бота или канала") not in s:
+    if to_ascii("Снять бейдж у бота, канала или чата") not in s:
         if s.count(entity_anchor) != 1: raise SystemExit("owner entity revoke button anchor missing")
         s = s.replace(entity_anchor, entity_anchor + entity_button, 1)
     if "private void chooseRevokeBadge(" not in s:
@@ -312,9 +312,9 @@ if p.exists():
     }
 
     private void removeEntityBadge(String rawUsername) {
-        String username = rawUsername == null ? "" : rawUsername.trim().replaceFirst("^@+", "").toLowerCase(java.util.Locale.ROOT);
-        if (!username.matches("[a-z0-9_]{5,32}")) {
-            status.setText("Введите username Telegram‑канала или бота длиной от 5 символов.");
+        String username = entityKey(rawUsername);
+        if (username.isEmpty()) {
+            status.setText("Введите @username или числовой ID чата.");
             return;
         }
         try {
@@ -322,11 +322,11 @@ if p.exists():
                     new JSONObject().put("username", username).put("badge_name", ""),
                     (result, error) -> {
                         if (result == null || error != null || !result.has("granted") || result.optBoolean("granted", true)) {
-                            status.setText("Не удалось снять бейдж у @" + username + ".");
+                            status.setText("Не удалось снять бейдж у " + entityLabel(username) + ".");
                             return;
                         }
                         org.telegram.messenger.BadgeManager.refreshEntityBadge(username);
-                        status.setText("Бейдж снят у @" + username + ".");
+                        status.setText("Бейдж снят у " + entityLabel(username) + ".");
                         reload();
                     });
         } catch (Throwable error) { status.setText("Не удалось подготовить снятие бейджа."); }

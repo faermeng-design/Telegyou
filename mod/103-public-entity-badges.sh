@@ -46,7 +46,7 @@ if "telegyou:public-bot-badges" not in s:
     public static String entityBadge(String username) { // telegyou:server-entity-badges
         if (username == null) return null;
         String key = username.replaceFirst("^@+", "").toLowerCase(java.util.Locale.ROOT);
-        if (!key.matches("[a-z0-9_]{5,32}")) return null;
+        if (!key.matches("[a-z][a-z0-9_]{3,31}")) return null;
         Long checked = publicEntityBadgeTimes.get(key);
         if ((checked == null || System.currentTimeMillis() - checked > 300000L) && publicEntityBadgeRequests.add(key)) {
             try {

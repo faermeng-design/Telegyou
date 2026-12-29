@@ -3,7 +3,6 @@ package org.telegram.ui;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
-import android.net.Uri;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
@@ -192,16 +191,12 @@ public final class TelegyouInventoryFragment extends BaseFragment {
             try {
                 Context context = org.telegram.messenger.ApplicationLoader.applicationContext;
                 String token = TelegyouBannerFragment.anonymousAccessToken(context);
-                String id = new JSONObject(TelegyouBannerFragment.authUser(context)).optString("id");
-                if (id.isEmpty() || token.isEmpty()) throw new IllegalStateException("Не удалось открыть личный профиль Supabase");
-                String path = "/rest/v1/user_badges?select=badge_id,obtained_at,badges(id,name,display_name,description,icon_emoji,icon_url,model_url,model_version,model_sha256)&user_id=eq." + Uri.encode(id) + "&order=obtained_at.desc";
-                HttpURLConnection connection = TelegyouBannerFragment.request(path, "GET", token, null, null);
-                JSONArray rows = new JSONArray(TelegyouBannerFragment.read(connection));
-                String profilePath = "/rest/v1/profiles?select=active_badge_id&id=eq." + Uri.encode(id) + "&limit=1";
-                JSONArray profileRows = new JSONArray(TelegyouBannerFragment.read(
-                        TelegyouBannerFragment.request(profilePath, "GET", token, null, null)));
-                JSONObject profile = profileRows.optJSONObject(0);
-                long selectedId = profile == null || profile.isNull("active_badge_id") ? -1 : profile.optLong("active_badge_id", -1);
+                byte[] query = new JSONObject().put("action", "inventory_badges").toString().getBytes("UTF-8");
+                HttpURLConnection connection = TelegyouBannerFragment.request(
+                        "/functions/v1/test-quest", "POST", token, "application/json", query);
+                JSONObject inventory = new JSONObject(TelegyouBannerFragment.read(connection));
+                JSONArray rows = inventory.getJSONArray("badges");
+                long selectedId = inventory.optLong("active_badge_id", -1);
                 AndroidUtilities.runOnUIThread(() -> {
                     if (destroyed || content == null) return;
                     pins.resetButtons();
