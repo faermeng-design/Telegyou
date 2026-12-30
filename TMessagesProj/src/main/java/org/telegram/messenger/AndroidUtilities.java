@@ -4729,7 +4729,7 @@ public class AndroidUtilities {
     }
 
     public static void showProxyAlert(Activity activity, final ProxySettings settings) {
-        if (settings == null || !settings.isValid()) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed() || settings == null || !settings.isValid()) {
             return;
         }
 
@@ -4841,7 +4841,7 @@ public class AndroidUtilities {
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxySettingsChanged);
             if (activity instanceof LaunchActivity) {
                 INavigationLayout layout = ((LaunchActivity) activity).getActionBarLayout();
-                BaseFragment fragment = layout.getLastFragment();
+                BaseFragment fragment = layout == null ? null : layout.getLastFragment();
                 boolean bulletinSent = false;
                 if (fragment instanceof ChatActivity) {
                     UndoView undoView = ((ChatActivity) fragment).getUndoView();

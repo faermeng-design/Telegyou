@@ -37,6 +37,9 @@
         rateButton=roundLabel("FPS",13);
         dockAdd(tools,zoomButton,64,48,5);
         dockAdd(tools,rateButton,82,48,5);
+        ((LinearLayout.LayoutParams)rateButton.getLayoutParams()).topMargin=dp(6);
+        tools.getLayoutParams().height=dp(54);
+        tools.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
         zoomButton.setOnClickListener(v->{
             if(session==null||capabilities==null)return;
             float max=capabilities.getMaximumZoomRatio();
@@ -90,7 +93,7 @@
         LinearLayout actions=new LinearLayout(context);
         actions.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams bottom=new LinearLayout.LayoutParams(-1,dp(56));
-        bottom.topMargin=dp(12);
+        bottom.topMargin=dp(6);
         buttonsLayout.addView(actions,bottom);
         android.widget.TextView cancel=roundLabel("×",28);
         cancel.setContentDescription(org.telegram.messenger.TelegyouLang.t("Отмена"));
@@ -177,6 +180,10 @@
                 });
                 list.addView(option,new LinearLayout.LayoutParams(-1,dp(44)));
             }
-            popup.showAsDropDown(rateButton,rateButton.getWidth()-dp(196),-dp(290));
+            if (!rateButton.isAttachedToWindow()) { ratePopup=null; return; }
+            list.measure(View.MeasureSpec.makeMeasureSpec(dp(196),View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+            popup.showAsDropDown(rateButton,rateButton.getWidth()-dp(196),
+                    -rateButton.getHeight()-list.getMeasuredHeight()-dp(6));
         });
     }

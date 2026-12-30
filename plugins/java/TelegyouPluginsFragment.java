@@ -401,6 +401,20 @@ public class TelegyouPluginsFragment extends TelegyouPage {
             }
         }));
         top.addView(TelegyouUi.divider(c));
+        top.addView(TelegyouUi.arrowRow(c, "Проверить перехват Java", "exteraHook", () -> {
+            if (!TelegyouPlugins.canRun()) {
+                toast("Включите плагины и отключите безопасный режим");
+                return;
+            }
+            TelegyouPlugins.probeHook(detail -> {
+                if (getParentActivity() == null || fragmentView == null || !fragmentView.isShown()) return;
+                showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                    .setTitle("exteraHook")
+                    .setMessage(detail.isEmpty() ? "Перехват Java и его отключение работают" : detail)
+                    .setPositiveButton("OK", null).create());
+            });
+        }));
+        top.addView(TelegyouUi.divider(c));
         top.addView(TelegyouUi.arrowRow(c, "Журнал плагинов", "", () -> {
             String log = TelegyouPlugins.logs();
             showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())

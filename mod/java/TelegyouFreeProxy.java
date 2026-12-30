@@ -241,13 +241,6 @@ public class TelegyouFreeProxy {
         if (good.size() > KEEP) {
             good = new ArrayList<>(good.subList(0, KEEP));
         }
-        try {
-            MessagesController.getGlobalMainSettings().edit()
-                    .putBoolean("proxy_rotation", true)
-                    .putInt("proxy_rotation_timeout", 10)
-                    .apply();
-        } catch (Throwable ignored) {
-        }
         if (good.isEmpty()) {
             listener.done(0, -1);
             return;

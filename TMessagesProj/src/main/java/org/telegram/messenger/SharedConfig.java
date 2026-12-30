@@ -539,6 +539,9 @@ public class SharedConfig {
             storageCacheDir = preferences.getString("storageCacheDir", null);
             proxyRotationEnabled = preferences.getBoolean("proxyRotationEnabled", false);
             proxyRotationTimeout = preferences.getInt("proxyRotationTimeout", ProxyRotationController.DEFAULT_TIMEOUT_INDEX);
+            if (proxyRotationTimeout < 0 || proxyRotationTimeout >= ProxyRotationController.ROTATION_TIMEOUTS.size()) {
+                proxyRotationTimeout = ProxyRotationController.DEFAULT_TIMEOUT_INDEX;
+            }
             String authKeyString = preferences.getString("pushAuthKey", null);
             if (!TextUtils.isEmpty(authKeyString)) {
                 pushAuthKey = Base64.decode(authKeyString, Base64.DEFAULT);

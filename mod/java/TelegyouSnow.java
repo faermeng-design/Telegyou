@@ -136,7 +136,6 @@ public class TelegyouSnow extends View {
 
     private static long frameDelay(boolean animate, boolean saving, boolean busy) {
         if (!animate) return 2000L;
-        if (busy) return 130L;
         return saving ? 67L : 0L;
     }
 
@@ -151,6 +150,7 @@ public class TelegyouSnow extends View {
     private final float[] y = new float[COUNT];
     private final float[] r = new float[COUNT];
     private final float[] v = new float[COUNT];
+    private final int[] groups = new int[COUNT];
     private final float[] phaseSin = new float[COUNT], phaseCos = new float[COUNT];
     private final float[][] points = new float[6][COUNT*2];
     private final int[] lengths = new int[6];
@@ -334,6 +334,7 @@ public class TelegyouSnow extends View {
             y[i] = random.nextFloat() * h;
             r[i] = AndroidUtilities.density * (1.1f + random.nextFloat() * 2.1f);
             v[i] = AndroidUtilities.density * (18f + random.nextFloat() * 34f);
+            groups[i] = Math.min(2,(int)((r[i]/AndroidUtilities.density-1.1f)/.7f)) + (i%3==0 ? 3 : 0);
             float phase = random.nextFloat() * 6.28f;
             phaseSin[i] = (float)Math.sin(phase);
             phaseCos[i] = (float)Math.cos(phase);
@@ -397,7 +398,7 @@ public class TelegyouSnow extends View {
             } else if (x[i] > w + rad) {
                 x[i] = -rad;
             }
-            int group = Math.min(2,(int)((r[i]/AndroidUtilities.density-1.1f)/.7f)) + (i%3==0 ? 3 : 0);
+            int group = groups[i];
             points[group][lengths[group]++] = x[i];
             points[group][lengths[group]++] = y[i];
         }
@@ -592,7 +593,7 @@ public class TelegyouSnow extends View {
         if (canvas == null || host == null || island == null || island.isEmpty()) {
             return;
         }
-        if (!isOn() || !host.isShown() || host.getWindowVisibility() != VISIBLE || !motionAllowed(host.getContext())) {
+        if (!isOn() || !snowAccumulate() || !host.isShown() || host.getWindowVisibility() != VISIBLE || !motionAllowed(host.getContext())) {
             InputSnowState st = stateOf(host, false);
             if (st != null && st.lastTick != 0) {
                 java.util.Arrays.fill(st.h, 0f);
@@ -838,7 +839,7 @@ public class TelegyouSnow extends View {
         }
 
         if (anyLand || anyFall || collapsing) {
-            host.postInvalidateDelayed(ACCUMULATION_FRAME_MS);
+            host.postInvalidateDelayed(busy() || powerSave ? 67L : ACCUMULATION_FRAME_MS);
         } else if (total > 0.2f) {
             // сугроб лежит: редкие искорки и новые хлопья
             host.postInvalidateDelayed(Math.max(60, Math.min(250, st.nextSpawn - now)));
@@ -868,7 +869,7 @@ public class TelegyouSnow extends View {
         if (host == null || island == null || island.isEmpty()) {
             return;
         }
-        if (!isOn() || !host.isShown() || host.getWindowVisibility() != VISIBLE || !motionAllowed(host.getContext())) {
+        if (!isOn() || !snowAccumulate() || !host.isShown() || host.getWindowVisibility() != VISIBLE || !motionAllowed(host.getContext())) {
             return;
         }
         InputSnowState st = stateOf(host, false);

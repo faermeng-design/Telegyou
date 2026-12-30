@@ -152,6 +152,21 @@ public class TelegyouPlugins {
             java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "telegyou-plugins"));
     private static volatile String currentEvent;
 
+    public static void probeHook(java.util.function.Consumer<String> callback) {
+        worker.execute(() -> {
+            String result;
+            try {
+                if (!canRun()) throw new IllegalStateException("Plugins disabled");
+                result = Boolean.TRUE.equals(bridge("probeHook").invoke(null)) ? "" : "Hook/unhook failed";
+            } catch (Throwable error) {
+                Throwable cause = error.getCause() == null ? error : error.getCause();
+                result = cause.toString();
+            }
+            final String detail = result;
+            AndroidUtilities.runOnUIThread(() -> callback.accept(detail));
+        });
+    }
+
     public static void onAppEvent(String event) {
         currentEvent = event;
         if (!loading && !hasActivePlugins) return;

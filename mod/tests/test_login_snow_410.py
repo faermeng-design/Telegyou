@@ -73,7 +73,8 @@ class Test {
             public static void main(String[] args) {
                 assert frameDelay(true, false, false) == 0;
                 assert frameDelay(true, true, false) == 67;
-                assert frameDelay(true, true, true) == 130;
+                assert frameDelay(true, true, true) == 67;
+                assert frameDelay(true, false, true) == 0;
                 assert frameDelay(false, true, true) == 2000;
                 assert frameDelay(false, false, false) == 2000;
             }

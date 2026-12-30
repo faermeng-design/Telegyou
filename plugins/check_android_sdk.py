@@ -122,3 +122,18 @@ with tempfile.TemporaryDirectory() as directory:
         field.startAnimation.assert_called_once()
         loader._unload(info["id"])
         handle.unhook.assert_called_once()
+
+# Retry a failed initialization, then share the successful runtime across hooks.
+runtime = Mock()
+runtime.initialize.side_effect = [False, True]
+with patch.object(importlib.import_module("com.exteragram.hook"), "ExteraHook", runtime), \
+        patch.object(base_plugin, "_hook_ready", False):
+    try:
+        base_plugin._ensure_hook_runtime()
+    except base_plugin.PluginError:
+        pass
+    else:
+        raise AssertionError("hook initialization failure was ignored")
+    base_plugin._ensure_hook_runtime()
+    base_plugin._ensure_hook_runtime()
+    assert runtime.initialize.call_count == 2

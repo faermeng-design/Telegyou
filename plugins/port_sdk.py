@@ -161,7 +161,21 @@ body = body[:body.index('    def _install_hook')] + '''
 logger = ref[ref.index('    @property\n    def logger'):ref.index('    @final\n    def log(')]
 body = body.replace('    def log(self, message):', logger + '    def log(self, message):')
 body = body.replace('    def _cleanup_native(self):', '    def _cleanup_native(self):\n        _reset_plugin_logger(self.id)')
-body = body.replace('_sdk_version.Z.c()', 'from com.exteragram.hook import ExteraHook\n        if not ExteraHook.initialize():\n            raise PluginError("exteraHook initialization failed")')
+header += '''
+_hook_init_lock = threading.Lock()
+_hook_ready = False
+
+def _ensure_hook_runtime():
+    global _hook_ready
+    with _hook_init_lock:
+        if not _hook_ready:
+            from com.exteragram.hook import ExteraHook
+            if not ExteraHook.initialize():
+                raise PluginError("exteraHook initialization failed")
+            _hook_ready = True
+
+'''
+body = body.replace('_sdk_version.Z.c()', '_ensure_hook_runtime()')
 for name, code in [('base_plugin', header + body), ('file_utils', (sdk / 'file_utils.py').read_text()),
                    ('intents', (sdk / 'intents.py').read_text())]:
     if name == 'file_utils':

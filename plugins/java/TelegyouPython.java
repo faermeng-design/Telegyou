@@ -28,6 +28,32 @@ public class TelegyouPython {
         module(c).callAttr("dispatch_app_event", event);
     }
 
+    @androidx.annotation.Keep
+    public static String probeTarget() {
+        return "original";
+    }
+
+    public static boolean probeHook() throws Exception {
+        if (!com.exteragram.hook.ExteraHook.initialize()) {
+            throw new IllegalStateException("exteraHook initialization failed");
+        }
+        java.lang.reflect.Method target = TelegyouPython.class.getDeclaredMethod("probeTarget");
+        de.robv.android.xposed.XC_MethodHook.Unhook handle =
+                de.robv.android.xposed.XposedBridge.hookMethod(target, new de.robv.android.xposed.XC_MethodHook() {
+                    @Override
+                    protected void beforeHookedMethod(MethodHookParam param) {
+                        param.setResult("hooked");
+                    }
+                });
+        boolean intercepted;
+        try {
+            intercepted = "hooked".equals(target.invoke(null));
+        } finally {
+            handle.unhook();
+        }
+        return intercepted && "original".equals(target.invoke(null));
+    }
+
     public static String engineInfo(Context c) {
         return module(c).callAttr("engine_info").toString();
     }
