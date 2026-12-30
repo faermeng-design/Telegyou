@@ -191,3 +191,5 @@ for name, code in [('base_plugin', header + body), ('file_utils', (sdk / 'file_u
     compile(code, name, 'exec')
     (app / 'python' / (name + '.py')).write_text(code)
 shutil.copy('plugins/java/TelegyouCatalog.kt', app / 'java/org/telegram/messenger/TelegyouCatalog.kt')
+
+shutil.copy('plugins/java/TelegyouKangelCatalog.kt', app / 'java/org/telegram/messenger/TelegyouKangelCatalog.kt')

@@ -334,7 +334,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
         }), TelegyouUi.matchWrap());
         add(list, master, 16);
         master.addView(TelegyouUi.divider(c));
-        master.addView(TelegyouUi.arrowRow(c, "Каталог плагинов", "GitHub · extera-plugins.json", () -> {
+        master.addView(TelegyouUi.arrowRow(c, "Каталог плагинов", "Kangel Plugins-Store · каталог плагинов", () -> {
             try {
                 Class.forName("org.telegram.messenger.TelegyouCatalog").getMethod("open", Activity.class)
                     .invoke(null, getParentActivity());

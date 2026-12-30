@@ -8,7 +8,8 @@ import org.telegram.ui.ActionBar.AlertDialog
 import kotlin.concurrent.thread
 
 object TelegyouCatalog {
-    @JvmStatic fun open(activity: Activity) {
+    @JvmStatic fun open(activity: Activity) { TelegyouKangelCatalog.open(activity) }
+    @JvmStatic fun openRepositories(activity: Activity) {
         val prefs = activity.getSharedPreferences("telegyou_plugins", 0)
         val urls = prefs.getStringSet("catalogSources", emptySet()).orEmpty().toMutableSet()
         prefs.getString("catalogUrl", null)?.let { urls.add(it) }
