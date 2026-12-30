@@ -55,6 +55,14 @@ jobs:
       - name: Apply Telegyou mod
         run: bash telegyou-mod.sh && bash telegyou-ui.sh
 
+      - name: Install NDK and accept licenses
+        run: |
+          SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          NDK=$(grep -E "^\s*ndkVersion" TMessagesProj/build.gradle | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" || true)
+          yes | $SDKM --licenses > /dev/null || true
+          if [ -n "$NDK" ]; then $SDKM "ndk;$NDK"; fi
+          "$SDKM" "ndk;29.0.14206865"
+
       - name: Apply plugins (exteraGram)
         run: bash plugins/apply.sh
 
@@ -63,13 +71,6 @@ jobs:
           for f in $(grep -rl --include=strings.xml 'name="AppName' TMessagesProj TMessagesProj_App 2>/dev/null); do
             sed -i 's|\(<string name="AppName[A-Za-z]*"[^>]*>\)[^<]*\(</string>\)|\1Telegyou\2|' "$f"
           done
-
-      - name: Install NDK and accept licenses
-        run: |
-          SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
-          NDK=$(grep -E "^\s*ndkVersion" TMessagesProj/build.gradle | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" || true)
-          yes | $SDKM --licenses > /dev/null || true
-          if [ -n "$NDK" ]; then $SDKM "ndk;$NDK"; fi
 
       - name: Enable native compiler cache
         id: native
@@ -102,6 +103,9 @@ jobs:
             tail -30 build.log | while IFS= read -r line; do echo "::error::$line"; done
           fi
           exit "$result"
+
+      - name: Check packaged exteraHook libraries
+        run: python3 plugins/link_hooks.py --check-apks
 
       - name: Report compiler cache hits
         if: steps.native.outputs.tree != ''

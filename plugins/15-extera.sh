@@ -15,4 +15,5 @@ if [ -z "${EXTERA_SOURCE:-}" ]; then
 fi
 test "$(git -C "$src" rev-parse HEAD)" = "$rev"
 python3 plugins/port_sdk.py "$src"
+python3 plugins/link_hooks.py "$src"
 if [ "${CI:-}" = true ]; then python3 -B plugins/check_android_sdk.py "$src"; fi
