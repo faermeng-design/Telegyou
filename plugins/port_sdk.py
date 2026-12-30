@@ -61,15 +61,13 @@ dependencies {
     implementation 'com.linkedin.dexmaker:dexmaker:2.28.6'
     implementation 'io.github.immat0x1:simplifiles:0.1.6'
     implementation 'com.google.code.gson:gson:2.15.0'
-    implementation 'com.squareup.okhttp3:okhttp:5.5.1'
+    // 5.5.1 requires Android SDK 37. Telegram compiles against 36.
+    implementation 'com.squareup.okhttp3:okhttp:5.4.0'
     implementation 'org.mvel:mvel2:2.5.4.Final'
 }
 android.packaging.jniLibs.pickFirsts += ['**/libc++_shared.so', '**/libshadowhook.so']
 """)
-# OkHttp Android 5.5.1 requires API 37 at compile time.
-s = gradle.read_text().replace("compileSdk 36", "compileSdk 37")
-assert "compileSdk 37" in s
-gradle.write_text(s)
+s = gradle.read_text()
 if 'Tools/maven' not in s:
     anchor = 'repositories {'
     assert s.count(anchor) == 1
