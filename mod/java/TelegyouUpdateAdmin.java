@@ -47,6 +47,21 @@ public final class TelegyouUpdateAdmin extends BaseFragment {
         return v;
     }
 
+    private void announcement() {
+        if (closed || getParentActivity()==null || !account.equals(TelegyouAccountSession.currentAccountId())) return;
+        EditText draft = new EditText(getParentActivity());
+        draft.setText("Обновление Telegyou 5.0.0\n");
+        draft.setMinLines(3);
+        draft.setSelection(draft.length());
+        new AlertDialog.Builder(getParentActivity()).setTitle("Сообщение для канала").setView(draft)
+            .setPositiveButton("Открыть черновик", (dialog, which) -> {
+                String text=draft.getText().toString().trim();
+                if(!text.isEmpty() && getParentActivity()!=null && account.equals(TelegyouAccountSession.currentAccountId()))
+                    org.telegram.messenger.browser.Browser.openUrl(getParentActivity(),
+                        "https://t.me/telegyoumod?text="+android.net.Uri.encode(text));
+            }).setNegativeButton("Отмена",null).show();
+    }
+
     private void request(String action, JSONObject fields) {
         if (busy || closed || !account.equals(TelegyouAccountSession.currentAccountId())) return;
         busy = true;
@@ -66,6 +81,7 @@ public final class TelegyouUpdateAdmin extends BaseFragment {
                 busy = false;
                 if (closed || getParentActivity()==null || !account.equals(TelegyouAccountSession.currentAccountId())) return;
                 box.removeAllViews();
+                label("Подготовить сообщение об обновлении", this::announcement);
                 if (data == null) {
                     label("Не удалось подтвердить запрос. Проверь права владельца и обнови список перед повтором.",null);
                     label("Обновить",()->request("list",new JSONObject()));

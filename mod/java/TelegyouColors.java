@@ -14,12 +14,12 @@ import org.telegram.ui.ActionBar.Theme;
 public class TelegyouColors {
 
     public static final int OUT = 0, IN = 1, OUT_TEXT = 2, IN_TEXT = 3, LINK = 4, SEND = 5,
-            BADGE = 6, NAME = 7, PREVIEW = 8, CHAT_BG = 9, APP_BG = 10;
+            BADGE = 6, NAME = 7, PREVIEW = 8, CHAT_BG = 9, APP_BG = 10, MUTED_BADGE = 11;
 
     public static final String[] TITLES = {
             "Мои сообщения", "Сообщения собеседника", "Текст моих сообщений", "Текст собеседника",
-            "Ссылки в сообщениях", "Кнопки отправки и микрофона", "Значки непрочитанных",
-            "Имена в списке чатов", "Текст в списке чатов", "Фон чата", "Фон приложения (для тёмных тем)"};
+            "Ссылки в сообщениях", "Кнопки отправки и микрофона", "Непрочитанные со звуком",
+            "Имена в списке чатов", "Текст в списке чатов", "Фон чата", "Фон приложения (для тёмных тем)", "Непрочитанные без звука"};
 
     public static final int[] PALETTE = {
             0xFFFFFFFF, 0xFF000000, 0xFF2A2B2F, 0xFF9B5CFF, 0xFF6D28D9, 0xFF38BDF8, 0xFF2563EB,
@@ -53,7 +53,7 @@ public class TelegyouColors {
         if (chosen != null) return chosen;
         if (ApplicationLoader.applicationContext == null) return null;
         SharedPreferences storage = prefs();
-        int[] values = new int[APP_BG + 1];
+        int[] values = new int[MUTED_BADGE + 1];
         for (int i = 0; i < values.length; i++) {
             try { values[i] = storage.getInt("g" + i, 0); }
             catch (ClassCastException stale) { values[i] = 0; }
@@ -200,6 +200,8 @@ public class TelegyouColors {
             put(m, c, Theme.key_chat_messagePanelSend, Theme.key_chat_messagePanelVoiceBackground);
             put(m, on(c), Theme.key_chat_messagePanelVoicePressed);
         }
+        c = get(MUTED_BADGE);
+        if (c != 0) put(m, c, Theme.key_chats_unreadCounterMuted, Theme.key_topics_unreadCounterMuted);
         c = get(BADGE);
         if (c != 0) {
             put(m, c, Theme.key_chats_unreadCounter, Theme.key_chats_tabUnreadActiveBackground);

@@ -386,6 +386,9 @@ public class TelegyouQuests {
     }
 
     /** Вход в Telegyou; LaunchActivity.onResume may also run on every screen unlock. */
+    public static void reportWelcome() {
+        recordServerEvent("app_open");
+    }
     private static String lastOpenKey;
     public static synchronized void onAppOpen() {
         try { org.telegram.ui.TelegyouDataConsent.maybeShowFirstRun(); } catch (Throwable ignored) {}

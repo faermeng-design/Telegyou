@@ -317,7 +317,7 @@ if p_q.exists():
 
     private static void recordServerEvent(String eventType) {
         if (!org.telegram.ui.TelegyouDataConsent.isPaired(ApplicationLoader.applicationContext)) return;
-        if (!hasIncompleteQuestForEvent(eventType)) return;
+        if (!"app_open".equals(eventType) && !hasIncompleteQuestForEvent(eventType)) return;
         final String account=org.telegram.ui.TelegyouAccountSession.currentAccountId();
         final String key=receiptKey(eventType);
         Utilities.globalQueue.postRunnable(() -> {

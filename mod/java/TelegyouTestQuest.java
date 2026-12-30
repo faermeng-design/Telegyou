@@ -94,17 +94,22 @@ public final class TelegyouTestQuest {
         });
     }
 
+    static long loginTimeMillis() {
+        long seconds = org.telegram.tgnet.ConnectionsManager.getInstance(org.telegram.messenger.UserConfig.selectedAccount).getCurrentTime();
+        return seconds > 0 ? seconds * 1000L : System.currentTimeMillis();
+    }
+
     static String beginLogin(Context c,String account) {
         String active=TelegyouAccountSession.sessionPrefs(c,account).getString("challenge","");
         if(validChallenge(active))return "https://t.me/TelegyouServerconnectionbot?start="+active;
-        String nonce="n1_"+(System.currentTimeMillis()/1000L)+"_"+java.util.UUID.randomUUID().toString().replace("-","");
+        String nonce="n1_"+(loginTimeMillis()/1000L)+"_"+java.util.UUID.randomUUID().toString().replace("-","");
         TelegyouAccountSession.sessionPrefs(c,account).edit().putString("challenge",nonce).apply();
         return "https://t.me/TelegyouServerconnectionbot?start="+nonce;
     }
 
     static boolean validChallenge(String nonce){
         if(nonce==null||!nonce.matches("n1_[0-9]{10}_[a-f0-9]{32}"))return false;
-        long age=System.currentTimeMillis()-Long.parseLong(nonce.split("_")[1])*1000L;
+        long age=loginTimeMillis()-Long.parseLong(nonce.split("_")[1])*1000L;
         return age>=-10000 && age<600000L;
     }
 
@@ -119,6 +124,7 @@ public final class TelegyouTestQuest {
         final String nonce=p.getString("challenge","");
         new Thread(()->{
             JSONObject accepted=null;
+            Exception reason=null;
             try {
                 String code=input.trim().toLowerCase(java.util.Locale.ROOT);
                 if(!code.matches("[a-f0-9]{20}")||nonce.isEmpty())throw new java.io.IOException();
@@ -127,7 +133,8 @@ public final class TelegyouTestQuest {
                 if(!account.equals(reply.getString("uid"))||!reply.getBoolean("linked")
                         ||!reply.getString("access_token").matches("tg1_[a-f0-9]{64}"))throw new java.io.IOException();
                 accepted=reply;
-            }catch(Exception ignored){}
+            }catch(Exception problem){reason=problem;}
+            final Exception failure=reason;
             final JSONObject reply=accepted;
             // Commit on the UI queue so cancellation and credential installation cannot race.
             org.telegram.messenger.AndroidUtilities.runOnUIThread(()->{
@@ -135,7 +142,7 @@ public final class TelegyouTestQuest {
                     callback.done(null,new java.io.IOException("Pairing cancelled"));return;
                 }
                 try {
-                    if(reply==null)throw new java.io.IOException();
+                    if(reply==null){callback.done(null,failure==null?new java.io.IOException():failure);return;}
                     TelegyouSessionStore.write(p,account,reply.getString("access_token"),"neon")
                         .putLong("expires",System.currentTimeMillis()+89L*86400000L).remove("challenge")
                         .remove("requires_pairing").apply();

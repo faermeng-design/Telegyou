@@ -25,7 +25,7 @@ import org.telegram.messenger.FileLog;
  */
 public final class TelegyouEdgeClient {
     private static final String PREFS = "telegyou_neon_cache_v1";
-    private static final String USER_AGENT = "Telegyou/4.1.0 (Android)";
+    private static final String USER_AGENT = "Telegyou/5.0.0 (Android)";
     private static final long SNAPSHOT_TTL_MS = 120 * 60_000L;
     private static final long DAY_MS = 86_400_000L;
     private static int failures;

@@ -93,6 +93,7 @@ for drawable in ['glassDrawableBack','glassDrawableMenu']:
  edit(bar,'            '+drawable+'.draw(canvas);','            if(!flat) '+drawable+'.draw(canvas);')
 p=root/(bar+'.java');s=p.read_text();assert s.count('                    glassDrawable.draw(canvas);')==2 or 'if(!flat) glassDrawable.draw' in s
 p.write_text(s.replace('                    glassDrawable.draw(canvas);','                    if(!flat) glassDrawable.draw(canvas);'))
+edit(bar,'if (item.getParent() == menu && glassDrawableMenu != null','if (!telegyouHeader && item.getParent() == menu && glassDrawableMenu != null')
 avatar='ui/Components/ChatAvatarContainer'
 edit(avatar,'        final int subtitleTop = viewTop + dp(glassMode ? 23.66f : 24);','''        final int subtitleTop = viewTop + dp(glassMode ? 23.66f : 24);
         if(glassMode && parentFragment!=null){
@@ -102,7 +103,7 @@ edit(avatar,'        final int subtitleTop = viewTop + dp(glassMode ? 23.66f : 2
             avatarImageView.setScaleX(scale);
             avatarImageView.setScaleY(scale);
         }''')
-p=root/(avatar+'.java');s=p.read_text().replace('dp(17.5f)','dp(16f)').replace('dp(13.5f)','dp(12f)')
+p=root/(avatar+'.java');s=p.read_text().replace('ChatObject.isForum(chat) ? dp(ChatObject.hasStories(chat) ? 11 : 16) : dp(21)', 'dp(24)').replace('chat.forum ? dp(ChatObject.hasStories(chat) ? 11 : 16) : dp(21)', 'dp(24)').replace('dp(17.5f)','dp(16f)').replace('dp(13.5f)','dp(12f)')
 p.write_text(s)
 launch='ui/LaunchActivity'
 edit(launch,'    public void refreshTelegyouCapturePolicy() {','''    public static java.lang.ref.WeakReference<VoIPService> telegyouProjectionOwner;

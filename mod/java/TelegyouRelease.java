@@ -8,7 +8,7 @@ public final class TelegyouRelease {
 
     static boolean pending(Activity a) {
         return a != null && !a.isFinishing() && !a.isDestroyed()
-                && a.getSharedPreferences("telegyou_release", 0).getInt("seen_501", 0) < BUILD;
+                && a.getSharedPreferences("telegyou_release", 0).getInt("seen_500", 0) < BUILD;
     }
 
     static void show(Activity a) {
@@ -16,17 +16,17 @@ public final class TelegyouRelease {
                 || !a.getWindow().getDecorView().isAttachedToWindow()) return;
         try {
             new AlertDialog.Builder(a)
-            .setTitle("Что нового в Telegyou" + " 5.0.1 · " + BUILD)
-            .setMessage("Плагины. В разделе плагинов можно проверить, работает ли перехват Java на устройстве. Ускорили повторную установку перехватов."
-                + "\n\n" + "Прокси. Исправили ошибки при обновлении списка и автоматическом переключении серверов."
-                + "\n\n" + "Снег. Убрали замедление при прокрутке. Отключение сугробов теперь действует и на поле ввода."
-                + "\n\n" + "Кружочки. Опустили кнопку FPS и приблизили меню к ней."
+            .setTitle("Что нового в Telegyou" + " 5.0.0 · " + BUILD)
+            .setMessage("Каталог плагинов запоминает репозитории. «Пульс ввода» можно установить прямо из каталога."
+                + "\n\n" + "Открывайте бота через инвентарь или квесты в профиле. После входа прогресс приветственного квеста синхронизируется с сервером."
+                + "\n\n" + "Для чатов со звуком и без него можно выбрать разные цвета счётчиков. В Material 3 доступны свои обои."
+                + "\n\n" + "При ответе на удалённый текст в черновик вставляется цитата. Проверка обновлений запускается вручную."
                 + "\n\n" + "Система плагинов основана на exteraGram (exteraSquad). Исходный код и условия GPLv3+ доступны по кнопке exteraGram.")
             .setNegativeButton("exteraGram", (d,i) -> org.telegram.messenger.browser.Browser.openUrl(a, "https://github.com/exteraSquad/exteraGram"))
             .setNeutralButton("Диагностика", (d,i) -> TelegyouCrash.show(a))
             .setPositiveButton("Понятно", null).show();
         } catch (android.view.WindowManager.BadTokenException closing) { return; }
-        a.getSharedPreferences("telegyou_release", 0).edit().putInt("seen_501", BUILD).apply();
+        a.getSharedPreferences("telegyou_release", 0).edit().putInt("seen_500", BUILD).apply();
     }
 }
 

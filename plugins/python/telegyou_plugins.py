@@ -598,6 +598,11 @@ def load_all(folder, disabled_json="[]"):
                 info["error"] = "%s: %s" % (type(e).__name__, e)
                 android_utils.log(traceback.format_exc())
             result.append(info)
+    try:
+        from org.telegram.messenger import TelegyouPlugins
+        TelegyouPlugins.requireNetworkEvents(any(plugin._registered_hooks for _, plugin in _loaded.values()))
+    except (ImportError, AttributeError):
+        pass
     return json.dumps(result, ensure_ascii=False)
 
 

@@ -169,6 +169,11 @@ class BasePlugin:
             "priority": int(priority or 0),
         }
         self._registered_hooks.append(entry)
+        try:
+            from org.telegram.messenger import TelegyouPlugins
+            TelegyouPlugins.requireNetworkEvents(True)
+        except (ImportError, AttributeError):
+            pass
 
         def _unhook():
             try:

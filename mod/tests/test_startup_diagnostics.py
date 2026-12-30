@@ -25,7 +25,7 @@ class Run {
         File getNoBackupFilesDir() { return new File("."); }
     }
     static class TelegyouRelease { static int BUILD=7861; }
-    static class Build { static class VERSION { static int SDK_INT=37; } }
+    static class Build { static String MANUFACTURER="Tecno", MODEL="Camon 30"; static String[] SUPPORTED_ABIS={"arm64-v8a"}; static class VERSION { static int SDK_INT=37; } }
 ''' + code + '''
     static int calls;
     public static void main(String[] args) throws Exception {

@@ -22,7 +22,7 @@ public final class TelegyouCrash {
         Thread.setDefaultUncaughtExceptionHandler((thread, failure) -> {
             try {
                 StringBuilder report = new StringBuilder("Telegyou ").append(TelegyouRelease.BUILD)
-                        .append(" Android ").append(Build.VERSION.SDK_INT).append('\n');
+                        .append(" Android ").append(Build.VERSION.SDK_INT).append(" · ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append(" · ").append(Build.SUPPORTED_ABIS.length == 0 ? "?" : Build.SUPPORTED_ABIS[0]).append('\n');
                 Throwable cause = failure;
                 for (int n = 0; n < 3 && cause != null; n++, cause = cause.getCause()) {
                     report.append(cause.getClass().getName()).append('\n');

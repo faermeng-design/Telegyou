@@ -149,6 +149,7 @@ public class TelegyouQuestsFragment extends TelegyouPage {
         }
         if (!refreshedOnOpen) {
             refreshedOnOpen = true;
+            TelegyouQuests.reportWelcome();
             TelegyouPersonalGoal.refresh(currentAccount, () -> {
                 if (fragmentView != null) rebuild();
             });

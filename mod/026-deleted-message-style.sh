@@ -152,19 +152,12 @@ else:
     old = re.compile(r'try \{\n\s*if \(currentMessageObject != null && org\.telegram\.messenger\.GhostMode\.isDeleted\([^\n]*\n[^\n]*\n\s*\}\n\s*\} catch \(Throwable ignored\) \{\n\s*\}\n\s*(?=timeTextWidth = timeWidth)')
     s, removed = old.subn("", s, count=1)
     block = '''try {
-            boolean telegyouDeleted = currentMessageObject != null && org.telegram.messenger.GhostMode.isDeleted(currentMessageObject.getChannelId(), currentMessageObject.getId());
+            boolean telegyouDeleted = messageObject != null && org.telegram.messenger.GhostMode.isDeleted(messageObject.getChannelId(), messageObject.getId());
             if (telegyouDeleted) {
                 CharSequence telegyouLabel = org.telegram.messenger.TelegyouStyle.labelWithSvg(getContext());
                 if (telegyouLabel.length() > 0) {
                     currentTimeString = TextUtils.concat(telegyouLabel, "  ", currentTimeString == null ? "" : currentTimeString);
                 }
-                float telegyouDim = org.telegram.messenger.TelegyouStyle.dim();
-                if (telegyouDim < 1f) {
-                    org.telegram.messenger.TelegyouStyle.dimUsed = true;
-                }
-                setAlpha(telegyouDim);
-            } else if (org.telegram.messenger.TelegyouStyle.dimUsed) {
-                setAlpha(1f);
             }
         } catch (Throwable ignored) {
         }

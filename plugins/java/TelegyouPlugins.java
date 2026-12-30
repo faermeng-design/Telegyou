@@ -913,6 +913,9 @@ public class TelegyouPlugins {
     private static volatile Method eventBridge;
     private static final ThreadLocal<Boolean> dispatching = new ThreadLocal<>();
 
+    private static volatile boolean networkEvents = true;
+    public static void requireNetworkEvents(boolean enabled) { networkEvents = enabled; }
+
     private static void dispatch(String kind, String name, int account, Object[] pair) {
         if (Boolean.TRUE.equals(dispatching.get())) return;
         dispatching.set(true);
@@ -928,7 +931,7 @@ public class TelegyouPlugins {
     }
 
     public static <T> T event(String kind, String name, int account, T value, Class<T> type) {
-        if (!hasActivePlugins || loading || !canRun() || value == null) return value;
+        if ((!networkEvents && !"send_message".equals(kind)) || !hasActivePlugins || loading || !canRun() || value == null) return value;
         Object[] pair = {value, null};
         dispatch(kind, name, account, pair);
         return pair[0] == null || type.isInstance(pair[0]) ? type.cast(pair[0]) : value;
@@ -936,7 +939,7 @@ public class TelegyouPlugins {
 
     public static Object[] response(String name, int account, org.telegram.tgnet.TLObject value, org.telegram.tgnet.TLRPC.TL_error error) {
         Object[] pair = {value, error};
-        if (hasActivePlugins && !loading && canRun()) dispatch("post_request", name, account, pair);
+        if (networkEvents && hasActivePlugins && !loading && canRun()) dispatch("post_request", name, account, pair);
         if ((pair[0] == null || pair[0] instanceof org.telegram.tgnet.TLObject)
                 && (pair[1] == null || pair[1] instanceof org.telegram.tgnet.TLRPC.TL_error)
                 && (pair[0] != null || pair[1] != null)) return pair;

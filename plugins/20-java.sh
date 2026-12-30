@@ -44,7 +44,7 @@ s = re.sub(r"(?m)^ +try \{ org.telegram.messenger.TelegyouPlugins.startAsync.*\n
 handler = "        applicationHandler = new Handler(applicationContext.getMainLooper());\n"
 if s.count(handler) != 1:
     raise RuntimeError("plugins-java: ApplicationLoader handler anchor missing")
-s = s.replace(handler, handler + "        try { org.telegram.messenger.TelegyouPlugins.startAsync(); } catch (Throwable failure) { FileLog.e(failure); }\n")
+s = s.replace(handler, handler + "        applicationHandler.post(() -> { try { org.telegram.messenger.TelegyouPlugins.startAsync(); } catch (Throwable failure) { FileLog.e(failure); } });\n")
 open(f, "w", encoding="utf-8").write(s)
 
 # Forward host lifecycle changes only in the plugin variant.

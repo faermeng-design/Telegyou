@@ -47,7 +47,7 @@ public final class TelegyouUpdater {
         if(!ok)throw new IOException("Update verification failed");
     }
     private static JSONObject fetch(boolean direct) throws Exception {
-        if(!direct) {
+        if(direct) {
             try { return verified("https://telegyou-updates.faermeng.workers.dev/update.json"); }
             catch (Exception ignored) { /* Retry against the authoritative endpoint. */ }
         }
@@ -89,8 +89,7 @@ public final class TelegyouUpdater {
     static void checkNow(Activity a,boolean manual){
         if(!alive(a))return;
         long now=System.currentTimeMillis();
-        if(!manual && (!prefs().getBoolean("auto",true) || prefs().getLong("next",0)>now ||
-                org.telegram.messenger.SharedConfig.isWaitingForPasscodeEnter))return;
+        if(!manual)return;
         if(!checking.compareAndSet(false,true)){if(manual)say(a,"Проверка уже идёт");return;}
         if(manual)say(a,"Проверяем обновления…");
         new Thread(()->{
@@ -130,7 +129,12 @@ public final class TelegyouUpdater {
                 });
             }catch(Exception e){
                 if(!manual)prefs().edit().putLong("next",System.currentTimeMillis()+15*60_000L).apply();
-                if(manual)AndroidUtilities.runOnUIThread(()->say(a,"Не удалось проверить обновление. Повтори позже."));
+                if(manual)AndroidUtilities.runOnUIThread(()->{
+                    if(alive(a))new AlertDialog.Builder(a).setTitle("Обновления Telegyou")
+                        .setMessage("Сервер обновлений недоступен. Проверить публикации в канале?")
+                        .setPositiveButton("Открыть канал",(d,i)->org.telegram.messenger.browser.Browser.openUrl(a,"https://t.me/telegyoumod"))
+                        .setNegativeButton("Отмена",null).show();
+                });
             } finally {checking.set(false);}
         },"TelegyouUpdateCheck").start();
     }
@@ -138,11 +142,10 @@ public final class TelegyouUpdater {
         AlertDialog.Builder b=new AlertDialog.Builder(a);
         b.setTitle("Обновления Telegyou");
         b.setItems(new CharSequence[]{"Проверить сейчас",
-                (prefs().getBoolean("auto",true)?"✓  ":"")+"Автопроверка каждые 6 ч при входе",
                 (prefs().getBoolean("wifi",true)?"✓  ":"")+"Скачивать только по Wi-Fi"},(d,i)->{
             if(i==0)checkNow(a,true);
             else {
-                String k=i==1?"auto":"wifi";
+                String k="wifi";
                 prefs().edit().putBoolean(k,!prefs().getBoolean(k,true)).apply();
                 AndroidUtilities.runOnUIThread(()->{if(alive(a))settings(a);});
             }

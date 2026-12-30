@@ -484,6 +484,7 @@ public class TelegyouExpressive {
         }
         if (key == Theme.key_chat_serviceText) return onIn;
 
+        if ((Theme.getCurrentTheme() != null && Theme.getCurrentTheme().overrideWallpaper != null) && (key == Theme.key_chat_wallpaper || key == Theme.key_chat_wallpaper_gradient_to1 || key == Theme.key_chat_wallpaper_gradient_to2 || key == Theme.key_chat_wallpaper_gradient_to3)) return null;
         if (key == Theme.key_chat_wallpaper || key == Theme.key_chat_wallpaper_gradient_to1) return chatSurface(isDark);
         if (key == Theme.key_chat_wallpaper_gradient_to2 || key == Theme.key_chat_wallpaper_gradient_to3) return 0;
 
@@ -517,7 +518,7 @@ public class TelegyouExpressive {
         }
         try {
             int customBg = TelegyouColors.get(TelegyouColors.CHAT_BG);
-            view.setBackgroundColor(customBg != 0 ? customBg : chatSurface(dark()));
+            if (customBg != 0 && !(Theme.getCurrentTheme() != null && Theme.getCurrentTheme().overrideWallpaper != null)) view.setBackgroundColor(customBg);
         } catch (Throwable ignored) {
         }
     }
