@@ -1,0 +1,40 @@
+"""Telegyou demonstration of the exteraGram plugin SDK by exteraSquad."""
+__id__ = "telegyou_typing_pulse"
+__name__ = "Пульс ввода"
+__description__ = "При наборе в чате поле ввода слегка приподнимается. Плагин не читает и не сохраняет текст."
+__version__ = "1.0"
+__author__ = "Telegyou"
+
+from base_plugin import BasePlugin
+from client_utils import get_last_fragment
+from hook_utils import find_class
+from ui.settings import Switch, Selector
+
+
+class TypingPulse(BasePlugin):
+    def on_plugin_load(self):
+        field = find_class("org.telegram.ui.Components.EditTextBoldCursor")
+        if field is None or not self.hook_all_methods(field, "onTextChanged", after=self.pulse):
+            raise RuntimeError("Не удалось подключить анимацию поля ввода")
+
+    def create_settings(self):
+        return [Switch("pulse", "Анимация при вводе", True),
+                Selector("distance", "Высота движения", 1, ["1 dp", "2 dp", "3 dp"])]
+
+    def pulse(self, param):
+        if not self.get_setting("pulse", True):
+            return
+        field = param.thisObject
+        if not field.isFocused() or not field.isShown():
+            return
+        chat = get_last_fragment()
+        get_panel = getattr(chat, "getChatActivityEnterView", None)
+        panel = get_panel() if get_panel else None
+        if panel is None or not field.equals(panel.getEditField()):
+            return
+        from android.view.animation import TranslateAnimation
+        density = field.getResources().getDisplayMetrics().density
+        delta = density * (1 + self.get_setting("distance", 1))
+        animation = TranslateAnimation(0.0, 0.0, -float(delta), 0.0)
+        animation.setDuration(140)
+        field.startAnimation(animation)

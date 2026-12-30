@@ -144,7 +144,7 @@ public class TelegyouPlugins {
             FileLog.e(t);
             return;
         }
-        AndroidUtilities.runOnUIThread(() -> reloadAsync(null), 1500);
+        reloadAsync(null);
     }
 
     // Serialize lifecycle callbacks with loading and teardown, off the UI thread.
@@ -174,10 +174,19 @@ public class TelegyouPlugins {
         worker.execute(() -> {
             try {
                 reloadNow();
-                deliverEvent(currentEvent);
             } finally {
                 synchronized (TelegyouPlugins.class) {
                     loading = --pendingReloads > 0;
+                }
+                if (!loading) {
+                    deliverEvent(currentEvent);
+                    AndroidUtilities.runOnUIThread(() -> {
+                        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.pluginsUpdated);
+                        org.telegram.ui.ActionBar.BaseFragment host = org.telegram.ui.LaunchActivity.getSafeLastFragment();
+                        if (host instanceof org.telegram.ui.TelegyouPluginsFragment) {
+                            ((org.telegram.ui.TelegyouPluginsFragment) host).refreshPlugins();
+                        }
+                    });
                 }
                 if (done != null) AndroidUtilities.runOnUIThread(done);
             }
@@ -713,8 +722,7 @@ public class TelegyouPlugins {
                     if (!masterOn()) {
                         setMaster(true);
                     }
-                    reloadAsync(null);
-                    android.widget.Toast.makeText(a, TelegyouLang.t("Установлен и включён: ") + r, android.widget.Toast.LENGTH_LONG).show();
+                    reloadAsync(() -> showInstallResult(a, r));
                 } else {
                     android.widget.Toast.makeText(a, TelegyouLang.t("Не удалось установить"), android.widget.Toast.LENGTH_LONG).show();
                 }
@@ -722,6 +730,20 @@ public class TelegyouPlugins {
         });
         b.setNegativeButton(TelegyouLang.t("Отмена"), null);
         b.show();
+    }
+
+    public static void showInstallResult(Context context, String file) {
+        String message = lastError();
+        for (Info plugin : getList()) {
+            if (!file.equals(plugin.file)) continue;
+            if (plugin.enabled && canRun()) message = TelegyouLang.t("Установлен и включён: ") + plugin.name;
+            else if (!plugin.error.isEmpty()) message = plugin.error;
+            else if (safeMode()) message = "Плагин установлен. Включён безопасный режим.";
+            else message = "Плагин установлен, но выключен.";
+            break;
+        }
+        if (message.isEmpty()) message = "Плагин не загружен. Проверьте журнал.";
+        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show();
     }
 
     private static byte[] readHead(File f) throws Exception {
@@ -794,8 +816,38 @@ public class TelegyouPlugins {
         try {
             return (String) bridge("settings", Context.class, String.class, String.class).invoke(null, ApplicationLoader.applicationContext, id, path);
         } catch (Throwable t) {
-            return "[]";
+            FileLog.e(t);
+            return "[{\"type\":\"text\",\"red\":true,\"text\":" + JSONObject.quote(detail(t)) + "}]";
         }
+    }
+
+    private static String detail(Throwable t) {
+        Throwable cause = t.getCause() == null ? t : t.getCause();
+        return cause.toString();
+    }
+
+    public static JSONObject pluginStatus(String id) {
+        if (canRun() && !loading && hasActivePlugins) {
+            try {
+                return new JSONObject((String) bridge("pluginStatus", Context.class, String.class)
+                    .invoke(null, ApplicationLoader.applicationContext, id));
+            } catch (Throwable failure) { FileLog.e(failure); }
+        }
+        return new JSONObject();
+    }
+
+    public static void managerAction(String id, String action) {
+        if (!canRun() || loading || !hasActivePlugins) return;
+        try {
+            bridge("managerAction", Context.class, String.class, String.class)
+                .invoke(null, ApplicationLoader.applicationContext, id, action);
+        } catch (Throwable failure) { showFailure(failure); }
+    }
+
+    private static void showFailure(Throwable failure) {
+        FileLog.e(failure);
+        AndroidUtilities.runOnUIThread(() -> android.widget.Toast.makeText(
+                ApplicationLoader.applicationContext, detail(failure), android.widget.Toast.LENGTH_LONG).show());
     }
 
     public static void setSetting(String id, String path, String key, String jsonValue) {
@@ -806,12 +858,12 @@ public class TelegyouPlugins {
         }
     }
 
-    public static void clickSetting(String id, String path, int index) {
+    public static void clickSetting(String id, String path, int index, android.view.View view, boolean longClick) {
+        if (!canRun() || loading) return;
         try {
-            bridge("click", Context.class, String.class, String.class, int.class).invoke(null, ApplicationLoader.applicationContext, id, path, index);
-        } catch (Throwable t) {
-            FileLog.e(t);
-        }
+            bridge("click", Context.class, String.class, String.class, int.class, android.view.View.class, boolean.class)
+                .invoke(null, ApplicationLoader.applicationContext, id, path, index, view, longClick);
+        } catch (Throwable t) { showFailure(t); }
     }
 
     public static boolean openCatalogItem(String engine, String id) {

@@ -72,18 +72,26 @@ public final class PluginsController {
     }
 
     public static void openPluginSettings(String id) {
+        openPluginSettings(id, null);
+    }
+
+    public static void openPluginSettings(String id, String linkAlias) {
         AndroidUtilities.runOnUIThread(() -> {
-            BaseFragment host = LaunchActivity.getLastFragment();
+            BaseFragment host = LaunchActivity.getSafeLastFragment();
             Plugin plugin = INSTANCE.plugins.get(id);
-            if (host != null && plugin != null && plugin.isEnabled()) {
-                host.presentFragment(new TelegyouPluginsFragment.Settings(plugin.info));
+            if (host != null && plugin != null && plugin.isEnabled() && TelegyouPlugins.canRun()) {
+                host.presentFragment(new com.exteragram.messenger.plugins.ui.PluginSettingsActivity(plugin, linkAlias));
             }
         });
     }
 
-    public static void openPluginSettings(String id, String linkAlias) {
-        // Telegyou currently opens the entire settings page.
-        openPluginSettings(id);
+    public void loadPluginSettings(String id) {
+        AndroidUtilities.runOnUIThread(() -> {
+            BaseFragment host = LaunchActivity.getSafeLastFragment();
+            if (host instanceof TelegyouPluginsFragment.Settings) {
+                ((TelegyouPluginsFragment.Settings) host).refreshSettings(id);
+            }
+        });
     }
 
     public void showInstallDialog(BaseFragment host, String path, boolean fromPlugin) {

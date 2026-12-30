@@ -25,7 +25,7 @@ os.makedirs(A, exist_ok=True)
 os.makedirs(C + "utils", exist_ok=True)
 os.makedirs(UI + "templates", exist_ok=True)
 for src, dst in [("PluginsWatchdog.java", C + "utils/"), ("UniversalFragment.java", UI + "templates/"), ("PluginCell.java", UI),
-                 ("PluginCellDelegate.java", UI), ("PluginSettingsActivity.java", C + "ui/"),
+                 ("PluginCellDelegate.java", UI), ("PluginSettingsActivity.java", C + "ui/"), ("PluginsActivity.java", C + "ui/"),
                  ("Plugin.java", C), ("PluginsController.java", C), ("TelegyouPython.java", A), ("TelegyouPlugins.java", M + "messenger/"),
                  ("TelegyouPluginsFragment.java", M + "ui/")]:
     s = open("plugins/java/" + src, encoding="utf-8").read()
@@ -39,18 +39,13 @@ for src, dst in [("PluginsWatchdog.java", C + "utils/"), ("UniversalFragment.jav
 # автозапуск плагинов при старте
 f = M + "messenger/ApplicationLoader.java"
 s = open(f, encoding="utf-8").read()
-if "TelegyouPlugins.startAsync" in s:
-    print("plugins-java: автозапуск уже есть")
-else:
-    a = "        IconGuard.ensureAsync(this);\n"
-    if s.count(a) != 1:
-        a = "        super.onCreate();\n"
-    if s.count(a) != 1:
-        raise RuntimeError("plugins-java: место автозапуска не найдено")
-    else:
-        s = s.replace(a, a + "        try { org.telegram.messenger.TelegyouPlugins.startAsync(); } catch (Throwable ignore) { }\n", 1)
-        open(f, "w", encoding="utf-8").write(s)
-        print("plugins-java: автозапуск добавлен")
+import re
+s = re.sub(r"(?m)^ +try \{ org.telegram.messenger.TelegyouPlugins.startAsync.*\n", "", s)
+handler = "        applicationHandler = new Handler(applicationContext.getMainLooper());\n"
+if s.count(handler) != 1:
+    raise RuntimeError("plugins-java: ApplicationLoader handler anchor missing")
+s = s.replace(handler, handler + "        try { org.telegram.messenger.TelegyouPlugins.startAsync(); } catch (Throwable failure) { FileLog.e(failure); }\n")
+open(f, "w", encoding="utf-8").write(s)
 
 # Forward host lifecycle changes only in the plugin variant.
 f = M + "ui/LaunchActivity.java"
@@ -71,22 +66,31 @@ PUZZLE = "M20.5,11H19V7c0,-1.1 -0.9,-2 -2,-2h-4V3.5C13,2.12 11.88,1 10.5,1S8,2.1
 open(d, "w").write('<?xml version="1.0" encoding="utf-8"?>\n<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">\n    <path android:fillColor="#FFFFFF" android:pathData="' + PUZZLE + '" />\n</vector>\n')
 f = M + "ui/SettingsActivity.java"
 s = open(f, encoding="utf-8").read()
-if "TelegyouPluginsFragment" in s:
-    print("plugins-java: пункт в настройках уже есть")
-else:
+if 'case 7778:' not in s:
     import re
-    row = '        items.add(SettingCell.Factory.of(7778, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_plugins, org.telegram.messenger.TelegyouLang.t("%s"), org.telegram.messenger.TelegyouLang.t("%s")));' % (to_ascii("Плагины"), to_ascii("функция exteraGram"))
-    # Account (1) is conditional in M3. Insert before Data (6) outside both layout branches.
-    anchor_id = 6 if "telegyouQuickGrid" in s else 1
-    pattern = r'(?m)^([ \t]*items\.add\(SettingCell\.Factory\.of\(%d,.*\);\s*)$' % anchor_id
-    s, rows = re.subn(pattern, lambda m: row + "\n" + m.group(1), s, count=1)
+    plugin = 'SettingCell.Factory.of(7778, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.settings_plugins, org.telegram.messenger.TelegyouLang.t("%s"), "exteraGram")' % to_ascii("Плагины")
+    pattern = r'(?m)^([^\n]*?)SettingCell\.Factory\.of\(7777,.*$'
+    def after_mod(m):
+        prefix = m.group(1)
+        return m.group(0) + "\n" + prefix + plugin + (");" if "items.add(" in prefix else ",")
+    s, rows = re.subn(pattern, after_mod, s)
+    if "telegyouQuickGrid" in s:
+        s = s.replace("boolean hero = i == 0;", "boolean hero = i < 2;")
+        s = s.replace("if (hero || i % 2 == 1)", "if (hero || i % 2 == 0)")
     click = r'(?m)(^[ \t]*case 10:\s*\n[ \t]*presentSettingFragment\(new LanguageSelectActivity\(\)\);\s*\n[ \t]*break;)'
     s, clicks = re.subn(click, lambda m: m.group(1) + "\n            case 7778:\n                presentSettingFragment(new TelegyouPluginsFragment());\n                break;", s, count=1)
-    if rows != 1 or clicks != 1:
+    if rows != (2 if "telegyouQuickGrid" in s else 1) or clicks != 1:
         raise RuntimeError("plugins-java: SettingsActivity structure changed (rows=%d clicks=%d); plugin settings entry not injected" % (rows, clicks))
     else:
         open(f, "w", encoding="utf-8").write(s)
         print("plugins-java: пункт «Плагины» добавлен в настройки Telegram")
+
+for screen in ("SettingsActivity", "TelegyouSettingsFragment", "TelegyouDeepLink", "TelegyouWebFragment"):
+    path = M + "ui/" + screen + ".java"
+    if os.path.exists(path):
+        code = open(path, encoding="utf-8").read()
+        code = code.replace("new TelegyouPluginsFragment()", "new com.exteragram.messenger.plugins.ui.PluginsActivity()")
+        open(path, "w", encoding="utf-8").write(code)
 
 # хук отправки сообщений в SendMessagesHelper
 f = M + "messenger/SendMessagesHelper.java"

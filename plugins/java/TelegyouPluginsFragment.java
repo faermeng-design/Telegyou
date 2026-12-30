@@ -48,6 +48,7 @@ public class TelegyouPluginsFragment extends TelegyouPage {
     @Override
     public void onResume() {
         super.onResume();
+        refreshPlugins();
         if (!betaShown) {
             betaShown = true;
             TelegyouNotice.pluginsBeta(this);
@@ -164,13 +165,12 @@ public class TelegyouPluginsFragment extends TelegyouPage {
         return output.toByteArray();
     }
 
+    public void refreshPlugins() {
+        if (list != null && getParentActivity() != null) rebuild();
+    }
+
     private void reload() {
-        TelegyouPlugins.reloadAsync(new Runnable() {
-            @Override
-            public void run() {
-                rebuild();
-            }
-        });
+        TelegyouPlugins.reloadAsync(null);
         rebuild();
     }
 
@@ -251,8 +251,10 @@ public class TelegyouPluginsFragment extends TelegyouPage {
         if (!TelegyouPlugins.masterOn()) {
             TelegyouPlugins.setMaster(true);
         }
-        toast("Установлен и включён: " + name);
-        reload();
+        TelegyouPlugins.reloadAsync(() -> {
+            if (getParentActivity() != null) TelegyouPlugins.showInstallResult(getParentActivity(), name);
+        });
+        rebuild();
     }
 
     /** Предупреждение про дизайн с тумблером (показывается при включении плагинов). */
@@ -392,6 +394,20 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                 reload();
             }
         }), TelegyouUi.matchWrap());
+        top.addView(TelegyouUi.divider(c));
+        top.addView(TelegyouUi.arrowRow(c, "Обновить интерфейс", "Применить изменения плагинов", () -> {
+            if (getParentActivity() instanceof LaunchActivity && !TelegyouPlugins.isLoading()) {
+                ((LaunchActivity) getParentActivity()).rebuildAllFragments(true);
+            }
+        }));
+        top.addView(TelegyouUi.divider(c));
+        top.addView(TelegyouUi.arrowRow(c, "Журнал плагинов", "", () -> {
+            String log = TelegyouPlugins.logs();
+            showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                .setTitle("Журнал плагинов")
+                .setMessage(log.isEmpty() ? "Записей пока нет" : log.substring(Math.max(0, log.length() - 16000)))
+                .setPositiveButton("OK", null).create());
+        }));
         add(list, top, 10);
 
         String state;
@@ -502,33 +518,52 @@ public class TelegyouPluginsFragment extends TelegyouPage {
         android.widget.TextView m = TelegyouUi.text(c, meta, 12.5f, 0x99FFFFFF, false);
         m.setPadding(0, TelegyouUi.dp(8), 0, 0);
         info.addView(m);
+        org.json.JSONObject status = TelegyouPlugins.pluginStatus(p.id);
+        if (status.has("native")) {
+            String stats = "Перехваты Java · " + status.optInt("native") + "    " + "События · "
+                    + status.optInt("events") + "    " + "Меню · " + status.optInt("menus");
+            info.addView(TelegyouUi.text(c, stats, 13, org.telegram.messenger.TelegyouTheme.accent(), true));
+            if (!status.optString("warning").isEmpty()) {
+                info.addView(TelegyouUi.text(c, status.optString("warning"), 13, 0xFFFF8A80, false));
+            }
+        }
         card.addView(info, TelegyouUi.matchWrap());
         card.addView(TelegyouUi.divider(c));
         LinearLayout btns = new LinearLayout(c);
         btns.setOrientation(LinearLayout.HORIZONTAL);
         btns.setPadding(TelegyouUi.dp(14), TelegyouUi.dp(10), TelegyouUi.dp(14), TelegyouUi.dp(12));
-        boolean first = true;
-        if (p.enabled) {
-            LinearLayout.LayoutParams lp0 = new LinearLayout.LayoutParams(0, TelegyouUi.dp(44), 1f);
-            btns.addView(button(c, "Настройки", new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    presentFragment(new Settings(p));
+        if (status.optBoolean("catalog")) {
+            card.addView(TelegyouUi.arrowRow(c, "Каталог плагинов", p.name,
+                    () -> TelegyouPlugins.managerAction(p.id, "catalog")));
+        }
+        if (status.optBoolean("updates")) {
+            card.addView(TelegyouUi.arrowRow(c, "Обновления плагинов", p.name,
+                    () -> TelegyouPlugins.managerAction(p.id, "updates")));
+        }
+        LinearLayout.LayoutParams settings = new LinearLayout.LayoutParams(-1, TelegyouUi.dp(50));
+        settings.setMargins(TelegyouUi.dp(14), TelegyouUi.dp(10), TelegyouUi.dp(14), 0);
+        card.addView(button(c, "Настройки", v -> {
+            if (TelegyouPlugins.isLoading()) toast("Загрузка Python…");
+            else if (TelegyouPlugins.safeMode()) toast("Сначала отключите безопасный режим");
+            else if (!TelegyouPlugins.masterOn()) toast("Сначала включите плагины");
+            else if (TelegyouPlugins.isDisabled(p.id)) toast("Сначала включите этот плагин");
+            else if (!p.enabled) toast(p.error.isEmpty() ? "Перезапустите плагины" : p.error);
+            else {
+                com.exteragram.messenger.plugins.Plugin plugin =
+                        com.exteragram.messenger.plugins.PluginsController.getInstance().getPlugin(p.id);
+                if (plugin != null && plugin.isEnabled()) {
+                    presentFragment(new com.exteragram.messenger.plugins.ui.PluginSettingsActivity(plugin));
                 }
-            }), lp0);
-            first = false;
-        }
-        LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, TelegyouUi.dp(44), 1f);
-        if (!first) {
-            lp1.leftMargin = TelegyouUi.dp(8);
-        }
+            }
+        }), settings);
+        LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(0, TelegyouUi.dp(48), 1f);
         btns.addView(button(c, "Поделиться", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 TelegyouPlugins.share(getParentActivity(), p);
             }
         }), lp1);
-        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, TelegyouUi.dp(44), 1f);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(0, TelegyouUi.dp(48), 1f);
         lp2.leftMargin = TelegyouUi.dp(8);
         btns.addView(button(c, "Удалить", new View.OnClickListener() {
             @Override
@@ -544,8 +579,10 @@ public class TelegyouPluginsFragment extends TelegyouPage {
         boolean danger = "Удалить".equals(text);
         android.widget.TextView t = TelegyouUi.text(c, text, 14, danger ? 0xFFFF6B6B : org.telegram.messenger.TelegyouTheme.accent(), true);
         t.setGravity(android.view.Gravity.CENTER);
-        t.setPadding(0, TelegyouUi.dp(11), 0, TelegyouUi.dp(11));
-        t.setBackground(TelegyouUi.round(danger ? 0x1FFF6B6B : TelegyouUi.withAlpha(org.telegram.messenger.TelegyouTheme.accent(), 28), 16));
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setPadding(TelegyouUi.dp(8), 0, TelegyouUi.dp(8), 0);
+        t.setBackground(TelegyouUi.round(danger ? 0x1FFF6B6B : TelegyouUi.withAlpha(org.telegram.messenger.TelegyouTheme.accent(), 36), 25));
         t.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -563,6 +600,16 @@ public class TelegyouPluginsFragment extends TelegyouPage {
 
         private final String path;
         private final String title;
+        private String linkAlias;
+
+        public Settings(TelegyouPlugins.Info p, String linkAlias) {
+            this(p);
+            this.linkAlias = linkAlias;
+        }
+
+        public void refreshSettings(String id) {
+            if (p.id.equals(id) && list != null) rebuild();
+        }
 
         public Settings(TelegyouPlugins.Info p) {
             this(p, "", p.name);
@@ -598,6 +645,13 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                     continue;
                 }
                 String type = o.optString("type");
+                if (linkAlias != null && linkAlias.equals(o.optString("link_alias")) && o.optBoolean("nested")) {
+                    linkAlias = null;
+                    String child = String.valueOf(o.optInt("i"));
+                    list.post(() -> {
+                        if (getParentActivity() != null) presentFragment(new Settings(p, child, o.optString("text")));
+                    });
+                }
                 final String key = o.optString("key");
                 if (!o.optBoolean("supported", true) && !"custom".equals(type)) {
                     list.addView(TelegyouUi.note(c, o.optString("reason", "Часть настроек этого типа недоступна.")));
@@ -703,17 +757,26 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                         card.addView(TelegyouUi.arrowRow(c, label, o.optString("subtext"),
                                 () -> presentFragment(new Settings(p, child, label))));
                     } else if (o.optBoolean("clickable")) {
-                        card.addView(TelegyouUi.arrowRow(c, o.optString("text"), null, new TelegyouUi.OnClick() {
-                            @Override
-                            public void run() {
-                                TelegyouPlugins.clickSetting(p.id, path, idx);
-                            }
-                        }));
+                        View row = TelegyouUi.arrowRow(c, o.optString("text"), o.optString("subtext"), () -> {});
+                        row.setOnClickListener(v -> TelegyouPlugins.clickSetting(p.id, path, idx, v, false));
+                        card.addView(row);
                     } else {
                         android.widget.TextView t = TelegyouUi.text(c, o.optString("text"), 15, o.optBoolean("red") ? 0xFFFF8A80 : 0xE6FFFFFF, false);
                         t.setPadding(TelegyouUi.dp(20), TelegyouUi.dp(14), TelegyouUi.dp(18), TelegyouUi.dp(14));
                         card.addView(t);
                     }
+                }
+                if (linkAlias != null && linkAlias.equals(o.optString("link_alias")) && card.getChildCount() > 0) {
+                    linkAlias = null;
+                    View target = card.getChildAt(card.getChildCount() - 1);
+                    target.post(() -> target.requestRectangleOnScreen(new android.graphics.Rect(0,0,target.getWidth(),target.getHeight())));
+                }
+                if (o.optBoolean("has_long_click") && card.getChildCount() > 0) {
+                    final int index = o.optInt("i");
+                    card.getChildAt(card.getChildCount() - 1).setOnLongClickListener(v -> {
+                        TelegyouPlugins.clickSetting(p.id, path, index, v, true);
+                        return true;
+                    });
                 }
             }
         }

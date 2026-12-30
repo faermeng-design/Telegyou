@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory() as tmp:
         (root/"assets").mkdir(parents=True)
         (root/"strings").mkdir()
         (root/"assets/file.json").write_text(json.dumps({"owner":pid}))
-        (root/"strings/en.json").write_text(json.dumps({"greeting":pid}))
+        (root/"strings/strings_en.json").write_text(json.dumps({"greeting":pid}))
         (root/"metainfo.json").write_text(json.dumps({"id":pid}))
         (root/"helper.py").write_text("from elyx import assets\nowner=assets.file.content_json()['owner']")
         (root/"main.py").write_text("""from base_plugin import BasePlugin, HookResult, HookStrategy
@@ -75,6 +75,8 @@ class Demo(BasePlugin):
         self.add_on_send_message_hook()
         assert get_environment()["metainfo"]["id"] == self.id
         assert import_module("helper").owner == self.id
+        assert import_module("helper").__extera_plugin_scope__ is self._lifecycle
+        assert get_environment()["strings"].get_with_locale("greeting", locale="en") == self.id
     def pre_request_hook(self,n,a,x): return HookResult(HookStrategy.MODIFY,request=x+1)
     def post_request_hook(self,n,a,x,e): return HookResult(HookStrategy.MODIFY,response=x+2)
     def on_update_hook(self,n,a,x): return HookResult(HookStrategy.MODIFY,update=x+3)
@@ -88,3 +90,35 @@ class Demo(BasePlugin):
         loader.dispatch_event(kind,"TL_test",0,pair)
         assert pair[0]==idx*2,(kind,pair)
     for pid in ["first","second"]:loader._unload(pid)
+
+# The real SDK constructs the callback and owns the handle. Only Android/ART is mocked.
+from unittest.mock import Mock, patch
+import base_plugin
+
+with tempfile.TemporaryDirectory() as directory:
+    example = Path("plugins/examples/typing_pulse.plugin")
+    Path(directory, example.name).write_bytes(example.read_bytes())
+    handle = Mock()
+    bridge = Mock()
+    bridge.hookAllMethods.return_value.toArray.return_value = [handle]
+    with patch.object(base_plugin, "XposedBridge", bridge), \
+            patch.object(base_plugin, "PyMethodHook", side_effect=lambda pid, hook, *args: hook):
+        info, = json.loads(loader.load_all(directory))
+        assert info["enabled"], info
+        _, name, callback = bridge.hookAllMethods.call_args.args
+        assert name == "onTextChanged"
+        assert json.loads(loader.plugin_status(info["id"]))["native"] == 1
+        field = Mock()
+        field.getResources.return_value.getDisplayMetrics.return_value.density = 2
+        fragment = Mock()
+        fragment.getChatActivityEnterView.return_value.getEditField.return_value = field
+        field.equals.side_effect = lambda other: other is field
+        module = loader._loaded[info["id"]][0]
+        module.get_last_fragment = lambda: fragment
+        callback.after_hooked_method(SimpleNamespace(thisObject=field))
+        field.startAnimation.assert_called_once()
+        loader.set_setting(info["id"], "pulse", "false")
+        callback.after_hooked_method(SimpleNamespace(thisObject=field))
+        field.startAnimation.assert_called_once()
+        loader._unload(info["id"])
+        handle.unhook.assert_called_once()

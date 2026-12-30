@@ -2,6 +2,7 @@
 # Система плагинов и формат .plugin - функция exteraGram (exteraSquad),
 # https://github.com/exteraSquad/exteraGram (GPL-3.0-or-later).
 import ast
+from contextlib import nullcontext
 from importlib.machinery import PathFinder, SourceFileLoader, SourcelessFileLoader
 import json
 import os
@@ -88,6 +89,7 @@ def _unload(pid):
     if not item:
         return
     module, inst = item
+    inst.enabled = False
     inst.stop_event.set()
     if lifecycle:
         lifecycle.stop(pid)
@@ -96,7 +98,8 @@ def _unload(pid):
     except BaseException:
         android_utils.log(traceback.format_exc())
     try:
-        inst.on_plugin_unload()
+        with lifecycle.cleanup_context(inst._lifecycle) if lifecycle else nullcontext():
+            inst.on_plugin_unload()
     except BaseException:
         android_utils.log(traceback.format_exc())
     for c in reversed(getattr(inst, "_cleanups", [])):
@@ -146,9 +149,26 @@ def _finish(module, meta, pid):
         _unload(pid)
     # SDK clients may read their saved settings in __init__.
     cls.id = pid
-    inst = cls()
-    if not hasattr(inst, "_stop_event"):
-        base_plugin.BasePlugin.__init__(inst)
+    if lifecycle:
+        lifecycle.begin(pid)
+        scope = lifecycle._scopes[pid]
+        module.__extera_plugin_scope__ = scope
+        prefix = _module_name(pid) + "."
+        for name, submodule in list(sys.modules.items()):
+            if name.startswith(prefix) and submodule is not None:
+                submodule.__extera_plugin_scope__ = scope
+    try:
+        with lifecycle.plugin_context(pid) if lifecycle else nullcontext():
+            inst = cls()
+            if not hasattr(inst, "_stop_event"):
+                base_plugin.BasePlugin.__init__(inst)
+    except BaseException:
+        if lifecycle:
+            lifecycle.stop(pid)
+        raise
+    inst.enabled = True
+    inst.initialized = False
+    inst.error_message = None
     inst.id = pid
     from log_utils import get_logger
     if not hasattr(inst, "logger"):
@@ -168,12 +188,11 @@ def _finish(module, meta, pid):
     plugin_settings._instances[pid] = inst
     try:
         if lifecycle:
-            lifecycle.begin(pid)
-            module.__extera_plugin_scope__ = lifecycle._scopes[pid]
+            inst._lifecycle = scope
             inst.register_cleanup(lambda: lifecycle.stop(pid))
-        from contextlib import nullcontext
         with lifecycle.plugin_context(pid) if lifecycle else nullcontext():
             inst.on_plugin_load()
+            inst.initialized = True
             inst.on_app_event(base_plugin.AppEvent.START)
     except BaseException:
         plugin_settings._instances.pop(pid, None)
@@ -196,7 +215,8 @@ def dispatch_app_event(event):
             continue
         inst._last_event = event
         try:
-            inst.on_app_event(event)
+            with lifecycle.plugin_context(pid) if lifecycle else nullcontext():
+                inst.on_app_event(event)
         except BaseException:
             android_utils.log("[%s] lifecycle error: %s" % (pid, traceback.format_exc()))
 
@@ -367,6 +387,8 @@ class _BundleLoader:
     def exec_module(self, module):
         module.__builtins__ = self.package.__builtins__
         module.elyx = self.package.elyx
+        if hasattr(self.package, "__extera_plugin_scope__"):
+            module.__extera_plugin_scope__ = self.package.__extera_plugin_scope__
         self.loader.exec_module(module)
 
 
@@ -406,7 +428,11 @@ def _load_elyx(root, refmap, meta, entry):
             setattr(elyx, symbol, getattr(elyxcore, symbol))
         if elyx.assets.dir_path.is_dir():
             elyx.assets = elyx.Assets(elyx.assets.dir_path)
-        elyx.strings = elyx.Strings(elyx.strings.all_strings)
+        translations = dict(elyx.strings.all_strings)
+        for code, values in list(translations.items()):
+            if code.startswith("strings_"):
+                translations.setdefault(code[8:], values)
+        elyx.strings = elyx.Strings(translations)
 
     def environment():
         return {k: getattr(elyx, k) for k in ("settings", "refmap", "metainfo", "assets", "strings")}
@@ -507,6 +533,8 @@ def load_all(folder, disabled_json="[]"):
     if not os.path.isdir(folder):
         os.makedirs(folder, exist_ok=True)
     for name in sorted(os.listdir(folder)):
+        if name.startswith("."):
+            continue  # pending installs must not run before confirmation
         lower_name = name.lower()
         if not lower_name.endswith((".py", ".plugin")):
             continue
@@ -545,6 +573,8 @@ def load_all(folder, disabled_json="[]"):
     elyx_root = os.path.join(folder, "ElyxPlugins")
     if os.path.isdir(elyx_root):
         for d in sorted(os.listdir(elyx_root)):
+            if d.startswith("."):
+                continue
             root = os.path.join(elyx_root, d)
             if not os.path.isdir(root):
                 continue
@@ -586,6 +616,7 @@ def _items(pid, path):
     if not item:
         return None, []
     inst = item[1]
+    inst._settings_error = ""
     try:
         items = list(inst.create_settings() or [])
         for step in path.split(".") if path else ():
@@ -596,13 +627,16 @@ def _items(pid, path):
                 return inst, []
             items = list(create() or [])
         return inst, items
-    except Exception:
+    except Exception as exc:
+        inst._settings_error = f"{type(exc).__name__}: {exc}"
         android_utils.log(traceback.format_exc())
         return inst, []
 
 
 def settings_json(pid, path=""):
     inst, items = _items(pid, path)
+    if inst and inst._settings_error:
+        return json.dumps([{"type": "text", "red": True, "text": inst._settings_error}])
     out = []
     for i, it in enumerate(items):
         t = getattr(it, "type", it.__class__.__name__.lower())
@@ -654,18 +688,45 @@ def set_setting(pid, key, value_json, path=""):
                 android_utils.log(traceback.format_exc())
 
 
-def click_setting(pid, index, path=""):
+def click_setting(pid, index, path="", view=None, long_press=False):
+    import inspect
     inst, items = _items(pid, path)
-    if 0 <= index < len(items):
-        cb = getattr(items[index], "on_click", None)
-        if cb:
-            try:
-                try:
-                    cb(None)
-                except TypeError:
-                    cb()
-            except Exception:
-                android_utils.log(traceback.format_exc())
+    if not inst or not 0 <= index < len(items):
+        raise LookupError("Setting no longer available")
+    callback = getattr(items[index], "on_long_click" if long_press else "on_click", None)
+    if callback:
+        try:
+            parameters = inspect.signature(callback).parameters
+        except (TypeError, ValueError):
+            parameters = None
+        callback() if parameters == {} else callback(view)
+
+
+_MANAGER_ACTIONS = {"catalog": ("open_install_dialog", "show_add_button"),
+                    "updates": ("open_update_dialog", "show_update_button")}
+
+
+def plugin_status(pid):
+    item = _loaded.get(pid)
+    if not item:
+        return "{}"
+    plugin = item[1]
+    status = {key: callable(getattr(plugin, method, None)) and bool(plugin.get_setting(pref, True))
+              for key, (method, pref) in _MANAGER_ACTIONS.items()}
+    status.update(menus=len(plugin._menu_items),
+                  events=len(plugin._registered_hooks) + len(plugin._send_message_hooks),
+                  native=getattr(plugin, "_native_count", 0),
+                  warning=getattr(plugin, "_native_warning", ""))
+    return json.dumps(status, ensure_ascii=False)
+
+
+def manager_action(pid, key):
+    plugin = _loaded[pid][1]
+    if plugin.stop_event.is_set():
+        raise RuntimeError("Plugin stopped")
+    method, pref = _MANAGER_ACTIONS[key]
+    if plugin.get_setting(pref, True):
+        getattr(plugin, method)()
 
 
 # ---------- диспетчер хуков и пунктов меню ----------

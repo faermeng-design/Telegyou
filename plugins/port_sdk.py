@@ -113,21 +113,38 @@ header = header.replace('scope = self._lifecycle', 'scope = self')
 header = header.replace('with scope._lock:', 'with scope._hook_lock:')
 body = local[local.index('class UnsupportedPluginFeature'):]
 body = body.replace('self._stop_event = threading.Event()', '''self._stop_event = threading.Event()
+        self._lifecycle = lifecycle.capture_scope(type(self))
         self._hook_lock = threading.RLock()
         self.__fh, self.__ih = {}, {}
+        self._native_count = 0
+        self._native_warning = ""
 ''')
 body = body.replace('self._cleanups: List[Callable] = []', 'self._cleanups: List[Callable] = [self._cleanup_native]')
+body = body.replace('self._settings = json.loads(data)', '''self._settings = json.loads(data)
+            if reload_settings:
+                PluginsController.getInstance().loadPluginSettings(self.id)''')
 body = 'SETTINGS_DIR = None\n' + body
 hooks = ref[ref.index('    @final\n    def __get_java_callback_instance'):ref.index('    @property\n    def logger')]
-hooks = hooks.replace('PluginsController.getInstance().addXposedHook(self.id, unhook)', 'self.register_cleanup(unhook.unhook)')
+hooks = hooks.replace('PluginsController.getInstance().addXposedHook(self.id, unhook)', 'self._track_handle(unhook)')
 hooks = hooks.replace('PluginsController.getInstance().addXposedHooks(self.id, ArrayList(unhooks.stream().toList()))',
-                      'for handle in unhooks.toArray(): self.register_cleanup(handle.unhook)')
-hooks = hooks.replace('PluginsController.getInstance().addPartialHook(self.id, handle)', 'self.register_cleanup(handle.unhook)')
+                      'for handle in unhooks.toArray(): self._track_handle(handle)')
+hooks = hooks.replace('PluginsController.getInstance().addPartialHook(self.id, handle)', 'self._track_handle(handle)')
 hooks = hooks.replace('PluginsController.getInstance().removePartialHook(self.id, handle)', 'handle.unhook()')
 hooks = hooks.replace('PluginsController.getInstance().removeXposedHook(self.id, unhook)', 'unhook.unhook()')
+hooks = hooks.replace('self.log(', 'self._hook_warning(')
+hooks = hooks.replace('if not unhooks:\n                    return None',
+                      'if not unhooks:\n                    self._hook_warning(f"No matching methods in {hook_class}")\n                    return None')
 files = ref[ref.index('    @final\n    @_while_plugin_active\n    def add_file_hook'):ref.index('    @final\n    def get_setting')]
 files = files.replace('if h.handler_id ==', 'if h.handler_id !=').replace('BasePlugin.__', 'self.__')
 body = body[:body.index('    def _install_hook')] + '''
+    def _track_handle(self, handle):
+        self._native_count += 1
+        self.register_cleanup(handle.unhook)
+
+    def _hook_warning(self, message):
+        self._native_warning = message
+        self.log(message)
+
     def _cleanup_native(self):
         for ext, key in self.__fh.pop(self.id, []):
             try:
@@ -144,7 +161,7 @@ body = body[:body.index('    def _install_hook')] + '''
 logger = ref[ref.index('    @property\n    def logger'):ref.index('    @final\n    def log(')]
 body = body.replace('    def log(self, message):', logger + '    def log(self, message):')
 body = body.replace('    def _cleanup_native(self):', '    def _cleanup_native(self):\n        _reset_plugin_logger(self.id)')
-body = body.replace('_sdk_version.Z.c()', 'from com.exteragram.hook import ExteraHook\n        ExteraHook.initialize()')
+body = body.replace('_sdk_version.Z.c()', 'from com.exteragram.hook import ExteraHook\n        if not ExteraHook.initialize():\n            raise PluginError("exteraHook initialization failed")')
 for name, code in [('base_plugin', header + body), ('file_utils', (sdk / 'file_utils.py').read_text()),
                    ('intents', (sdk / 'intents.py').read_text())]:
     if name == 'file_utils':

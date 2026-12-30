@@ -75,3 +75,49 @@ class Manager(BasePlugin):
             args = cls.return_value.prepareSendingDocument.call_args.args
             self.assertEqual((args[0], args[4], args[6], args[7]), (2, 'example', 101, reply))
             self.assertEqual(len(args), 17)
+
+    def test_manager_buttons_and_view_callbacks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.addCleanup(engine.load_all, tmp, '["*"]')
+            Path(tmp, ".temp_staged.plugin").write_text("raise RuntimeError()")
+            Path(tmp, "manager.plugin").write_text("""
+from base_plugin import BasePlugin
+from ui.settings import Text, Switch
+class Manager(BasePlugin):
+    def on_plugin_load(self):
+        self.actions = []
+    def open_install_dialog(self):
+        self.actions.append("install")
+    def open_update_dialog(self):
+        self.actions.append("update")
+    def create_settings(self):
+        return [Text("Action", on_click=self.actions.append),
+                Switch("show_add_button", "Add", True, on_long_click=self.actions.append)]
+""")
+            info, = json.loads(engine.load_all(tmp))
+            self.assertTrue(info['enabled'], info)
+            status = json.loads(engine.plugin_status("manager"))
+            self.assertTrue(status['catalog'] and status['updates'])
+            engine.manager_action("manager", "catalog")
+            engine.manager_action("manager", "updates")
+            view = object()
+            engine.click_setting("manager", 0, "", view)
+            engine.click_setting("manager", 1, "", view, True)
+            engine.set_setting("manager", "show_add_button", "false")
+            self.assertFalse(json.loads(engine.plugin_status("manager"))["catalog"])
+            engine.manager_action("manager", "catalog")
+            self.assertEqual(engine._loaded["manager"][1].actions, ["install", "update", view, view])
+
+    def test_failed_settings_are_visible(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.addCleanup(engine.load_all, tmp, '["*"]')
+            Path(tmp, "broken.plugin").write_text("""
+from base_plugin import BasePlugin
+class Broken(BasePlugin):
+    def create_settings(self):
+        raise ValueError("no view")
+""")
+            engine.load_all(tmp)
+            warning, = json.loads(engine.settings_json("broken"))
+            self.assertIn('no view', warning["text"])
+            self.assertTrue(warning["red"])

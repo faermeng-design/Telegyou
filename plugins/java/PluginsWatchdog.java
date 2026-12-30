@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.NotificationCenter;
 
 public final class PluginsWatchdog {
     private static class Execution {
@@ -74,6 +75,7 @@ public final class PluginsWatchdog {
                 FileLog.w(message);
                 AndroidUtilities.runOnUIThread(() -> {
                     if (active.get(thread) == event) {
+                        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.pluginIsNotResponding);
                         Toast.makeText(ApplicationLoader.applicationContext, message, Toast.LENGTH_LONG).show();
                     }
                 });

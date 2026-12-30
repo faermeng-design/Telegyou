@@ -11,7 +11,10 @@ def patch(file, edits):
         if s.count(old)!=1: raise RuntimeError(f'{file}: unmatched hook {old}')
         s = s.replace(old,new)
     path.write_text(s)
-bridge='org.telegram.messenger.TelegyouPlugins'
+patch('messenger/NotificationCenter', [
+    ('    private static int totalEvents = 1;', '''    private static int totalEvents = 1;
+    public static final int pluginsUpdated = totalEvents++;
+    public static final int pluginIsNotResponding = totalEvents++;''')])
 patch('tgnet/ConnectionsManager', [
     ('private void sendRequestInternal(TLObject object,','private void sendRequestInternal(TLObject originalRequest,'),
     ('        if (org.telegram.messenger.GhostMode.shouldBlock(object)) {',

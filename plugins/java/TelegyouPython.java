@@ -54,8 +54,16 @@ public class TelegyouPython {
         module(c).callAttr("set_setting", id, key, json, path);
     }
 
-    public static void click(Context c, String id, String path, int index) {
-        module(c).callAttr("click_setting", id, index, path);
+    public static void click(Context c, String id, String path, int index, android.view.View view, boolean longClick) {
+        module(c).callAttr("click_setting", id, index, path, view, longClick);
+    }
+
+    public static String pluginStatus(Context c, String id) {
+        return module(c).callAttr("plugin_status", id).toString();
+    }
+
+    public static void managerAction(Context c, String id, String action) {
+        module(c).callAttr("manager_action", id, action);
     }
 
     public static boolean openCatalogItem(Context c, String engine, String id) {
