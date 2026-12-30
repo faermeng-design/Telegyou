@@ -41,7 +41,7 @@ public class TelegyouPython {
         de.robv.android.xposed.XC_MethodHook.Unhook handle =
                 de.robv.android.xposed.XposedBridge.hookMethod(target, new de.robv.android.xposed.XC_MethodHook() {
                     @Override
-                    protected void beforeHookedMethod(MethodHookParam param) {
+                    public void beforeHookedMethod(MethodHookParam param) {
                         param.setResult("hooked");
                     }
                 });

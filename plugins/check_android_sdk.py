@@ -3,9 +3,24 @@ import importlib
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
+from zipfile import ZipFile
+
+# The AAR exposes public callbacks even when the sources JAR says protected.
+# Compile the Android-independent probe against the actual binary before Gradle.
+with tempfile.TemporaryDirectory() as directory:
+    aar = Path(sys.argv[1]) / "Tools/maven/com/exteragram/hook/hook-core/1.0.0/hook-core-1.0.0.aar"
+    with ZipFile(aar) as archive:
+        classes = archive.extract("classes.jar", directory)
+    bridge = Path("plugins/java/TelegyouPython.java").read_text()
+    probe = bridge[bridge.index("    public static String probeTarget"):bridge.index("    public static String engineInfo")]
+    source_file = Path(directory, "TelegyouPython.java")
+    source_file.write_text("public class TelegyouPython {\n" + probe + "}\n")
+    subprocess.run(["javac", "-cp", classes, str(source_file)], check=True)
+
 
 sys.path.insert(0, str(Path(sys.argv[1]) / 'plugins-pysdk/tests'))
 import stubs
