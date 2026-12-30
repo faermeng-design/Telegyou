@@ -72,6 +72,9 @@ jobs:
           yes | $SDKM --licenses > /dev/null || true
           if [ -n "$NDK" ]; then $SDKM "ndk;$NDK"; fi
 
+      - name: Install verified Media3 NDK
+        run: python3 Tools/install_media_ndk.py "$ANDROID_HOME"
+
       - name: Enable native compiler cache
         id: native
         run: |

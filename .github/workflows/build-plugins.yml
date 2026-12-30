@@ -72,6 +72,9 @@ jobs:
             sed -i 's|\(<string name="AppName[A-Za-z]*"[^>]*>\)[^<]*\(</string>\)|\1Telegyou\2|' "$f"
           done
 
+      - name: Install verified Media3 NDK
+        run: python3 Tools/install_media_ndk.py "$ANDROID_HOME"
+
       - name: Enable native compiler cache
         id: native
         run: |
