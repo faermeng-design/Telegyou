@@ -22,6 +22,7 @@ public final class PluginsController {
     private static final PluginsController INSTANCE = new PluginsController();
     public volatile Map<String, Plugin> plugins = Collections.emptyMap();
 
+    public final org.telegram.messenger.DispatchQueue pluginsQueue = new org.telegram.messenger.DispatchQueue("pluginsQueue");
     private PluginsController() {}
     public static PluginsController getInstance() { return INSTANCE; }
     public File getPluginsDir() { return TelegyouPlugins.folder(); }

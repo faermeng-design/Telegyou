@@ -151,7 +151,9 @@ public class TelegyouSnow extends View {
     private final float[] y = new float[COUNT];
     private final float[] r = new float[COUNT];
     private final float[] v = new float[COUNT];
-    private final float[] ph = new float[COUNT];
+    private final float[] phaseSin = new float[COUNT], phaseCos = new float[COUNT];
+    private final float[][] points = new float[6][COUNT*2];
+    private final int[] lengths = new int[6];
     private final Random random = new Random();
     private long last;
     private boolean seeded;
@@ -332,7 +334,9 @@ public class TelegyouSnow extends View {
             y[i] = random.nextFloat() * h;
             r[i] = AndroidUtilities.density * (1.1f + random.nextFloat() * 2.1f);
             v[i] = AndroidUtilities.density * (18f + random.nextFloat() * 34f);
-            ph[i] = random.nextFloat() * 6.28f;
+            float phase = random.nextFloat() * 6.28f;
+            phaseSin[i] = (float)Math.sin(phase);
+            phaseCos[i] = (float)Math.cos(phase);
         }
         seeded = true;
     }
@@ -377,10 +381,13 @@ public class TelegyouSnow extends View {
         float spd = snowSpeed();
         float sz = snowSize();
         int cnt = snowIntensity();
+        float drift = AndroidUtilities.density * 10f * spd * dt;
+        float sin = (float)Math.sin(t * .9f) * drift, cos = (float)Math.cos(t * .9f) * drift;
+        java.util.Arrays.fill(lengths, 0);
         for (int i = 0; i < cnt; i++) {
             float rad = r[i] * sz;
             y[i] += v[i] * spd * dt;
-            x[i] += (float) Math.sin(t * 0.9f + ph[i]) * AndroidUtilities.density * 10f * spd * dt;
+            x[i] += sin * phaseCos[i] + cos * phaseSin[i];
             if (y[i] - rad > h) {
                 y[i] = -rad;
                 x[i] = random.nextFloat() * w;
@@ -390,8 +397,16 @@ public class TelegyouSnow extends View {
             } else if (x[i] > w + rad) {
                 x[i] = -rad;
             }
-            paint.setAlpha(i % 3 == 0 ? 200 : 125);
-            canvas.drawCircle(x[i], y[i], rad, paint);
+            int group = Math.min(2,(int)((r[i]/AndroidUtilities.density-1.1f)/.7f)) + (i%3==0 ? 3 : 0);
+            points[group][lengths[group]++] = x[i];
+            points[group][lengths[group]++] = y[i];
+        }
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        for(int group=0;group<6;group++){
+            if(lengths[group]==0)continue;
+            paint.setAlpha(group>=3 ? 200 : 125);
+            paint.setStrokeWidth(2f * AndroidUtilities.density * sz * (1.45f + .7f * (group%3)));
+            canvas.drawPoints(points[group],0,lengths[group],paint);
         }
         long delay = frameDelay(animate, powerSave, busy());
         if (delay > 0) {

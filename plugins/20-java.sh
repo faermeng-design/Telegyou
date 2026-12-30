@@ -90,12 +90,14 @@ else:
 # хук отправки сообщений в SendMessagesHelper
 f = M + "messenger/SendMessagesHelper.java"
 s = open(f, encoding="utf-8").read()
-if "TelegyouPlugins.onSendMessage" in s:
+if "TelegyouPlugins.event" in s:
     print("plugins-java: SendMessagesHelper уже пропатчен")
 else:
     anchor = "    public void sendMessage(SendMessageParams sendMessageParams) {"
     if anchor in s:
-        s = s.replace(anchor, anchor + "\n        if (TelegyouPlugins.onSendMessage(currentAccount, sendMessageParams)) {\n            return;\n        }", 1)
+        s = s.replace(anchor, anchor.replace("sendMessageParams", "incomingParams") + """
+        SendMessageParams sendMessageParams = TelegyouPlugins.event("send_message", "send_message_hook", currentAccount, incomingParams, SendMessageParams.class);
+        if (sendMessageParams == null) return;""", 1)
         open(f, "w", encoding="utf-8").write(s)
         print("plugins-java: SendMessagesHelper.sendMessage подключён")
     else:

@@ -152,3 +152,43 @@ class Plugin(BasePlugin): pass
 
 if __name__ == "__main__":
     unittest.main()
+
+class AndroidEventTest(unittest.TestCase):
+    def test_chain_and_cleanup(self):
+        import base_plugin as api
+        import client_utils
+        seen = []
+        original, replacement, error = object(), object(), object()
+
+        class Handler(api.BasePlugin):
+            def pre_request_hook(self, name, account, request):
+                seen.append((self.id, client_utils.get_hook_account(), request))
+                if self.id == 'second':
+                    return api.HookResult(api.HookStrategy.MODIFY_FINAL, request=replacement)
+                return api.HookResult(api.HookStrategy.CANCEL)
+
+            def post_request_hook(self, name, account, response, failure):
+                self.failure = failure
+                return api.HookResult(api.HookStrategy.MODIFY_FINAL, response=replacement)
+
+            def on_update_hook(self, *args):
+                return api.HookResult(api.HookStrategy.CANCEL)
+
+        for pid, priority in [('first', 1), ('second', 3)]:
+            plugin = Handler()
+            plugin.id = pid
+            plugin.add_hook('TL_', True, priority)
+            telegyou_plugins._loaded[pid] = (object(), plugin)
+            self.addCleanup(telegyou_plugins._unload, pid)
+        pair = [original, None]
+        telegyou_plugins.dispatch_event('pre_request', 'TL_get', 2, pair)
+        self.assertEqual([('second', 2, original)], seen)
+        self.assertIs(pair[0], replacement)
+        self.assertIsNone(client_utils.get_hook_account())
+        pair = [None, error]
+        telegyou_plugins.dispatch_event('post_request', 'TL_get', 2, pair)
+        self.assertIs(plugin.failure, error)
+        self.assertEqual([replacement, None], pair)
+        plugin.remove_hook('TL_')
+        telegyou_plugins.dispatch_event('on_update', 'TL_update', 1, pair)
+        self.assertIsNone(pair[0])

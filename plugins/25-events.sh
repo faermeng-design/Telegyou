@@ -1,0 +1,40 @@
+#!/bin/bash
+set -eu
+python3 - <<'PY'
+from pathlib import Path
+root = Path('TMessagesProj/src/main/java/org/telegram')
+def patch(file, edits):
+    path = root / (file + '.java')
+    s = path.read_text()
+    for old,new in edits:
+        if new in s: continue
+        if s.count(old)!=1: raise RuntimeError(f'{file}: unmatched hook {old}')
+        s = s.replace(old,new)
+    path.write_text(s)
+bridge='org.telegram.messenger.TelegyouPlugins'
+patch('tgnet/ConnectionsManager', [
+    ('private void sendRequestInternal(TLObject object,','private void sendRequestInternal(TLObject originalRequest,'),
+    ('        if (org.telegram.messenger.GhostMode.shouldBlock(object)) {',
+     '''        final String pluginRequestName = originalRequest.getClass().getSimpleName();
+        final TLObject object = org.telegram.messenger.TelegyouPlugins.event("pre_request", pluginRequestName, currentAccount, originalRequest, TLObject.class);
+        if (object == null) {
+            Utilities.stageQueue.postRunnable(() -> {
+                if (onComplete != null) onComplete.run(null, null);
+                else if (onCompleteTimestamp != null) onCompleteTimestamp.run(null, null, 0);
+            });
+            return;
+        }
+        if (org.telegram.messenger.GhostMode.shouldBlock(object)) {'''),
+    ('final TLObject finalResponse = resp;','''Object[] pluginResult = org.telegram.messenger.TelegyouPlugins.response(pluginRequestName, currentAccount, resp, error);
+                    final TLObject finalResponse = (TLObject) pluginResult[0];'''),
+    ('final TLRPC.TL_error finalError = error;', 'final TLRPC.TL_error finalError = (TLRPC.TL_error) pluginResult[1];')])
+patch('messenger/MessagesController',[
+    ('public void processUpdates(final TLRPC.Updates updates, boolean fromQueue) {','''public void processUpdates(final TLRPC.Updates incoming, boolean fromQueue) {
+        if (incoming == null) return;
+        final TLRPC.Updates updates = TelegyouPlugins.event("on_updates", incoming.getClass().getSimpleName(), currentAccount, incoming, TLRPC.Updates.class);
+        if (updates == null) return;'''),
+    ('TLRPC.Update baseUpdate = updates.get(c);','''TLRPC.Update incomingUpdate = updates.get(c);
+            if (incomingUpdate == null) continue;
+            TLRPC.Update baseUpdate = TelegyouPlugins.event("on_update", incomingUpdate.getClass().getSimpleName(), currentAccount, incomingUpdate, TLRPC.Update.class);
+            if (baseUpdate == null) continue;''')])
+PY

@@ -842,52 +842,37 @@ public class TelegyouPlugins {
         public int priority;
     }
 
-    /** Перехват отправки сообщения для плагинов. Возвращает true, если отправка отменена плагином. */
-    public static boolean onSendMessage(int account, SendMessagesHelper.SendMessageParams params) {
-        if (!hasActivePlugins || !canRun() || params == null) {
-            return false;
-        }
+    private static volatile Method eventBridge;
+    private static final ThreadLocal<Boolean> dispatching = new ThreadLocal<>();
+
+    private static void dispatch(String kind, String name, int account, Object[] pair) {
+        if (Boolean.TRUE.equals(dispatching.get())) return;
+        dispatching.set(true);
         try {
-            org.json.JSONObject jo = new org.json.JSONObject();
-            jo.put("message", params.message != null ? params.message : "");
-            jo.put("peer", params.peer);
-            jo.put("reply_to_msg_id", params.replyToMsg != null ? params.replyToMsg.getId() : 0);
-            String resStr = (String) bridge("dispatchSendMessage", Context.class, int.class, String.class)
-                    .invoke(null, ApplicationLoader.applicationContext, account, jo.toString());
-            if (resStr == null || resStr.length() == 0) {
-                return false;
-            }
-            org.json.JSONObject res = new org.json.JSONObject(resStr);
-            if (res.optBoolean("cancel", false)) {
-                return true;
-            }
-            if (res.optBoolean("modify", false)) {
-                org.json.JSONObject p = res.optJSONObject("params");
-                if (p != null && p.has("message")) {
-                    params.message = p.optString("message", params.message);
-                }
-            }
+            Method m = eventBridge;
+            if (m == null) eventBridge = m = bridge("event", Context.class, String.class, String.class, int.class, Object[].class);
+            m.invoke(null, ApplicationLoader.applicationContext, kind, name, account, pair);
         } catch (Throwable t) {
             FileLog.e(t);
+        } finally {
+            dispatching.remove();
         }
-        return false;
     }
 
-    public static boolean dispatchHook(String kind, String name, int account, String payloadJson) {
-        if (!canRun()) {
-            return false;
-        }
-        try {
-            String resStr = (String) bridge("dispatchHook", Context.class, String.class, String.class, int.class, String.class)
-                    .invoke(null, ApplicationLoader.applicationContext, kind, name, account, payloadJson != null ? payloadJson : "{}");
-            if (resStr != null && resStr.length() > 0) {
-                org.json.JSONObject res = new org.json.JSONObject(resStr);
-                return res.optBoolean("cancel", false);
-            }
-        } catch (Throwable t) {
-            FileLog.e(t);
-        }
-        return false;
+    public static <T> T event(String kind, String name, int account, T value, Class<T> type) {
+        if (!hasActivePlugins || loading || !canRun() || value == null) return value;
+        Object[] pair = {value, null};
+        dispatch(kind, name, account, pair);
+        return pair[0] == null || type.isInstance(pair[0]) ? type.cast(pair[0]) : value;
+    }
+
+    public static Object[] response(String name, int account, org.telegram.tgnet.TLObject value, org.telegram.tgnet.TLRPC.TL_error error) {
+        Object[] pair = {value, error};
+        if (hasActivePlugins && !loading && canRun()) dispatch("post_request", name, account, pair);
+        if ((pair[0] == null || pair[0] instanceof org.telegram.tgnet.TLObject)
+                && (pair[1] == null || pair[1] instanceof org.telegram.tgnet.TLRPC.TL_error)
+                && (pair[0] != null || pair[1] != null)) return pair;
+        return new Object[]{value, error};
     }
 
     public static ArrayList<MenuItem> getMenuItems(String menuType) {

@@ -47,6 +47,45 @@
             session.setZoom(zoomProgress);
             zoomButton.setText(next+"×");
         });
+        class FineZoom implements View.OnLongClickListener, View.OnTouchListener {
+            boolean dragging;
+            float lastX;
+            public boolean onLongClick(View v) {
+                if(session==null || capabilities==null || capabilities.getMaximumZoomRatio()<=1)return false;
+                dragging=true;
+                v.getParent().requestDisallowInterceptTouchEvent(true);
+                return true;
+            }
+            public boolean onTouch(View v,MotionEvent e){
+                switch(e.getActionMasked()){
+                    case MotionEvent.ACTION_DOWN:
+                        lastX=e.getRawX();
+                        dragging=false;
+                        break;
+                    case MotionEvent.ACTION_MOVE:
+                        float delta=e.getRawX()-lastX;
+                        lastX=e.getRawX();
+                        if(dragging && session!=null && capabilities!=null){
+                            float range=capabilities.getMaximumZoomRatio()-1f;
+                            if(range<=0)break;
+                            float next=Math.max(0f,Math.min(1f,zoomProgress+delta/(dp(160)*range)));
+                            if(session.setZoom(next)){
+                                zoomProgress=next;
+                                zoomButton.setText(String.format(java.util.Locale.ROOT,"%.2f×",1f+range*next));
+                            }
+                        }
+                        break;
+                    case MotionEvent.ACTION_CANCEL:
+                    case MotionEvent.ACTION_UP:
+                        if(dragging)v.getParent().requestDisallowInterceptTouchEvent(false);
+                        dragging=false;
+                }
+                return false;
+            }
+        }
+        FineZoom fineZoom=new FineZoom();
+        zoomButton.setOnLongClickListener(fineZoom);
+        zoomButton.setOnTouchListener(fineZoom);
         rateButton.setOnClickListener(v->rateMenu(true,0));
         LinearLayout actions=new LinearLayout(context);
         actions.setGravity(Gravity.CENTER);
@@ -125,7 +164,7 @@
             popup.setOutsideTouchable(true);
             popup.setOnDismissListener(()->{if(ratePopup==popup)ratePopup=null;});
             int i=1;
-            for(int choice:new int[]{30,60,90,120,144}){
+            for(int choice:new int[]{30,60}){
                 boolean available=rates[i++]!=0;
                 boolean selected=choice==rates[0];
                 android.widget.TextView option=roundLabel(choice+" FPS"+(selected?"     ✓":""),14);

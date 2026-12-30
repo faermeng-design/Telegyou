@@ -4022,5 +4022,25 @@
  "Пауза · нажмите для продолжения": [
   "Paused · tap to resume",
   "Пауза · торкніться для продовження"
+ ],
+ "Плагины. В сборке с плагинами добавили события запросов, ответов и обновлений Telegram, поддержку перехвата Java-методов и новые библиотеки Python.": [
+  "Plugins. The plugin build now supports Telegram requests, responses, updates, Java method hooks and additional Python libraries.",
+  "Плагіни. У збірці з плагінами додано обробку запитів, відповідей і оновлень Telegram, перехоплення Java-методів і нові бібліотеки Python."
+ ],
+ "Система плагинов основана на exteraGram (exteraSquad). Исходный код и условия GPLv3+ доступны по кнопке exteraGram.": [
+  "The plugin system is based on exteraGram by exteraSquad. Tap exteraGram for source code and GPLv3+ terms.",
+  "Система плагінів базується на exteraGram від exteraSquad. Натисніть exteraGram, щоб переглянути код та умови GPLv3+."
+ ],
+ "Подключение к серверу. Поле ввода восстанавливается после пересоздания окна. При повторном открытии бота сохраняется активная попытка входа.": [
+  "Server connection. The code field returns when the window is recreated. Reopening the bot keeps the current request.",
+  "З’єднання із сервером. Поле коду відновлюється після повторного створення вікна. Повторне відкриття бота зберігає активний запит."
+ ],
+ "Кружочки. В меню остались 30 и 60 FPS. Удерживайте кнопку масштаба и ведите пальцем вправо или влево для плавного приближения или отдаления.": [
+  "Video messages. Choose 30 or 60 FPS. Hold the zoom button and drag left or right for precise control.",
+  "Відеоповідомлення. Виберіть 30 або 60 FPS. Утримуйте кнопку масштабу й рухайте пальцем праворуч або ліворуч для точного налаштування."
+ ],
+ "Оформление. Ускорили отрисовку снега, вписали круглый аватар в панель чата и сохранили тёмную тему при переходе на Material 3.": [
+  "Appearance. Faster snow rendering, round avatars that fit the chat header, and dark mode is preserved when switching to Material 3.",
+  "Оформлення. Прискорено відображення снігу, круглий аватар вписано в панель чату, а темна тема зберігається при переході на Material 3."
  ]
 }

@@ -72,6 +72,7 @@ class MenuItemData:
     subtext: Optional[str] = None
     condition: Optional[str] = None
     priority: int = 0
+    on_long_click: Optional[Callable] = None
 
 
 class XposedHook:
@@ -112,6 +113,7 @@ class BasePlugin:
         self._stop_event = threading.Event()
         self._settings = {}
         self._cleanups: List[Callable] = []
+        self._send_hook_removed = False
         self._registered_hooks: List[Dict[str, Any]] = []
         self._send_message_hooks: List[int] = []
         self._menu_items: Dict[str, MenuItemData] = {}
@@ -183,30 +185,46 @@ class BasePlugin:
         def _unhook():
             try:
                 self._send_message_hooks.remove(prio)
+                self._send_hook_removed = True
             except ValueError:
                 pass
 
         return _unhook
 
+    def remove_hook(self, name):
+        self._registered_hooks[:] = [h for h in self._registered_hooks if h["name"] != name]
+        if name == "send_message_hook":
+            self._send_message_hooks.clear()
+            self._send_hook_removed = True
+
+    def _install_hook(self, action, args, hook, priority):
+        if self.stop_event.is_set():
+            raise PluginError("Plugin is stopped", self.id)
+        from com.exteragram.hook import ExteraHook
+        from de.robv.android.xposed import XposedBridge
+        from org.telegram.messenger import PluginMethodHook
+        if not ExteraHook.initialize():
+            raise PluginError("exteraHook initialization failed", self.id)
+        adapter = PluginMethodHook(priority, hook, isinstance(hook, MethodReplacement), self.stop_event)
+        handles = getattr(XposedBridge, action)(*args, adapter)
+        for handle in ([handles] if action == "hookMethod" else handles):
+            self.register_cleanup(handle.unhook)
+        return handles
+
     def hook_method(self, method, hook, priority=10):
-        android_utils.log("[%s] hook_method: ART Xposed runtime unavailable, safe no-op" % (self.id or self.__class__.__name__))
-        return lambda: None
+        return self._install_hook("hookMethod", (method,), hook, priority)
 
     def hook_all_methods(self, clazz, name, hook, priority=10):
-        android_utils.log("[%s] hook_all_methods(%s): ART Xposed runtime unavailable, safe no-op" % (self.id or self.__class__.__name__, name))
-        return []
+        return self._install_hook("hookAllMethods", (clazz, name), hook, priority)
 
     def hook_all_constructors(self, clazz, hook, priority=10):
-        android_utils.log("[%s] hook_all_constructors: ART Xposed runtime unavailable, safe no-op" % (self.id or self.__class__.__name__))
-        return []
+        return self._install_hook("hookAllConstructors", (clazz,), hook, priority)
 
     def unhook_method(self, unhook):
-        if callable(unhook):
-            try:
-                unhook()
-            except Exception:
-                pass
-        return None
+        if hasattr(unhook, "unhook"):
+            unhook.unhook()
+        elif callable(unhook):
+            unhook()
 
     def add_menu_item(self, data: MenuItemData):
         if data is None:

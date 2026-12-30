@@ -52,7 +52,7 @@ public class TelegyouDesignSwitch {
         try {
             if (look()) {
                 applyAsset("black.attheme", "telegyou-black-source.attheme", "Telegyou Black");
-            } else {
+            } else if (!Theme.isCurrentThemeDark() && Theme.selectedAutoNightType == Theme.AUTO_NIGHT_TYPE_NONE) {
                 applyAsset("expressive.attheme", "telegyou-expressive-source.attheme", "Telegyou Expressive");
             }
         } catch (Throwable ignored) {
@@ -73,7 +73,7 @@ public class TelegyouDesignSwitch {
         if (info != null) {
             ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Context.MODE_PRIVATE)
                     .edit().putString("lastDayTheme", info.getKey()).apply();
-            Theme.turnOffAutoNight(null);
+            if (Theme.selectedAutoNightType != Theme.AUTO_NIGHT_TYPE_NONE) Theme.checkAutoNightThemeConditions(true);
         }
     }
 

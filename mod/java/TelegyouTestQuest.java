@@ -95,9 +95,17 @@ public final class TelegyouTestQuest {
     }
 
     static String beginLogin(Context c,String account) {
+        String active=TelegyouAccountSession.sessionPrefs(c,account).getString("challenge","");
+        if(validChallenge(active))return "https://t.me/TelegyouServerconnectionbot?start="+active;
         String nonce="n1_"+(System.currentTimeMillis()/1000L)+"_"+java.util.UUID.randomUUID().toString().replace("-","");
         TelegyouAccountSession.sessionPrefs(c,account).edit().putString("challenge",nonce).apply();
         return "https://t.me/TelegyouServerconnectionbot?start="+nonce;
+    }
+
+    static boolean validChallenge(String nonce){
+        if(nonce==null||!nonce.matches("n1_[0-9]{10}_[a-f0-9]{32}"))return false;
+        long age=System.currentTimeMillis()-Long.parseLong(nonce.split("_")[1])*1000L;
+        return age>=-10000 && age<600000L;
     }
 
     static void cancelLogin(Context c,String account,String challenge) {

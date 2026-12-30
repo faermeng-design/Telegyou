@@ -14,12 +14,16 @@ import base_plugin
 import client_utils
 import plugin_settings
 import builtins
+try:
+    from extera_utils import lifecycle
+except ImportError:
+    lifecycle = None
 from elyx_resources import Assets, Strings
 
 _loaded = {}  # id -> (module, instance)
 _managed_paths = set()
 META_KEYS = ("__id__", "__name__", "__description__", "__author__", "__version__",
-             "__icon__", "__min_version__", "__requirements__")
+             "__icon__", "__min_version__", "__requirements__", "__app_version__", "__sdk_version__", "__category__")
 
 
 def _read_tree(path):
@@ -85,6 +89,8 @@ def _unload(pid):
         return
     module, inst = item
     inst.stop_event.set()
+    if lifecycle:
+        lifecycle.stop(pid)
     try:
         inst.on_app_event(base_plugin.AppEvent.STOP)
     except BaseException:
@@ -151,14 +157,22 @@ def _finish(module, meta, pid):
     inst.author = str(meta.get("author", ""))
     inst.version = str(meta.get("version", ""))
     inst.min_version = str(meta.get("min_version", ""))
+    inst.app_version = str(meta.get("app_version", ""))
+    inst.sdk_version = str(meta.get("sdk_version", ""))
+    inst.category = str(meta.get("category", ""))
     inst.icon = str(meta.get("icon", ""))
     inst.requirements = meta.get("requirements") or []
     inst.metadata = base_plugin.PluginMetadata(inst.id, inst.name, inst.description, inst.author,
                                                inst.version, inst.icon, inst.min_version, inst.requirements)
     plugin_settings._instances[pid] = inst
     try:
-        inst.on_plugin_load()
-        inst.on_app_event(base_plugin.AppEvent.START)
+        if lifecycle:
+            lifecycle.begin(pid)
+            inst.register_cleanup(lambda: lifecycle.stop(pid))
+        from contextlib import nullcontext
+        with lifecycle.plugin_context(pid) if lifecycle else nullcontext():
+            inst.on_plugin_load()
+            inst.on_app_event(base_plugin.AppEvent.START)
     except BaseException:
         plugin_settings._instances.pop(pid, None)
         inst.stop_event.set()
@@ -771,3 +785,56 @@ def open_catalog_item(engine, plugin_id):
         return False
     show(plugin_id)
     return True
+
+# The array is supplied by Chaquopy. Keep the original Java objects across callbacks.
+def dispatch_event(kind, name, account, pair):
+    method, field = {
+        "pre_request": ("pre_request_hook", "request"),
+        "post_request": ("post_request_hook", "response"),
+        "on_update": ("on_update_hook", "update"),
+        "on_updates": ("on_updates_hook", "updates"),
+        "send_message": ("on_send_message_hook", "params"),
+    }[kind]
+    handlers = []
+    for pid, (_, plugin) in list(_loaded.items()):
+        priorities = [h["priority"] for h in plugin._registered_hooks
+                      if h["name"] and (h["name"] == name or h["match_substring"] and h["name"] in name)]
+        if kind == "send_message":
+            priorities.extend(plugin._send_message_hooks)
+            if not priorities and not plugin._send_hook_removed and type(plugin).on_send_message_hook is not base_plugin.BasePlugin.on_send_message_hook:
+                priorities.append(0)
+        if priorities:
+            handlers.append((-max(priorities), pid, plugin))
+    with client_utils.account_scope(account):
+        for _, pid, plugin in sorted(handlers):
+            if plugin.stop_event.is_set():
+                continue
+            try:
+                if kind == "send_message":
+                    result = plugin.on_send_message_hook(account, pair[0])
+                elif kind == "post_request":
+                    result = plugin.post_request_hook(name, account, pair[0], pair[1])
+                else:
+                    result = getattr(plugin, method)(name, account, pair[0])
+                if not isinstance(result, base_plugin.HookResult):
+                    continue
+                strategy = result.strategy
+                if strategy == base_plugin.HookStrategy.CANCEL:
+                    if kind != "post_request":
+                        pair[0] = None
+                    return
+                if strategy in (base_plugin.HookStrategy.MODIFY, base_plugin.HookStrategy.MODIFY_FINAL):
+                    value = getattr(result, field)
+                    if kind == "post_request":
+                        if value is not None or result.error is not None:
+                            pair[0], pair[1] = value, result.error
+                    elif value is not None:
+                        if kind == "send_message" and isinstance(value, dict):
+                            for key, item in value.items():
+                                setattr(pair[0], key, item)
+                        else:
+                            pair[0] = value
+                    if strategy == base_plugin.HookStrategy.MODIFY_FINAL:
+                        return
+            except BaseException:
+                android_utils.log("[%s] %s: %s" % (pid, method, traceback.format_exc()))

@@ -42,7 +42,11 @@ public final class TelegyouConnectPanel extends FrameLayout {
     public static void show(Activity activity,String account) {
         if(activity.isFinishing()||activity.isDestroyed())return;
         String nonce=TelegyouAccountSession.sessionPrefs(activity,account).getString("challenge","");
-        if(nonce.isEmpty())return;
+        if(!TelegyouTestQuest.validChallenge(nonce)){
+            TelegyouTestQuest.cancelLogin(activity,account,nonce);
+            android.widget.Toast.makeText(activity,"Запрос устарел. Откройте бота заново.",1).show();
+            return;
+        }
         TelegyouConnectPanel old=current.get();
         if(old!=null){
             if(old.account.equals(account)&&old.challenge.equals(nonce)){
@@ -61,7 +65,15 @@ public final class TelegyouConnectPanel extends FrameLayout {
     private static long nonceTime(String nonce){try{return Long.parseLong(nonce.split("_")[1])*1000L;}catch(Exception invalid){return 0;}}
     public static void resume(Activity activity){
         TelegyouConnectPanel panel=current.get();
-        if(panel!=null&&panel.activity==activity&&!panel.closed && (!panel.account.equals(TelegyouAccountSession.currentAccountId()) || org.telegram.messenger.SharedConfig.appLocked || AndroidUtilities.needShowPasscode(false)))panel.cancel();
+        String account=TelegyouAccountSession.currentAccountId();
+        if(panel!=null&&!panel.account.equals(account))panel.cancel();
+        if(org.telegram.messenger.SharedConfig.appLocked || AndroidUtilities.needShowPasscode(false)){
+            if(panel!=null)panel.cancel();
+            return;
+        }
+        if(account==null||account.isEmpty()||activity.isFinishing()||activity.isDestroyed())return;
+        String nonce=TelegyouAccountSession.sessionPrefs(activity,account).getString("challenge","");
+        if(TelegyouTestQuest.validChallenge(nonce))show(activity,account);
     }
     private TelegyouConnectPanel(Activity activity,String account,String challenge){
         super(activity);this.activity=activity;this.account=account;this.challenge=challenge;
@@ -84,7 +96,7 @@ public final class TelegyouConnectPanel extends FrameLayout {
         field.addView(code,new LinearLayout.LayoutParams(0,dp(56),1));
         paste=button("Вставить");paste.setOnClickListener(v->{
             ClipboardManager clipboard=(ClipboardManager)activity.getSystemService(Context.CLIPBOARD_SERVICE);ClipData clip=clipboard==null?null:clipboard.getPrimaryClip();
-            if(clip!=null&&clip.getItemCount()>0){CharSequence value=clip.getItemAt(0).coerceToText(activity);if(value!=null){code.setText(value);code.setSelection(code.length());}}
+            if(clip!=null&&clip.getItemCount()>0){CharSequence value=clip.getItemAt(0).coerceToText(activity);if(value!=null){String extracted=extractCode(value);code.setText(extracted.isEmpty()?value:extracted);code.setSelection(code.length());}}
         });field.addView(paste,new LinearLayout.LayoutParams(-2,dp(48)));card.addView(field);
         error=text("",12);error.setTextColor(TelegyouPalette.onWarning());error.setVisibility(GONE);error.setPadding(dp(4),dp(7),dp(4),0);error.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);card.addView(error);
         LinearLayout actions=new LinearLayout(activity);actions.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=dp(10);card.addView(actions,ap);
@@ -106,9 +118,18 @@ public final class TelegyouConnectPanel extends FrameLayout {
     private TextView text(String value,int size){TextView t=new TextView(activity);t.setText(TelegyouLang.t(value));t.setTextSize(size);t.setTextColor(TelegyouPalette.ink());return t;}
     private TextView button(String value){TextView t=text(value,14);t.setGravity(Gravity.CENTER);t.setPadding(dp(12),0,dp(12),0);t.setMinHeight(dp(44));t.setBackground(org.telegram.ui.ActionBar.Theme.createSimpleSelectorRoundRectDrawable(dp(22),android.graphics.Color.TRANSPARENT,TelegyouPalette.tonal()));return t;}
     private static GradientDrawable round(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
+    static String extractCode(CharSequence raw){
+        String text=raw.toString().replaceAll("[\\p{Cf}]","").toLowerCase(java.util.Locale.ROOT);
+        String compact=text.replaceAll("[\\s\\p{Zs}]","");
+        if(compact.matches("[0-9a-f]{20}"))return compact;
+        java.util.regex.Matcher match=java.util.regex.Pattern.compile("(?<![0-9a-f])[0-9a-f]{20}(?![0-9a-f])").matcher(text);
+        if(!match.find())return "";
+        String code=match.group();
+        return match.find()?"":code;
+    }
     private void send(){
         if(closed||busy)return;
-        String value=code.getText().toString().replaceAll("\\s+","").toLowerCase(java.util.Locale.ROOT);
+        String value=extractCode(code.getText());
         if(!value.matches("[a-f0-9]{20}")){error.setText("Нужен полный код из бота длиной 20 символов.");error.setVisibility(VISIBLE);return;}
         if(!account.equals(TelegyouAccountSession.currentAccountId())||System.currentTimeMillis()-nonceTime(challenge)>=600000L){cancel();return;}
         busy=true;code.setEnabled(false);paste.setEnabled(false);submit.setEnabled(false);progress.setVisibility(VISIBLE);title.setText("Подключение…");
@@ -137,5 +158,5 @@ public final class TelegyouConnectPanel extends FrameLayout {
         ViewGroup parent=(ViewGroup)getParent();if(parent!=null)parent.removeView(this);
         if(current.get()==this)current.clear();
     }
-    @Override protected void onDetachedFromWindow(){super.onDetachedFromWindow();removeCallbacks(expire);if(!closed){closed=true;TelegyouTestQuest.cancelLogin(activity,account,challenge);}}
+    @Override protected void onDetachedFromWindow(){super.onDetachedFromWindow();removeCallbacks(expire);if(!closed){closed=true;if(current.get()==this)current.clear();}}
 }

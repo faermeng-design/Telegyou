@@ -95,7 +95,13 @@ p=root/(bar+'.java');s=p.read_text();assert s.count('                    glassDr
 p.write_text(s.replace('                    glassDrawable.draw(canvas);','                    if(!flat) glassDrawable.draw(canvas);'))
 avatar='ui/Components/ChatAvatarContainer'
 edit(avatar,'        final int subtitleTop = viewTop + dp(glassMode ? 23.66f : 24);','''        final int subtitleTop = viewTop + dp(glassMode ? 23.66f : 24);
-        if(glassMode && parentFragment!=null)avatarImageView.setRoundRadius(dp(12));''')
+        if(glassMode && parentFragment!=null){
+            int side=avatarImageView.getMeasuredWidth();
+            avatarImageView.setRoundRadius(side/2);
+            float scale=Math.min(1f,Math.max(0,Math.min(dp(36),actionBarHeight-dp(8)))/(float)Math.max(1,side));
+            avatarImageView.setScaleX(scale);
+            avatarImageView.setScaleY(scale);
+        }''')
 p=root/(avatar+'.java');s=p.read_text().replace('dp(17.5f)','dp(16f)').replace('dp(13.5f)','dp(12f)')
 p.write_text(s)
 launch='ui/LaunchActivity'
@@ -160,9 +166,9 @@ edit(round+'RoundVideoCameraController','    boolean setZoom(float progress) {',
         Handler h=cameraHandler;
         if(!active||h==null)return;
         h.post(()->{
-            int[] values={0,30,60,90,120,144};
+            int[] values={0,30,60};
             for(int i=1;i<values.length;i++)if(liveRange(values[i])==null)values[i]=0;
-            Range<Integer> next=liveRange(fps);
+            Range<Integer> next=(fps==30||fps==60)?liveRange(fps):null;
             if(fps!=0 && next!=null && active){
                 Range<Integer> old=activeFpsRange;
                 try{

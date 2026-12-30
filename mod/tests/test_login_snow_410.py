@@ -81,4 +81,4 @@ class Test {
         draw = SNOW[SNOW.index('protected void onDraw(Canvas canvas)'):SNOW.index('public void onWindowFocusChanged')]
         self.assertNotIn('!motionAllowed', draw)
         self.assertIn('!animate || last == 0', draw)
-        self.assertLess(draw.index('canvas.drawCircle'), draw.index('frameDelay('))
+        self.assertLess(draw.index('canvas.drawPoints'), draw.index('frameDelay('))

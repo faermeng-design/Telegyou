@@ -36,6 +36,15 @@ else:
 chaquopy {
     defaultConfig {
         version = "3.11"
+        pip {
+            install("beautifulsoup4")
+            install("debugpy")
+            install("lxml")
+            install("packaging")
+            install("pillow")
+            install("PyYAML")
+            install("requests")
+        }
     }
 }
 '''
@@ -55,8 +64,3 @@ for f in os.listdir("plugins/python"):
         shutil.copy(src, dst)
 print("plugins-gradle: python-файлы скопированы:", ", ".join(sorted(os.listdir(dst))))
 PY
-
-# Pure Python wheels only. Pin every dependency and verify it before packaging.
-python3 -m pip install --disable-pip-version-check --no-compile --no-deps --require-hashes \
-    --only-binary=:all: --platform any --python-version 311 --target TMessagesProj_App/src/main/python \
-    -r plugins/requirements.txt
