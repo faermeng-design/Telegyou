@@ -9,12 +9,15 @@ sdk = source / 'plugins-pysdk/src'
 for name in ('hook_utils', 'extera_utils/classes', 'extera_utils/lifecycle',
              'extera_utils/get_caller', 'extera_utils/metadata_parser',
              'extera_utils/text_formatting', 'markdown_utils', 'ui/alert',
-             'ui/bulletin', 'client_utils', 'elyxcore/assets'):
+             'ui/bulletin', 'ui/settings', 'client_utils', 'elyxcore/assets'):
     target = app / 'python' / (name + '.py')
     target.parent.mkdir(parents=True, exist_ok=True)
     code = (sdk / (name + '.py')).read_text()
     code = code.replace('import _sdk_version\n_sdk_version.Z.c()', '# Telegyou uses the bundled SDK.')
     code = code.replace('from _sdk_version import X', '# Telegyou includes the modern ClassProxy API.').replace('X.BUILD_VERSION >= 66690', 'True')
+    if name == 'ui/settings':
+        code = code.replace('    default: bool\n', '    default: bool = False\n')
+        code += '\nCheckBox = Checkbox = Switch\n'
     if name == 'client_utils':
         code = code.replace('watchdog = controller.watchdog', 'watchdog = getattr(controller, "watchdog", None)')
         code = code.replace('field = Utilities.getClass()', 'if queue_name == PLUGINS_QUEUE:\n            return PluginsController.getInstance().pluginsQueue\n        field = Utilities.getClass()')
@@ -26,7 +29,6 @@ target = app / 'java' / proxy
 target.parent.mkdir(parents=True, exist_ok=True)
 code = (source / 'TMessagesProj/src/full/java' / proxy).read_text()
 target.write_text(code.replace('import com.exteragram.messenger.utils.AppUtils;', 'import org.telegram.messenger.FileLog;').replace('AppUtils.log(', 'FileLog.e('))
-shutil.copy('plugins/java/PluginMethodHook.java', app / 'java/org/telegram/messenger/PluginMethodHook.java')
 for name in ('LICENSE', 'ADDITIONAL_TERMS.md'):
     target = app / 'assets/exteragram' / name
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -42,16 +44,18 @@ dependencies {
     implementation 'com.bytedance.android:shadowhook:2.0.1'
     implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'
     implementation 'com.linkedin.dexmaker:dexmaker:2.28.6'
+    implementation 'io.github.immat0x1:simplifiles:0.1.6'
+    implementation 'com.google.code.gson:gson:2.15.0'
+    implementation 'com.squareup.okhttp3:okhttp:5.5.1'
     implementation 'org.mvel:mvel2:2.5.4.Final'
 }
 android.packaging.jniLibs.pickFirsts += ['**/libc++_shared.so', '**/libshadowhook.so']
 """)
-settings = Path('settings.gradle')
-s = settings.read_text()
-if 'com.exteragram.hook.thirdparty' not in s:
-    anchor = 'dependencyResolutionManagement {\n    repositories {'
+s = gradle.read_text()
+if 'Tools/maven' not in s:
+    anchor = 'repositories {'
     assert s.count(anchor) == 1
-    settings.write_text(s.replace(anchor, anchor + """
+    gradle.write_text(s.replace(anchor, anchor + """
         maven {
             url = uri('EXTERA_MAVEN')
             content {
@@ -60,3 +64,80 @@ if 'com.exteragram.hook.thirdparty' not in s:
                 includeGroup 'com.bytedance.android'
             }
         }""".replace("EXTERA_MAVEN", (source / "Tools/maven").resolve().as_uri())))
+
+# Use the original Kotlin callbacks and filters with Telegyou's plugin registry.
+package = Path('com/exteragram/messenger/plugins')
+for path in ('pip/PipController.kt', 'catalog/GitPluginRepository.kt', 'PluginsConstants.kt', 'utils/PyObjectUtils.kt', 'hooks/HookFilter.kt',
+             'xposed/PyMethodHook.kt', 'xposed/PyMethodReplacement.kt',
+             'models/CustomSetting.kt', 'models/SettingItem.kt'):
+    dest = app / 'java' / package / path
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    code = (source / 'TMessagesProj/src/full/java' / package / path).read_text()
+    if path.startswith(('pip/', 'catalog/')):
+        code = code.replace('import com.exteragram.messenger.utils.network.ExteraHttpClient', 'import okhttp3.OkHttpClient')
+        code = code.replace('ExteraHttpClient.client', 'OkHttpClient()')
+    if path == 'models/CustomSetting.kt':
+        code = code.replace('item.settingItem = this', '// Telegyou binds the item in the settings page.')
+    if path == 'models/SettingItem.kt':
+        code = code.split('    fun getLink(')[0].replace('import com.exteragram.messenger.preferences.utils.SettingsRegistry', '') + '}\n'
+    dest.write_text(code.replace('import com.exteragram.messenger.utils.AppUtils',
+                                 'import org.telegram.messenger.FileLog').replace('AppUtils.log(e)', 'FileLog.e(e)'))
+
+# The Android build supplies the SDK hook classes. The registry, settings and
+# lifecycle are shared with the desktop test loader.
+ref = (sdk / 'base_plugin.py').read_text()
+local = Path('plugins/python/base_plugin.py').read_text()
+header = ref[:ref.index('class BasePlugin:')]
+header = header.replace('import _sdk_version', 'import threading\nimport android_utils')
+header = header.replace('from log_utils import Logger, _plugin_logger, _reset_plugin_logger', '')
+start = header.index('    if not hasattr(PluginsController.getInstance(), "addPartialHook")')
+header = header[:start] + header[header.index('    class _Interceptor', start):]
+header = header.replace('scope = self._plugin._lifecycle', 'scope = self._plugin')
+header = header.replace('scope = self._lifecycle', 'scope = self')
+header = header.replace('with scope._lock:', 'with scope._hook_lock:')
+body = local[local.index('class UnsupportedPluginFeature'):]
+body = body.replace('self._stop_event = threading.Event()', '''self._stop_event = threading.Event()
+        self._hook_lock = threading.RLock()
+        self.__fh, self.__ih = {}, {}
+''')
+body = body.replace('self._cleanups: List[Callable] = []', 'self._cleanups: List[Callable] = [self._cleanup_native]')
+body = 'SETTINGS_DIR = None\n' + body
+hooks = ref[ref.index('    @final\n    def __get_java_callback_instance'):ref.index('    @property\n    def logger')]
+hooks = hooks.replace('PluginsController.getInstance().addXposedHook(self.id, unhook)', 'self.register_cleanup(unhook.unhook)')
+hooks = hooks.replace('PluginsController.getInstance().addXposedHooks(self.id, ArrayList(unhooks.stream().toList()))',
+                      'for handle in unhooks.toArray(): self.register_cleanup(handle.unhook)')
+hooks = hooks.replace('PluginsController.getInstance().addPartialHook(self.id, handle)', 'self.register_cleanup(handle.unhook)')
+hooks = hooks.replace('PluginsController.getInstance().removePartialHook(self.id, handle)', 'handle.unhook()')
+hooks = hooks.replace('PluginsController.getInstance().removeXposedHook(self.id, unhook)', 'unhook.unhook()')
+files = ref[ref.index('    @final\n    @_while_plugin_active\n    def add_file_hook'):ref.index('    @final\n    def get_setting')]
+files = files.replace('if h.handler_id ==', 'if h.handler_id !=').replace('BasePlugin.__', 'self.__')
+body = body[:body.index('    def _install_hook')] + '''
+    def _cleanup_native(self):
+        for ext, key in self.__fh.pop(self.id, []):
+            try:
+                FilesController.unregister(ext, key)
+            except Exception:
+                log(traceback.format_exc())
+        for handler in self.__ih.pop(self.id, []):
+            try:
+                handler.unhandle()
+            except Exception:
+                log(traceback.format_exc())
+
+''' + files + hooks + body[body.index('    def add_menu_item'):]
+body = body.replace('_sdk_version.Z.c()', 'from com.exteragram.hook import ExteraHook\n        ExteraHook.initialize()')
+for name, code in [('base_plugin', header + body), ('file_utils', (sdk / 'file_utils.py').read_text()),
+                   ('intents', (sdk / 'intents.py').read_text())]:
+    if name == 'file_utils':
+        code = code.replace('import _sdk_version\n_sdk_version.Z.c()', '').replace('from _sdk_version import X', '')
+        code = code.replace('PluginsController.getInstance().pluginsDir','PluginsController.getInstance().getPluginsDir()')
+        code = code.replace('if X.BUILD_VERSION is None:', 'if not hasattr(PluginsController, "registerFileIcon"):')
+        code = code.replace('X.BUILD_VERSION is not None and X.BUILD_VERSION >= 66690','FilesController.DIRECT_FILE_ICONS')
+    if name == 'intents':
+        code = code[:code.index('import _sdk_version')] + code[code.index('import inspect'):]
+        code = code.replace('from com.exteragram.messenger.utils import IntentsController', 'from org.telegram.ui import LaunchActivity')
+        code = code.replace('IntentsController.getClass().getDeclaredMethod("handleIntent", Intent.getClass())',
+                            'next(m for m in LaunchActivity.getClass().getDeclaredMethods() if m.getName() == "handleIntent" and len(m.getParameterTypes()) == 7)')
+    compile(code, name, 'exec')
+    (app / 'python' / (name + '.py')).write_text(code)
+shutil.copy('plugins/java/TelegyouCatalog.kt', app / 'java/org/telegram/messenger/TelegyouCatalog.kt')

@@ -9,7 +9,7 @@ if [ -z "${EXTERA_SOURCE:-}" ]; then
         git -C "$src" remote add origin https://github.com/exteraSquad/exteraGram.git
     fi
     git -C "$src" sparse-checkout set plugins-pysdk/src Tools/maven/com/exteragram/hook \
-        Tools/maven/com/bytedance/android/shadowhook TMessagesProj/src/full/java/com/exteragram/messenger/plugins/utils
+        Tools/maven/com/bytedance/android/shadowhook TMessagesProj/src/full/java/com/exteragram/messenger/plugins
     git -C "$src" fetch --filter=blob:none --depth=1 origin "$rev"
     git -C "$src" checkout --detach "$rev"
 fi

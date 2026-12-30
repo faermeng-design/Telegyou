@@ -197,34 +197,11 @@ class BasePlugin:
             self._send_message_hooks.clear()
             self._send_hook_removed = True
 
-    def _install_hook(self, action, args, hook, priority):
-        if self.stop_event.is_set():
-            raise PluginError("Plugin is stopped", self.id)
-        from com.exteragram.hook import ExteraHook
-        from de.robv.android.xposed import XposedBridge
-        from org.telegram.messenger import PluginMethodHook
-        if not ExteraHook.initialize():
-            raise PluginError("exteraHook initialization failed", self.id)
-        adapter = PluginMethodHook(priority, hook, isinstance(hook, MethodReplacement), self.stop_event)
-        handles = getattr(XposedBridge, action)(*args, adapter)
-        for handle in ([handles] if action == "hookMethod" else handles):
-            self.register_cleanup(handle.unhook)
-        return handles
+    # port_sdk.py inserts the Android SDK implementation here.
+    def _install_hook(self, *args, **kwargs):
+        raise UnsupportedPluginFeature("Java method hooks require the Android plugin build")
 
-    def hook_method(self, method, hook, priority=10):
-        return self._install_hook("hookMethod", (method,), hook, priority)
-
-    def hook_all_methods(self, clazz, name, hook, priority=10):
-        return self._install_hook("hookAllMethods", (clazz, name), hook, priority)
-
-    def hook_all_constructors(self, clazz, hook, priority=10):
-        return self._install_hook("hookAllConstructors", (clazz,), hook, priority)
-
-    def unhook_method(self, unhook):
-        if hasattr(unhook, "unhook"):
-            unhook.unhook()
-        elif callable(unhook):
-            unhook()
+    hook_method = hook_all_methods = hook_all_constructors = _install_hook
 
     def add_menu_item(self, data: MenuItemData):
         if data is None:

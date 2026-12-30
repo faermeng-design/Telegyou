@@ -331,6 +331,16 @@ public class TelegyouPluginsFragment extends TelegyouPage {
             }
         }), TelegyouUi.matchWrap());
         add(list, master, 16);
+        master.addView(TelegyouUi.divider(c));
+        master.addView(TelegyouUi.arrowRow(c, "Каталог плагинов", "GitHub · extera-plugins.json", () -> {
+            try {
+                Class.forName("org.telegram.messenger.TelegyouCatalog").getMethod("open", Activity.class)
+                    .invoke(null, getParentActivity());
+            } catch (Exception failure) {
+                org.telegram.messenger.FileLog.e(failure);
+                toast("Каталог недоступен");
+            }
+        }));
         LinearLayout top = TelegyouUi.card(c);
         try {
             android.content.ClipboardManager cm = (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
@@ -643,6 +653,17 @@ public class TelegyouPluginsFragment extends TelegyouPage {
                         }
                     }));
                 } else if ("custom".equals(type)) {
+                    try {
+                        Class<?> bridge = Class.forName("org.telegram.messenger.TelegyouPython");
+                        View custom = (View) bridge.getMethod("custom", Context.class, String.class, String.class, int.class, Object.class)
+                                .invoke(null, c, p.id, path, i, this);
+                        if (custom != null) {
+                            card.addView(custom, TelegyouUi.matchWrap());
+                            continue;
+                        }
+                    } catch (Throwable failure) {
+                        org.telegram.messenger.FileLog.e(failure);
+                    }
                     String reason = o.optString("reason", "Пользовательский элемент интерфейса не поддерживается этим клиентом.");
                     card.addView(TelegyouUi.text(c, o.optString("text").length() > 0 ? o.optString("text") : "Пользовательский элемент", 14, 0xCCFFFFFF, false));
                     card.addView(TelegyouUi.text(c, reason, 12, 0xFFFFC66D, false));

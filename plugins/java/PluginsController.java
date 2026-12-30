@@ -25,6 +25,10 @@ public final class PluginsController {
     public final org.telegram.messenger.DispatchQueue pluginsQueue = new org.telegram.messenger.DispatchQueue("pluginsQueue");
     private PluginsController() {}
     public static PluginsController getInstance() { return INSTANCE; }
+    public boolean isPluginActive(String id) {
+        Plugin p = plugins.get(id);
+        return p != null && p.getInfo().enabled && TelegyouPlugins.canRun() && !TelegyouPlugins.isLoading();
+    }
     public File getPluginsDir() { return TelegyouPlugins.folder(); }
     public Map<String, Plugin> getPlugins() { return plugins; }
     public Plugin getPlugin(String id) { return plugins.get(id); }

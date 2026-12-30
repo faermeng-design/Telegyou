@@ -168,6 +168,7 @@ def _finish(module, meta, pid):
     try:
         if lifecycle:
             lifecycle.begin(pid)
+            module.__extera_plugin_scope__ = lifecycle._scopes[pid]
             inst.register_cleanup(lambda: lifecycle.stop(pid))
         from contextlib import nullcontext
         with lifecycle.plugin_context(pid) if lifecycle else nullcontext():
@@ -212,8 +213,37 @@ def _module_name(pid):
     return "telegyou_plugin_" + hashlib.sha256(str(pid).encode("utf-8")).hexdigest()[:16]
 
 
+def _dependencies(meta):
+    requirements = meta.get("requirements") or []
+    if not requirements:
+        return []
+    if isinstance(requirements, str):
+        import re
+        requirements = re.split(r",\s*(?=[A-Za-z_])", requirements)
+    if not isinstance(requirements, list) or not all(isinstance(req, str) for req in requirements):
+        raise ValueError("Invalid plugin requirements")
+    meta["requirements"] = requirements
+    from com.exteragram.messenger.plugins.pip import PipController
+    from java.util import ArrayList
+    deps = ArrayList()
+    for req in requirements:
+        deps.add(req)
+    paths = list(PipController.INSTANCE.installDependencies(deps, str(meta["id"]), None))
+    protected = {"base_plugin", "telegyou_plugins", "client_utils", "android_utils", "ui",
+                 "file_utils", "plugin_settings", "extera_utils", "elyxcore", "java", "hook_utils"}
+    for path in paths:
+        if protected.intersection(os.path.splitext(f)[0] for f in os.listdir(path)):
+            raise ValueError("Dependency conflicts with plugin SDK")
+    for path in paths:
+        if path not in sys.path:
+            sys.path.append(path)
+            _managed_paths.add(path)
+    return paths
+
+
 def _load(path, meta):
     pid = str(meta.get("id"))
+    dependencies = _dependencies(meta)
     module_name = _module_name(pid)
     module = types.ModuleType(module_name)
     module.__file__ = path
@@ -230,9 +260,9 @@ def _load(path, meta):
             code = compile(f.read(), path, "exec")
         exec(code, module.__dict__)
         _finish(module, meta, pid)
-        module.__telegyou_imports__ = _module_imports_since(before, [plugin_dir])
+        module.__telegyou_imports__ = _module_imports_since(before, [plugin_dir] + dependencies)
     except BaseException:
-        for imported in _module_imports_since(before, [plugin_dir]):
+        for imported in _module_imports_since(before, [plugin_dir] + dependencies):
             sys.modules.pop(imported, None)
         sys.modules.pop(module_name, None)
         raise
@@ -380,7 +410,7 @@ def _load_elyx(root, refmap, meta, entry):
         module.__builtins__ = dict(vars(builtins), __import__=package_import)
         module.elyx = elyx
 
-    paths = [root]
+    paths = [root] + _dependencies(meta)
     wheels = _safe_join(root, refmap.get("wheels", "wheels"))
     if os.path.isdir(wheels):
         paths += [os.path.join(wheels, w) for w in sorted(os.listdir(wheels)) if w.endswith(".whl")]
@@ -551,11 +581,10 @@ def settings_json(pid, path=""):
         t = getattr(it, "type", it.__class__.__name__.lower())
         d = {"i": i, "type": t, "text": str(getattr(it, "text", "") or ""),
              "subtext": str(getattr(it, "subtext", "") or "")}
+        if t == "edit_text":
+            d.update(type="input", text=str(getattr(it, "hint", "") or ""))
         if t == "custom":
-            # Custom UItem/View/factory rendering relies on exteraGram Java
-            # classes and cannot be safely fabricated by the Telegyou host.
-            d["supported"] = False
-            d["reason"] = "Custom settings require exteraGram-only UI classes"
+            d["supported"] = lifecycle is not None
         elif getattr(it, "create_sub_fragment", None):
             d["nested"] = True
         if hasattr(it, "icon"):
@@ -838,3 +867,37 @@ def dispatch_event(kind, name, account, pair):
                         return
             except BaseException:
                 android_utils.log("[%s] %s: %s" % (pid, method, traceback.format_exc()))
+
+def custom_setting(pid, path, index, host):
+    from com.exteragram.messenger.plugins import PluginsController
+    from com.exteragram.messenger.plugins.models import CustomSetting
+    from org.telegram.ui.Components import UItem
+    inst, items = _items(pid, path)
+    if not inst or not 0 <= index < len(items):
+        return None
+    entry = items[index]
+    plugin = PluginsController.getInstance().getPlugin(pid)
+    factory = getattr(entry.factory, "java", entry.factory)
+    item = entry.item
+    if factory is not None:
+        setting = CustomSetting(factory, entry.factory_args, entry.on_click,
+                                entry.create_sub_fragment, entry.on_long_click, entry.link_alias)
+        item = factory.create(plugin, setting, entry.factory_args)
+    elif entry.view is not None:
+        item = UItem.asCustom(entry.view)
+    if item is None:
+        return None
+
+    def tap(view, long_press):
+        if inst.stop_event.is_set():
+            return False
+        callback = entry.on_long_click if long_press else entry.on_click
+        if callback:
+            callback(view)
+        elif factory is not None:
+            (factory.onLongClick if long_press else factory.onClick)(plugin, item, view)
+        else:
+            return False
+        return True
+    from org.telegram.messenger import TelegyouPython
+    return TelegyouPython.renderCustom(host, item, tap)

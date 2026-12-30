@@ -32,6 +32,20 @@ public class TelegyouPython {
         return module(c).callAttr("engine_info").toString();
     }
 
+    public static android.view.View renderCustom(org.telegram.ui.ActionBar.BaseFragment host, org.telegram.ui.Components.UItem item, PyObject tap) {
+        org.telegram.ui.Components.UniversalRecyclerView list = new org.telegram.ui.Components.UniversalRecyclerView(host,
+                (items, adapter) -> items.add(item),
+                (row, view, pos, x, y) -> tap.call(view, false),
+                (row, view, pos, x, y) -> tap.call(view, true).toBoolean());
+        list.setNestedScrollingEnabled(false);
+        return list;
+    }
+
+    public static android.view.View custom(Context c, String id, String path, int index, Object host) {
+        PyObject result = module(c).callAttr("custom_setting", id, path, index, host);
+        return result == null ? null : result.toJava(android.view.View.class);
+    }
+
     public static String settings(Context c, String id, String path) {
         return module(c).callAttr("settings_json", id, path).toString();
     }
