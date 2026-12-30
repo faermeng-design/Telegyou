@@ -4158,5 +4158,21 @@
  "Проверка вручную и загрузка по Wi-Fi": [
   "Manual checks and Wi-Fi downloads",
   "Ручна перевірка та завантаження через Wi-Fi"
+ ],
+ "Плагины. Встроен каталог Kangel Plugins-Store с поиском, категориями и проверкой SHA-256. В панели владельца можно включать и отключать каталог. Проверки состояния кешируются.": [
+  "Plugins. The Kangel Plugins-Store catalog includes search, categories and SHA-256 verification. The owner can enable or disable it. Status checks are cached.",
+  "Плагіни. Вбудовано каталог Kangel Plugins-Store з пошуком, категоріями та перевіркою SHA-256. Власник може вмикати й вимикати каталог. Перевірки стану кешуються."
+ ],
+ "Чаты. Фон Material 3 по умолчанию чёрный, доступны свои цвета и обои. Исправлены границы ников и статусов в широкой верхней панели, аватары круглые.": [
+  "Chats. Material 3 uses a black chat background by default, with custom colors and wallpapers. Titles and subtitles stay inside the wide header, with circular avatars.",
+  "Чати. Типовий фон Material 3 чорний, доступні власні кольори та шпалери. Виправлено межі ніків і статусів у широкій верхній панелі, аватари круглі."
+ ],
+ "Профиль. Бейдж и стрик всегда возле ника. Исправлены координаты подарков при редактировании и вылет при получении пустого подарка.": [
+  "Profile. Badges and streaks remain beside the name. Fixed gift positioning during editing and a crash when receiving an empty gift.",
+  "Профіль. Бейдж і стрік завжди біля ніка. Виправлено координати подарунків під час редагування та збій через порожній подарунок."
+ ],
+ "Уведомления. Включённая фоновая служба теперь восстанавливает соединение при обрыве транспорта.": [
+  "Notifications. The enabled background service now reconnects after a transport disconnect.",
+  "Сповіщення. Увімкнена фонова служба тепер відновлює з’єднання після обриву транспорту."
  ]
 }

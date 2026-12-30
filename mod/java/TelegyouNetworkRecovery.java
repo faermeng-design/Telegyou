@@ -28,11 +28,11 @@ public final class TelegyouNetworkRecovery {
     private static boolean transportPending;
     private static final Runnable transportCheck = () -> {
         transportPending = false;
-        if (!ApplicationLoader.mainInterfacePaused) start(false);
+        if (!ApplicationLoader.mainInterfacePaused || running && NotificationsService.isEnabled()) start(false);
     };
 
     public static void transportChanged(int state) {
-        if (ApplicationLoader.mainInterfacePaused || transportPending ||
+        if (ApplicationLoader.mainInterfacePaused && !(running && NotificationsService.isEnabled()) || transportPending ||
                 state == ConnectionsManager.ConnectionStateConnected ||
                 state == ConnectionsManager.ConnectionStateUpdating) return;
         transportPending = true;

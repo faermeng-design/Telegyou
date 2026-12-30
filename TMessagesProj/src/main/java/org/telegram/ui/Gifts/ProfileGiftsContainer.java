@@ -1789,7 +1789,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         final ArrayList<TLRPC.Document> gifts = new ArrayList<>();
         for (int i = 0; gifts.size() < 3 && i < list.gifts.size(); ++i) {
             final TL_stars.SavedStarGift gift = list.gifts.get(i);
-            final TLRPC.Document doc = gift.gift.getDocument();
+            final TLRPC.Document doc = gift == null || gift.gift == null ? null : gift.gift.getDocument();
             if (doc == null) continue;
             if (giftsIds.contains(doc.id)) continue;
             giftsIds.add(doc.id);
@@ -1818,7 +1818,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         final HashSet<Long> giftsIds = new HashSet<>();
         for (int i = 0; giftsCount < 3 && i < list.gifts.size(); ++i) {
             final TL_stars.SavedStarGift gift = list.gifts.get(i);
-            final TLRPC.Document doc = gift.gift.getDocument();
+            final TLRPC.Document doc = gift == null || gift.gift == null ? null : gift.gift.getDocument();
             if (doc == null) continue;
             if (!giftsIds.add(doc.id)) continue; // same dedup as getLastEmojis(), so the hash follows what's shown
             hash = Objects.hash(hash, doc.id);

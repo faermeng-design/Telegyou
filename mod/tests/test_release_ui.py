@@ -54,7 +54,7 @@ class ChatColors {
     static SparseIntArray map() { return new SparseIntArray(); }
     """ + palette + """
     public static void main(String[] args) {
-        assert chatBackground() == 0;
+        assert chatBackground() == 0xff000000;
         assert chatOverride(5, false) == null;
         TelegyouTheme.bg = 0xff111113;
         TelegyouTheme.auto = false;

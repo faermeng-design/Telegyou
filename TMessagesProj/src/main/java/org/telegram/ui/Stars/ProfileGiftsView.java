@@ -282,7 +282,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         if (list != null) {
             for (int i = 0; i < list.gifts.size(); i++) {
                 final TL_stars.SavedStarGift savedGift = list.gifts.get(i);
-                if (!savedGift.unsaved && savedGift.pinned_to_top && savedGift.gift instanceof TL_stars.TL_starGiftUnique) {
+                if (savedGift != null && !savedGift.unsaved && savedGift.pinned_to_top && savedGift.gift instanceof TL_stars.TL_starGiftUnique) {
                     final Gift gift = new Gift((TL_stars.TL_starGiftUnique) savedGift.gift);
                     if (!giftIds.contains(gift.id)) {
                         gifts.add(gift);
@@ -375,8 +375,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     protected void dispatchDraw(@NonNull Canvas canvas) {
         if (gifts.isEmpty() || expandProgress >= 1.0f || collapseProgress <= 0f) return;
 
-        final float realX = avatarContainer.getX();
-        final float realY = avatarContainer.getY();
+        final float realX = avatarContainer.getX() + avatarContainer.getPivotX() * (1f-avatarContainer.getScaleX());
+        final float realY = avatarContainer.getY() + avatarContainer.getPivotY() * (1f-avatarContainer.getScaleY());
         final float realW = (avatarContainer.getWidth()) * avatarContainer.getScaleX();
         final float realH = (avatarContainer.getHeight()) * avatarContainer.getScaleY();
 
@@ -461,6 +461,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 scale = AndroidUtilities.lerp(scale / 2f, scale, collapse);
             }
 
+            float inset = Math.min(getWidth()/2f, dp(28)*Math.max(1f,scale));
+            gx = Math.max(inset,Math.min(getWidth()-inset,gx));
             gift.draw(canvas, gx, gy, scale, 0, alpha, 1f);
         }
 

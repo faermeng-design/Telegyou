@@ -12,8 +12,13 @@ import java.nio.charset.StandardCharsets;
 public final class TelegyouCatalogControl {
     private static final String ENDPOINT="https://xoxkwidmrxtyhqnnvzxf.supabase.co/functions/v1/telegyou-catalog-control";
     public static volatile boolean blocked;
+    private static volatile long checkedAt;
+    private static volatile boolean checked;
     private static JSONObject request(String token,JSONObject body) throws Exception {
-        HttpURLConnection c=(HttpURLConnection)new URL(ENDPOINT).openConnection();
+        return request(token,body,ENDPOINT);
+    }
+    private static JSONObject request(String token,JSONObject body,String endpoint) throws Exception {
+        HttpURLConnection c=(HttpURLConnection)new URL(endpoint).openConnection();
         c.setConnectTimeout(5000); c.setReadTimeout(7000);
         c.setUseCaches(false); c.setInstanceFollowRedirects(false);
         try {
@@ -35,8 +40,14 @@ public final class TelegyouCatalogControl {
         }finally {c.disconnect();}
     }
     /** Check before catalog reads, cache display and plugin downloads. Failure stops external access. */
-    public static boolean allowed() {
-        try {blocked=!request(null,null).getBoolean("enabled");}catch(Exception unavailable){blocked=true;}
+    public static synchronized boolean allowed() {
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(checked && now-checkedAt>=0 && now-checkedAt < (blocked ? 10000L : 30000L))return !blocked;
+        try {
+            blocked=!request(null,null,"https://telegyou-catalog.faermeng.workers.dev/").getBoolean("enabled");
+        } catch(Exception unavailable) { blocked=true; }
+        checkedAt=android.os.SystemClock.elapsedRealtime();
+        checked=true;
         return !blocked;
     }
     public static void open(Activity activity) {
@@ -65,7 +76,7 @@ public final class TelegyouCatalogControl {
                 if(!account.equals(TelegyouAccountSession.currentAccountId()))return;
                 String token=TelegyouTestQuest.accessToken(app,account);
                 JSONObject result=request(token,new JSONObject().put("enabled",enabled).put("revision",current.getInt("revision")));
-                blocked=!result.getBoolean("enabled");success=true;
+                synchronized(TelegyouCatalogControl.class){blocked=!result.getBoolean("enabled");checked=false;}success=true;
             }catch(Exception ignored){}
             final boolean ok=success;
             AndroidUtilities.runOnUIThread(()->{

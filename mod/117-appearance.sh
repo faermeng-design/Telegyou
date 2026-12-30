@@ -96,11 +96,7 @@ anchor='''        fixAvatarImageInCenter();
         if (giftsView != null) {'''
 patch(profile,anchor,anchor.replace('        if (giftsView',applyPlacement+'        if (giftsView'))
 anchor='nameTextView.setText(myProfile || userId == getUserConfig().getClientUserId() ? newString : org.telegram.messenger.TelegyouStreak.profileName(userId, newString, nameTextView));'
-patch(profile,anchor,'''if ((telegyouPlacement!=null && telegyouPlacement.draft!=null) || TelegyouPlacement.layout(userId) != null) {
-                    nameTextView.setText(Emoji.replaceEmoji(UserObject.getUserName(user),nameTextView.getPaint().getFontMetricsInt(),false));
-                } else {
-                    '''+anchor+'''
-                }''')
+patch(profile,anchor,'''nameTextView.setText(org.telegram.messenger.TelegyouStreak.profileName(userId,newString,nameTextView));''')
 anchor='userId = arguments.getLong("user_id", 0);'
 patch(profile,anchor,anchor+'\n        editTelegyouOnReturn=arguments.getBoolean("telegyou_edit",false);')
 # Route the complete gesture to the editor before Telegram's photo/scroll handlers.

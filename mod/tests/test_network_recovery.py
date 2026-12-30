@@ -126,6 +126,18 @@ class Run {
         ApplicationLoader.mainInterfacePaused=true;
         Handler.step(60000);
         assert Handler.callbacks.isEmpty();
+        // A disconnected transport must recover while the foreground service keeps the app alive.
+        ApplicationLoader.online=true;
+        a.state=3; b.state=3;
+        TelegyouNetworkRecovery.serviceStarted();
+        Handler.callbacks.clear();
+        int backgroundChecks=a.checks;
+        a.state=4;
+        TelegyouNetworkRecovery.transportChanged(4);
+        Handler.step(5000);
+        assert a.checks>backgroundChecks;
+        TelegyouNetworkRecovery.serviceStopped();
+        Handler.callbacks.clear();
     }
 }
 '''

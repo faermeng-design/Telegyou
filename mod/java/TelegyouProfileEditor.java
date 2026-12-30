@@ -95,7 +95,7 @@ final class TelegyouProfileEditor extends FrameLayout {
         panel.addView(tools,new LinearLayout.LayoutParams(-1,dp(48)));
         part=button(tools,"",false,1);
         part.setOnClickListener(v -> host.showDialog(new AlertDialog.Builder(c)
-                .setTitle("Элемент профиля").setItems(names,(dialog,i) -> select(i)).create()));
+                .setTitle("Элемент профиля").setItems(new String[]{names[0],names[1],names[4]},(dialog,i) -> select(i==2 ? 4 : i)).create()));
         size=new SeekBar(c);
         size.setMax(1000);
         size.setContentDescription("Размер элемента");
@@ -192,6 +192,7 @@ final class TelegyouProfileEditor extends FrameLayout {
     }
 
     private void select(int i) {
+        if(i==2 || i==3)i=1;
         selected=i;
         int value=draft.optJSONArray(i).optInt(2);
         part.setText(names[i]+"  "+Math.round(value/10f)+"% ▾");
@@ -231,6 +232,7 @@ final class TelegyouProfileEditor extends FrameLayout {
     }
 
     private boolean hit(int i,float x,float y) {
+        if(i==2 || i==3)return false;
         RectF box=placement.boxes[i];
         if (box==null) return false;
         outline.set(box);

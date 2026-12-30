@@ -284,10 +284,7 @@ public class TelegyouExpressive {
     }
 
     public static int chatSurface(boolean isDark) {
-        int acc = m3Accent(isDark);
-        return isDark
-                ? ColorUtils.blendARGB(0xFF0E0E13, acc, 0.05f)
-                : ColorUtils.blendARGB(0xFFF6F3FC, acc, 0.05f);
+        return 0xFF000000;
     }
 
     /** Переопределение ролей цветов Telegram для M3 Expressive (если пользователь не задал свой цвет в TelegyouColors). */

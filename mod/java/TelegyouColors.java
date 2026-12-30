@@ -94,7 +94,7 @@ public class TelegyouColors {
     public static int chatBackground() {
         int explicit = get(CHAT_BG);
         if (explicit != 0) return explicit;
-        return TelegyouExpressive.design() ? chatPalette().background : 0;
+        return TelegyouExpressive.design() ? (chatPalette().background != 0 ? chatPalette().background : 0xFF000000) : 0;
     }
 
     // Per-dialog themes have their own table and bypass Theme.getColor.

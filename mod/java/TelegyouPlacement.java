@@ -144,10 +144,10 @@ final class TelegyouPlacement {
     }
 
     private void place(int part,View v, JSONArray item, int width, int height, int top, int w, int h, int left) {
-        if (w<=0 || h<=0 || width<=0 || height<=0) return;
-        float scale = Math.min(item.optInt(2,1000)/1000f, Math.min((float)width/w,(float)height/h));
-        float x = left+(width-w*scale)*item.optInt(0)/1000f;
-        float y = top+(height-h*scale)*item.optInt(1)/1000f;
+        if (v==null || item==null || w<=0 || h<=0 || width<=0 || height<=0) return;
+        float scale = Math.min(Math.max(.1f,Math.min(1.6f,item.optInt(2,1000)/1000f)), Math.min((float)width/w,(float)height/h));
+        float x = left+(width-w*scale)*Math.max(0,Math.min(1000,item.optInt(0)))/1000f;
+        float y = top+(height-h*scale)*Math.max(0,Math.min(1000,item.optInt(1)))/1000f;
         if (draft!=null) {
             if (boxes[part]==null) {
                 boxes[part]=new android.graphics.RectF();
@@ -248,33 +248,10 @@ final class TelegyouPlacement {
         // rendered size from the fixed 100dp editing frame, not its layout size.
         place(0,avatar,p.optJSONArray(0),width,height,top,dp(100),dp(100));
         place(1,name,p.optJSONArray(1),width,height,top,name.getWidth(),name.getHeight());
-        JSONObject look = TelegyouNick.look(uid);
-        if (previous!=look || editing!=(draft!=null) || days<0) {
-            editing=draft!=null;
-            previous = look;
-            previousBadge = BadgeManager.badgeOf(uid);
-            days = TelegyouStreak.badgeDays(uid);
-            streak.setText(days>0 ? "✈ "+days : "Стрик");
-            badge.setText(previousBadge==null ? "Бейдж" : BadgeManager.iconOf(previousBadge));
-            previousIcon = null;
-            nextLookup = 0;
-            badge.setCompoundDrawables(null,null,null,null);
-        }
-        if (previousBadge!=null && previousIcon==null && android.os.SystemClock.uptimeMillis()>=nextLookup) {
-            nextLookup = android.os.SystemClock.uptimeMillis()+1000;
-            Bitmap icon = BadgeManager.bitmapOf(previousBadge);
-            if (icon!=null && !icon.isRecycled()) {
-                previousIcon = icon;
-                BitmapDrawable d = new BitmapDrawable(badge.getResources(),icon);
-                d.setBounds(0,0,dp(24),dp(24));
-                badge.setText("");
-                badge.setCompoundDrawables(d,null,null,null);
-            }
-        }
-        badge.setVisibility(previousBadge==null && (draft==null || preview) ? View.INVISIBLE : View.VISIBLE);
-        streak.setVisibility(days<=0 && (draft==null || preview) ? View.INVISIBLE : View.VISIBLE);
-        place(2,badge,p.optJSONArray(2),width,height,top,badge.getWidth(),badge.getHeight());
-        place(3,streak,p.optJSONArray(3),width,height,top,streak.getWidth(),streak.getHeight());
+        // Badge and streak are part of the nickname spans, including in editor preview.
+        badge.setVisibility(View.GONE);
+        streak.setVisibility(View.GONE);
+        boxes[2]=spaces[2]=boxes[3]=spaces[3]=null;
         // Keep Telegram's status and star icon together, including the negative-rating pill.
         int inset = rating!=null && rating.getVisibility()==View.VISIBLE ? dp(36) : 0;
         JSONArray item = p.optJSONArray(4);
