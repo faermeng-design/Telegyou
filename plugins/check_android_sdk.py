@@ -25,6 +25,8 @@ plugins.PluginsConstants = constants
 
 import telegyou_plugins as loader
 import elyxcore
+# Asset constructors use isinstance(..., java.io.File).
+elyxcore.assets.File = type("File", (), {})
 import ui.alert
 import ui.bulletin
 
@@ -55,3 +57,34 @@ class Test(BasePlugin):
     assert loader._loaded["demo"][1].message is message
     loader._unload("demo")
     assert not json.loads(loader.get_menu_items("MESSAGE_CONTEXT_MENU"))
+
+with tempfile.TemporaryDirectory() as tmp:
+    for pid in ["first","second"]:
+        root=Path(tmp,"ElyxPlugins",pid)
+        (root/"assets").mkdir(parents=True)
+        (root/"strings").mkdir()
+        (root/"assets/file.json").write_text(json.dumps({"owner":pid}))
+        (root/"strings/en.json").write_text(json.dumps({"greeting":pid}))
+        (root/"metainfo.json").write_text(json.dumps({"id":pid}))
+        (root/"helper.py").write_text("from elyx import assets\nowner=assets.file.content_json()['owner']")
+        (root/"main.py").write_text("""from base_plugin import BasePlugin, HookResult, HookStrategy
+from elyx import get_environment, import_module
+class Demo(BasePlugin):
+    def on_plugin_load(self):
+        self.add_hook("TL_test")
+        self.add_on_send_message_hook()
+        assert get_environment()["metainfo"]["id"] == self.id
+        assert import_module("helper").owner == self.id
+    def pre_request_hook(self,n,a,x): return HookResult(HookStrategy.MODIFY,request=x+1)
+    def post_request_hook(self,n,a,x,e): return HookResult(HookStrategy.MODIFY,response=x+2)
+    def on_update_hook(self,n,a,x): return HookResult(HookStrategy.MODIFY,update=x+3)
+    def on_updates_hook(self,n,a,x): return HookResult(HookStrategy.MODIFY,updates=x+4)
+    def on_send_message_hook(self,a,x): return HookResult(HookStrategy.MODIFY,params=x+5)
+""")
+    results=json.loads(loader.load_all(tmp))
+    assert len(results)==2 and all(r["enabled"] for r in results),results
+    for idx,kind in enumerate(("pre_request","post_request","on_update","on_updates","send_message"),1):
+        pair=[0,None]
+        loader.dispatch_event(kind,"TL_test",0,pair)
+        assert pair[0]==idx*2,(kind,pair)
+    for pid in ["first","second"]:loader._unload(pid)

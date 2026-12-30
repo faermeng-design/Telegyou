@@ -69,6 +69,7 @@ jobs:
           SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
           NDK=$(grep -E "^\s*ndkVersion" TMessagesProj/build.gradle | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" || true)
           yes | $SDKM --licenses > /dev/null || true
+          "$SDKM" "platforms;android-37"
           if [ -n "$NDK" ]; then $SDKM "ndk;$NDK"; fi
 
       - name: Enable native compiler cache
@@ -94,7 +95,7 @@ jobs:
         run: |
           chmod +x gradlew
           set +e
-          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug --stacktrace > build.log 2>&1
+          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" :TMessagesProj_App:checkAfatDebugAarMetadata assembleAfatDebug --stacktrace > build.log 2>&1
           result=$?
           if [ "$result" -ne 0 ]; then
             awk '/What went wrong:/{show=1; count=0} show {print; count++} count==35 {exit}' build.log | while IFS= read -r line; do echo "::error::$line"; done

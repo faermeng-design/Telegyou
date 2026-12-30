@@ -66,7 +66,10 @@ dependencies {
 }
 android.packaging.jniLibs.pickFirsts += ['**/libc++_shared.so', '**/libshadowhook.so']
 """)
-s = gradle.read_text()
+# OkHttp Android 5.5.1 requires API 37 at compile time.
+s = gradle.read_text().replace("compileSdk 36", "compileSdk 37")
+assert "compileSdk 37" in s
+gradle.write_text(s)
 if 'Tools/maven' not in s:
     anchor = 'repositories {'
     assert s.count(anchor) == 1
