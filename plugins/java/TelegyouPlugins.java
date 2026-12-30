@@ -839,6 +839,7 @@ public class TelegyouPlugins {
         public String text;
         public String subtext;
         public String menuType;
+        public boolean longClick;
         public int priority;
     }
 
@@ -875,14 +876,14 @@ public class TelegyouPlugins {
         return new Object[]{value, error};
     }
 
-    public static ArrayList<MenuItem> getMenuItems(String menuType) {
+    public static ArrayList<MenuItem> getMenuItems(String menuType, java.util.Map<String, Object> data) {
         ArrayList<MenuItem> out = new ArrayList<>();
         if (!canRun()) {
             return out;
         }
         try {
-            String raw = (String) bridge("getMenuItems", Context.class, String.class)
-                    .invoke(null, ApplicationLoader.applicationContext, menuType != null ? menuType : "");
+            String raw = (String) bridge("getMenuItems", Context.class, String.class, java.util.Map.class)
+                    .invoke(null, ApplicationLoader.applicationContext, menuType, data);
             JSONArray arr = new JSONArray(raw != null ? raw : "[]");
             for (int i = 0; i < arr.length(); i++) {
                 org.json.JSONObject o = arr.optJSONObject(i);
@@ -893,6 +894,7 @@ public class TelegyouPlugins {
                 item.text = o.optString("text", "");
                 item.subtext = o.optString("subtext", "");
                 item.menuType = o.optString("menu_type", "");
+                item.longClick = o.optBoolean("long_click");
                 item.priority = o.optInt("priority", 0);
                 if (item.text.length() > 0) {
                     out.add(item);
@@ -904,10 +906,10 @@ public class TelegyouPlugins {
         return out;
     }
 
-    public static String invokeMenuItem(String pluginId, String itemId, String contextJson) {
+    public static String invokeMenuItem(String pluginId, String itemId, java.util.Map<String, Object> data, boolean longClick) {
         try {
-            String raw = (String) bridge("invokeMenuItem", Context.class, String.class, String.class, String.class)
-                    .invoke(null, ApplicationLoader.applicationContext, pluginId, itemId, contextJson != null ? contextJson : "{}");
+            String raw = (String) bridge("invokeMenuItem", Context.class, String.class, String.class, java.util.Map.class, boolean.class)
+                    .invoke(null, ApplicationLoader.applicationContext, pluginId, itemId, data, longClick);
             if (raw != null && raw.length() > 0) {
                 org.json.JSONObject o = new org.json.JSONObject(raw);
                 if (!o.optBoolean("ok", true)) {
@@ -923,6 +925,7 @@ public class TelegyouPlugins {
 
     /** Добавить пункты меню плагинов (MESSAGE_CONTEXT_MENU) в контекстное меню сообщения. */
     public static void addChatMenuItems(
+            final org.telegram.ui.ChatActivity fragment,
             final Context c,
             final org.telegram.ui.ActionBar.ActionBarPopupWindow.ActionBarPopupWindowLayout popupLayout,
             final org.telegram.ui.ActionBar.Theme.ResourcesProvider resourceProvider,
@@ -932,17 +935,26 @@ public class TelegyouPlugins {
             return;
         }
         try {
-            ArrayList<MenuItem> items = getMenuItems("MESSAGE_CONTEXT_MENU");
-            if (items.isEmpty()) {
-                return;
+            final java.util.HashMap<String, Object> ctx = new java.util.HashMap<>();
+            ctx.put("message", selectedObject);
+            ctx.put("account", selectedObject.currentAccount);
+            ctx.put("context", c);
+            ctx.put("fragment", fragment);
+            if (fragment.getCurrentUser() != null) {
+                ctx.put("user", fragment.getCurrentUser());
+                ctx.put("userId", fragment.getCurrentUser().id);
             }
-            final org.json.JSONObject ctx = new org.json.JSONObject();
+            if (fragment.getCurrentChat() != null) {
+                ctx.put("chat", fragment.getCurrentChat());
+                ctx.put("chatId", fragment.getCurrentChat().id);
+            }
             ctx.put("message_id", selectedObject.getId());
             ctx.put("dialog_id", selectedObject.getDialogId());
             ctx.put("text", selectedObject.messageText != null ? selectedObject.messageText.toString() : "");
             if (selectedObject.messageOwner != null && selectedObject.messageOwner.from_id != null) {
                 ctx.put("sender_id", MessageObject.getPeerId(selectedObject.messageOwner.from_id));
             }
+            ArrayList<MenuItem> items = getMenuItems("MESSAGE_CONTEXT_MENU", ctx);
             for (int i = 0; i < items.size(); i++) {
                 final MenuItem item = items.get(i);
                 org.telegram.ui.ActionBar.ActionBarMenuSubItem cell = new org.telegram.ui.ActionBar.ActionBarMenuSubItem(c, i == 0, i == items.size() - 1, resourceProvider);
@@ -950,23 +962,26 @@ public class TelegyouPlugins {
                 if (item.subtext != null && item.subtext.length() > 0) {
                     cell.setSubtext(item.subtext);
                 }
-                cell.setOnClickListener(new android.view.View.OnClickListener() {
-                    @Override
-                    public void onClick(android.view.View v) {
-                        if (closeMenu != null) {
-                            closeMenu.run();
-                        }
-                        final String err = invokeMenuItem(item.pluginId, item.itemId, ctx.toString());
-                        if (err != null && err.length() > 0) {
-                            android.widget.Toast.makeText(c, err, android.widget.Toast.LENGTH_SHORT).show();
-                        }
-                    }
-                });
+                cell.setOnClickListener(v -> runMenuAction(c, item, ctx, false, closeMenu));
+                if (item.longClick) {
+                    cell.setOnLongClickListener(v -> {
+                        runMenuAction(c, item, ctx, true, closeMenu);
+                        return true;
+                    });
+                }
                 popupLayout.addView(cell, org.telegram.ui.Components.LayoutHelper.createLinear(org.telegram.ui.Components.LayoutHelper.MATCH_PARENT, 48));
             }
         } catch (Throwable t) {
             FileLog.e(t);
         }
     }
-}
 
+    private static void runMenuAction(Context context, MenuItem item, java.util.Map<String, Object> data,
+                                      boolean longClick, Runnable closeMenu) {
+        if (closeMenu != null) closeMenu.run();
+        String err = invokeMenuItem(item.pluginId, item.itemId, data, longClick);
+        if (err != null && !err.isEmpty()) {
+            android.widget.Toast.makeText(context, err, android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+}

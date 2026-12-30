@@ -19,8 +19,11 @@ patch('tgnet/ConnectionsManager', [
         final TLObject object = org.telegram.messenger.TelegyouPlugins.event("pre_request", pluginRequestName, currentAccount, originalRequest, TLObject.class);
         if (object == null) {
             Utilities.stageQueue.postRunnable(() -> {
-                if (onComplete != null) onComplete.run(null, null);
-                else if (onCompleteTimestamp != null) onCompleteTimestamp.run(null, null, 0);
+                TLRPC.TL_error cancelled = new TLRPC.TL_error();
+                cancelled.code = -1;
+                cancelled.text = "PLUGIN_REQUEST_CANCELLED";
+                if (onComplete != null) onComplete.run(null, cancelled);
+                else if (onCompleteTimestamp != null) onCompleteTimestamp.run(null, cancelled, 0);
             });
             return;
         }

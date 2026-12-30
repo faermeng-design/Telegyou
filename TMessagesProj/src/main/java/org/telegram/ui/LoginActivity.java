@@ -530,6 +530,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     @Override
     public void onFragmentDestroy() {
+        pendingCodePage = null;
+        if (pageTransition != null) pageTransition.end();
         cancelSmsCheck();
         super.onFragmentDestroy();
         for (int a = 0; a < views.length; a++) {
@@ -945,6 +947,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             ConnectionsManager.getInstance(currentAccount).setAppPaused(false, false);
         }
         AndroidUtilities.requestAdjustResize(getParentActivity(), classGuid);
+        if (pendingCodePage != null && getParentActivity() != null && fragmentView != null) {
+            Runnable resumeCode = pendingCodePage;
+            pendingCodePage = null;
+            resumeCode.run();
+        }
         if (fragmentView != null) {
             fragmentView.requestLayout();
         }
@@ -1541,6 +1548,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             cancelSmsCheck();
             needHideProgress(true);
         }
+        if (pageTransition != null) pageTransition.end();
+        if (fragmentView == null || !fragmentView.isShown() ||
+                (Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled())) {
+            animated = false;
+        }
         boolean needFloatingButton = page == VIEW_PHONE_INPUT || page == VIEW_REGISTER || page == VIEW_PASSWORD ||
                 page == VIEW_NEW_PASSWORD_STAGE_1 || page == VIEW_NEW_PASSWORD_STAGE_2 || page == VIEW_ADD_EMAIL || page == VIEW_CODE_PHRASE || page == VIEW_CODE_WORD;
         if (page == currentViewNum) {
@@ -1582,9 +1594,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             newView.setVisibility(View.VISIBLE);
 
             AnimatorSet pagesAnimation = new AnimatorSet();
+            pageTransition = pagesAnimation;
             pagesAnimation.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {
+                    if (pageTransition != animation) return;
+                    pageTransition = null;
+                    newView.setTranslationX(0);
                     if (currentDoneType == DONE_TYPE_FLOATING && needFloatingButton) {
                         showDoneButton(true, true);
                     }
@@ -1607,6 +1623,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             views[currentViewNum].onHide();
             currentViewNum = page;
             views[page].setParams(params, false);
+            views[page].setTranslationX(0);
             views[page].setVisibility(View.VISIBLE);
             setParentActivityTitle(views[page].getHeaderName());
             views[page].onShow();
@@ -1831,6 +1848,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     }
 
     private Runnable pendingOpen;
+    private Runnable pendingCodePage;
+    private AnimatorSet pageTransition;
 
     public void open(String phone, TLRPC.auth_SentCode res) {
         if (fragmentView == null) {
@@ -3151,7 +3170,20 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 if (attempt != sendCodeAttempt) return;
                 clearSendCodeAttempt();
-                if (getParentActivity() == null || currentViewNum != VIEW_PHONE_INPUT || views[currentViewNum] != this) return;
+                if (currentViewNum != VIEW_PHONE_INPUT || views[currentViewNum] != this) return;
+                if (getParentActivity() == null || fragmentView == null) {
+                    final int completedAttempt = sendCodeAttempt;
+                    pendingCodePage = () -> {
+                        if (completedAttempt != sendCodeAttempt || currentViewNum != VIEW_PHONE_INPUT || views[currentViewNum] != this) return;
+                        needHideProgress(false, false);
+                        if (error == null && response instanceof TLRPC.auth_SentCode) {
+                            fillNextCodeParams(params, (TLRPC.auth_SentCode) response, false);
+                        } else {
+                            needShowAlert(getString(R.string.AppName), getString(R.string.ErrorOccurred));
+                        }
+                    };
+                    return;
+                }
                 if ((error == null && !(response instanceof TLRPC.auth_SentCode))
                         || (error != null && TextUtils.isEmpty(error.text))) {
                     needHideProgress(false);

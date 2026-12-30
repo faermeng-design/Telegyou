@@ -6,7 +6,7 @@ import sys
 source = Path(sys.argv[1])
 app = Path('TMessagesProj_App/src/main')
 sdk = source / 'plugins-pysdk/src'
-for name in ('hook_utils', 'extera_utils/classes', 'extera_utils/lifecycle',
+for name in ('android_utils', 'log_utils', 'hook_utils', 'extera_utils/classes', 'extera_utils/lifecycle',
              'extera_utils/get_caller', 'extera_utils/metadata_parser',
              'extera_utils/text_formatting', 'markdown_utils', 'ui/alert',
              'ui/bulletin', 'ui/settings', 'client_utils', 'elyxcore/assets'):
@@ -15,6 +15,11 @@ for name in ('hook_utils', 'extera_utils/classes', 'extera_utils/lifecycle',
     code = (sdk / (name + '.py')).read_text()
     code = code.replace('import _sdk_version\n_sdk_version.Z.c()', '# Telegyou uses the bundled SDK.')
     code = code.replace('from _sdk_version import X', '# Telegyou includes the modern ClassProxy API.').replace('X.BUILD_VERSION >= 66690', 'True')
+    if name == 'android_utils':
+        code = code.replace("from com.exteragram.messenger.utils import AppUtils",
+                            "from android.util import Log\nfrom collections import deque\n_LOG = deque(maxlen=300)")
+        code = code.replace("AppUtils.log(chunk)", '_LOG.append(chunk)\n        Log.i("TelegyouPlugins", chunk)')
+        code += '\ndef get_logs():\n    return "\\n".join(tuple(_LOG))\n'
     if name == 'ui/settings':
         code = code.replace('    default: bool\n', '    default: bool = False\n')
         code += '\nCheckBox = Checkbox = Switch\n'
@@ -89,7 +94,7 @@ ref = (sdk / 'base_plugin.py').read_text()
 local = Path('plugins/python/base_plugin.py').read_text()
 header = ref[:ref.index('class BasePlugin:')]
 header = header.replace('import _sdk_version', 'import threading\nimport android_utils')
-header = header.replace('from log_utils import Logger, _plugin_logger, _reset_plugin_logger', '')
+
 start = header.index('    if not hasattr(PluginsController.getInstance(), "addPartialHook")')
 header = header[:start] + header[header.index('    class _Interceptor', start):]
 header = header.replace('scope = self._plugin._lifecycle', 'scope = self._plugin')
@@ -125,6 +130,9 @@ body = body[:body.index('    def _install_hook')] + '''
                 log(traceback.format_exc())
 
 ''' + files + hooks + body[body.index('    def add_menu_item'):]
+logger = ref[ref.index('    @property\n    def logger'):ref.index('    @final\n    def log(')]
+body = body.replace('    def log(self, message):', logger + '    def log(self, message):')
+body = body.replace('    def _cleanup_native(self):', '    def _cleanup_native(self):\n        _reset_plugin_logger(self.id)')
 body = body.replace('_sdk_version.Z.c()', 'from com.exteragram.hook import ExteraHook\n        ExteraHook.initialize()')
 for name, code in [('base_plugin', header + body), ('file_utils', (sdk / 'file_utils.py').read_text()),
                    ('intents', (sdk / 'intents.py').read_text())]:

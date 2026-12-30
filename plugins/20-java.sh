@@ -111,7 +111,7 @@ if "TelegyouPlugins.addChatMenuItems" in s:
 else:
     anchor = "            ReactionsContainerLayout finalReactionsLayout1 = reactionsLayout;"
     if anchor in s:
-        s = s.replace(anchor, "            org.telegram.messenger.TelegyouPlugins.addChatMenuItems(getParentActivity(), popupLayout, themeDelegate, selectedObject, () -> closeMenu(false));\n" + anchor, 1)
+        s = s.replace(anchor, "            org.telegram.messenger.TelegyouPlugins.addChatMenuItems(ChatActivity.this, getParentActivity(), popupLayout, themeDelegate, selectedObject, () -> closeMenu(false));\n" + anchor, 1)
         open(f, "w", encoding="utf-8").write(s)
         print("plugins-java: ChatActivity меню плагинов подключено")
     else:

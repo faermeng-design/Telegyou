@@ -8,10 +8,11 @@ if [ -z "${EXTERA_SOURCE:-}" ]; then
         git init -q "$src"
         git -C "$src" remote add origin https://github.com/exteraSquad/exteraGram.git
     fi
-    git -C "$src" sparse-checkout set plugins-pysdk/src Tools/maven/com/exteragram/hook \
+    git -C "$src" sparse-checkout set plugins-pysdk/src plugins-pysdk/tests Tools/maven/com/exteragram/hook \
         Tools/maven/com/bytedance/android/shadowhook TMessagesProj/src/full/java/com/exteragram/messenger/plugins
     git -C "$src" fetch --filter=blob:none --depth=1 origin "$rev"
     git -C "$src" checkout --detach "$rev"
 fi
 test "$(git -C "$src" rev-parse HEAD)" = "$rev"
 python3 plugins/port_sdk.py "$src"
+if [ "${CI:-}" = true ]; then python3 -B plugins/check_android_sdk.py "$src"; fi

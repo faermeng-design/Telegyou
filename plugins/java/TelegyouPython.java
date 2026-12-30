@@ -70,11 +70,11 @@ public class TelegyouPython {
         module(c).callAttr("dispatch_event", kind, name, account, pair);
     }
 
-    public static String getMenuItems(Context c, String menuType) {
-        return module(c).callAttr("get_menu_items", menuType).toString();
+    public static String getMenuItems(Context c, String menuType, java.util.Map<String, Object> data) {
+        return module(c).callAttr("get_menu_items", menuType, data).toString();
     }
 
-    public static String invokeMenuItem(Context c, String pluginId, String itemId, String contextJson) {
-        return module(c).callAttr("invoke_menu_item", pluginId, itemId, contextJson).toString();
+    public static String invokeMenuItem(Context c, String pluginId, String itemId, java.util.Map<String, Object> data, boolean longClick) {
+        return module(c).callAttr("invoke_menu_item", pluginId, itemId, data, longClick).toString();
     }
 }

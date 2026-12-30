@@ -760,7 +760,7 @@ def _dispatch_hook(kind, name, account, payload_json):
     return json.dumps({"cancel": False, "modify": modified}, ensure_ascii=False)
 
 
-def get_menu_items(menu_type=""):
+def get_menu_items(menu_type="", context=None):
     out = []
     target = str(menu_type or "").lower()
     for pid, (_, inst) in list(_loaded.items()):
@@ -770,7 +770,16 @@ def get_menu_items(menu_type=""):
             mt_low = mt_val.lower()
             if target and mt_low != target and mt_low != (target + "_menu"):
                 continue
+            if context is not None and data.condition:
+                try:
+                    from org.mvel2 import MVEL
+                    if not MVEL.evalToBoolean(data.condition, context):
+                        continue
+                except Exception:
+                    android_utils.log(traceback.format_exc())
+                    continue
             out.append({
+                "long_click": bool(data.on_long_click),
                 "plugin_id": pid,
                 "item_id": str(item_id),
                 "text": str(getattr(data, "text", "") or ""),
@@ -783,23 +792,29 @@ def get_menu_items(menu_type=""):
     return json.dumps(out, ensure_ascii=False)
 
 
-def invoke_menu_item(plugin_id, item_id, context_json="{}"):
+def invoke_menu_item(plugin_id, item_id, context_json="{}", long_click=False):
     item = _loaded.get(plugin_id)
     if not item:
         return json.dumps({"ok": False, "error": "plugin not loaded"})
     inst = item[1]
     data = getattr(inst, "_menu_items", {}).get(str(item_id))
-    if not data or not getattr(data, "on_click", None):
+    callback = getattr(data, "on_long_click" if long_click else "on_click", None)
+    if not callback:
         return json.dumps({"ok": False, "error": "menu item not found"})
     try:
-        ctx = json.loads(context_json) if context_json else {}
-    except Exception:
-        ctx = {}
-    try:
+        if isinstance(context_json, str):
+            ctx = json.loads(context_json or "{}")
+        elif isinstance(context_json, dict):
+            ctx = context_json.copy()
+        else:
+            ctx = {str(k): context_json.get(k) for k in context_json.keySet().toArray()}
+        import inspect
         try:
-            data.on_click(ctx)
-        except TypeError:
-            data.on_click()
+            params = inspect.signature(callback).parameters
+        except (TypeError, ValueError):
+            params = None
+        with client_utils.account_scope(ctx.get("account")):
+            callback() if params == {} else callback(ctx)
         return json.dumps({"ok": True})
     except Exception as e:
         android_utils.log("[%s] menu item %s error:\n%s" % (plugin_id, item_id, traceback.format_exc()))
