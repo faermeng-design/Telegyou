@@ -7,7 +7,7 @@ sys.path.insert(0,'mod')
 from _ascii import install,to_ascii
 root=Path('TMessagesProj/src/main')
 ui=root/'java/org/telegram/ui'
-for name in ['TelegyouUpdater','TelegyouUpdateAdmin']:
+for name in ['TelegyouUpdater','TelegyouUpdateAdmin','TelegyouCatalogControl']:
     install(name+'.java',str(ui)+'/')
 def replace(p,old,new):
     s=p.read_text()
@@ -15,7 +15,9 @@ def replace(p,old,new):
     if s.count(old)!=1: raise ValueError((p,old))
     p.write_text(s.replace(old,new))
 anchor='        EditText filter = new EditText(getParentActivity());'
-replace(ui/'TelegyouOwnerFragment.java',anchor,to_ascii('''        content.addView(button(getParentActivity(), "Управление обновлениями",
+replace(ui/'TelegyouOwnerFragment.java',anchor,to_ascii('''        content.addView(button(getParentActivity(), "Доступ к каталогу Kangel",
+                () -> TelegyouCatalogControl.open(getParentActivity())), lp(8));
+        content.addView(button(getParentActivity(), "Управление обновлениями",
                 () -> presentFragment(new TelegyouUpdateAdmin())), lp(8));
 ''')+anchor)
 replace(ui/'ChatActivity.java','int custom = org.telegram.messenger.TelegyouColors.chatBackground();',"""int custom = (themeDelegate.wallpaper != null || (Theme.getCurrentTheme()!=null && Theme.getCurrentTheme().overrideWallpaper!=null)) ? 0 : org.telegram.messenger.TelegyouColors.chatBackground();""")

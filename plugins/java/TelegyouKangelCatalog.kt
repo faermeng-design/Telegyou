@@ -1,6 +1,7 @@
 package org.telegram.messenger
 
 import android.app.Activity
+import org.telegram.ui.TelegyouCatalogControl
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
@@ -61,6 +62,7 @@ object TelegyouKangelCatalog {
     private fun connection(url: String, etag: String? = null): HttpURLConnection {
         var current = url
         repeat(4) {
+            check(!TelegyouCatalogControl.blocked)
             require(allowed(current))
             val c = URL(current).openConnection() as HttpURLConnection
             c.connectTimeout = 12000
@@ -84,6 +86,7 @@ object TelegyouKangelCatalog {
             val output = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(16384)
             while(true) {
+                check(!TelegyouCatalogControl.blocked)
                 val n = input.read(buffer)
                 if(n < 0) break
                 require(output.size() + n <= LIMIT)
@@ -135,7 +138,7 @@ object TelegyouKangelCatalog {
         if(!busy.compareAndSet(false,true)) { toast(a,"Каталог уже загружается"); return }
         toast(a,"Загрузка каталога Kangel…")
         worker.execute {
-            val result=runCatching { load(a) }
+            val result=runCatching { check(TelegyouCatalogControl.allowed()); load(a) }
             main.post {
                 busy.set(false)
                 if(a.isFinishing || a.isDestroyed) return@post
@@ -210,22 +213,47 @@ object TelegyouKangelCatalog {
             override fun onNothingSelected(p:android.widget.AdapterView<*>?) {}
             override fun onItemSelected(p:android.widget.AdapterView<*>?,v:android.view.View?,pos:Int,id:Long) { page=40; render() }
         }
-        AlertDialog.Builder(a).setTitle("Каталог Kangel · Telegyou").setView(panel)
+        val dialog = AlertDialog.Builder(a).setTitle("Каталог Kangel · Telegyou").setView(panel)
             .setPositiveButton("Закрыть",null).setNeutralButton("Другие каталоги") { _,_ -> TelegyouCatalog.openRepositories(a) }.show()
+        val poll = object: Runnable {
+            override fun run() {
+                if(!dialog.isShowing || a.isFinishing || a.isDestroyed) return
+                worker.execute {
+                    val allowed=TelegyouCatalogControl.allowed()
+                    main.post {
+                        if(!dialog.isShowing) return@post
+                        if(!allowed) { dialog.dismiss(); toast(a,"Каталог временно отключён владельцем или недоступен") }
+                        else main.postDelayed(this,60000)
+                    }
+                }
+            }
+        }
+        main.postDelayed(poll,60000)
+        dialog.setOnDismissListener { main.removeCallbacks(poll) }
         render()
     }
     private fun detail(a:Activity,e:Entry) {
-        AlertDialog.Builder(a).setTitle(e.name)
+        val details = AlertDialog.Builder(a).setTitle(e.name)
             .setMessage("${e.author} · ${e.version}\n\n"+android.text.Html.fromHtml(e.description,android.text.Html.FROM_HTML_MODE_LEGACY).toString()+
                 "\n\nИсточник — Kangel Plugins-Store. Совместимость с Telegyou зависит от плагина. После установки включайте только плагины, которым доверяете.")
             .setPositiveButton("Скачать") { _,_ -> download(a,e) }
             .setNegativeButton("Отмена",null).show()
+        val check = object:Runnable {
+            override fun run() {
+                if(!details.isShowing || a.isFinishing || a.isDestroyed)return
+                if(TelegyouCatalogControl.blocked) { details.dismiss(); return }
+                main.postDelayed(this,1000)
+            }
+        }
+        main.postDelayed(check,1000)
+        details.setOnDismissListener { main.removeCallbacks(check) }
     }
     private fun download(a:Activity,e:Entry) {
         if(!busy.compareAndSet(false,true)) { toast(a,"Дождитесь текущей загрузки"); return }
         toast(a,"Загрузка и проверка файла…")
         worker.execute {
             val result=runCatching {
+                check(TelegyouCatalogControl.allowed())
                 val fallback = if(e.url.startsWith("$SOURCE/raw/branch/main/"))
                     "https://raw.githubusercontent.com/Kangel-Plugins/Plugins-Store/main/" + e.url.substringAfter("$SOURCE/raw/branch/main/")
                     else e.url
