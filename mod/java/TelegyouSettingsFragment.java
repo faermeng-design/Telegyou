@@ -258,7 +258,11 @@ public class TelegyouSettingsFragment extends TelegyouPage {
                 presentFragment(new TelegyouPluginsFragment());
             }
         });
-        list.addView(row2(c, g7, g8));
+        if (org.telegram.messenger.TelegyouPluginOpen.available()) {
+            list.addView(row2(c,g7,g8));
+        } else {
+            list.addView(g7,TelegyouUi.matchWrap());
+        }
 
         // Keep these entries in the canonical settings source: later modules install
         // this file over the earlier generated fragment.

@@ -78,6 +78,7 @@ public class TelegyouDeepLink {
                 dst = new TelegyouProxyFragment();
                 break;
             case "plugins":
+                if(!org.telegram.messenger.TelegyouPluginOpen.available())return;
                 dst = new TelegyouPluginsFragment();
                 break;
             case "badges":

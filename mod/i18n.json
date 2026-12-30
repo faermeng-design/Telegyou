@@ -4174,5 +4174,9 @@
  "Уведомления. Включённая фоновая служба теперь восстанавливает соединение при обрыве транспорта.": [
   "Notifications. The enabled background service now reconnects after a transport disconnect.",
   "Сповіщення. Увімкнена фонова служба тепер відновлює з’єднання після обриву транспорту."
+ ],
+ "Плагины. Встроен каталог Kangel Plugins-Store с поиском, категориями и проверкой SHA-256. В панели владельца можно включать и отключать каталог. Проверки состояния кешируются. В обычной версии меню плагинов скрыто.": [
+  "Plugins. The Kangel Plugins-Store catalog includes search, categories and SHA-256 verification. The owner can enable or disable it. Status checks are cached. The standard version hides the plugin menu.",
+  "Плагіни. Вбудовано каталог Kangel Plugins-Store з пошуком, категоріями та перевіркою SHA-256. Власник може вмикати й вимикати каталог. Перевірки стану кешуються. У звичайній версії меню плагінів приховано."
  ]
 }

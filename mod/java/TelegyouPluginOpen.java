@@ -9,6 +9,20 @@ import java.io.File;
  * Плагины — разработка команды exteraGram (exteraSquad). Работают в версии «Telegyou + плагины».
  */
 public class TelegyouPluginOpen {
+    private static volatile Boolean engineAvailable;
+    public static boolean available() {
+        Boolean result=engineAvailable;
+        if(result==null) {
+            try {
+                // Check the build without initializing Python, native hooks or the plugin worker.
+                Class.forName("org.telegram.messenger.TelegyouPlugins",false,TelegyouPluginOpen.class.getClassLoader());
+                result=true;
+            } catch (ClassNotFoundException | LinkageError missing) { result=false; }
+            engineAvailable=result;
+        }
+        return result;
+    }
+
 
     public static boolean isPlugin(String name) {
         if (name == null) {

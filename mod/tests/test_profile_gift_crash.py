@@ -36,3 +36,26 @@ class Test {
   assert t.getLastEmojisHash()==0;
  }
 }""")
+
+    def test_gifts_load_skips_incomplete_rows(self):
+        src=(ROOT/'TMessagesProj/src/main/java/org/telegram/ui/Stars/StarsController.java').read_text()
+        method=src[src.index('        private void addValidGifts'):src.index('        public void cancel()',src.index('        private void addValidGifts'))]
+        run_java("""
+import java.util.*;
+class Test {
+ static class TL_stars {
+  static class StarGift {}
+  static class SavedStarGift { StarGift gift; SavedStarGift(StarGift value){gift=value;} }
+ }
+ final ArrayList<TL_stars.SavedStarGift> gifts=new ArrayList<>();
+""" + method + """
+ public static void main(String[] args) {
+  Test t=new Test();
+  TL_stars.SavedStarGift good=new TL_stars.SavedStarGift(new TL_stars.StarGift());
+  t.addValidGifts(null);
+  t.addValidGifts(Arrays.asList(null,new TL_stars.SavedStarGift(null),good));
+  assert t.gifts.size()==1 && t.gifts.get(0)==good;
+  t.addValidGifts(Collections.emptyList());
+  assert t.gifts.size()==1;
+ }
+}""")

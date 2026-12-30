@@ -3,7 +3,7 @@ function openSettingsSearch() {
   const modal = document.getElementById('settings-search');
   const input = modal.querySelector('input');
   const list = modal.querySelector('.search-results');
-  const entries = [
+  let entries = [
     ['Что нового', 'release', 'обновление версия 4.1.0'],
     ['Экспорт и импорт настроек', 'settingsBackup', 'копия восстановить перенос файл telegram backup restore'],
     ['Дизайн','design','внешний вид стиль и чаты оформление интерфейс эффекты design appearance'],
@@ -63,6 +63,7 @@ function openSettingsSearch() {
   ];
   // Additional rows generated from the shipped controls during packaging.
   /* hub-search-index */
+  if (!telegyouHasPlugins()) entries=entries.filter(entry=>entry[1]!=='plugins');
   if (state.isOwner) entries.push(['Значки', 'badges']);
   const normalize = text => String(text).toLowerCase().replace(/ё/g,'е').replace(/м3/g,'m3').replace(/[«»…·—–]/g," ").replace(/[^a-z0-9а-яіїєґ\u00c0-\uffff]+/gi,' ').trim();
   const rows = entries.map(([title, route, tags = '']) => {
