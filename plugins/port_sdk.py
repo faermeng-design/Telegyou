@@ -9,12 +9,21 @@ sdk = source / 'plugins-pysdk/src'
 for name in ('android_utils', 'log_utils', 'hook_utils', 'extera_utils/classes', 'extera_utils/lifecycle',
              'extera_utils/get_caller', 'extera_utils/metadata_parser',
              'extera_utils/text_formatting', 'markdown_utils', 'ui/alert',
-             'ui/bulletin', 'ui/settings', 'client_utils', 'elyxcore/assets'):
+             'ui/bulletin', 'ui/settings', 'client_utils', 'elyxcore/assets',
+             'elyxcore/utils', 'elyxcore/localization', 'elyxcore/__init__'):
     target = app / 'python' / (name + '.py')
     target.parent.mkdir(parents=True, exist_ok=True)
     code = (sdk / (name + '.py')).read_text()
     code = code.replace('import _sdk_version\n_sdk_version.Z.c()', '# Telegyou uses the bundled SDK.')
     code = code.replace('from _sdk_version import X', '# Telegyou includes the modern ClassProxy API.').replace('X.BUILD_VERSION >= 66690', 'True')
+    if name == 'elyxcore/localization':
+        # The unused UI imports reference classes specific to the exteraGram app.
+        code = code[:code.index('from androidx.core')] + code[code.index('import plugin_settings'):]
+    if name == 'elyxcore/__init__':
+        code = code.replace('from elyxcore.settings import SettingsController',
+                            'from plugin_settings import SettingsController')
+        code = code[:code.index('def get_environment')] + code[code.index('__all__ ='):code.index('def _public_api')]
+        code = code.replace('    "get_environment",', '').replace('    "import_module",', '')
     if name == 'android_utils':
         code = code.replace("from com.exteragram.messenger.utils import AppUtils",
                             "from android.util import Log\nfrom collections import deque\n_LOG = deque(maxlen=300)")
@@ -24,7 +33,7 @@ for name in ('android_utils', 'log_utils', 'hook_utils', 'extera_utils/classes',
         code = code.replace('    default: bool\n', '    default: bool = False\n')
         code += '\nCheckBox = Checkbox = Switch\n'
     if name == 'client_utils':
-        code = code.replace('watchdog = controller.watchdog', 'watchdog = getattr(controller, "watchdog", None)')
+        code = code.replace('call_info, plugin_id = get_plugin_id(fn)', 'scope = capture_scope(fn)\n            plugin_id = scope.plugin_id if scope else get_plugin_id(fn)[1]')
         code = code.replace('field = Utilities.getClass()', 'if queue_name == PLUGINS_QUEUE:\n            return PluginsController.getInstance().pluginsQueue\n        field = Utilities.getClass()')
     compile(code, name, 'exec')
     target.write_text(code)
@@ -44,6 +53,7 @@ if 'com.exteragram.hook:hook-core' not in gradle.read_text():
     with gradle.open('a') as f:
         f.write("""
 dependencies {
+    implementation 'androidx.core:core:1.16.0'
     implementation 'com.exteragram.hook:hook-core:1.0.0'
     implementation 'com.exteragram.hook.thirdparty:lsplant:6.4-extera.8'
     implementation 'com.bytedance.android:shadowhook:2.0.1'

@@ -18,7 +18,7 @@ try:
     from extera_utils import lifecycle
 except ImportError:
     lifecycle = None
-from elyx_resources import Assets, Strings
+from elyx_resources import Asset, Assets, Strings
 
 _loaded = {}  # id -> (module, instance)
 _managed_paths = set()
@@ -151,7 +151,8 @@ def _finish(module, meta, pid):
         base_plugin.BasePlugin.__init__(inst)
     inst.id = pid
     from log_utils import get_logger
-    inst.logger = get_logger(pid)
+    if not hasattr(inst, "logger"):
+        inst.logger = get_logger(pid)
     inst.name = str(meta.get("name", pid))
     inst.description = str(meta.get("description", ""))
     inst.author = str(meta.get("author", ""))
@@ -397,6 +398,32 @@ def _load_elyx(root, refmap, meta, entry):
     elyx.metainfo = dict(meta)
     elyx.settings = plugin_settings.SettingsController(pid)
     elyx.root = root
+    elyx.Asset, elyx.Assets, elyx.Strings = Asset, Assets, Strings
+    elyx.SettingsController = plugin_settings.SettingsController
+    if lifecycle is not None:
+        import elyxcore
+        for symbol in elyxcore.__all__:
+            setattr(elyx, symbol, getattr(elyxcore, symbol))
+        if elyx.assets.dir_path.is_dir():
+            elyx.assets = elyx.Assets(elyx.assets.dir_path)
+        elyx.strings = elyx.Strings(elyx.strings.all_strings)
+
+    def environment():
+        return {k: getattr(elyx, k) for k in ("settings", "refmap", "metainfo", "assets", "strings")}
+
+    def import_module(target, package=None):
+        from importlib import import_module as load
+        if target.startswith("."):
+            return load(target, package or name)
+        first = target.split(".")[0]
+        if first.isidentifier() and any(
+                os.path.exists(os.path.join(folder, first + suffix))
+                for folder in module.__path__ for suffix in ("", ".py", ".pyc")):
+            return load("." + target, name)
+        return load(target, package)
+
+    elyx.get_environment = environment
+    elyx.import_module = import_module
 
     # A module-level alias in sys.modules would point every late import at the last package.
     def package_import(name, globals=None, locals=None, fromlist=(), level=0):
@@ -853,6 +880,11 @@ def dispatch_event(kind, name, account, pair):
         for _, pid, plugin in sorted(handlers):
             if plugin.stop_event.is_set():
                 continue
+            watchdog = None
+            if lifecycle:
+                from com.exteragram.messenger.plugins import PluginsController
+                watchdog = PluginsController.getInstance().watchdog
+                watchdog.onPluginExecutionStarted(pid)
             try:
                 if kind == "send_message":
                     result = plugin.on_send_message_hook(account, pair[0])
@@ -882,6 +914,11 @@ def dispatch_event(kind, name, account, pair):
                         return
             except BaseException:
                 android_utils.log("[%s] %s: %s" % (pid, method, traceback.format_exc()))
+
+            finally:
+                if watchdog is not None:
+                    watchdog.onPluginExecutionFinished(pid)
+
 
 def custom_setting(pid, path, index, host):
     from com.exteragram.messenger.plugins import PluginsController

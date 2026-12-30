@@ -1,6 +1,7 @@
 package com.exteragram.messenger.plugins;
 
 import android.widget.Toast;
+import com.exteragram.messenger.plugins.utils.PluginsWatchdog;
 import java.io.File;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -20,6 +21,7 @@ import org.telegram.ui.TelegyouPluginsFragment;
 /** Compatibility entry point for exteraGram plugins. Telegyou owns the registry. */
 public final class PluginsController {
     private static final PluginsController INSTANCE = new PluginsController();
+    public final PluginsWatchdog watchdog = new PluginsWatchdog();
     public volatile Map<String, Plugin> plugins = Collections.emptyMap();
 
     public final org.telegram.messenger.DispatchQueue pluginsQueue = new org.telegram.messenger.DispatchQueue("pluginsQueue");
@@ -39,6 +41,13 @@ public final class PluginsController {
             if (!snapshot.containsKey(info.id)) snapshot.put(info.id, new Plugin(info));
         }
         plugins = Collections.unmodifiableMap(snapshot);
+        for (Plugin plugin : plugins.values()) {
+            if (plugin.isEnabled()) {
+                watchdog.start();
+                return;
+            }
+        }
+        watchdog.stop();
     }
 
     public String getPluginPath(String id) {

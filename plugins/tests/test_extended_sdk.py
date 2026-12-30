@@ -49,7 +49,9 @@ class Plugin(BasePlugin):
         settings["count"] = settings("count", 0) + 1
 
     def identify(self):
-        from elyx import assets, strings
+        from elyx import assets, strings, get_environment, import_module
+        assert get_environment()["assets"] is assets
+        assert import_module("helper").name == name
         return name, late(), strings("title",name,locale="fr")
 ''')
         for count in [1, 2]:

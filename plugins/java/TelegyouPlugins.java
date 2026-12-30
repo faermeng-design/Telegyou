@@ -984,4 +984,61 @@ public class TelegyouPlugins {
             android.widget.Toast.makeText(context, err, android.widget.Toast.LENGTH_SHORT).show();
         }
     }
+    private static java.util.HashMap<String, Object> menuContext(org.telegram.ui.ActionBar.BaseFragment host) {
+        java.util.HashMap<String, Object> data = new java.util.HashMap<>();
+        data.put("account", host.getCurrentAccount());
+        data.put("context", host.getParentActivity());
+        data.put("fragment", host);
+        return data;
+    }
+
+    public static void populateMain(org.telegram.ui.DialogsActivity host, org.telegram.ui.Components.ItemOptions options) {
+        if (!hasActivePlugins || loading || !canRun() || host.getParentActivity() == null) return;
+        java.util.HashMap<String, Object> data = menuContext(host);
+        // Telegram's tabbed layout has no drawer, so both groups live in the main menu.
+        for (String type : new String[]{"MAIN_MENU", "DRAWER_MENU"}) {
+            for (MenuItem item : getMenuItems(type, data)) {
+                options.add(R.drawable.settings_plugins, item.text, item.subtext.isEmpty() ? null : item.subtext,
+                    () -> runMenuAction(host.getParentActivity(), item, data, false, null));
+            }
+        }
+    }
+
+    public static void populateActions(org.telegram.ui.ActionBar.BaseFragment host,
+            org.telegram.ui.ActionBar.ActionBarMenuItem menu, String type, long dialogId,
+            ArrayList<android.view.View> rows) {
+        for (android.view.View row : rows) {
+            if (row.getParent() instanceof android.view.ViewGroup) {
+                ((android.view.ViewGroup) row.getParent()).removeView(row);
+            }
+        }
+        rows.clear();
+        Context c = host.getParentActivity();
+        if (!hasActivePlugins || loading || !canRun() || c == null) return;
+        java.util.HashMap<String, Object> data = menuContext(host);
+        data.put("dialog_id", dialogId);
+        if (DialogObject.isUserDialog(dialogId)) {
+            data.put("userId", dialogId);
+            data.put("user", host.getMessagesController().getUser(dialogId));
+            data.put("userFull", host.getMessagesController().getUserFull(dialogId));
+        } else if (DialogObject.isChatDialog(dialogId)) {
+            data.put("chatId", -dialogId);
+            data.put("chat", host.getMessagesController().getChat(-dialogId));
+            data.put("chatFull", host.getMessagesController().getChatFull(-dialogId));
+        }
+        data.values().removeAll(java.util.Collections.singleton(null));
+        for (MenuItem item : getMenuItems(type, data)) {
+            org.telegram.ui.ActionBar.ActionBarMenuSubItem cell =
+                new org.telegram.ui.ActionBar.ActionBarMenuSubItem(c, false, false, host.getResourceProvider());
+            cell.setTextAndIcon(item.text, R.drawable.settings_plugins);
+            if (!item.subtext.isEmpty()) cell.setSubtext(item.subtext);
+            cell.setOnClickListener(v -> runMenuAction(c, item, data, false, menu::closeSubMenu));
+            if (item.longClick) cell.setOnLongClickListener(v -> {
+                runMenuAction(c, item, data, true, menu::closeSubMenu);
+                return true;
+            });
+            menu.addSubItem(cell, android.view.ViewGroup.LayoutParams.MATCH_PARENT, AndroidUtilities.dp(48));
+            rows.add(cell);
+        }
+    }
 }

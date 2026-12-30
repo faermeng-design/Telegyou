@@ -22,8 +22,9 @@ A = "TMessagesProj_App/src/main/java/org/telegram/messenger/"
 C = "TMessagesProj/src/main/java/com/exteragram/messenger/plugins/"
 UI = C + "ui/components/"
 os.makedirs(A, exist_ok=True)
+os.makedirs(C + "utils", exist_ok=True)
 os.makedirs(UI + "templates", exist_ok=True)
-for src, dst in [("UniversalFragment.java", UI + "templates/"), ("PluginCell.java", UI),
+for src, dst in [("PluginsWatchdog.java", C + "utils/"), ("UniversalFragment.java", UI + "templates/"), ("PluginCell.java", UI),
                  ("PluginCellDelegate.java", UI), ("PluginSettingsActivity.java", C + "ui/"),
                  ("Plugin.java", C), ("PluginsController.java", C), ("TelegyouPython.java", A), ("TelegyouPlugins.java", M + "messenger/"),
                  ("TelegyouPluginsFragment.java", M + "ui/")]:

@@ -41,3 +41,25 @@ patch('messenger/MessagesController',[
             TLRPC.Update baseUpdate = TelegyouPlugins.event("on_update", incomingUpdate.getClass().getSimpleName(), currentAccount, incomingUpdate, TLRPC.Update.class);
             if (baseUpdate == null) continue;''')])
 PY
+
+python3 - <<'PY'
+from pathlib import Path
+for fragment, button, kind in [('ChatActivity','headerItem','CHAT'), ('ProfileActivity','otherItem','PROFILE')]:
+    path = Path('TMessagesProj/src/main/java/org/telegram/ui', fragment + '.java')
+    s = path.read_text()
+    if 'TelegyouPlugins.populateActions' in s: continue
+    start = s.index(button + '.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {')
+    pos = s.index('public void onShowSubMenu() {', start)
+    end = s.index('\n',pos)
+    s = s[:s.rindex('@Override',start,pos)] + '''private final java.util.ArrayList<android.view.View> pluginRows = new java.util.ArrayList<>();
+                @Override
+                ''' + s[pos:end] + f'''
+                    org.telegram.messenger.TelegyouPlugins.populateActions({fragment}.this, {button}, "{kind}_ACTION_MENU", {fragment}.this.getDialogId(), pluginRows);''' + s[end:]
+    path.write_text(s)
+path = Path('TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java')
+s = path.read_text()
+anchor = '        final boolean isCurrentThemeDark;'
+if 'TelegyouPlugins.populateMain' not in s:
+    assert s.count(anchor)==1
+    path.write_text(s.replace(anchor,'        org.telegram.messenger.TelegyouPlugins.populateMain(this, io);\n'+anchor))
+PY

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(sys.argv[1]) / 'plugins-pysdk/tests'))
 import stubs
-stubs.install()
+stubs.install("PIL", "requests", "yaml")
 sys.path.remove(str(stubs.SRC))
 app = Path("TMessagesProj_App/src/main")
 sys.path.insert(0, str(app / "python"))
@@ -24,6 +24,7 @@ for key in ("START", "STOP", "PAUSE", "RESUME"):
 plugins.PluginsConstants = constants
 
 import telegyou_plugins as loader
+import elyxcore
 import ui.alert
 import ui.bulletin
 

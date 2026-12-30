@@ -37,5 +37,6 @@ public final class Plugin {
     public String getAuthor() { return info.author; }
     public String getDescription() { return info.description; }
     public String getIcon() { return info.icon; }
+    public boolean isNotResponding() { return PluginsController.getInstance().watchdog.isNotResponding(info.id); }
     public boolean isEnabled() { return info.enabled; }
 }
