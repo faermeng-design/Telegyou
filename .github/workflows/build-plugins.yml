@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   workflow_call:
   push:
-    branches: [plugins, 'feature/5.0.0-plugins']
+    branches: [plugins]
     paths: ['plugins/**', '.github/workflows/build-plugins.yml']
 
 jobs:

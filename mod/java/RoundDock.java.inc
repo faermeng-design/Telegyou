@@ -37,9 +37,8 @@
         rateButton=roundLabel("FPS",13);
         dockAdd(tools,zoomButton,64,48,5);
         dockAdd(tools,rateButton,82,48,5);
-        ((LinearLayout.LayoutParams)rateButton.getLayoutParams()).topMargin=dp(6);
-        tools.getLayoutParams().height=dp(54);
-        tools.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+        tools.getLayoutParams().height=dp(48);
+        tools.setGravity(Gravity.CENTER);
         zoomButton.setOnClickListener(v->{
             if(session==null||capabilities==null)return;
             float max=capabilities.getMaximumZoomRatio();
@@ -93,7 +92,7 @@
         LinearLayout actions=new LinearLayout(context);
         actions.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams bottom=new LinearLayout.LayoutParams(-1,dp(56));
-        bottom.topMargin=dp(6);
+        bottom.topMargin=dp(12);
         buttonsLayout.addView(actions,bottom);
         android.widget.TextView cancel=roundLabel("×",28);
         cancel.setContentDescription(org.telegram.messenger.TelegyouLang.t("Отмена"));

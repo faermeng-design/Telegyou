@@ -1,7 +1,7 @@
 name: Build Telegyou
 on:
   push:
-    branches: [master, feature/plugins-7391]
+    branches: [master, feature/plugins-7391, feature/5.0.0-plugins]
   pull_request:
     branches: [master]
   workflow_dispatch:
