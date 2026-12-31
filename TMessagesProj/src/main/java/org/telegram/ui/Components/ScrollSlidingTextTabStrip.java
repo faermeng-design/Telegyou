@@ -82,6 +82,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
     private int selectedTabId = -1;
     private int allTextWidth;
 
+    private final android.graphics.Paint expressiveTabPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     private int indicatorX;
     private int indicatorWidth;
 
@@ -770,7 +771,16 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                 getPaddingLeft() + (int) r - dp(4),
                 height - getPaddingBottom() - dp(4)
             );
-            selectorDrawable.draw(canvas);
+            if (tabLineColorKey == Theme.key_profile_tabSelectedLine && org.telegram.messenger.TelegyouExpressive.design()) {
+                expressiveTabPaint.setColor(org.telegram.messenger.TelegyouExpressive.m3Accent(Theme.isCurrentThemeDark()));
+                expressiveTabPaint.setAlpha((int)(255 * tabsContainer.getAlpha()));
+                float left = getPaddingLeft() + l + dp(8);
+                float right = getPaddingLeft() + r - dp(8);
+                float bottom = height - getPaddingBottom() - dp(2);
+                if (right > left) canvas.drawRoundRect(left, bottom - dp(3), right, bottom, dp(2), dp(2), expressiveTabPaint);
+            } else {
+                selectorDrawable.draw(canvas);
+            }
             selectorDrawable.setAlpha(wasAlpha);
 
             return result;

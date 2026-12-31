@@ -27,7 +27,14 @@ change(marker, """      <div class="grid-2">
         </button>
       </div>
 """ + marker)
+s=s.replace('<strong>4.1.0</strong>', '<strong>5.0.0</strong>')
 change("</head>", """<style>
+#serverCountCard { flex-wrap:nowrap; gap:6px; justify-content:space-between; max-width:100%; box-sizing:border-box }
+#serverCountCard .server-count-caption { flex:1 1 auto; min-width:0; overflow-wrap:anywhere }
+#serverCountValue { white-space:nowrap; flex:none; font-size:clamp(16px,5vw,24px); overflow-wrap:normal }
+#screen .grid-2 { grid-template-columns:repeat(2,minmax(0,1fr)) }
+#screen .tile-card { min-width:0; overflow-wrap:anywhere }
+@media(max-width:320px){#screen .grid-2 {grid-template-columns:minmax(0,1fr)}}
 #screen button.tile-card { font:inherit; text-align:start; color:var(--text); align-items:flex-start; width:100% }
 #screen button.tile-card span { display:block }
 #screen button.tile-card .icon-badge { display:grid; place-items:center; margin:0 0 10px }
@@ -48,7 +55,7 @@ change("""onclick="toggleKey('${k}')\"""", """role="switch" aria-checked="${!!st
 change("  saveState();\n  render();\n}\n\nfunction switchTab", "  saveState();\n  updateSettingsSwitches();\n}\n\nfunction switchTab")
 build = int(next(line.split("=")[1] for line in Path("gradle.properties").read_text().splitlines()
                  if line.startswith("APP_VERSION_CODE=")))
-change("Telegyou · 3.9.2", f"Telegyou · 3.9.2 ({build})")
+change("Telegyou · 4.1.0", f"Telegyou · 5.0.0 ({build})")
 # Avoid repeated synchronous WebView-to-Java calls for the same setting labels.
 change("function T(s) {", """var labelCache;
 function T(s) {""")
@@ -84,3 +91,4 @@ change('''<div class="card row-card" onclick="nativeOpen('proxy')">''', '''<butt
       <div class="card row-card" onclick="nativeOpen('proxy')">''')
 p.write_text(s)
 PY
+

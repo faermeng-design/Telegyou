@@ -1,7 +1,5 @@
 #!/bin/bash
-# Telegyou: система квестов и инвентаря косметики.
-# Устанавливает TelegyouQuests и подключает подсчёт действий для автоматических квестов.
-# Anchors адаптированы под код сборки telegyou-v2 (без streak-хуков).
+# Server-authoritative quest event hooks. Progress, completion and rewards are stored by Supabase.
 set -e
 python3 - <<'PY'
 import sys
@@ -10,46 +8,52 @@ from _ascii import install
 
 B = "TMessagesProj/src/main/java/org/telegram/"
 install("TelegyouQuests.java", B + "messenger/")
-print("quests: TelegyouQuests установлен")
+install("TelegyouTestQuest.java", B + "ui/")
+print("quests: server-backed engine installed")
 
-# ---------- 1. Отправка моего сообщения (SendMessagesHelper.sendMessage) ----------
+# Count only new sends. Telegram identifiers never enter the quest API.
 p = B + "messenger/SendMessagesHelper.java"
 s = open(p, encoding="utf-8").read()
 if "TelegyouQuests.count(0)" in s:
-    print("quests: отправка уже подключена")
+    print("quests: outgoing events already connected")
 else:
-    a = "        long peer = sendMessageParams.peer;\n"
-    if s.count(a) == 1:
-        hook = a
-        hook += "        try { if (peer > 0 && !DialogObject.isEncryptedDialog(peer)) { org.telegram.messenger.TelegyouQuests.count(0); org.telegram.messenger.TelegyouQuests.countTotal(); } } catch (Throwable ignored) {}\n"
-        s = s.replace(a, hook, 1)
+    anchor = "        MessageObject retryMessageObject = sendMessageParams.retryMessageObject;\n"
+    hook = anchor + (
+        "        try { if (currentAccount == UserConfig.selectedAccount && retryMessageObject == null && peer > 0 && !DialogObject.isEncryptedDialog(peer)) {\n"
+        "            org.telegram.messenger.TelegyouQuests.count(0);\n"
+        "            org.telegram.messenger.TelegyouQuests.countTotal();\n"
+        "        } } catch (Throwable ignored) {}\n"
+    )
+    if s.count(anchor) == 1:
+        s = s.replace(anchor, hook, 1)
         open(p, "w", encoding="utf-8").write(s)
-        print("quests: отправка подключена")
+        print("quests: outgoing events connected")
     else:
-        print("WARNING quests: место отправки не найдено однозначно")
+        print("WARNING quests: outgoing message hook not found uniquely")
 
-# ---------- 2. Получение сообщения (MessagesController.processUpdates, newMessage) ----------
+# Count received messages without forwarding message objects or identifiers.
 p = B + "messenger/MessagesController.java"
 s = open(p, encoding="utf-8").read()
 if "TelegyouQuests.count(1)" in s:
-    print("quests: получение уже подключено")
+    print("quests: incoming events already connected")
 else:
-    a = ("                if (message instanceof TLRPC.TL_messageEmpty) {\n"
-         "                    continue;\n"
-         "                }\n"
-         "                if (newMessageCallback != null && newMessageCallback.onMessageReceived(message)) {\n")
-    if s.count(a) == 1:
-        ins = ("                if (message instanceof TLRPC.TL_messageEmpty) {\n"
-               "                    continue;\n"
-               "                }\n"
-               "                try { if (!message.out && message.peer_id != null && message.peer_id.user_id != 0 && !DialogObject.isEncryptedDialog(message.dialog_id)) { org.telegram.messenger.TelegyouQuests.count(1); org.telegram.messenger.TelegyouQuests.countTotal(); } } catch (Throwable ignored) {}\n"
-               "                if (newMessageCallback != null && newMessageCallback.onMessageReceived(message)) {\n")
-        s = s.replace(a, ins, 1)
+    anchor = ("                if (message instanceof TLRPC.TL_messageEmpty) {\n"
+              "                    continue;\n"
+              "                }\n"
+              "                if (newMessageCallback != null && newMessageCallback.onMessageReceived(message)) {\n")
+    hook = ("                if (message instanceof TLRPC.TL_messageEmpty) {\n"
+            "                    continue;\n"
+            "                }\n"
+            "                try { if (currentAccount == UserConfig.selectedAccount && !message.out && message.peer_id != null && message.peer_id.user_id != 0 && !DialogObject.isEncryptedDialog(message.dialog_id)) {\n"
+            "                    org.telegram.messenger.TelegyouQuests.count(1);\n"
+            "                    org.telegram.messenger.TelegyouQuests.countTotal();\n"
+            "                } } catch (Throwable ignored) {}\n"
+            "                if (newMessageCallback != null && newMessageCallback.onMessageReceived(message)) {\n")
+    if s.count(anchor) == 1:
+        s = s.replace(anchor, hook, 1)
         open(p, "w", encoding="utf-8").write(s)
-        print("quests: получение подключено")
+        print("quests: incoming events connected")
     else:
-        print("WARNING quests: место получения не найдено однозначно")
-
-print("Telegyou quests: подсчёт действий подключён")
+        print("WARNING quests: incoming message hook not found uniquely")
 PY
-echo "quests: готово"
+echo "quests: server event hooks ready"

@@ -133,7 +133,7 @@ public class TelegyouProxyFragment extends TelegyouPage {
         String l = s.toLowerCase();
         boolean host = l.startsWith("https://t.me/") || l.startsWith("https://telegram.me/");
         boolean kind = l.contains("/proxy?") || l.contains("/socks?") || l.contains("/webproxy?");
-        return host && kind && l.contains("server=");
+        return host && kind && ProxySettings.fromUri(Uri.parse(s)) != null;
     }
 
     private static String hostOf(String link) {

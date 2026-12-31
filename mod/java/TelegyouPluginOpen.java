@@ -9,6 +9,20 @@ import java.io.File;
  * Плагины — разработка команды exteraGram (exteraSquad). Работают в версии «Telegyou + плагины».
  */
 public class TelegyouPluginOpen {
+    private static volatile Boolean engineAvailable;
+    public static boolean available() {
+        Boolean result=engineAvailable;
+        if(result==null) {
+            try {
+                // Check the build without initializing Python, native hooks or the plugin worker.
+                Class.forName("org.telegram.messenger.TelegyouPlugins",false,TelegyouPluginOpen.class.getClassLoader());
+                result=true;
+            } catch (ClassNotFoundException | LinkageError missing) { result=false; }
+            engineAvailable=result;
+        }
+        return result;
+    }
+
 
     public static boolean isPlugin(String name) {
         if (name == null) {
@@ -40,7 +54,24 @@ public class TelegyouPluginOpen {
 
     /** Подпись для файла в чате: «🧩 Плагин». */
     public static CharSequence label(CharSequence info, android.graphics.Paint.FontMetricsInt fm) {
-        return Emoji.replaceEmoji("\uD83E\uDDE9 " + TelegyouLang.t("Плагин") + " \u00b7 " + info, fm, false);
+        String title=TelegyouLang.t("Плагин").toUpperCase(java.util.Locale.getDefault());
+        android.text.SpannableStringBuilder tag=new android.text.SpannableStringBuilder(title+"  ·  "+info);
+        tag.setSpan(new android.text.style.ReplacementSpan(){
+            @Override public int getSize(android.graphics.Paint paint,CharSequence text,int start,int end,android.graphics.Paint.FontMetricsInt metrics){
+                android.graphics.Paint bold=new android.graphics.Paint(paint);
+                bold.setFakeBoldText(true);
+                return (int)Math.ceil(bold.measureText(title))+AndroidUtilities.dp(14);
+            }
+            @Override public void draw(android.graphics.Canvas c,CharSequence text,int start,int end,float x,int top,int y,int bottom,android.graphics.Paint paint){
+                android.graphics.Paint p=new android.graphics.Paint(paint);
+                p.setColor(0xffeaddff);
+                float radius=AndroidUtilities.dp(7);
+                c.drawRoundRect(x,top,x+getSize(paint,text,start,end,null),bottom,radius,radius,p);
+                p.setColor(0xff381e72);p.setFakeBoldText(true);
+                c.drawText(title,x+AndroidUtilities.dp(7),y,p);
+            }
+        },0,title.length(),android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return tag;
     }
 
     public static boolean open(Activity a, File f, String name) {

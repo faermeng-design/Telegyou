@@ -4,7 +4,6 @@
       "label": "owner",
       "icon": "👑",
       "image": "badges/owner.png",
-      "svg": "badges/owner.svg",
       "info": "Этот пользователь владелец мода"
     },
     "tester": {
@@ -37,18 +36,14 @@
       "label": "Разработчик",
       "icon": "🛠️",
       "image": "badges/developer.png",
-      "info": "Этот пользователь разработчик мода",
-      "svg": "badges/developer.svg"
+      "info": "Этот пользователь разработчик мода"
     }
   },
-  "users": {
-    "": "owner",
-    "7605552323": "iconartist",
-    "8932335227": "tester",
-    "8783861338": "tester",
-    "9073882586": "official"
-  },
+  "users": {},
   "channels": {
     "telegyoumod": "official"
+  },
+  "bots": {
+    "telegyouserverconnectionbot": "official"
   }
 }

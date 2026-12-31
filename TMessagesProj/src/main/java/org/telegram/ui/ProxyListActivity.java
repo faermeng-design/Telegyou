@@ -448,8 +448,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 NotificationCenter.getGlobalInstance().addWeakObserver(ProxyListActivity.this, NotificationCenter.proxySettingsChanged);
 
                 for (int a = proxyStartRow; a < proxyEndRow; a++) {
-                    RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.findViewHolderForAdapterPosition(a);
-                    if (holder != null) {
+                    RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(a);
+                    if (holder != null && holder.itemView instanceof TextDetailProxyCell) {
                         TextDetailProxyCell cell = (TextDetailProxyCell) holder.itemView;
                         cell.updateStatus();
                     }
@@ -474,16 +474,16 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 editor.commit();
                 SharedConfig.currentProxy = info;
                 for (int a = proxyStartRow; a < proxyEndRow; a++) {
-                    RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.findViewHolderForAdapterPosition(a);
-                    if (holder != null) {
+                    RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(a);
+                    if (holder != null && holder.itemView instanceof TextDetailProxyCell) {
                         TextDetailProxyCell cell = (TextDetailProxyCell) holder.itemView;
                         cell.setChecked(cell.currentInfo == info);
                         cell.updateStatus();
                     }
                 }
                 updateRows(false);
-                RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.findViewHolderForAdapterPosition(useProxyRow);
-                if (holder != null) {
+                RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(useProxyRow);
+                if (holder != null && holder.itemView instanceof TextCheckCell) {
                     TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
                     textCheckCell.setChecked(true);
                 }
@@ -724,9 +724,10 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.proxyChangedByRotation) {
+            if (listView == null) return;
             listView.forAllChild(view -> {
                 RecyclerView.ViewHolder holder = listView.getChildViewHolder(view);
-                if (holder.itemView instanceof TextDetailProxyCell) {
+                if (holder != null && holder.itemView instanceof TextDetailProxyCell) {
                     TextDetailProxyCell cell = (TextDetailProxyCell) holder.itemView;
                     cell.setChecked(cell.currentInfo == SharedConfig.currentProxy);
                     cell.updateStatus();
@@ -743,8 +744,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 if (listView != null && SharedConfig.currentProxy != null) {
                     int idx = proxyList.indexOf(SharedConfig.currentProxy);
                     if (idx >= 0) {
-                        RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.findViewHolderForAdapterPosition(idx + proxyStartRow);
-                        if (holder != null) {
+                        RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(idx + proxyStartRow);
+                        if (holder != null && holder.itemView instanceof TextDetailProxyCell) {
                             TextDetailProxyCell cell = (TextDetailProxyCell) holder.itemView;
                             cell.updateStatus();
                         }
@@ -760,8 +761,8 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
                 SharedConfig.ProxyInfo proxyInfo = (SharedConfig.ProxyInfo) args[0];
                 int idx = proxyList.indexOf(proxyInfo);
                 if (idx >= 0) {
-                    RecyclerListView.Holder holder = (RecyclerListView.Holder) listView.findViewHolderForAdapterPosition(idx + proxyStartRow);
-                    if (holder != null) {
+                    RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(idx + proxyStartRow);
+                    if (holder != null && holder.itemView instanceof TextDetailProxyCell) {
                         TextDetailProxyCell cell = (TextDetailProxyCell) holder.itemView;
                         cell.updateStatus();
                     }

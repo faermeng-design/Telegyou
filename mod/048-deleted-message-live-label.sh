@@ -56,7 +56,7 @@ else:
 # 2) ChatMessageCell: запоминаем, нарисована ли пометка
 f = B + "ui/Cells/ChatMessageCell.java"
 s = open(f, encoding="utf-8").read()
-if "telegyouShownDeleted" in s:
+if "public boolean telegyouShownDeleted;" in s:
     print("deletedui: ChatMessageCell уже готов")
 else:
     a = "            if (telegyouDeleted) {"

@@ -49,8 +49,19 @@ jobs:
           sed -i "s/APP_ID = [0-9]*;/APP_ID = $APP_ID;/" $F || true
           sed -i "s/APP_HASH = \"[0-9a-f]*\";/APP_HASH = \"$APP_HASH\";/" $F || true
 
+      - name: Test plugin loader and SDK
+        run: python3 -m unittest discover -s plugins/tests -v
+
       - name: Apply Telegyou mod
         run: bash telegyou-mod.sh && bash telegyou-ui.sh
+
+      - name: Install NDK and accept licenses
+        run: |
+          SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          NDK=$(grep -E "^\s*ndkVersion" TMessagesProj/build.gradle | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" || true)
+          yes | $SDKM --licenses > /dev/null || true
+          if [ -n "$NDK" ]; then $SDKM "ndk;$NDK"; fi
+          "$SDKM" "ndk;29.0.14206865"
 
       - name: Apply plugins (exteraGram)
         run: bash plugins/apply.sh
@@ -61,27 +72,50 @@ jobs:
             sed -i 's|\(<string name="AppName[A-Za-z]*"[^>]*>\)[^<]*\(</string>\)|\1Telegyou\2|' "$f"
           done
 
-      - name: Install NDK and accept licenses
+      - name: Install verified Media3 NDK
+        run: python3 Tools/install_media_ndk.py "$ANDROID_HOME"
+
+      - name: Enable native compiler cache
+        id: native
         run: |
-          SDKM=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
-          NDK=$(grep -E "^\s*ndkVersion" TMessagesProj/build.gradle | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+" || true)
-          yes | $SDKM --licenses > /dev/null || true
-          if [ -n "$NDK" ]; then $SDKM "ndk;$NDK"; fi
+          if command -v ccache >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ccache); then
+            echo "CCACHE_DIR=$RUNNER_TEMP/telegyou-ccache" >> "$GITHUB_ENV"
+            echo "CCACHE_MAXSIZE=1250M" >> "$GITHUB_ENV"
+            echo "CMAKE_C_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+            echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+            echo "tree=$(git rev-parse HEAD:TMessagesProj/jni)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/cache@v4
+        if: steps.native.outputs.tree != ''
+        with:
+          path: ${{ runner.temp }}/telegyou-ccache
+          key: cxx-v1-build-plugins-${{ runner.os }}-${{ steps.native.outputs.tree }}-${{ hashFiles('TMessagesProj/build.gradle', 'mod/047-build-optimization.sh') }}
+          restore-keys: |
+            cxx-v1-build-plugins-${{ runner.os }}-
 
       - name: Build APK
         run: |
           chmod +x gradlew
           set +e
-          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug --stacktrace > build.log 2>&1
+          ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" :TMessagesProj_App:checkAfatDebugAarMetadata assembleAfatDebug --stacktrace > build.log 2>&1
           result=$?
           if [ "$result" -ne 0 ]; then
             awk '/What went wrong:/{show=1; count=0} show {print; count++} count==35 {exit}' build.log | while IFS= read -r line; do echo "::error::$line"; done
-            grep -iE '(manifest merger failed|(^| )error:|error occurred|attribute .*not found|uses-sdk|already defined|is also present|caused by:|exception|unable to|could not)' build.log | tail -60 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -iE '(^e: |manifest merger failed|(^| )error:|error occurred|attribute .*not found|uses-sdk|already defined|is also present|caused by:|exception|unable to|could not)' build.log | tail -60 | while IFS= read -r line; do echo "::error::$line"; done
             tail -30 build.log | while IFS= read -r line; do echo "::error::$line"; done
           fi
           exit "$result"
 
+      - name: Check packaged exteraHook libraries
+        run: python3 plugins/link_hooks.py --check-apks
+
+      - name: Report compiler cache hits
+        if: steps.native.outputs.tree != ''
+        run: ccache --show-stats
+
       - uses: actions/upload-artifact@v4
         with:
+          compression-level: 0
           name: Telegyou-plugins-apk
           path: TMessagesProj_App/build/outputs/apk/**/*.apk

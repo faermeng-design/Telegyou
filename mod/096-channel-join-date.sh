@@ -130,7 +130,7 @@ if MARK not in s:
     )
 
     patch(
-        "        } else {\n            text = profileStatusText;\n        }\n        if (onlineTextView.setTextAnimated(text, animated && !openAnimationInProgress) && fragmentView != null) {",
+        "        } else {\n            text = profileStatusText;\n        }",
         """        } else {
             if (telegyouDateLine != null && !TextUtils.isEmpty(profileStatusText)) {
                 text = new SpannableStringBuilder(profileStatusText).append("\\n").append(telegyouDateLine);
@@ -139,8 +139,7 @@ if MARK not in s:
             } else {
                 text = profileStatusText;
             }
-        }
-        if (onlineTextView.setTextAnimated(text, animated && !openAnimationInProgress) && fragmentView != null) {""",
+        }""",
         "append date under status",
     )
     patch("        birthdayRow = -1;", """        birthdayRow = -1;

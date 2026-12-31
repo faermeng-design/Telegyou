@@ -411,3 +411,78 @@ for old, new in replacements:
 open(p, "w", encoding="utf-8").write(s)
 print("BadgeManager: images applied to notification titles, senders and preview text")
 PY
+
+# --- Resolve only the equipped Supabase badge for each visible Telegram profile.
+python3 - <<'PY'
+p = "TMessagesProj/src/main/java/org/telegram/messenger/BadgeManager.java"
+s = open(p, encoding="ascii").read()
+needle = "    private static volatile Map<Long, String> users = new HashMap<>();"
+if "serverLookups" not in s:
+    if s.count(needle) != 1:
+        raise SystemExit("BadgeManager server lookup fields: anchor not found")
+    s = s.replace(needle, needle + """
+    private static final Map<Long, String> serverUsers = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Set<Long> serverLookups = java.util.Collections.synchronizedSet(new java.util.HashSet<Long>());
+""", 1)
+old = """    public static String badgeOf(long userId) {
+        try {
+            ensureLoaded();
+            return users.get(userId);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+"""
+new = """    public static String badgeOf(long userId) {
+        try {
+            ensureLoaded();
+            String serverBadge = serverUsers.get(userId);
+            if (serverBadge == null) {
+                lookupServerBadge(userId);
+                return users.get(userId);
+            }
+            return serverBadge;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static void lookupServerBadge(final long userId) {
+        if (userId <= 0 || !serverLookups.add(userId)) return;
+        org.telegram.ui.TelegyouTestQuest.profileBadge(userId, (result, error) -> {
+            if (error != null) {
+                serverLookups.remove(userId);
+                return;
+            }
+            JSONObject badge = result == null ? null : result.optJSONObject("badge");
+            if (badge == null) {
+                serverUsers.remove(userId);
+            } else {
+                String name = badge.optString("name", "");
+                String iconUrl = badge.optString("icon_url", "");
+                if (name.length() > 0) {
+                    serverUsers.put(userId, name);
+                    if (!icons.containsKey(name)) icons.put(name, "\\uD83C\\uDFC5");
+                    if (!labels.containsKey(name)) labels.put(name, name);
+                    if (iconUrl.startsWith("https://")) {
+                        images.put(name, iconUrl);
+                        new Thread(() -> {
+                            if (download(iconUrl, imageFile(name))) {
+                                synchronized (bitmaps) { bitmaps.remove(name); }
+                            }
+                        }, "telegyou-server-badge").start();
+                    }
+                }
+            }
+            serverLookups.remove(userId);
+            org.telegram.messenger.NotificationCenter.getGlobalInstance().postNotificationName(
+                    org.telegram.messenger.NotificationCenter.updateInterfaces,
+                    org.telegram.messenger.MessagesController.UPDATE_MASK_NAME);
+        });
+    }
+"""
+if old not in s:
+    raise SystemExit("BadgeManager badgeOf anchor not found")
+s = s.replace(old, new, 1)
+open(p, "w", encoding="ascii").write(s)
+PY

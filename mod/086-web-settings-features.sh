@@ -2,7 +2,7 @@
 # Telegyou: подключение в новый веб-экран настроек:
 # 1) интерактивный питомец в фоне (лицо, настроение, погладить/покормить + переход в TelegyouPetFragment)
 # 2) квесты открываются из профиля (кнопка-кубок), плитка убрана
-# 3) плитка владельца «Выдача бейджей» (TelegyouBadgeAdmin, gate isOwner 8512557198)
+# 3) owner admin tools are server-allowlisted in the quests screen
 # 4) обновлённое название плитки «Стиль и чаты» с живым статусом дизайна
 set -e
 python3 - <<'PY'
@@ -164,7 +164,7 @@ n_mark = '''      <div class="card" onclick="nativeOpen('pet')" style="cursor:po
 
       ${state.isOwner ? `<div class="card row-card" onclick="nativeOpen('badges')">
         <div class="icon-badge" style="margin:0;">''' + CROWN_SVG + '''</div>
-        <div><div class="tile-title">${T('Панель владельца')}</div><p class="subtext">${T('Бейджи и проверка стриков')}</p></div>
+        <div><div class="tile-title">${T('Панель владельца')}</div><p class="subtext">${T('Пользователи и выдача бейджей')}</p></div>
       </div>` : ''}
 
       <!-- telegyou:settingsmerge -->

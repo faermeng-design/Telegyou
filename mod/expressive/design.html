@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://appassets.androidplatform.net">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Telegyou • Дизайн</title>
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS & MATERIAL 3 EXPRESSIVE PALETTE
+       ===================================================================== */
+    :root,
+    [data-theme="dark"] {
+      --radius-outer: 28px;
+      --radius-inner: 10px;
+      --radius-pill: 999px;
+
+      --ease-expressive: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-soft: cubic-bezier(0.2, 0, 0, 1);
+      --spring: cubic-bezier(0.22, 1.35, 0.36, 1);
+      --dur-morph: 480ms;
+      --dur-color: 380ms;
+      --dur-press: 220ms;
+      --theme-dur: 500ms;
+
+      --bg: #141118;
+      --surface: #1F1B26;
+      --surface-high: #2A2533;
+      --surface-highest: #362F42;
+      --primary: #D4C1EF;
+      --on-primary: #2D1F44;
+      --primary-container: #42335C;
+      --on-primary-container: #F2EAFF;
+      --secondary-container: #30293B;
+      --on-secondary-container: #EFE6FA;
+      --on-surface: #EFEAF5;
+      --on-surface-variant: #B9B0C7;
+      --outline: #524861;
+      --outline-soft: rgba(255, 255, 255, 0.08);
+      --shadow-card: 0 6px 20px rgba(0, 0, 0, 0.24);
+    }
+
+    [data-theme="light"] {
+      --bg: #F8F4FC;
+      --surface: #FFFFFF;
+      --surface-high: #F0E9F7;
+      --surface-highest: #E4DAEE;
+      --primary: #7B52B8;
+      --on-primary: #FFFFFF;
+      --primary-container: #EBDFFA;
+      --on-primary-container: #2A1647;
+      --secondary-container: #EAE3F1;
+      --on-secondary-container: #2E2042;
+      --on-surface: #1B1820;
+      --on-surface-variant: #5E556B;
+      --outline: #D0C6DC;
+      --outline-soft: rgba(27, 24, 32, 0.08);
+      --shadow-card: 0 6px 18px rgba(92, 68, 130, 0.09);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--on-surface);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      transition: background-color var(--theme-dur) var(--ease-soft), color var(--theme-dur) var(--ease-soft);
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    /* =====================================================================
+       SCREENS (MAIN "ДИЗАЙН" & SUB-SCREEN "ИКОНКА ПРИЛОЖЕНИЯ")
+       ===================================================================== */
+    .screen {
+      width: 100%;
+      min-height: 100dvh;
+      padding-bottom: 40px;
+      transition:
+        transform 360ms var(--ease-expressive),
+        opacity 240ms ease,
+        background-color var(--theme-dur) var(--ease-soft);
+    }
+
+    .screen--main.is-pushed {
+      transform: translateX(-14%) scale(0.97);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .screen--icons {
+      position: fixed;
+      inset: 0;
+      margin: 0 auto;
+      max-width: 520px;
+      background: var(--bg);
+      overflow-y: auto;
+      transform: translateX(100%);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 40;
+      padding-bottom: 40px;
+    }
+
+    .screen--icons.is-open {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* =====================================================================
+       STICKY HEADER & CONNECTED BUTTON GROUP FOLDER BAR
+       ===================================================================== */
+    .sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      background: var(--bg);
+      border-bottom: 1px solid var(--outline-soft);
+      transition: background-color var(--theme-dur) var(--ease-soft), border-color var(--theme-dur) var(--ease-soft);
+    }
+
+    .top-bar {
+      padding: 14px 16px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--outline-soft);
+      background: var(--surface-high);
+      color: var(--on-surface);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform var(--dur-press) var(--spring), background-color var(--theme-dur) var(--ease-soft), color var(--theme-dur) var(--ease-soft);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.9);
+    }
+
+    .top-title {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+
+    .theme-btn {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--outline-soft);
+      background: var(--surface-high);
+      color: var(--on-surface);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: transform var(--dur-press) var(--spring), background-color var(--theme-dur) var(--ease-soft), color var(--theme-dur) var(--ease-soft);
+    }
+
+    .theme-btn:active {
+      transform: scale(0.93);
+    }
+
+    .folders-row {
+      display: flex;
+      align-items: center;
+      justify-content: safe center;
+      margin: 0 auto;
+      overflow-x: auto;
+      padding: 6px 14px 12px;
+      scrollbar-width: none;
+    }
+
+    .folders-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .folders-group {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      flex-shrink: 0;
+      margin: 0 auto;
+    }
+
+    .folders-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .folders-group {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+
+    .folder-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 44px;
+      padding: 0 16px;
+      border: none;
+      background-color: var(--surface-highest);
+      color: var(--on-surface-variant);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      border-radius: var(--radius-inner);
+      will-change: border-radius, padding, background-color, transform;
+      transition:
+        border-radius var(--dur-morph) var(--ease-expressive),
+        padding var(--dur-morph) var(--ease-expressive),
+        background-color var(--dur-color) var(--ease-expressive),
+        color var(--dur-color) var(--ease-expressive),
+        transform var(--dur-press) var(--ease-expressive);
+    }
+
+    .folder-btn:first-child {
+      border-top-left-radius: var(--radius-outer);
+      border-bottom-left-radius: var(--radius-outer);
+    }
+
+    .folder-btn:last-child {
+      border-top-right-radius: var(--radius-outer);
+      border-bottom-right-radius: var(--radius-outer);
+    }
+
+    .folder-btn:hover:not(.active) {
+      background-color: var(--secondary-container);
+      color: var(--on-secondary-container);
+    }
+
+    .folder-btn:active {
+      transform: scale(0.96);
+    }
+
+    .folder-btn.active {
+      background-color: var(--primary);
+      color: var(--on-primary);
+      border-radius: var(--radius-pill);
+      padding: 0 22px;
+    }
+
+    /* =====================================================================
+       CONTENT, SECTIONS & M3 EXPRESSIVE CARDS
+       ===================================================================== */
+    .content {
+      padding: 16px 14px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .section-block {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-block.is-hidden {
+      display: none;
+    }
+
+    .section-block.is-entering {
+      animation: sectionIn 340ms var(--spring) both;
+    }
+
+    @keyframes sectionIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .section-label {
+      padding-left: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--primary);
+      transition: color var(--theme-dur) var(--ease-soft);
+    }
+
+    .m3-card {
+      background: var(--surface);
+      border-radius: 26px;
+      border: 1px solid var(--outline-soft);
+      box-shadow: var(--shadow-card);
+      overflow: hidden;
+      transition: background-color var(--theme-dur) var(--ease-soft), border-color var(--theme-dur) var(--ease-soft), box-shadow var(--theme-dur) var(--ease-soft);
+    }
+
+    /* Prominent App Icon Card */
+    .icon-hero-btn {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 26px;
+      border: 1.5px solid var(--primary);
+      background: linear-gradient(135deg, var(--primary-container) 0%, var(--surface) 100%);
+      color: var(--on-surface);
+      font-family: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      cursor: pointer;
+      text-align: left;
+      box-shadow: var(--shadow-card);
+      transition: transform var(--dur-press) var(--spring), background var(--theme-dur) var(--ease-soft), border-color var(--theme-dur) var(--ease-soft);
+    }
+
+    .icon-hero-btn:active {
+      transform: scale(0.97);
+    }
+
+    .icon-hero-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .icon-mini-preview {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.28);
+    }
+
+    .icon-hero-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+    }
+
+    .icon-hero-sub {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-top: 2px;
+    }
+
+    .chevron {
+      color: var(--primary);
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    /* Rows */
+    .m3-row {
+      width: 100%;
+      min-height: 56px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: transparent;
+      border: none;
+      color: inherit;
+      font-family: inherit;
+      text-align: left;
+      transition: background-color 180ms ease;
+    }
+
+    .m3-row + .m3-row {
+      border-top: 1px solid var(--outline-soft);
+    }
+
+    button.m3-row {
+      cursor: pointer;
+    }
+
+    button.m3-row:active {
+      background: var(--surface-high);
+    }
+
+    .row-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .row-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .row-sub {
+      font-size: 12px;
+      color: var(--on-surface-variant);
+      line-height: 1.3;
+    }
+
+    .row-trailing {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    /* Interface style cards */
+    .choice-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .choice-card {
+      padding: 14px 12px;
+      border-radius: 24px;
+      border: 1.5px solid var(--outline-soft);
+      background: var(--surface);
+      color: var(--on-surface);
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      box-shadow: var(--shadow-card);
+      transition: transform var(--dur-press) var(--spring), background-color var(--theme-dur) var(--ease-soft), border-color var(--theme-dur) var(--ease-soft), color var(--theme-dur) var(--ease-soft);
+    }
+
+    .choice-card:active {
+      transform: scale(0.95);
+    }
+
+    .choice-card.is-active {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: var(--primary);
+    }
+
+    .choice-card strong {
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    .choice-card span {
+      font-size: 11.5px;
+      opacity: 0.8;
+    }
+
+    /* Accent & background chips */
+    .sub-head {
+      padding: 12px 16px 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--on-surface-variant);
+    }
+
+    .chips-wrap {
+      padding: 4px 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .color-chip {
+      height: 34px;
+      padding: 0 11px 0 7px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--outline-soft);
+      background: var(--surface-high);
+      color: var(--on-surface);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: transform var(--dur-press) var(--spring), border-color 200ms ease, background-color 200ms ease;
+    }
+
+    .color-chip:active {
+      transform: scale(0.93);
+    }
+
+    .color-chip.is-active {
+      border-color: var(--primary);
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+
+    .dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+    }
+
+    /* =====================================================================
+       M3 EXPRESSIVE SWITCHES
+       ===================================================================== */
+    .m3-switch {
+      position: relative;
+      width: 52px;
+      height: 32px;
+      border-radius: var(--radius-pill);
+      border: 2px solid var(--outline);
+      background: var(--surface-high);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 240ms var(--ease-soft), border-color 240ms var(--ease-soft);
+    }
+
+    .m3-switch::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 5px;
+      width: 16px;
+      height: 16px;
+      border-radius: var(--radius-pill);
+      background: var(--outline);
+      transform: translateY(-50%);
+      transition: left 280ms var(--spring), width 200ms var(--spring), height 200ms var(--spring), background-color 200ms ease;
+    }
+
+    .m3-switch svg {
+      position: absolute;
+      top: 50%;
+      right: 7px;
+      width: 14px;
+      height: 14px;
+      color: var(--on-primary);
+      transform: translateY(-50%) scale(0) rotate(-25deg);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 280ms var(--spring), opacity 160ms ease;
+    }
+
+    .m3-switch.is-on {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+
+    .m3-switch.is-on::after {
+      width: 24px;
+      height: 24px;
+      left: 22px;
+      background: var(--on-primary);
+      opacity: 0.2;
+    }
+
+    .m3-switch.is-on svg {
+      transform: translateY(-50%) scale(1) rotate(0deg);
+      opacity: 1;
+    }
+
+    /* =====================================================================
+       M3 EXPRESSIVE SLIDERS (VERTICAL PILL THUMB + FLOATING VALUE BUBBLE)
+       ===================================================================== */
+    .slider-row {
+      padding: 12px 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-top: 1px solid var(--outline-soft);
+    }
+
+    .slider-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .slider-val-chip {
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .m3-slider {
+      position: relative;
+      height: 36px;
+      display: flex;
+      align-items: center;
+      touch-action: none;
+      user-select: none;
+      cursor: pointer;
+    }
+
+    .m3-slider-active {
+      position: absolute;
+      left: 0;
+      top: 50%;
+      height: 14px;
+      transform: translateY(-50%);
+      border-radius: 999px 4px 4px 999px;
+      background: var(--primary);
+      pointer-events: none;
+    }
+
+    .m3-slider-inactive {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      height: 14px;
+      transform: translateY(-50%);
+      border-radius: 4px 999px 999px 4px;
+      background: var(--surface-highest);
+      pointer-events: none;
+    }
+
+    .m3-slider-stop {
+      position: absolute;
+      right: 5px;
+      top: 50%;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--primary);
+      transform: translateY(-50%);
+      opacity: 0.7;
+      pointer-events: none;
+    }
+
+    .m3-slider-thumb {
+      position: absolute;
+      top: 50%;
+      width: 4px;
+      height: 30px;
+      border-radius: var(--radius-pill);
+      background: var(--primary);
+      transform: translate(-50%, -50%);
+      transition: width 160ms var(--spring), height 160ms var(--spring);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .m3-slider.is-dragging .m3-slider-thumb {
+      width: 3px;
+      height: 34px;
+    }
+
+    .m3-slider-bubble {
+      position: absolute;
+      bottom: 34px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      background: var(--primary);
+      color: var(--on-primary);
+      font-size: 12px;
+      font-weight: 800;
+      transform: translateX(-50%) translateY(6px) scale(0.7);
+      opacity: 0;
+      pointer-events: none;
+      white-space: nowrap;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+      transition: transform 200ms var(--spring), opacity 150ms ease;
+      z-index: 5;
+    }
+
+    .m3-slider.is-dragging .m3-slider-bubble {
+      transform: translateX(-50%) translateY(0) scale(1);
+      opacity: 1;
+    }
+
+    /* =====================================================================
+       PALETTE & SEGMENTED CONTROLS
+       ===================================================================== */
+    .palette-row {
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .palette-row + .palette-row {
+      border-top: 1px solid var(--outline-soft);
+    }
+
+    .palette-title {
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .swatch-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+
+    .swatch-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .swatch-auto {
+      height: 32px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--outline-soft);
+      background: var(--surface-high);
+      color: var(--on-surface);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform var(--dur-press) var(--spring), border-color 180ms ease, background-color 180ms ease;
+    }
+
+    .swatch-auto.is-active {
+      border-color: var(--primary);
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+
+    .swatch {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid var(--outline-soft);
+      flex-shrink: 0;
+      cursor: pointer;
+      transition: transform var(--dur-press) var(--spring), border-color 180ms ease;
+    }
+
+    .swatch:active,
+    .swatch-auto:active {
+      transform: scale(0.9);
+    }
+
+    .swatch.is-active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary-container);
+      transform: scale(1.06);
+    }
+
+    .m3-action-btn {
+      width: 100%;
+      height: 46px;
+      border: none;
+      border-radius: var(--radius-pill);
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform var(--dur-press) var(--spring), background-color var(--theme-dur) var(--ease-soft);
+    }
+
+    .m3-action-btn:active {
+      transform: scale(0.97);
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--surface-high);
+      padding: 3px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--outline-soft);
+      gap: 2px;
+    }
+
+    .seg-btn {
+      height: 30px;
+      padding: 0 12px;
+      border: none;
+      border-radius: var(--radius-pill);
+      background: transparent;
+      color: var(--on-surface-variant);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 240ms var(--spring), color 200ms ease;
+    }
+
+    #fps {display:flex;width:100%}
+    #fps .seg-btn {flex:1;min-width:0;padding:0;height:40px}
+    .seg-btn.is-active {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    /* =====================================================================
+       APP ICON SUB-SCREEN (6 VARIANTS)
+       ===================================================================== */
+    .icons-grid {
+      padding: 16px 14px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .app-icon-card {
+      padding: 16px 12px;
+      border-radius: 24px;
+      border: 2px solid var(--outline-soft);
+      background: var(--surface);
+      color: var(--on-surface);
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      box-shadow: var(--shadow-card);
+      transition: transform var(--dur-press) var(--spring), border-color 200ms ease, background-color 200ms ease;
+    }
+
+    .app-icon-card:active {
+      transform: scale(0.94);
+    }
+
+    .app-icon-card.is-active {
+      border-color: var(--primary);
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+
+    .app-icon-art {
+      width: 78px;
+      height: 78px;
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+    }
+
+    .app-icon-card span {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translate(-50%, 16px) scale(0.92);
+      padding: 10px 18px;
+      border-radius: var(--radius-pill);
+      background: var(--on-surface);
+      color: var(--bg);
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 60;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+      transition: transform 260ms var(--spring), opacity 180ms ease;
+    }
+
+    .toast.is-show {
+      transform: translate(-50%, 0) scale(1);
+      opacity: 1;
+    }
+      [hidden]{display:none!important}
+    .app-shell{overflow:clip;min-height:100vh}
+    .app-icon-art img,.icon-mini-preview img{width:100%;height:100%;object-fit:contain}
+    .swatch,.swatch-auto{flex-shrink:0}
+    .m3-row,.chips-wrap,.palette-row,.slider-head,.choice-grid{scroll-margin-top:152px}
+    :is(button,a,input,[role="button"],[tabindex]) { -webkit-tap-highlight-color:transparent; outline:none }
+    :is(button,a,input,[role="button"],[tabindex]):focus-visible { outline:2px solid var(--primary);outline-offset:-3px }
+    .focus-hit{outline:2px solid var(--primary);outline-offset:-2px;border-radius:16px}
+    @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- MAIN SCREEN: ДИЗАЙН -->
+    <div class="screen screen--main" id="mainScreen">
+      <div class="sticky-header">
+        <header class="top-bar">
+          <div class="top-left">
+            <button class="icon-btn" type="button" id="backMainBtn" aria-label="Назад">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 12H5M12 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <h1 class="top-title">Дизайн</h1>
+          </div>
+
+          <button class="theme-btn" type="button" id="themeToggleBtn" aria-label="Переключить тему">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <span id="themeText">Светлая</span>
+          </button>
+        </header>
+
+        <!-- Connected Button Group Folder Bar -->
+        <nav class="folders-row" id="foldersRow" aria-label="Разделы дизайна">
+          <div class="folders-group" role="tablist">
+            <button class="folder-btn active" type="button" role="tab" aria-selected="true" data-tab="all">Все</button>
+            <button class="folder-btn" type="button" role="tab" aria-selected="false" data-tab="style">Стиль</button>
+            <button class="folder-btn" type="button" role="tab" aria-selected="false" data-tab="effects">Эффекты</button>
+            <button class="folder-btn" type="button" role="tab" aria-selected="false" data-tab="palette">Палитра</button>
+            <button class="folder-btn" type="button" role="tab" aria-selected="false" data-tab="other">Прочее</button>
+          </div>
+        </nav>
+      </div>
+
+      <main class="content">
+        <!-- 1. СТИЛЬ -->
+        <section class="section-block is-entering" data-tab="style">
+          <h2 class="section-label">Стиль</h2>
+
+          <button class="icon-hero-btn" type="button" id="openIconsBtn">
+            <div class="icon-hero-left">
+              <div class="icon-mini-preview" id="heroIconPreview" aria-hidden="true"></div>
+              <div>
+                <div class="icon-hero-title">Иконка приложения</div>
+                <div class="icon-hero-sub" id="currentIconLabel">Классика</div>
+              </div>
+            </div>
+            <span class="chevron" aria-hidden="true">›</span>
+          </button>
+
+          <div class="choice-grid" id="uiStyleGrid">
+            <button class="choice-card is-active" type="button">
+              <strong>Material 3 Expressive</strong>
+              <span>Пузыри 22dp, карточки</span>
+            </button>
+            <button class="choice-card" type="button">
+              <strong>Glassmorphism</strong>
+              <span>Чёрное стекло и блики</span>
+            </button>
+          </div>
+
+          <div class="m3-card">
+            <div class="m3-row">
+              <span class="row-title">Оформление М3 в окнах Telegram</span>
+              <button data-switch="m3" class="m3-switch is-on" type="button" aria-label="Оформление М3 в окнах Telegram"></button>
+            </div>
+            <div class="m3-row">
+              <span class="row-title">Хвостики сообщений</span>
+              <button data-switch="tails" class="m3-switch" type="button" aria-label="Хвостики сообщений"></button>
+            </div>
+            <div class="m3-row">
+              <span class="row-title">Следовать теме телефона</span>
+              <button data-switch="system" class="m3-switch is-on" type="button" aria-label="Следовать теме телефона"></button>
+            </div>
+            <div class="m3-row">
+              <span class="row-title">Цвета как в Android (Material You)</span>
+              <button data-switch="auto" class="m3-switch" type="button" aria-label="Цвета как в Android"></button>
+            </div>
+            <div class="m3-row">
+              <span class="row-title">Стекло в меню мода</span>
+              <button data-switch="glass" class="m3-switch" type="button" aria-label="Стекло в меню мода"></button>
+            </div>
+            <button class="m3-row" type="button" data-action="font">
+              <div class="row-info">
+                <span class="row-title">Шрифт интерфейса</span>
+                <span class="row-sub">TTF · OTF · TTC</span>
+              </div>
+              <span class="row-trailing">›</span>
+            </button>
+            <button type="button" class="m3-row" data-action="resetFont"><span class="row-title">Вернуть стандартный шрифт</span><span class="row-trailing">›</span></button><button type="button" class="m3-row" data-action="themes"><span class="row-title">Темы Telegram</span><span class="row-trailing">›</span></button>
+          </div>
+
+          <div class="m3-card">
+            <div class="sub-head">Цвет акцента</div>
+            <div class="chips-wrap" id="accentChips"></div>
+            <div class="sub-head" style="border-top: 1px solid var(--outline-soft);">Фон</div>
+            <div class="chips-wrap" id="bgChips"></div>
+          </div>
+        </section>
+
+        <!-- 2. ЭФФЕКТЫ -->
+        <section class="section-block is-entering" data-tab="effects">
+          <h2 class="section-label">Эффекты</h2>
+
+          <div class="m3-card">
+            <div class="m3-row">
+              <span class="row-title">Показывать снег</span>
+              <button data-switch="snow" class="m3-switch is-on" type="button" aria-label="Показывать снег"></button>
+            </div>
+            <div class="m3-row">
+              <span class="row-title">Снег на чатах</span>
+              <button data-switch="accumulate" class="m3-switch is-on" type="button" aria-label="Снег на чатах"></button>
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span id="fpsTitle">FPS снега</span></div>
+              <div class="segmented" id="fps" role="group" aria-labelledby="fpsTitle"></div>
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Скорость снега</span><span class="slider-val-chip" id="val-speed">0.8×</span></div>
+              <div class="m3-slider" data-min="0.25" data-max="2.5" data-step="0.1" data-value="0.8" data-suffix="×" data-out="val-speed"></div>
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Размер снежинок</span><span class="slider-val-chip" id="val-size">0.6×</span></div>
+              <div class="m3-slider" data-min="0.5" data-max="2.2" data-step="0.1" data-value="0.6" data-suffix="×" data-out="val-size"></div>
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Интенсивность снега</span><span class="slider-val-chip" id="val-density">54</span></div>
+              <div class="m3-slider" data-min="15" data-max="120" data-step="1" data-value="54" data-suffix="" data-out="val-density"></div>
+            </div>
+          </div>
+
+          <div class="m3-card">
+            <div class="m3-row">
+              <span class="row-title">Показывать гирлянду</span>
+              <button data-switch="lights" class="m3-switch is-on" type="button" aria-label="Показывать гирлянду"></button>
+            </div>
+            <button class="m3-row" type="button" data-action="bulbs">
+              <span class="row-title">Цвета лампочек</span>
+              <span class="row-trailing">Классика ›</span>
+            </button>
+            <button type="button" class="m3-row" data-action="animation"><span class="row-title">Анимация гирлянды</span><span class="row-trailing">›</span></button>
+            <button class="m3-row" type="button" data-action="hang">
+              <div class="row-info">
+                <span class="row-title">Повесить гирлянду</span>
+                <span class="row-sub">Добавить, растянуть и закрепить свои гирлянды</span>
+              </div>
+              <span class="row-trailing">›</span>
+            </button>
+          </div>
+
+          <div class="m3-card">
+            <div class="m3-row">
+              <span class="row-title">Включить размытие</span>
+              <button data-switch="motion" class="m3-switch is-on" type="button" aria-label="Включить размытие"></button>
+            </div>
+            <div class="m3-row">
+              <span class="row-title">Список чатов</span>
+              <button data-switch="list" class="m3-switch is-on" type="button" aria-label="Список чатов"></button>
+            </div>
+            <div class="m3-row">
+              <span class="row-title">Внутри чатов</span>
+              <button data-switch="chats" class="m3-switch" type="button" aria-label="Внутри чатов"></button>
+            </div>
+            <div class="slider-row">
+              <div class="slider-head"><span>Сила размытия</span><span class="slider-val-chip" id="val-blur">8</span></div>
+              <div class="m3-slider" data-min="1" data-max="10" data-step="1" data-value="8" data-suffix="" data-out="val-blur"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. ПАЛИТРА -->
+        <section class="section-block is-entering" data-tab="palette">
+          <h2 class="section-label">Палитра</h2>
+          <div class="m3-card" id="paletteCard"></div>
+          <button class="m3-action-btn" type="button" id="resetPaletteBtn">Сбросить все свои цвета</button>
+        </section>
+
+        <!-- 4. ПРОЧЕЕ -->
+        <section class="section-block is-entering" data-tab="other">
+          <h2 class="section-label">Прочее</h2>
+
+          <div class="m3-card">
+            <div class="m3-row">
+              <span class="row-title">Сегменты Material 3</span>
+              <button data-switch="tabs0" class="m3-switch is-on" type="button" aria-label="Сегменты Material 3"></button>
+            </div>
+            <div class="m3-row">
+              <span class="row-title">Стеклянные карточки</span>
+              <button data-switch="tabs1" class="m3-switch" type="button" aria-label="Стеклянные карточки"></button>
+            </div>
+            <div class="m3-row">
+              <span class="row-title">Стандартная панель Telegram</span>
+              <button data-switch="tabs2" class="m3-switch" type="button" aria-label="Стандартная панель Telegram"></button>
+            </div>
+            <button class="m3-row" type="button" data-action="panel">
+              <span class="row-title">Размер панели</span>
+              <span class="row-trailing">Обычная ›</span>
+            </button>
+          </div>
+
+          <div class="m3-card">
+            <div class="m3-row">
+              <span class="row-title">Кнопки вместо слайдера</span>
+              <button data-switch="buttons" class="m3-switch" type="button" aria-label="Кнопки вместо слайдера"></button>
+            </div>
+
+
+          </div>
+
+          <div class="m3-card">
+            <div class="m3-row">
+              <span class="row-title">Уведомления</span>
+              <div class="segmented" id="notifSeg">
+                <button class="seg-btn is-active" type="button">Снизу</button>
+                <button class="seg-btn" type="button">Сверху</button>
+              </div>
+            </div>
+            <div class="m3-row">
+              <span class="row-title">Даты в профилях</span>
+              <button data-switch="dates" class="m3-switch is-on" type="button" aria-label="Даты в профилях"></button>
+            </div>
+            <div class="m3-row">
+              <span class="row-title">Секунды везде</span>
+              <button data-switch="seconds" class="m3-switch" type="button" aria-label="Секунды везде"></button>
+            </div>
+            <button type="button" class="m3-row" data-action="datesPage"><span class="row-title">Где показывать дату</span><span class="row-trailing">›</span></button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- SUB-SCREEN: ИКОНКА ПРИЛОЖЕНИЯ -->
+    <div class="screen screen--icons" id="iconsScreen" aria-hidden="true">
+      <div class="sticky-header">
+        <header class="top-bar" style="padding-bottom: 12px;">
+          <div class="top-left">
+            <button class="icon-btn" type="button" id="closeIconsBtn" aria-label="Назад к Дизайну">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 12H5M12 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <h1 class="top-title">Иконка приложения</h1>
+          </div>
+        </header>
+      </div>
+      <div class="icons-grid" id="iconsGrid"></div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script>
+(() => {
+const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
+const send=(k,v=0,i=0)=>Design.set(k,Number(v),i);
+const t=s=>Design.translate(s);
+const hex=n=>'#'+(n>>>0).toString(16).padStart(8,'0').slice(-6);
+const root=document.documentElement;
+let state;
+const textNodes=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+while(textNodes.nextNode()){
+  const n=textNodes.currentNode, key=n.data.trim();
+  if(n.parentElement.tagName!=='SCRIPT' && /[а-яё]/i.test(key)) n.data=t(key);
+}
+function theme(dark){
+  root.style.removeProperty('--bg');
+  root.dataset.theme=dark?'dark':'light';
+  $('#themeText').textContent=t(dark?'Светлая':'Тёмная');
+}
+$('#themeToggleBtn').onclick=()=>theme(root.dataset.theme!=='dark');
+$('#backMainBtn').onclick=()=>send('back');
+$('#resetPaletteBtn').onclick=()=>send('reset');
+all('[data-action]').forEach(b=>b.onclick=()=>send(b.dataset.action));
+const modes=['Дыхание','Волна','Искры','Без анимации'].map(t);
+const sizes=['Компактная','Обычная','Крупная'].map(t);
+const switches=all('[data-switch]');
+for(const b of switches){
+  const k=b.dataset.switch;
+  b.setAttribute('role','switch');
+  b.setAttribute('aria-label',t(b.getAttribute('aria-label')));
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+  b.parentElement.onclick=()=>k.startsWith('tabs')?send('tabs',k.slice(-1)):send(k,!state[k]);
+}
+const fpsButtons=[30,60,90,120,144].map(rate=>{
+  const b=document.createElement('button');
+  b.type='button'; b.className='seg-btn'; b.textContent=String(rate);
+  b.onclick=()=>send('fps',rate);
+  $('#fps').appendChild(b);
+  return b;
+});
+const groups={style:all('.choice-card'),notify:all('#notifSeg .seg-btn')};
+for(const k in groups)groups[k].forEach((b,i)=>b.onclick=()=>send(k,i));
+      // 4. Connected Button Group folder bar filtering
+      const folderButtons = document.querySelectorAll(".folder-btn");
+      const sections = document.querySelectorAll(".section-block");
+
+      folderButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          folderButtons.forEach((b) => {
+            b.classList.remove("active");
+            b.setAttribute("aria-selected", "false");
+          });
+          btn.classList.add("active");
+          btn.setAttribute("aria-selected", "true");
+          btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+
+          const selected = btn.dataset.tab;
+          let i = 0;
+          sections.forEach((sec) => {
+            const visible = selected === "all" || sec.dataset.tab === selected;
+            sec.classList.toggle("is-hidden", !visible);
+            sec.classList.remove("is-entering");
+            if (visible) {
+
+              sec.style.animationDelay = i * 35 + "ms";
+              sec.classList.add("is-entering");
+              i++;
+            }
+          });
+        });
+      });
+
+      // 7. M3 Expressive sliders
+      document.querySelectorAll(".m3-slider").forEach((el) => {
+        const min = parseFloat(el.dataset.min);
+        const max = parseFloat(el.dataset.max);
+        const step = parseFloat(el.dataset.step);
+        const suffix = el.dataset.suffix || "";
+        const outEl = document.getElementById(el.dataset.out);
+        let value = parseFloat(el.dataset.value);
+
+        el.innerHTML = `
+          <div class="m3-slider-active"></div>
+          <div class="m3-slider-inactive"><div class="m3-slider-stop"></div></div>
+          <div class="m3-slider-thumb"></div>
+          <div class="m3-slider-bubble"></div>
+        `;
+
+        const activeTrack = el.querySelector(".m3-slider-active");
+        const inactiveTrack = el.querySelector(".m3-slider-inactive");
+        const thumb = el.querySelector(".m3-slider-thumb");
+        const bubble = el.querySelector(".m3-slider-bubble");
+
+        function render(v) {
+          const pct = ((v - min) / (max - min)) * 100;
+          const gapPx = 6;
+          activeTrack.style.width = `max(0px, calc(${pct}% - ${gapPx}px))`;
+          inactiveTrack.style.width = `max(0px, calc(${100 - pct}% - ${gapPx}px))`;
+          thumb.style.left = pct + "%";
+          bubble.style.left = pct + "%";
+          const txt = (step < 1 ? v.toFixed(1) : Math.round(v)) + suffix;
+          bubble.textContent = txt;
+          if (outEl) outEl.textContent = txt;
+        }
+
+        function setFromClientX(clientX) {
+          const rect = el.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+          const raw = min + ratio * (max - min);
+          value = Math.max(min, Math.min(max, Math.round(raw / step) * step));
+          render(value);
+        }
+
+        el.addEventListener("pointerdown", (e) => {
+          el.classList.add("is-dragging");
+          el.setPointerCapture(e.pointerId);
+          setFromClientX(e.clientX);
+        });
+        el.addEventListener("pointermove", (e) => {
+          if (el.classList.contains("is-dragging")) setFromClientX(e.clientX);
+        });
+        const stop = () => {
+          el.classList.remove("is-dragging");
+          const k=el.dataset.out.slice(4);
+          send(k,Math.round(value*(step<1?100:1)));
+        };
+        el.addEventListener("pointerup", stop);
+        el.addEventListener("pointercancel", stop);
+
+        el.update = v => {value=v;render(v)};
+        render(value);
+      });
+
+      // 8. Telegram Palette rows
+const element=(tag,cls,parent,label)=>{
+  const el=document.createElement(tag);
+  el.className=cls;
+  if(label!=null)el.textContent=label;
+  parent.appendChild(el);
+  return el;
+};
+function art(parent,i){
+  const img=element('img','',parent);
+  img.alt='';
+  img.loading='lazy';
+  img.src='https://appassets.androidplatform.net/icon/'+i;
+}
+function icons(open){
+  send("iconsOpen",open);
+  $('#mainScreen').classList.toggle('is-pushed',open);
+  $('#iconsScreen').classList.toggle('is-open',open);
+  $('#iconsScreen').setAttribute('aria-hidden',String(!open));
+  if(open && !$('#iconsGrid').childElementCount){
+    state.icons.forEach((name,i)=>{
+      const b=element('button','app-icon-card',$('#iconsGrid'));
+      art(element('div','app-icon-art',b),i);
+      element('span','',b,name);
+      b.classList.toggle('is-active',state.icon===i);
+      b.onclick=()=>{send('icon',i);icons(false)};
+    });
+  }
+}
+$('#openIconsBtn').onclick=()=>send('iconsPage',1);
+$('#closeIconsBtn').onclick=()=>icons(false);
+function build(s){
+  theme(s.dark);
+  for(const k of ['accent','bg']){
+    s[k+'Names'].forEach((name,i)=>{
+      const b=element('button','color-chip',$('#'+k+'Chips'));
+      element('span','dot',b).style.background=hex(s[k+'Colors'][i]);
+      element('span','',b,name);
+      b.onclick=()=>{
+        const color=s[k+'Colors'][i];
+        if(k==='accent'){
+          root.style.setProperty('--primary',hex(color));
+          const l=((color>>16)&255)*.299+((color>>8)&255)*.587+(color&255)*.114;
+          root.style.setProperty('--on-primary',l>152?'#1b1425':'#ffffff');
+        }else if(root.dataset.theme==='dark')root.style.setProperty('--bg',hex(color));
+        send(k,i);
+      };
+    });
+  }
+  const auto=t('Авто');
+  s.labels.forEach((name,i)=>{
+    const row=element('div','palette-row',$('#paletteCard'));
+    row.id='color'+i;
+    element('span','palette-title',row,name);
+    const strip=element('div','swatch-strip',row);
+    [0,...s.palettes[i]].forEach(color=>{
+      const b=element('button',color?'swatch':'swatch-auto',strip,color?null:auto);
+      b.dataset.color=color;
+      if(color)b.style.background=hex(color);
+      b.setAttribute('aria-label',name+' '+(color?hex(color):auto));
+      b.onclick=()=>send('color',color,i);
+    });
+  });
+}
+window.syncDesign=(s,focus)=>{
+  if(!state)build(s);
+  else s={...state,...s};
+  if(!state || s.icon!==state.icon){
+    $('#currentIconLabel').textContent=s.icons[s.icon];
+    $('#heroIconPreview').replaceChildren();
+    art($('#heroIconPreview'),s.icon);
+    all('.app-icon-card').forEach((b,i)=>b.classList.toggle('is-active',s.icon===i));
+  }
+  state=s;
+  for(const b of fpsButtons){
+    const active=Number(b.textContent)===(s.fps||30);
+    b.classList.toggle('is-active',active);
+    b.setAttribute('aria-pressed',String(active));
+  }
+  for(const b of switches){
+    const k=b.dataset.switch,on=k.startsWith('tabs')?s.tabs===Number(k.slice(-1)):!!s[k];
+    b.classList.toggle('is-on',on);
+    b.setAttribute('aria-checked',String(on));
+  }
+  for(const k in groups)groups[k].forEach((b,i)=>b.classList.toggle('is-active',s[k]===i));
+  for(const k of ['accent','bg'])all('#'+k+'Chips button').forEach((b,i)=>b.classList.toggle('is-active',s[k]===i && !(k==='accent' && s.auto)));
+  all('.swatch-strip').forEach((row,i)=>{
+    for(const b of row.children)b.classList.toggle('is-active',Number(b.dataset.color)===s.colors[i]);
+  });
+  all('.m3-slider').forEach(el=>{if(!el.classList.contains('is-dragging'))el.update(s[el.dataset.out.slice(4)])});
+  $('[data-action=font] .row-sub').textContent=s.font||'TTF · OTF · TTC';
+  $('[data-action=resetFont]').hidden=!s.font;
+  $('[data-action=panel] .row-trailing').textContent=sizes[s.panel]+' ›';
+  $('[data-action=bulbs] .row-trailing').textContent=s.bulbNames[s.bulbs]+' ›';
+  $('[data-action=animation] .row-trailing').textContent=modes[s.animation]+' ›';
+  if(focus && /^[a-zA-Z0-9]+$/.test(focus)){
+    const el=$('[data-switch="'+focus+'"],[data-action="'+focus+'"],#'+focus+',#val-'+focus);
+    if(!el)return;
+    const block=el.closest('.section-block');
+    if(block)$('.folder-btn[data-tab="'+block.dataset.tab+'"]').click();
+    const row=el.closest('.m3-row,.slider-head')||el;
+    requestAnimationFrame(()=>row.scrollIntoView({block:'center'}));
+    row.classList.add('focus-hit');
+    setTimeout(()=>row.classList.remove('focus-hit'),1800);
+  }
+};
+})();
+</script>
+</body></html>

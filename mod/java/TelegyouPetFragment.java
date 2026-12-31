@@ -19,6 +19,7 @@ import org.telegram.messenger.UserConfig;
 /** Telegyou: настройки питомца в постоянном уведомлении. */
 public class TelegyouPetFragment extends TelegyouPage {
 
+    private View notificationSettings, backgroundSettings, batterySettings;
     private TextView face;
     private TextView moodText;
 
@@ -203,33 +204,62 @@ public class TelegyouPetFragment extends TelegyouPage {
         });
         sw.addView(row[0], TelegyouUi.matchWrap());
         add(list, sw, 6);
-        boolean unrestricted = false;
+        notificationSettings = pill(c, "Уведомления отключены. Открыть настройки", false,
+                () -> openSettings(c, true));
+        backgroundSettings = pill(c, "Android ограничивает фон. Открыть настройки", false,
+                () -> openSettings(c, false));
+        batterySettings = pill(c, "Настройки оптимизации батареи", false, () -> {
+            try {
+                c.startActivity(new android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (RuntimeException unavailable) {
+                openSettings(c, false);
+            }
+        });
+        add(list, notificationSettings, 10);
+        add(list, backgroundSettings, 10);
+        add(list, batterySettings, 10);
+        add(list, TelegyouUi.note(c, "Если сообщения приходят с задержкой, проверь разрешения на уведомления и фоновую работу Telegyou."), 10);
+        refreshRestrictions();
+    }
+
+    private void openSettings(Context c, boolean notifications) {
+        android.app.Activity activity = getParentActivity();
+        if (activity == null) return;
+        if (notifications && android.os.Build.VERSION.SDK_INT >= 26) {
+            try {
+                activity.startActivity(new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.getPackageName()));
+                return;
+            } catch (RuntimeException unavailable) {
+                // Some vendor ROMs only provide the application details page.
+            }
+        }
         try {
-            android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
-            unrestricted = pm != null && android.os.Build.VERSION.SDK_INT >= 23 && pm.isIgnoringBatteryOptimizations(c.getPackageName());
-        } catch (Throwable ignored) {
+            activity.startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.fromParts("package", c.getPackageName(), null)));
+        } catch (RuntimeException unavailable) {
+            org.telegram.messenger.FileLog.e(unavailable);
         }
-        if (!unrestricted) {
-            add(list, pill(c, "Разрешить фон без ограничений батареи", false, new TelegyouUi.OnClick() {
-                @Override
-                public void run() {
-                    try {
-                        if (getParentActivity() != null) {
-                            getParentActivity().startActivity(new android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-                        }
-                    } catch (Throwable ignored) {
-                    }
-                }
-            }), 10);
-        }
-        add(list, TelegyouUi.note(c, unrestricted
-                ? "Батарея: без ограничений — питомец и фон работают стабильно. Смахнуть уведомление нельзя."
-                : "Смахнуть уведомление нельзя — оно сразу вернётся. Для стабильной работы в фоне отключите оптимизацию батареи для Telegyou."), 10);
+    }
+
+    private void refreshRestrictions() {
+        if (notificationSettings == null) return;
+        Context c = notificationSettings.getContext();
+        int sdk = android.os.Build.VERSION.SDK_INT;
+        android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+        android.os.PowerManager pm = (android.os.PowerManager) c.getSystemService(Context.POWER_SERVICE);
+        notificationSettings.setVisibility(androidx.core.app.NotificationManagerCompat.from(c).areNotificationsEnabled()
+                ? View.GONE : View.VISIBLE);
+        backgroundSettings.setVisibility(sdk >= 28 && am != null && am.isBackgroundRestricted()
+                ? View.VISIBLE : View.GONE);
+        batterySettings.setVisibility(sdk >= 23 && pm != null && !pm.isIgnoringBatteryOptimizations(c.getPackageName())
+                ? View.VISIBLE : View.GONE);
     }
 
     @Override
     public void onResume() {
         super.onResume();
+        refreshRestrictions();
         refreshMood();
     }
 }

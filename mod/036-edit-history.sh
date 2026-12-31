@@ -75,7 +75,7 @@ if changed:
     open(p, "w", encoding="utf-8").write(s)
 
 # ===== 2) Иконка на приветственном экране =====
-SIZE_DP = 200
+SIZE_DP = 180
 res = "TMessagesProj/src/main/res/drawable"
 os.makedirs(res, exist_ok=True)
 open(res + "/telegyou_splash.xml", "w", encoding="utf-8").write(

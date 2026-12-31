@@ -7,6 +7,7 @@ sys.path.insert(0, "mod")
 from _ascii import install
 ui = Path("TMessagesProj/src/main/java/org/telegram/ui")
 install("TelegyouRelease.java", str(ui)+"/")
+install("TelegyouCrash.java", str(ui)+"/")
 def patch(file, old, new):
     path = ui / (file+".java")
     src = path.read_text()
@@ -17,6 +18,11 @@ def patch(file, old, new):
 build = int(next(line.split("=",1)[1] for line in Path("gradle.properties").read_text().splitlines()
                  if line.startswith("APP_VERSION_CODE=")))
 patch("TelegyouRelease", "BUILD = 0; // filled by 098-release", f"BUILD = {build};")
+patch("../messenger/ApplicationLoader", "        IconGuard.ensureAsync(this);", "        // Main process hooks follow the isolated widget guard.")
+patch("../messenger/ApplicationLoader", "        // AndroidUtilities must be initialized before FileLog",
+      """        org.telegram.ui.TelegyouCrash.install(this);
+        IconGuard.ensureAsync(this);
+        // AndroidUtilities must be initialized before FileLog""")
 patch("SettingsActivity", "R.drawable.settings_telegyou,", "R.drawable.settings_sounds, /* Telegyou */")
 patch("MainTabsActivity", "        showAccountChangeHint();", """        showAccountChangeHint();
         if (TelegyouRelease.pending(getParentActivity())) {

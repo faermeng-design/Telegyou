@@ -667,6 +667,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int infoHeaderRowEmpty;
     private int infoEndRowEmpty;
     private int phoneRow;
+    private int telegyouPinsRow = -1;
+    private int pinsRequest;
+    private org.json.JSONArray pinnedBadges = new org.json.JSONArray();
     private int noteRow;
     private int locationRow;
     private int userInfoRow;
@@ -1262,6 +1265,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         public float backgroundGradientRadius, backgroundGradientY;
         public RadialGradient backgroundGradient;
         public final Matrix backgroundGradientMatrix = new Matrix();
+        private final android.graphics.drawable.GradientDrawable profileTint =
+                new android.graphics.drawable.GradientDrawable();
+        private int profileTintColor;
         private final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         public void setBackgroundColorId(MessagesController.PeerColor peerColor, boolean animated) {
@@ -2365,6 +2371,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+        pinsRequest++;
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onDestroy();
         }
@@ -5272,8 +5279,37 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             }
 
+            private final Paint ratingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final RectF ratingBounds = new RectF();
+
+            private void drawRatingPill(Canvas canvas) {
+                // The subtitle view can span the header. Only wrap its visible text and icon.
+                int start = onlineTextView.getPaddingLeft();
+                int end = Math.min(start + onlineTextView.getTextWidth(),
+                        onlineTextView.getWidth() - onlineTextView.getPaddingRight());
+                if (end <= start || onlineTextView.getAlpha() <= 0f) return;
+                ratingBounds.set(start, 0, end, onlineTextView.getHeight());
+                onlineTextView.getMatrix().mapRect(ratingBounds);
+                ratingBounds.offset(onlineTextView.getLeft(), onlineTextView.getTop());
+                float visibility = ratingView == null ? 0f : ratingView.getVisibilityFactor() * ratingView.getAlpha();
+                if (visibility > 0f) {
+                    float iconLeft = ratingView.getX() + (ratingView.getWidth() - dp(24)) / 2f;
+                    ratingBounds.left = Math.min(ratingBounds.left, iconLeft);
+                }
+                float radius = Math.max(dp(12), ratingBounds.height() / 2f);
+                float cy = ratingBounds.centerY();
+                ratingBounds.set(ratingBounds.left - dp(8) + dp(4) * visibility, cy - radius,
+                        ratingBounds.right + dp(8), cy + radius);
+                ratingPaint.setColor(TelegyouPalette.warning());
+                ratingPaint.setAlpha(Math.round(ratingPaint.getAlpha() * onlineTextView.getAlpha() * headerTitlesAlpha));
+                canvas.drawRoundRect(ratingBounds, radius, radius, ratingPaint);
+            }
+
             @Override
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+                if (ratingPillVisible && child == onlineTextView && headerTitlesAlpha > 0f) {
+                    drawRatingPill(canvas);
+                }
                 // the selection of the media hides the profile's titles, the buttons under them stay
                 if (headerTitlesAlpha < 1f && child != actionsView && child != musicView && child != balanceView) {
                     if (headerTitlesAlpha <= 0f) {
@@ -5328,6 +5364,25 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         avatarContainer2.addView(avatarGooey, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 //        avatarContainer2.addView(avatarContainer, LayoutHelper.createFrame(100, 100, Gravity.TOP | Gravity.LEFT, 64, 0, 0, 0));
         avatarImage = new AvatarImageView(context) {
+            private final android.graphics.Paint telegyouHalo = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            @Override
+            protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                if (userId > 0 && !isBot
+                        && org.telegram.messenger.TelegyouExpressive.design() && getWidth() > dp(6) && getHeight() > dp(6)
+                        && currentExpandAnimatorValue < 0.01f && !needInsetForStories()) {
+                    telegyouHalo.setStyle(android.graphics.Paint.Style.STROKE);
+                    float radius = Math.min(getWidth(), getHeight()) / 2f;
+                    telegyouHalo.setColor(TelegyouPalette.tonal());
+                    telegyouHalo.setStrokeWidth(dp(6));
+                    telegyouHalo.setAlpha(62);
+                    canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, radius - dp(3), telegyouHalo);
+                    telegyouHalo.setStrokeWidth(dp(2));
+                    telegyouHalo.setAlpha(210);
+                    radius -= dp(1);
+                    canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, radius, telegyouHalo);
+                }
+            }
             @Override
             public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(info);
@@ -5545,16 +5600,19 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         nameTextView.setEllipsizeByGradient(true);
         avatarContainer2.addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 109, -6, 0, 0));
 
+        ratingPillVisible = false;
         onlineTextView = new AnimatedClickableSmallTextView(context) {
             @Override
             public void setAlpha(float alpha) {
                 super.setAlpha(alpha);
+                if (ratingPillVisible) avatarContainer2.invalidate();
                 checkPhotoDescriptionAlpha();
             }
 
             @Override
             public void setTranslationY(float translationY) {
                 super.setTranslationY(translationY);
+                if (ratingPillVisible) avatarContainer2.invalidate();
                 lastRatingViewTranslationYOffset = getRatingViewTranslationYOffset();
                 if (ratingView != null) {
                     ratingView.setTranslationY(translationY - dp(5));
@@ -5564,6 +5622,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             public void setTranslationX(float translationX) {
                 super.setTranslationX(translationX);
+                if (ratingPillVisible) avatarContainer2.invalidate();
                 lastRatingViewTranslationXOffset = getRatingViewTranslationXOffset();
                 if (ratingView != null) {
                     ratingView.setTranslationX(translationX - getRatingViewTranslationXOffset());
@@ -5574,7 +5633,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             public void setTextColor(int color) {
                 onlineTextColor = color;
                 color = ColorUtils.blendARGB(color, getThemedColor(Theme.key_windowBackgroundWhiteGrayText), headerBlurFactor);
-                super.setTextColor(color);
+                super.setTextColor(ratingPillVisible ? TelegyouPalette.onWarning() : color);
                 if (showStatusButton != null) {
                     showStatusButton.setTextColor(Theme.multAlpha(Theme.adaptHSV(color, -.02f, +.15f), 1.4f));
                 }
@@ -5593,6 +5652,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         avatarContainer2.addView(animatedStatusView);
 
         ratingView = new StarRatingView(context);
+        ratingView.setSharedPill(ratingPillVisible);
         ratingView.setLayoutParams(LayoutHelper.createFrame(32, 32, Gravity.LEFT, 109 - 6, -2, 0, 0));
         ratingView.setResourcesProvider(resourcesProvider);
         checkStarRatingVisible();
@@ -9831,6 +9891,20 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (userId > 0 && !isBot && (myProfile || userId != getUserConfig().getClientUserId())) {
+            final int request = ++pinsRequest;
+            final long profileId = userId;
+            TelegyouPins.load(profileId, badges -> {
+                if (request != pinsRequest || profileId != userId || listView == null || listAdapter == null) return;
+                if (badges.toString().equals(pinnedBadges.toString())) return;
+                pinnedBadges = badges;
+                if (telegyouPinsRow >= 0 && badges.length() > 0) {
+                    listAdapter.notifyItemChanged(telegyouPinsRow);
+                } else {
+                    updateListAnimated(false);
+                }
+            });
+        }
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
         }
@@ -9880,6 +9954,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onPause() {
         super.onPause();
+        pinsRequest++;
         if (undoView != null) {
             undoView.hide(true, 0);
         }
@@ -10903,6 +10978,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         infoHeaderRowEmpty = -1;
         infoEndRowEmpty = -1;
         phoneRow = -1;
+        telegyouPinsRow = -1;
         noteRow = -1;
         userInfoRow = -1;
         locationRow = -1;
@@ -11094,6 +11170,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         channelDividerRow = rowCount++;
                     }
                 }
+                if (!isBot && pinnedBadges.length() > 0) telegyouPinsRow = rowCount++;
                 infoStartRow = rowCount;
                 if (!isBot && (hasPhone || !hasInfo)) {
                     phoneRow = rowCount++;
@@ -11922,6 +11999,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 description.setSpan(new DotDividerSpan(), newString2.length() + 1, newString2.length() + 2, 0);
                 photoDescriptionText = description;
             }
+            negativeRatingStatus = userInfo != null && userInfo.stars_rating != null
+                    && userInfo.stars_rating.stars < 0
+                    && TextUtils.equals(newString2, getString(R.string.StarRatingLevelNegative).toLowerCase(Locale.ROOT));
             profileStatusText = newString2;
             updateOnlineText(true);
 
@@ -13286,6 +13366,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private class ListAdapter extends RecyclerListView.SelectionAdapter {
+        private static final int VIEW_TYPE_PINS = 150;
         private final static int VIEW_TYPE_HEADER = 1,
                 VIEW_TYPE_TEXT_DETAIL = 2,
                 VIEW_TYPE_ABOUT_LINK = 3,
@@ -13328,6 +13409,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
             View view;
             switch (viewType) {
+                case VIEW_TYPE_PINS:
+                    view = new TelegyouPins.Panel(mContext);
+                    break;
                 case VIEW_TYPE_HEADER: {
                     view = new HeaderCell(mContext, 18, resourcesProvider);
                     break;
@@ -13629,6 +13713,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             switch (holder.getItemViewType()) {
+                case VIEW_TYPE_PINS:
+                    ((TelegyouPins.Panel) holder.itemView).bind(ProfileActivity.this, pinnedBadges);
+                    break;
                 case VIEW_TYPE_HEADER:
                     HeaderCell headerCell = (HeaderCell) holder.itemView;
                     if (position == infoHeaderRow) {
@@ -13656,6 +13743,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 case VIEW_TYPE_TEXT_DETAIL_MULTILINE_2:
                 case VIEW_TYPE_TEXT_DETAIL:
                     TextDetailCell detailCell = (TextDetailCell) holder.itemView;
+                    if (userId > 0 && !isBot && org.telegram.messenger.TelegyouExpressive.design()
+                            && (position == phoneRow || position == usernameRow || position == birthdayRow)) {
+                        android.graphics.drawable.Drawable card = Theme.createRoundRectDrawable(dp(24),
+                                TelegyouPalette.surface());
+                        detailCell.setBackground(new android.graphics.drawable.InsetDrawable(card, dp(12), dp(2), dp(12), dp(2)));
+                    } else {
+                        detailCell.setBackground(null);
+                    }
                     boolean containsQr = false;
                     boolean containsGift = false;
                     if (position == birthdayRow) {
@@ -14511,6 +14606,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public boolean isEnabled(RecyclerView.ViewHolder holder) {
+            if (holder.getItemViewType() == VIEW_TYPE_PINS) return false;
             if (notificationRow != -1) {
                 int position = holder.getAdapterPosition();
                 return position == notificationRow || position == numberRow || position == privacyRow ||
@@ -14546,6 +14642,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         @Override
         public int getItemViewType(int position) {
+            if (position >= 0 && position == telegyouPinsRow) return VIEW_TYPE_PINS;
             if (position == infoHeaderRow || position == membersHeaderRow || position == settingsSectionRow2 ||
                     position == numberSectionRow || position == helpHeaderRow || position == debugHeaderRow || position == botPermissionsHeader) {
                 return VIEW_TYPE_HEADER;
@@ -15708,6 +15805,30 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 color2 = applyPeerColor2(color2);
                 iconColor = Color.WHITE;
             }
+            if (org.telegram.messenger.TelegyouExpressive.design() && peerColor == null) {
+                boolean telegyouFabDark = Theme.isCurrentThemeDark();
+                color1 = org.telegram.messenger.TelegyouExpressive.m3Accent(telegyouFabDark);
+                iconColor = org.telegram.messenger.TelegyouExpressive.onM3Accent(telegyouFabDark);
+                color2 = ColorUtils.blendARGB(color1, iconColor, 0.12f);
+                android.graphics.drawable.GradientDrawable normal = new android.graphics.drawable.GradientDrawable();
+                normal.setColor(color1);
+                normal.setCornerRadius(dp(17));
+                android.graphics.drawable.GradientDrawable pressed = new android.graphics.drawable.GradientDrawable();
+                pressed.setColor(color2);
+                pressed.setCornerRadius(dp(24));
+                android.graphics.drawable.StateListDrawable states = new android.graphics.drawable.StateListDrawable();
+                states.addState(new int[]{android.R.attr.state_pressed}, pressed);
+                states.addState(new int[]{}, normal);
+                if (writeButtonBgFor != writeButton || writeButtonBgColors[0] != color1 || writeButtonBgColors[1] != color2 || writeButtonBgColors[2] != iconColor) {
+                    writeButton.setBackground(states);
+                    writeButton.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.MULTIPLY));
+                    writeButtonBgFor = writeButton;
+                    writeButtonBgColors[0] = color1;
+                    writeButtonBgColors[1] = color2;
+                    writeButtonBgColors[2] = iconColor;
+                }
+                return;
+            }
             if (writeButtonBgFor == writeButton && writeButtonBgColors[0] == color1 && writeButtonBgColors[1] == color2 && writeButtonBgColors[2] == iconColor) {
                 return;
             }
@@ -15873,6 +15994,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, infoHeaderRow, sparseIntArray);
             put(++pointer, infoHeaderRowEmpty, sparseIntArray);
             put(++pointer, infoEndRowEmpty, sparseIntArray);
+            put(++pointer, telegyouPinsRow, sparseIntArray);
             put(++pointer, phoneRow, sparseIntArray);
             put(++pointer, noteRow, sparseIntArray);
             put(++pointer, locationRow, sparseIntArray);
@@ -15998,6 +16120,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     /** The status from the profile data, shown under the name. */
     private CharSequence profileStatusText;
+    private boolean negativeRatingStatus, ratingPillVisible;
     /** Shown instead of the status while the expanded avatar is a custom or a fallback photo. */
     private CharSequence photoDescriptionText;
     private boolean showPhotoDescription;
@@ -16013,6 +16136,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             text = photoDescriptionText;
         } else {
             text = profileStatusText;
+        }
+        boolean showPill = negativeRatingStatus && text == profileStatusText && userId > 0
+                && !showPhotoDescription && !mediaHeaderVisible && org.telegram.messenger.TelegyouExpressive.design();
+        if (ratingPillVisible != showPill) {
+            ratingPillVisible = showPill;
+            if (ratingView != null) ratingView.setSharedPill(showPill);
+            avatarContainer2.invalidate();
+            onlineTextView.setTextColor(onlineTextColor);
         }
         if (onlineTextView.setTextAnimated(text, animated && !openAnimationInProgress) && fragmentView != null) {
             // centred by its width

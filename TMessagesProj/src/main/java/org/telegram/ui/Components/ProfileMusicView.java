@@ -117,11 +117,15 @@ public class ProfileMusicView extends View {
     private float radialGradientWidth;
     private final Paint shaderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Matrix matrix = new Matrix();
+    private final Paint expressiveMusicPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private boolean expressiveMusic() {
+        return !hasProfileColor && parentExpanded < 0.01f && org.telegram.messenger.TelegyouExpressive.design();
+    }
 
     public void setColor(MessagesController.PeerColor peerColor) {
         hasProfileColor = peerColor != null;
         if (trailingView != null) trailingView.setColor(peerColor);
-        invalidate();
+        checkTextColor();
     }
 
     // Same color as ProfileActionsView buttons.
@@ -140,7 +144,7 @@ public class ProfileMusicView extends View {
     }
 
     private void checkTextColor() {
-        final boolean useBlackText = parentExpanded < 0.8f && isButtonColorLight();
+        final boolean useBlackText = expressiveMusic() ? AndroidUtilities.computePerceivedBrightness(org.telegram.messenger.TelegyouExpressive.primaryContainer(Theme.isCurrentThemeDark())) > 0.5f : parentExpanded < 0.8f && isButtonColorLight();
         textColor = useBlackText ? Color.BLACK : Color.WHITE;
         icon.setColorFilter(useBlackText ? filterColorBlack : filterColorWhite);
         iconPaint.setColor(textColor);
@@ -344,7 +348,12 @@ public class ProfileMusicView extends View {
         canvas.save();
         canvas.scale(scale, scale, rect.centerX(), getHeight() / 2f);
 
-        if (glass != null) {
+        if (expressiveMusic()) {
+            if (glass != null) glass.setAlpha(0);
+            expressiveMusicPaint.setColor(org.telegram.messenger.TelegyouExpressive.primaryContainer(Theme.isCurrentThemeDark()));
+            expressiveMusicPaint.setAlpha((int)(255 * alpha));
+            canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, expressiveMusicPaint);
+        } else if (glass != null) {
             final float radius = rect.height() / 2f;
             if (glassRadius != radius) {
                 glassRadius = radius;

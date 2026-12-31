@@ -3351,7 +3351,7 @@ public class StarsController {
             final TL_stars.TL_starGiftCollection collection = findById(id);
             if (list == null || collection == null) return;
             final TL_stars.SavedStarGift firstGift = list.gifts.isEmpty() ? null : list.gifts.get(0);
-            if (firstGift == null) {
+            if (firstGift == null || firstGift.gift == null || firstGift.gift.getDocument() == null) {
                 collection.flags &=~ 1;
                 collection.icon = null;
             } else {
@@ -3819,7 +3819,7 @@ public class StarsController {
                     if (first) {
                         gifts.clear();
                     }
-                    gifts.addAll(rez.gifts);
+                    addValidGifts(rez.gifts);
                     lastOffset = rez.next_offset;
                     totalCount = rez.count;
                     chat_notifications_enabled = (rez.flags & 2) != 0 ? rez.chat_notifications_enabled : null;
@@ -3829,6 +3829,13 @@ public class StarsController {
                 }
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.starUserGiftsLoaded, dialogId, GiftsList.this);
             }));
+        }
+
+        private void addValidGifts(java.util.List<TL_stars.SavedStarGift> incoming) {
+            if(incoming==null)return;
+            for(TL_stars.SavedStarGift item:incoming) {
+                if(item!=null && item.gift!=null)gifts.add(item);
+            }
         }
 
         public void cancel() {

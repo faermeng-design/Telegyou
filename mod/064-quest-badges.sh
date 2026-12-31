@@ -54,3 +54,31 @@ open(p, "w", encoding="utf-8").write(s)
 print("questbadge: готово")
 PY
 echo "questbadge: готово"
+
+
+# Wire the Supabase-selected badge into the user's profile name.
+python3 - <<'PY'
+p = "TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java"
+s = open(p, encoding="utf-8").read()
+old = """                nameTextView.setText(newString);
+                if (simpleActionBar != null) {
+                    simpleActionBar.setTitle(newString);
+                }"""
+new = """                newString = org.telegram.messenger.BadgeManager.decorateProfile(user.id, newString.toString()); // telegyou:user-profile-badge
+                try {
+                    newString = Emoji.replaceEmoji(newString, nameTextView.getPaint().getFontMetricsInt(), false);
+                } catch (Exception ignore) {
+                }
+                nameTextView.setText(newString);
+                if (simpleActionBar != null) {
+                    simpleActionBar.setTitle(newString);
+                }"""
+if "telegyou:user-profile-badge" in s:
+    print("profilebadge: уже подключено")
+elif s.count(old) != 1:
+    print("WARNING profilebadge: место вывода имени не найдено однозначно", s.count(old))
+else:
+    s = s.replace(old, new, 1)
+    open(p, "w", encoding="utf-8").write(s)
+    print("profilebadge: бейдж подключён к имени профиля")
+PY

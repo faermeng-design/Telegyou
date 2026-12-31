@@ -36,6 +36,15 @@ else:
 chaquopy {
     defaultConfig {
         version = "3.11"
+        pip {
+            install("beautifulsoup4")
+            install("debugpy")
+            install("lxml")
+            install("packaging")
+            install("pillow")
+            install("PyYAML")
+            install("requests")
+        }
     }
 }
 '''

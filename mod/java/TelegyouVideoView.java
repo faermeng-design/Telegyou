@@ -110,6 +110,7 @@ final class TelegyouVideoView extends LinearLayout {
         FrameLayout.LayoutParams note=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
         note.bottomMargin=dp(14);
         stage.addView(muted,note);
+        stage.addView(TelegyouSharePrivacy.button(c,false),new FrameLayout.LayoutParams(-2,dp(44),Gravity.TOP|Gravity.CENTER_HORIZONTAL));
         LinearLayout dock=line(compact?72:100);
         dock.setPadding(dp(6),dp(compact?4:10),dp(6),dp(compact?4:10));
         dock.setBackground(TelegyouUi.round(surface,34));
@@ -269,7 +270,22 @@ final class TelegyouVideoView extends LinearLayout {
     }
 
     // Parent draws the original texture into the matching slot, keeping its aspect ratio.
+    private boolean screenSharing;
+    private CharSequence cameraPlaceholder;
+    void screenSharing(boolean value){
+        if(value){
+            if(!screenSharing)cameraPlaceholder=placeholder.getText();
+            placeholder.setText("Трансляция экрана идёт");placeholder.setVisibility(remote?INVISIBLE:VISIBLE);badge.setText("Экран");flip.setEnabled(false);flip.setAlpha(.45f);
+        }else if(screenSharing){
+            if(cameraPlaceholder!=null)placeholder.setText(cameraPlaceholder);
+            placeholder.setVisibility(!remote&&(!local||preview)?VISIBLE:INVISIBLE);
+            badge.setText(front?"Фронт":"Тыл");flip.setEnabled(local);flip.setAlpha(local?1f:.45f);
+        }
+        screenSharing=value;
+    }
+
     boolean place(Canvas c,View stream,boolean self){
+        if(self && screenSharing)return false;
         if (self?!local:!remote) return false;
         boolean mini=self && remote;
         RectF target=mini?small:large;

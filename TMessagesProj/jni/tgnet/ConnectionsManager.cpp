@@ -3950,9 +3950,9 @@ int64_t ConnectionsManager::checkProxy(std::string address, uint16_t port, std::
     proxyCheckInfo->instanceNum = instanceNum;
     proxyCheckInfo->ptr1 = ptr1;
 
+    const auto pingId = proxyCheckInfo->pingId;
     scheduleCheckProxyInternal(proxyCheckInfo);
-
-    return proxyCheckInfo->pingId;
+    return pingId;
 }
 
 void ConnectionsManager::scheduleCheckProxyInternal(ProxyCheckInfo *proxyCheckInfo) {

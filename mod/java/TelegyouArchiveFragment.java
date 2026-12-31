@@ -277,6 +277,26 @@ public class TelegyouArchiveFragment extends TelegyouPage {
                 t.setPadding(TelegyouUi.dp(2), TelegyouUi.dp(12), 0, 0);
                 row.addView(t, TelegyouUi.matchWrap());
             }
+            String preview = o.optString("preview");
+            if (!preview.isEmpty()) {
+                org.telegram.ui.Components.BackupImageView photo = new org.telegram.ui.Components.BackupImageView(c);
+                photo.setRoundRadius(TelegyouUi.dp(14));
+                photo.setContentDescription(org.telegram.messenger.TelegyouLang.t("Фото"));
+                photo.setImage(preview,"300_180",null);
+                LinearLayout.LayoutParams photoParams = new LinearLayout.LayoutParams(-1,TelegyouUi.dp(180));
+                photoParams.topMargin = TelegyouUi.dp(10);
+                row.addView(photo,photoParams);
+                photo.setOnClickListener(v -> {
+                    if (getParentActivity() == null) return;
+                    android.app.Dialog viewer = new android.app.Dialog(getParentActivity(),android.R.style.Theme_Material_NoActionBar);
+                    org.telegram.ui.Components.BackupImageView full = new org.telegram.ui.Components.BackupImageView(c);
+                    full.getImageReceiver().setAspectFit(true);
+                    full.setImage(preview,null,null);
+                    full.setOnClickListener(image -> viewer.dismiss());
+                    viewer.setContentView(full);
+                    showDialog(viewer);
+                });
+            }
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {

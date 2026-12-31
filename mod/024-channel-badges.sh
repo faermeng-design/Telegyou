@@ -35,10 +35,13 @@ else:
             }
             ensureLoaded();
             String un = ChatObject.getPublicUsername(chat);
-            if (un == null) {
-                return title;
+            org.telegram.ui.TelegyouEdgeClient.ensureBadgesLoaded();
+            String badge = publicEntityBadges.get("chat:" + chat.id);
+            if (badge == null && un != null) badge = entityBadge(un);
+            if (badge == null && un != null) badge = channels.get(un.toLowerCase(java.util.Locale.ROOT));
+            if (badge == null) {
+                synchronized (chatBadges) { chatBadges.remove(chat.id); }
             }
-            String badge = channels.get(un.toLowerCase());
             if (badge == null) {
                 return title;
             }
@@ -49,7 +52,7 @@ else:
             synchronized (chatBadges) {
                 chatBadges.put(chat.id, badge);
             }
-            boolean hasImage = images.containsKey(badge) && bitmapOf(badge) != null;
+            boolean hasImage = (images.containsKey(badge) || svgImages.containsKey(badge)) && bitmapOf(badge) != null;
             return title + " " + icon + (hasImage ? String.valueOf(MARK) : "");
         } catch (Throwable t) {
             return title;

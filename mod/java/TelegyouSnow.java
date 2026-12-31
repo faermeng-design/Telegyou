@@ -25,7 +25,87 @@ import java.util.Random;
 public class TelegyouSnow extends View {
 
     private static final int COUNT = 120;
-    private static final long FRAME = 33;
+    private static final long ACCUMULATION_FRAME_MS = 33;
+    private static volatile int fps;
+    private long nextFrameNs;
+    private boolean framePending;
+
+    private static int validFps(int value) {
+        switch (value) {
+            case 30: case 60: case 90: case 120: case 144: return value;
+            default: return 30;
+        }
+    }
+
+    public static int snowFps() {
+        if (fps == 0) {
+            try { fps = validFps(prefs().getInt("snow_fps", 30)); }
+            catch (ClassCastException ignored) { fps = 30; }
+        }
+        return fps;
+    }
+
+    public static void setSnowFps(int value) {
+        fps = validFps(value);
+        prefs().edit().putInt("snow_fps", fps).apply();
+        TelegyouSnow layer = snowLayer.get();
+        if (layer != null) {
+            layer.restartFrames();
+        }
+    }
+
+    private final android.view.Choreographer.FrameCallback frame = this::tick;
+
+    private void scheduleFrame() {
+        if (framePending || !isAttachedToWindow()) return;
+        framePending = true;
+        android.view.Choreographer.getInstance().postFrameCallback(frame);
+    }
+
+    private void tick(long timeNs) {
+        framePending = false;
+        if (!isOn() || !isShown() || getWindowVisibility() != VISIBLE) return;
+        if (timeNs + 500000L < nextFrameNs) {
+            scheduleFrame();
+            return;
+        }
+        long period = 1000000000L / snowFps();
+        // Keep fractional display intervals without replaying missed frames.
+        if (nextFrameNs == 0 || timeNs - nextFrameNs >= period) nextFrameNs = timeNs;
+        nextFrameNs += period;
+        invalidate();
+    }
+
+    private void stopFrames() {
+        if (frame != null) android.view.Choreographer.getInstance().removeFrameCallback(frame);
+        framePending = false;
+        last = nextFrameNs = 0;
+        if (resumeSnow != null) removeCallbacks(resumeSnow);
+        delayedFrame = false;
+    }
+
+    private void restartFrames() {
+        stopFrames();
+        nextPowerCheck = 0;
+        invalidate();
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        snowLayer = new java.lang.ref.WeakReference<>(this);
+        restartFrames();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        stopFrames();
+        super.onDetachedFromWindow();
+    }
+
+    @Override protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility == VISIBLE) restartFrames();
+        else stopFrames();
+    }
     private static final int TAG_INPUT_SNOW = 0x7e1e7701;
 
     private static volatile Boolean enabled;
@@ -35,23 +115,45 @@ public class TelegyouSnow extends View {
     private static java.lang.ref.WeakReference<TelegyouSnow> snowLayer = new java.lang.ref.WeakReference<>(null);
     private static long nextPowerCheck;
     private static boolean powerSave;
+    private static boolean animationsEnabled = true;
 
     private static boolean motionAllowed(Context c) {
-        if (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled()) return false;
         long now = SystemClock.uptimeMillis();
         if (now >= nextPowerCheck) {
             powerSave = isPowerSave(c);
+            try {
+                animationsEnabled = android.os.Build.VERSION.SDK_INT >= 26
+                        ? android.animation.ValueAnimator.areAnimatorsEnabled()
+                        : android.provider.Settings.Global.getFloat(c.getContentResolver(),
+                                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f;
+            } catch (RuntimeException unavailable) {
+                animationsEnabled = true;
+            }
             nextPowerCheck = now + 1000L;
         }
-        return !powerSave;
+        return animationsEnabled && !powerSave;
     }
+
+    private static long frameDelay(boolean animate, boolean saving, boolean busy) {
+        if (!animate) return 2000L;
+        return saving ? 67L : 0L;
+    }
+
+    private boolean delayedFrame;
+    private final Runnable resumeSnow = () -> {
+        delayedFrame = false;
+        invalidate();
+    };
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float[] x = new float[COUNT];
     private final float[] y = new float[COUNT];
     private final float[] r = new float[COUNT];
     private final float[] v = new float[COUNT];
-    private final float[] ph = new float[COUNT];
+    private final int[] groups = new int[COUNT];
+    private final float[] phaseSin = new float[COUNT], phaseCos = new float[COUNT];
+    private final float[][] points = new float[6][COUNT*2];
+    private final int[] lengths = new int[6];
     private final Random random = new Random();
     private long last;
     private boolean seeded;
@@ -76,7 +178,7 @@ public class TelegyouSnow extends View {
     public static void setOn(boolean on) {
         enabled = on;
         TelegyouSnow layer = snowLayer.get();
-        if (layer != null) layer.postInvalidate();
+        if (layer != null) layer.post(layer::restartFrames);
         try { prefs().edit().putBoolean("snow", on).apply(); } catch (Throwable ignored) { }
     }
 
@@ -108,16 +210,21 @@ public class TelegyouSnow extends View {
         try { prefs().edit().putBoolean("snow_accum", on).apply(); } catch (Throwable ignored) { }
     }
 
+    private static float finiteSetting(float value, float low, float high, float fallback) {
+        if (Float.isNaN(value) || Float.isInfinite(value)) return fallback;
+        return Math.max(low, Math.min(high, value));
+    }
+
     public static float snowSpeed() {
         float current = speedValue;
         if (current > 0) return current;
         try {
-            return speedValue = Math.max(0.25f, Math.min(2.5f, prefs().getFloat("snow_speed", 1f)));
+            return speedValue = finiteSetting(prefs().getFloat("snow_speed", 1f), 0.25f, 2.5f, 1f);
         } catch (RuntimeException ignored) { return 1f; }
     }
 
     public static void setSnowSpeed(float speed) {
-        speedValue = Math.max(0.25f, Math.min(2.5f, speed));
+        speedValue = finiteSetting(speed, 0.25f, 2.5f, 1f);
         try { prefs().edit().putFloat("snow_speed", speedValue).apply(); }
         catch (RuntimeException ignored) { }
     }
@@ -126,12 +233,12 @@ public class TelegyouSnow extends View {
         float current = sizeValue;
         if (current > 0) return current;
         try {
-            return sizeValue = Math.max(0.5f, Math.min(2.2f, prefs().getFloat("snow_size", 1f)));
+            return sizeValue = finiteSetting(prefs().getFloat("snow_size", 1f), 0.5f, 2.2f, 1f);
         } catch (RuntimeException ignored) { return 1f; }
     }
 
     public static void setSnowSize(float size) {
-        sizeValue = Math.max(0.5f, Math.min(2.2f, size));
+        sizeValue = finiteSetting(size, 0.5f, 2.2f, 1f);
         try { prefs().edit().putFloat("snow_size", sizeValue).apply(); }
         catch (RuntimeException ignored) { }
     }
@@ -216,7 +323,6 @@ public class TelegyouSnow extends View {
 
     public TelegyouSnow(Context c) {
         super(c);
-        snowLayer = new java.lang.ref.WeakReference<>(this);
         setClickable(false);
         setFocusable(false);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -228,7 +334,10 @@ public class TelegyouSnow extends View {
             y[i] = random.nextFloat() * h;
             r[i] = AndroidUtilities.density * (1.1f + random.nextFloat() * 2.1f);
             v[i] = AndroidUtilities.density * (18f + random.nextFloat() * 34f);
-            ph[i] = random.nextFloat() * 6.28f;
+            groups[i] = Math.min(2,(int)((r[i]/AndroidUtilities.density-1.1f)/.7f)) + (i%3==0 ? 3 : 0);
+            float phase = random.nextFloat() * 6.28f;
+            phaseSin[i] = (float)Math.sin(phase);
+            phaseCos[i] = (float)Math.cos(phase);
         }
         seeded = true;
     }
@@ -236,18 +345,22 @@ public class TelegyouSnow extends View {
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        if (!seeded && w > 0 && h > 0) {
+        if (w > 0 && h > 0) {
             seed(w, h);
         }
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (delayedFrame) {
+            removeCallbacks(resumeSnow);
+            delayedFrame = false;
+        }
         int w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) {
             return;
         }
-        if (!isOn() || !isShown() || getWindowVisibility() != VISIBLE || !motionAllowed(getContext())) {
+        if (!isOn() || !isShown() || getWindowVisibility() != VISIBLE) {
             last = 0;
             return;
         }
@@ -255,8 +368,10 @@ public class TelegyouSnow extends View {
         if (!seeded) {
             seed(w, h);
         }
-        float dt = last == 0 ? 0 : Math.min(0.1f, (now - last) / 1000f);
-        last = now;
+        motionAllowed(getContext());
+        boolean animate = animationsEnabled;
+        float dt = !animate || last == 0 ? 0 : Math.min(0.1f, (now - last) / 1000f);
+        last = animate ? now : 0;
         boolean dark = true;
         try {
             dark = Theme.isCurrentThemeDark();
@@ -267,10 +382,13 @@ public class TelegyouSnow extends View {
         float spd = snowSpeed();
         float sz = snowSize();
         int cnt = snowIntensity();
+        float drift = AndroidUtilities.density * 10f * spd * dt;
+        float sin = (float)Math.sin(t * .9f) * drift, cos = (float)Math.cos(t * .9f) * drift;
+        java.util.Arrays.fill(lengths, 0);
         for (int i = 0; i < cnt; i++) {
             float rad = r[i] * sz;
             y[i] += v[i] * spd * dt;
-            x[i] += (float) Math.sin(t * 0.9f + ph[i]) * AndroidUtilities.density * 10f * spd * dt;
+            x[i] += sin * phaseCos[i] + cos * phaseSin[i];
             if (y[i] - rad > h) {
                 y[i] = -rad;
                 x[i] = random.nextFloat() * w;
@@ -280,29 +398,41 @@ public class TelegyouSnow extends View {
             } else if (x[i] > w + rad) {
                 x[i] = -rad;
             }
-            paint.setAlpha(i % 3 == 0 ? 200 : 125);
-            canvas.drawCircle(x[i], y[i], rad, paint);
+            int group = groups[i];
+            points[group][lengths[group]++] = x[i];
+            points[group][lengths[group]++] = y[i];
         }
-        postInvalidateDelayed(busy() ? 130L : FRAME);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        for(int group=0;group<6;group++){
+            if(lengths[group]==0)continue;
+            paint.setAlpha(group>=3 ? 200 : 125);
+            paint.setStrokeWidth(2f * AndroidUtilities.density * sz * (1.45f + .7f * (group%3)));
+            canvas.drawPoints(points[group],0,lengths[group],paint);
+        }
+        long delay = frameDelay(animate, powerSave, busy());
+        if (delay > 0) {
+            nextFrameNs = 0;
+            // Keep the seeded layer visible even when Android disables animations.
+            delayedFrame = postDelayed(resumeSnow, delay);
+        } else {
+            scheduleFrame();
+        }
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && isOn()) {
-            nextPowerCheck = 0;
-            last = 0;
-            invalidate();
+            snowLayer = new java.lang.ref.WeakReference<>(this);
+            restartFrames();
         }
     }
 
     @Override
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
-        if (visibility == VISIBLE) {
-            last = 0;
-            invalidate();
-        }
+        if (visibility == VISIBLE) restartFrames();
+        else stopFrames();
     }
 
     // ---- сугроб на поле ввода (живой: хлопья падают и наметают сугроб, снег оседает и осыпается) ----
@@ -463,7 +593,7 @@ public class TelegyouSnow extends View {
         if (canvas == null || host == null || island == null || island.isEmpty()) {
             return;
         }
-        if (!isOn() || !host.isShown() || host.getWindowVisibility() != VISIBLE || !motionAllowed(host.getContext())) {
+        if (!isOn() || !snowAccumulate() || !host.isShown() || host.getWindowVisibility() != VISIBLE || !motionAllowed(host.getContext())) {
             InputSnowState st = stateOf(host, false);
             if (st != null && st.lastTick != 0) {
                 java.util.Arrays.fill(st.h, 0f);
@@ -709,7 +839,7 @@ public class TelegyouSnow extends View {
         }
 
         if (anyLand || anyFall || collapsing) {
-            host.postInvalidateDelayed(FRAME);
+            host.postInvalidateDelayed(busy() || powerSave ? 67L : ACCUMULATION_FRAME_MS);
         } else if (total > 0.2f) {
             // сугроб лежит: редкие искорки и новые хлопья
             host.postInvalidateDelayed(Math.max(60, Math.min(250, st.nextSpawn - now)));
@@ -739,7 +869,7 @@ public class TelegyouSnow extends View {
         if (host == null || island == null || island.isEmpty()) {
             return;
         }
-        if (!isOn() || !host.isShown() || host.getWindowVisibility() != VISIBLE || !motionAllowed(host.getContext())) {
+        if (!isOn() || !snowAccumulate() || !host.isShown() || host.getWindowVisibility() != VISIBLE || !motionAllowed(host.getContext())) {
             return;
         }
         InputSnowState st = stateOf(host, false);

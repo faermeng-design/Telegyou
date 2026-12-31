@@ -13,6 +13,9 @@ import org.telegram.messenger.TelegyouTheme;
 /** Telegyou: меню плагинов exteraGram. */
 public class TelegyouPluginsFragment extends TelegyouPage {
 
+    @Override public boolean onFragmentCreate() {
+        return org.telegram.messenger.TelegyouPluginOpen.available() && super.onFragmentCreate();
+    }
     private boolean betaShown;
 
     @Override

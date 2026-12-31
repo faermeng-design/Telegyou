@@ -235,9 +235,6 @@ CSS = '''
   .back-btn:active { transform: scale(0.92); }
   .back-row { display: flex; margin-bottom: 12px; }
   .scroll-area { padding-top: 34px; }
-  #ny-garland { position: absolute; left: 0; top: 0; width: 100%; height: 30px; pointer-events: none; z-index: 30; }
-  #ny-garland circle { animation: ny-blink 1.6s ease-in-out infinite; }
-  @keyframes ny-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
   body.typing #bottom-dock { display: none; }
   .swipe-fg.solid { background: #17121F; }
   body.light-mode .swipe-fg.solid { background: #FFFFFF; }
@@ -246,8 +243,6 @@ CSS = '''
 </style>
 </head>'''
 rep("</style>\n</head>", CSS, "стили")
-rep('  <div id="screen" class="scroll-area"></div>\n',
-    '  <svg id="ny-garland" aria-hidden="true"></svg>\n  <div id="screen" class="scroll-area"></div>\n', "гирлянда")
 
 # кнопка назад слева, аватарка сдвинута вправо
 rep('''      <div class="top-row">
@@ -334,7 +329,7 @@ function toggleSnow() {
 function toggleGarland() {
   state.garland = !state.garland;
   if (NATIVE && NATIVE.setGarland) NATIVE.setGarland(state.garland);
-  saveState(); render(); drawGarland();
+  saveState(); render();
 }
 
 function archiveFiltered() {
@@ -385,30 +380,11 @@ function attachArchiveSwipe() {
   });
 }
 
-function drawGarland() {
-  const svg = document.getElementById('ny-garland');
-  if (!svg) return;
-  if (!state.garland) { svg.innerHTML = ''; return; }
-  const w = svg.clientWidth || 390, n = Math.max(3, Math.round(w / 120)), seg = w / n;
-  const colors = ['#FF4D5A', '#FFD23F', '#3DDC84', '#4FB6FF', '#C77DFF'];
-  let wire = '', bulbs = '', k = 0;
-  for (let i = 0; i < n; i++) {
-    const x = seg * i;
-    wire += `M${x} 3Q${x + seg / 2} 25 ${x + seg} 3`;
-    [0.14, 0.33, 0.5, 0.67, 0.86].forEach(t => {
-      const bx = x + seg * t, by = 3 + 44 * t * (1 - t) + 5;
-      bulbs += `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="3.8" fill="${colors[k % 5]}" style="animation-delay:-${(k % 5) * 0.32}s"/>`;
-      k++;
-    });
-  }
-  svg.innerHTML = `<path d="${wire}" fill="none" stroke="#2F6B45" stroke-width="1.6"/>${bulbs}`;
-}
-
 document.addEventListener('focusin', (e) => {
   if (e.target.matches('input:not([type=range]), textarea')) document.body.classList.add('typing');
 });
 document.addEventListener('focusout', () => document.body.classList.remove('typing'));
-window.addEventListener('resize', drawGarland);
+
 
 function attachSwipeHandlers(selector, onRemove) {'''
 rep("function attachSwipeHandlers(selector, onRemove) {", JS, "функции")
@@ -462,7 +438,6 @@ rep("const sub = Boolean(state.subView) || Boolean(document.querySelector('.moda
     "const sub = Boolean(state.subView) || state.tab !== 0 || Boolean(document.querySelector('.modal-backdrop.open'));", "системная назад")
 rep("    state.archiveItems = s.archive;\n", "    state.archiveItems = s.archive;\n    if (typeof s.snow === 'boolean') state.snow = s.snow;\n    if (typeof s.garland === 'boolean') state.garland = s.garland;\n", "снег из настроек")
 rep("  archiveItems: [],\n", "  archiveItems: [],\n  snow: true,\n  garland: true,\n", "снег по умолчанию")
-rep("setupDockDrag();\nupdateDockPill(state.tab);\nrender();", "setupDockDrag();\nupdateDockPill(state.tab);\nrender();\ndrawGarland();", "запуск гирлянды")
 if bad:
     print("WARNING page: не найдены места: " + ", ".join(bad))
 else:

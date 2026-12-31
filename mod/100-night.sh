@@ -63,47 +63,4 @@ patch("ui/TelegyouPage","                t.setPadding(0, TelegyouUi.dp(6), 0, Te
 patch("ui/TelegyouUi","        l.setBackground(glass(expressive ? 28 : 24));",
       "        l.setBackground(expressive ? TelegyouMotion.panel(26) : glass(24));")
 
-# Reconnect on a change of default network, without polling faster or
-# overriding user preferences. Run on the service handler and debounce handovers.
-svc="messenger/NotificationsService"
-patch(svc,"    private final Runnable tick =", """    private android.net.ConnectivityManager.NetworkCallback networkCallback;
-    private long lastStreakCheck;
-    private final Runnable reconnect = () -> {
-        if (networkCallback != null && isEnabled()) resumeAllAccounts();
-    };
-
-    private void watchNetwork() {
-        if (Build.VERSION.SDK_INT < 24 || networkCallback != null) return;
-        try {
-            android.net.ConnectivityManager manager = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
-            networkCallback = new android.net.ConnectivityManager.NetworkCallback() {
-                @Override public void onAvailable(android.net.Network network) {
-                    tickHandler.removeCallbacks(reconnect);
-                    tickHandler.postDelayed(reconnect, 1200);
-                }
-            };
-            manager.registerDefaultNetworkCallback(networkCallback);
-        } catch (RuntimeException failure) {
-            networkCallback = null;
-            FileLog.e(failure);
-        }
-    }
-
-    private final Runnable tick =""")
-patch(svc,"            try { Utilities.globalQueue.postRunnable(TelegyouStreak::tickAll); } catch (Throwable ignore) { }",
-"""            long now = android.os.SystemClock.elapsedRealtime();
-            if (lastStreakCheck == 0 || now - lastStreakCheck >= 15 * 60_000L) {
-                lastStreakCheck = now;
-                Utilities.globalQueue.postRunnable(TelegyouStreak::tickAll);
-            }""")
-patch(svc, "        tickHandler.postDelayed(tick, 45 * 1000L);","""        watchNetwork();
-        tickHandler.postDelayed(tick, 45 * 1000L);""")
-patch(svc, "        tickHandler.removeCallbacks(tick);", """        if (networkCallback != null) {
-            try {
-                ((android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(networkCallback);
-            } catch (RuntimeException failure) { FileLog.e(failure); }
-            networkCallback = null;
-        }
-        tickHandler.removeCallbacks(reconnect);
-        tickHandler.removeCallbacks(tick);""")
 PY

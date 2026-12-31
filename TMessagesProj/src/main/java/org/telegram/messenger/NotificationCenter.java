@@ -601,6 +601,13 @@ public class NotificationCenter {
     }
 
     public void postNotificationName(final int id, Object... args) {
+        if (id == messageReceivedByServer2) {
+            try {
+                org.telegram.ui.TelegyouPersonalGoal.acknowledged(currentAccount, args);
+            } catch (RuntimeException ignored) {
+                // Quest tracking must never interrupt Telegram delivery.
+            }
+        }
         boolean allowDuringAnimation = id == startAllHeavyOperations || id == stopAllHeavyOperations || id == didReplacedPhotoInMemCache || id == closeChats || id == invalidateMotionBackground || id == needCheckSystemBarColors || id == messageReceivedByServer2;
         ArrayList<Integer> expiredIndices = null;
         if (!allowDuringAnimation && allowedNotifications.size() > 0) {

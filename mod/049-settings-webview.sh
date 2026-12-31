@@ -275,6 +275,27 @@ cat > "$M/assets/telegyou/index.html" <<'TGYHTML'
     background: #FFFFFF;
   }
 
+  #screen .privacy-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 16px;
+    margin: 12px 0 16px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--secondary, var(--card));
+    color: var(--on-secondary, var(--text));
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #screen .privacy-btn svg { flex: none; }
+  #screen .privacy-btn span { overflow-wrap: anywhere; }
+
   .hero-avatar {
     width: 104px;
     height: 104px;
@@ -1248,6 +1269,13 @@ function render() {
         </div>
         <a class="go-btn" href="#" onclick="nativeOpen('chat');return false;">${T('Перейти')}</a>
       </div>
+      <button type="button" class="privacy-btn" onclick="nativeOpen('privacy')">
+        <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+          <path d="M12 3 4 6v6c0 4 4 8 8 10 4-2 8-6 8-10V6Z"/>
+          <path d="m8 12 3 3 5-6"/>
+        </svg>
+        <span>${T('Политика конфиденциальности')}</span>
+      </button>
     `;
   } else if (state.tab === 1) {
     if (state.subView === 'deletedView') {
@@ -1421,7 +1449,7 @@ function render() {
           <h2 style="margin:0 0 4px;font-size:22px;">${T('Архив')}</h2>
           <p class="subtext">${T('Удалённые и изменённые сообщения')}</p>
         </div>
-        <button class="bell-btn" onclick="const m=document.getElementById('arch-menu');m.style.display=m.style.display==='block'?'none':'block';">•••</button>
+        <button class="bell-btn archive-options" aria-label="${T('Архив')}" onclick="const m=document.getElementById('arch-menu');m.style.display=m.style.display==='block'?'none':'block';"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
         <div id="arch-menu" style="display:none;position:absolute;right:16px;top:64px;z-index:20;">
           <button class="swatch-btn" onclick="if(NATIVE)NATIVE.open('archive');">${T('Открыть полный архив')}</button>
         </div>
@@ -1438,7 +1466,7 @@ function render() {
       <input class="dev-input" style="margin:0 0 12px;" placeholder="🔍 ${T('Поиск в архиве...')}" value="${esc(state.archiveQuery)}"
              onchange="state.archiveQuery=this.value;render();" />
 
-      <div style="display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none;">
+      <div class="archive-filters">
         ${cats.map(c => `
           <button class="swatch-btn ${state.archiveCat === c ? 'active' : ''}" style="padding:8px 14px;border-radius:999px;white-space:nowrap;"
                   onclick="state.archiveCat='${c}';render();">${T(c)}</button>
@@ -1539,10 +1567,23 @@ public class TelegyouWebFragment extends BaseFragment {
         FrameLayout root = new FrameLayout(context);
         root.setBackgroundColor(hostBgColor());
         fragmentView = root;
-        web = new WebView(context);
+        loaded=false;
+        try {
+            web = new WebView(context);
+        } catch (RuntimeException | LinkageError missingProvider) {
+            web=null;
+            showWebFailure(root);
+            return root;
+        }
         web.setBackgroundColor(Color.TRANSPARENT);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setBlockNetworkLoads(true);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setDomStorageEnabled(true);
         web.addJavascriptInterface(new Bridge(), "TgyNative");
         web.setWebViewClient(new WebViewClient() {
@@ -1560,7 +1601,22 @@ public class TelegyouWebFragment extends BaseFragment {
             }
 
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) { return true; }
+
+            @Override public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                if (view.getParent() instanceof ViewGroup) ((ViewGroup)view.getParent()).removeView(view);
+                if (web==view) {
+                    loaded=false;
+                    web=null;
+                    showWebFailure(root);
+                }
+                view.destroy();
+                return true;
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
+                if (view!=web || !PAGE.equals(url)) return;
                 loaded = true;
                 updateFont();
             }
@@ -1570,6 +1626,17 @@ public class TelegyouWebFragment extends BaseFragment {
         root.addView(web, lp);
         web.loadUrl(PAGE);
         return root;
+    }
+
+    private void showWebFailure(FrameLayout root) {
+        android.widget.TextView notice=TelegyouUi.textRaw(root.getContext(),
+                "Не удалось открыть настройки. Проверьте Android System WebView и откройте экран снова.",
+                16,TelegyouPalette.ink(),false);
+        root.setBackgroundColor(TelegyouPalette.background());
+        notice.setGravity(android.view.Gravity.CENTER);
+        notice.setPadding(AndroidUtilities.dp(24),0,AndroidUtilities.dp(24),0);
+        notice.setOnClickListener(v -> finishFragment());
+        root.addView(notice,new FrameLayout.LayoutParams(-1,-1));
     }
 
     private void updateFont() {
@@ -1605,6 +1672,7 @@ public class TelegyouWebFragment extends BaseFragment {
             if (p != null) {
                 p.removeView(web);
             }
+            web.removeJavascriptInterface("TgyNative");
             web.destroy();
             web = null;
         }
@@ -1736,6 +1804,8 @@ public class TelegyouWebFragment extends BaseFragment {
                     presentFragment(new TelegyouArchiveFragment());
                 } else if ("admin".equals(page)) {
                     presentFragment(new TelegyouAdminFragment());
+                } else if ("privacy".equals(page)) {
+                    if (getParentActivity() != null) TelegyouDataConsent.showPrivacy(getParentActivity());
                 } else if ("channel".equals(page)) {
                     Browser.openUrl(getParentActivity(), "https://t.me/telegyoumod");
                 } else if ("chat".equals(page)) {

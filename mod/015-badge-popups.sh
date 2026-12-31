@@ -18,23 +18,23 @@ else:
         s = s.replace("import android.content.Context;",
                       "import android.content.Context;\nimport org.telegram.ui.ActionBar.AlertDialog;", 1)
     method = '''
-    /** True if the tap hit the badge in the name (and the badge has an info text). */
+    /** The profile badge tap target follows the server-selected inventory badge only. */
     public static boolean hitBadge(long userId, CharSequence text, Paint paint, float x, int paddingLeft) {
         try {
-            String badge = badgeOf(userId);
-            if (badge == null || text == null || paint == null || infoOf(badge).length() == 0) {
-                return false;
-            }
-            String icon = icons.get(badge);
-            if (icon == null || icon.length() == 0) {
-                return false;
-            }
+            String badge = serverProfileBadges.get(userId);
+            if (badge == null) badge = badgeOf(userId);
+            if (badge == null || text == null || paint == null) return false;
+            String icon = serverProfileEmojis.get(userId);
+            if (icon == null) icon = iconOf(badge);
             String str = text.toString();
-            int start = str.lastIndexOf(icon);
-            if (start < 0) {
-                return false;
+            String target = String.valueOf(MARK);
+            int start = str.lastIndexOf(target);
+            if (start < 0 && icon != null && !icon.isEmpty()) {
+                target = icon;
+                start = str.lastIndexOf(target);
             }
-            int end = start + icon.length();
+            if (start < 0) return false;
+            int end = start + target.length();
             float x0 = paddingLeft + paint.measureText(str, 0, start);
             float x1 = paddingLeft + paint.measureText(str, 0, end);
             float tol = AndroidUtilities.dp(24);
@@ -44,19 +44,21 @@ else:
         }
     }
 
-    /** Dialog that explains who gets this badge. */
+    /** Short server-owned badge description. */
     public static void showInfo(Context ctx, long userId) {
         try {
-            String badge = badgeOf(userId);
-            if (badge == null) {
-                return;
-            }
-            String info = infoOf(badge);
-            if (info.length() == 0) {
-                return;
-            }
+            String badge = serverProfileBadges.get(userId);
+            if (badge == null) badge = badgeOf(userId);
+            if (badge == null) return;
+            String icon = serverProfileEmojis.get(userId);
+            if (icon == null) icon = iconOf(badge);
+            String label = serverProfileLabels.get(userId);
+            String info = serverProfileDescriptions.get(userId);
+            if (info == null || info.isEmpty()) info = infoOf(badge);
+            if (label == null || label.isEmpty()) label = labelOf(badge);
+            if (info == null || info.isEmpty()) return;
             AlertDialog.Builder builder = new AlertDialog.Builder(ctx);
-            builder.setTitle(iconOf(badge) + " " + labelOf(badge));
+            builder.setTitle((icon == null ? "" : icon + " ") + label);
             builder.setMessage(info);
             builder.setPositiveButton("OK", null);
             builder.show();

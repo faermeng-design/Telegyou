@@ -39,11 +39,10 @@ import java.util.Iterator;
  * Telegyou: выдача бейджей владельцем прямо из приложения.
  * Бейджи хранятся в badges.json в ветке «badges» репозитория; приложение меняет файл через GitHub API
  * токеном владельца (он хранится только на этом телефоне). Все пользователи мода видят бейджи
- * после обновления списка (до 30 минут или после перезапуска).
+ * после обновления списка.
  */
 public class TelegyouBadgeAdmin extends TelegyouPage {
 
-    public static final long OWNER_ID = 8512557198L;
     private static final String REPO = "faermeng-design/Telegyou";
     private static final String BRANCH = "badges";
     public static final String RAW_URL = "https://raw.githubusercontent.com/" + REPO + "/" + BRANCH + "/badges.json";
@@ -61,12 +60,9 @@ public class TelegyouBadgeAdmin extends TelegyouPage {
     private EditText streakDays;
     private String streakStatus = "";
 
+    /** Owner actions are exposed only after the server verifies the private allowlist. */
     public static boolean isOwner(int account) {
-        try {
-            return UserConfig.getInstance(account).getClientUserId() == OWNER_ID;
-        } catch (Throwable t) {
-            return false;
-        }
+        return false;
     }
 
     /** BadgeManager: сначала ветка badges, если её нет — старый адрес. */
@@ -180,7 +176,6 @@ public class TelegyouBadgeAdmin extends TelegyouPage {
                         developer.put("label", "Разработчик");
                         developer.put("icon", "🛠️");
                         developer.put("image", "badges/developer.png");
-                        developer.put("svg", "badges/developer.svg");
                         developer.put("info", "Этот пользователь разработчик мода");
                         badgeDefs.put("developer", developer);
                     }
@@ -224,7 +219,7 @@ public class TelegyouBadgeAdmin extends TelegyouPage {
                     body.put("content", Base64.encodeToString(json.getBytes("UTF-8"), Base64.NO_WRAP));
                     JSONObject r = new JSONObject(http("PUT", "https://api.github.com/repos/" + REPO + "/contents/badges.json", body.toString()));
                     sha = r.getJSONObject("content").getString("sha");
-                    st = TelegyouLang.t("Готово! Другие пользователи увидят изменения в течение 30 минут");
+                    st = TelegyouLang.t("Готово! Другие пользователи увидят изменения при следующем обновлении оформления");
                     BadgeManager.forceRefresh();
                 } catch (Throwable e) {
                     st = TelegyouLang.t("Ошибка: ") + e.getMessage();

@@ -48,7 +48,8 @@ s, count = re.subn(r'    public static String labelName\(\) \{.*?\n    \}\n\n   
 if count != 1:
     raise SystemExit("099: TelegyouStyle label name methods not found")
 
-svg_method = r'''    public static String label() {
+svg_method = r'''    private static final android.util.SparseArray<Bitmap> icons = new android.util.SparseArray<>();
+    public static String label() {
         return LABEL_TEXT[labelStyle()];
     }
 
@@ -64,7 +65,7 @@ svg_method = r'''    public static String label() {
             if (style == 4) {
                 path = "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm-4 6h8v2H8z";
             } else if (style == 5 || style == 10) {
-                path = "M5 5l14 14M19 5L5 19";
+                path = "M5 7L7 5L12 10L17 5L19 7L14 12L19 17L17 19L12 14L7 19L5 17L10 12Z";
             } else if (style == 9) {
                 path = "M12 3L1.8 21h20.4L12 3zm0 5 6 11H6l6-11zm-1 3v4h2v-4h-2zm0 5v2h2v-2h-2z";
             } else if (style == 11) {
@@ -77,7 +78,14 @@ svg_method = r'''    public static String label() {
                 path = "M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm3 2v7h2v-7H9zm4 0v7h2v-7h-2z";
             }
             String svg = "<svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\"><path fill=\"#E1C7FF\" d=\"" + path + "\"/></svg>";
-            Bitmap bitmap = TelegyouSvg.render(new ByteArrayInputStream(svg.getBytes(StandardCharsets.UTF_8)), 48);
+            Bitmap bitmap;
+            synchronized (icons) {
+                bitmap = icons.get(style);
+                if (bitmap == null) {
+                    bitmap = TelegyouSvg.render(new ByteArrayInputStream(svg.getBytes(StandardCharsets.UTF_8)), 48);
+                    if (bitmap != null) icons.put(style,bitmap);
+                }
+            }
             if (bitmap == null) {
                 return text;
             }

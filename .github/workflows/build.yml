@@ -1,7 +1,7 @@
 name: Build Telegyou
 on:
   push:
-    branches: [master]
+    branches: [master, feature/plugins-7391, feature/5.0.0-plugins]
   pull_request:
     branches: [master]
   workflow_dispatch:
@@ -72,13 +72,40 @@ jobs:
           yes | $SDKM --licenses > /dev/null || true
           if [ -n "$NDK" ]; then $SDKM "ndk;$NDK"; fi
 
+      - name: Install verified Media3 NDK
+        run: python3 Tools/install_media_ndk.py "$ANDROID_HOME"
+
+      - name: Enable native compiler cache
+        id: native
+        run: |
+          if command -v ccache >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ccache); then
+            echo "CCACHE_DIR=$RUNNER_TEMP/telegyou-ccache" >> "$GITHUB_ENV"
+            echo "CCACHE_MAXSIZE=1250M" >> "$GITHUB_ENV"
+            echo "CMAKE_C_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+            echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+            echo "tree=$(git rev-parse HEAD:TMessagesProj/jni)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/cache@v4
+        if: steps.native.outputs.tree != ''
+        with:
+          path: ${{ runner.temp }}/telegyou-ccache
+          key: cxx-v1-build-${{ runner.os }}-${{ steps.native.outputs.tree }}-${{ hashFiles('TMessagesProj/build.gradle', 'mod/047-build-optimization.sh') }}
+          restore-keys: |
+            cxx-v1-build-${{ runner.os }}-
+
       - name: Build APK
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g" assembleAfatDebug
 
+      - name: Report compiler cache hits
+        if: steps.native.outputs.tree != ''
+        run: ccache --show-stats
+
       - uses: actions/upload-artifact@v4
         with:
+          compression-level: 0
           name: Telegyou-apk
           path: TMessagesProj_App/build/outputs/apk/**/*.apk
 

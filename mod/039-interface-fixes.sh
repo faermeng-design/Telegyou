@@ -30,6 +30,8 @@ import android.text.style.ImageSpan;
 /** Telegyou: значок рядом с именем, не меняющий высоту строки. */
 public class TelegyouBadgeSpan extends ImageSpan {
 
+    private final Rect capBounds = new Rect();
+
     public TelegyouBadgeSpan(Drawable d) {
         super(d, DynamicDrawableSpan.ALIGN_BOTTOM);
     }
@@ -47,8 +49,10 @@ public class TelegyouBadgeSpan extends ImageSpan {
             return;
         }
         Rect b = d.getBounds();
-        Paint.FontMetricsInt f = paint.getFontMetricsInt();
-        int center = y + (f.ascent + f.descent) / 2;
+        // Align with the visible capitals of the nickname, excluding descender space.
+        paint.getTextBounds("H", 0, 1, capBounds);
+        float center = y + (capBounds.isEmpty()
+                ? (paint.ascent() + paint.descent()) * 0.5f : capBounds.exactCenterY());
         canvas.save();
         canvas.translate(x, center - b.height() / 2f);
         d.draw(canvas);

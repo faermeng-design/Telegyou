@@ -55,6 +55,8 @@ public class TelegyouSettingsActivity extends Activity {
 
     private int surface, onSurface, onSurfaceVariant, primary, onPrimary, outlineVariant, container;
     private TextView info;
+    private TextView connectionInfo;
+    private TextView connectButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -101,6 +103,24 @@ public class TelegyouSettingsActivity extends Activity {
         card.setBackground(bg);
         info = text("", 15, onSurface, false);
         card.addView(info);
+        connectionInfo = text("", 13, onSurfaceVariant, false);
+        LinearLayout.LayoutParams connectionInfoParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        connectionInfoParams.topMargin = dp(10);
+        card.addView(connectionInfo, connectionInfoParams);
+        connectButton = text("Подключиться", 14, onPrimary, true);
+        connectButton.setGravity(Gravity.CENTER);
+        connectButton.setPadding(dp(20), dp(10), dp(20), dp(10));
+        GradientDrawable connectBg = new GradientDrawable();
+        connectBg.setColor(primary);
+        connectBg.setCornerRadius(dp(40));
+        connectButton.setBackground(connectBg);
+        connectButton.setVisibility(View.GONE);
+        connectButton.setOnClickListener(v -> org.telegram.ui.TelegyouDataConsent.openFromSettings(this));
+        LinearLayout.LayoutParams connectParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        connectParams.topMargin = dp(10);
+        card.addView(connectButton, connectParams);
 
         TextView refresh = text("Обновить значки", 14, onPrimary, true);
         refresh.setGravity(Gravity.CENTER);
@@ -195,6 +215,24 @@ public class TelegyouSettingsActivity extends Activity {
         info.setText("Твой Telegram ID: " + myId + "\nТвой значок: "
                 + (badge == null ? "нет" : BadgeManager.iconOf(badge) + " " + BadgeManager.labelOf(badge))
                 + "\nЗаблокировано запросов: " + GhostMode.blocked());
+        updateServerConnection();
+    }
+
+    private void updateServerConnection() {
+        org.telegram.ui.TelegyouTestQuest.call("server_stats", (result, error) -> {
+            if (connectionInfo == null || isFinishing()) return;
+            if (error != null || result == null) {
+                connectionInfo.setText("Не удалось проверить подключение к серверу Telegyou.");
+                connectButton.setVisibility(View.VISIBLE);
+                return;
+            }
+            int count = result.optInt("connected_users", 0);
+            boolean connected = result.optBoolean("connected", false);
+            connectionInfo.setText(connected
+                    ? "Количество подключенных пользователей: " + count
+                    : "Вы не подключены к серверу Telegyou\nКоличество подключенных пользователей: " + count);
+            connectButton.setVisibility(connected ? View.GONE : View.VISIBLE);
+        });
     }
 
     private TextView text(String s, int sp, int color, boolean bold) {

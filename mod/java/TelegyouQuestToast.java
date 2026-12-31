@@ -83,16 +83,12 @@ public class TelegyouQuestToast {
             dark = Theme.isCurrentThemeDark();
         } catch (Throwable ignored) {
         }
-        int acc = accent();
-        int surface = dark ? mix(0xFF211F26, acc, 0.16f) : mix(0xFFF7F2FA, acc, 0.12f);
-        int onSurface = dark ? 0xFFE6E0E9 : 0xFF1D1B20;
-        int onSurfaceVar = dark ? 0xFFCAC4D0 : 0xFF49454F;
-        int tonal = dark ? mix(0xFF2B2930, acc, 0.45f) : mix(0xFFFFFFFF, acc, 0.28f);
-        return new int[]{surface, onSurface, onSurfaceVar, tonal, dark ? 1 : 0};
+        return new int[]{TelegyouPalette.high(),TelegyouPalette.ink(),TelegyouPalette.muted(),
+                TelegyouPalette.tonal(),dark ? 1 : 0};
     }
 
     public static LinearLayout buildCard(Context c, int surface) {
-        LinearLayout card = new LinearLayout(c);
+        LinearLayout card = new NoticeCard(c);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(14), dp(12), dp(14), dp(12));
@@ -113,93 +109,191 @@ public class TelegyouQuestToast {
         if (top) {
             lp.topMargin = dp(12) + AndroidUtilities.statusBarHeight;
         } else {
-            lp.bottomMargin = dp(24) + AndroidUtilities.navigationBarHeight;
+            lp.bottomMargin = cardLayoutBottom();
         }
         return lp;
     }
 
-    public static void attachSwipeAndClick(final View view, final boolean top, final Runnable onDismiss, final Runnable onClick) {
-        final float touchSlop = dp(10);
-        final float dismissDist = dp(64);
-        view.setOnTouchListener(new View.OnTouchListener() {
-            float startX, startY, dx, dy;
-            boolean dragging;
+    private static final long HOLD_MS = 1000L;
 
-            @Override
-            public boolean onTouch(View v, android.view.MotionEvent ev) {
-                switch (ev.getActionMasked()) {
-                    case android.view.MotionEvent.ACTION_DOWN:
-                        startX = ev.getRawX();
-                        startY = ev.getRawY();
-                        dx = 0;
-                        dy = 0;
-                        dragging = false;
-                        return true;
-                    case android.view.MotionEvent.ACTION_MOVE:
-                        dx = ev.getRawX() - startX;
-                        dy = ev.getRawY() - startY;
-                        if (!dragging && (Math.abs(dx) > touchSlop || Math.abs(dy) > touchSlop)) {
-                            dragging = true;
-                        }
-                        if (dragging) {
-                            if (Math.abs(dx) >= Math.abs(dy)) {
-                                v.setTranslationX(dx);
-                                v.setAlpha(Math.max(0.2f, 1f - Math.abs(dx) / dp(180)));
-                            } else if ((top && dy < 0) || (!top && dy > 0)) {
-                                v.setTranslationY(dy);
-                                v.setAlpha(Math.max(0.2f, 1f - Math.abs(dy) / dp(120)));
-                            }
-                        }
-                        return true;
-                    case android.view.MotionEvent.ACTION_UP:
-                    case android.view.MotionEvent.ACTION_CANCEL:
-                        if (!dragging) {
-                            if (ev.getActionMasked() == android.view.MotionEvent.ACTION_UP && onClick != null) {
-                                onClick.run();
-                            }
-                            return true;
-                        }
-                        boolean dismissH = Math.abs(dx) > dismissDist;
-                        boolean dismissV = (top && dy < -dismissDist * 0.6f) || (!top && dy > dismissDist * 0.6f);
-                        if (dismissH || dismissV) {
-                            if (onDismiss != null) {
-                                onDismiss.run();
-                            }
-                            v.animate()
-                                    .translationX(dismissH ? (dx > 0 ? dp(360) : -dp(360)) : 0)
-                                    .translationY(dismissV ? (top ? -dp(120) : dp(120)) : 0)
-                                    .alpha(0f)
-                                    .setDuration(200)
-                                    .setListener(new AnimatorListenerAdapter() {
-                                        @Override
-                                        public void onAnimationEnd(Animator animation) {
-                                            if (v.getParent() instanceof ViewGroup) {
-                                                ((ViewGroup) v.getParent()).removeView(v);
-                                            }
-                                            if (current == v) {
-                                                current = null;
-                                            }
-                                        }
-                                    }).start();
-                        } else {
-                            v.animate().translationX(0).translationY(0).alpha(1f).setDuration(180).start();
-                        }
-                        return true;
+    private static final class NoticeCard extends LinearLayout {
+        final Paint progress = new Paint(Paint.ANTI_ALIAS_FLAG);
+        long started;
+        boolean holding;
+
+        NoticeCard(Context context) {
+            super(context);
+            progress.setColor(accent());
+            progress.setStrokeWidth(dp(3));
+            progress.setStrokeCap(Paint.Cap.ROUND);
+        }
+
+        @Override protected void dispatchDraw(Canvas canvas) {
+            super.dispatchDraw(canvas);
+            if (!holding) return;
+            float fraction = Math.min(1f, (android.os.SystemClock.uptimeMillis() - started) / (float) HOLD_MS);
+            float left = dp(22), y = getHeight() - dp(5);
+            canvas.drawLine(left, y, left + fraction * (getWidth() - 2 * left), y, progress);
+            postInvalidateOnAnimation();
+        }
+    }
+
+    // Decor overlays do not resize with Telegram's custom keyboard and emoji panel.
+    private static void followInput(View card) {
+        final int[] pos = new int[2];
+        final android.graphics.Rect visible = new android.graphics.Rect();
+        android.view.ViewTreeObserver observer = card.getViewTreeObserver();
+        android.view.ViewTreeObserver.OnPreDrawListener anchor = () -> {
+            if (!(card.getParent() instanceof ViewGroup)) return true;
+            ViewGroup root = (ViewGroup) card.getParent();
+            root.getLocationOnScreen(pos);
+            int origin = pos[1];
+            int bottom = root.getHeight() - cardLayoutBottom();
+            root.getWindowVisibleDisplayFrame(visible);
+            if (visible.bottom > origin) bottom = Math.min(bottom, visible.bottom - origin - dp(10));
+            Object page = LaunchActivity.getSafeLastFragment();
+            if (page instanceof ChatActivity) {
+                View input = ((ChatActivity) page).telegyouNoticeInput();
+                if (input != null && input.isShown() && input.getHeight() > 0) {
+                    input.getLocationOnScreen(pos);
+                    bottom = Math.min(bottom, pos[1] - origin - dp(10));
                 }
-                return false;
+            }
+            int target = Math.max(AndroidUtilities.statusBarHeight + dp(8), bottom - card.getHeight());
+            card.offsetTopAndBottom(target - card.getTop());
+            return true;
+        };
+        observer.addOnPreDrawListener(anchor);
+        card.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            public void onViewAttachedToWindow(View v) {}
+            public void onViewDetachedFromWindow(View v) {
+                if (observer.isAlive()) observer.removeOnPreDrawListener(anchor);
             }
         });
     }
 
+    private static int cardLayoutBottom() {
+        return dp(24) + AndroidUtilities.navigationBarHeight;
+    }
+
+    public static void attachSwipeAndClick(View view, boolean top, Runnable onDismiss, Runnable onClick) {
+        NoticeCard card = (NoticeCard) view;
+        if (!top) followInput(card);
+        card.setOnClickListener(v -> {
+            v.setOnTouchListener(null);
+            v.setOnClickListener(null);
+            onClick.run();
+        });
+        card.setOnTouchListener(new View.OnTouchListener() {
+            final int slop = android.view.ViewConfiguration.get(card.getContext()).getScaledTouchSlop();
+            float x, y;
+            boolean active, dragging;
+            final Runnable finish = () -> {
+                if (!active || !card.holding) return;
+                if (!card.isShown() || !card.hasWindowFocus()) {
+                    clear();
+                    return;
+                }
+                clear();
+                card.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                card.performClick();
+            };
+
+            void clear() {
+                card.removeCallbacks(finish);
+                active = card.holding = false;
+                card.setPressed(false);
+                card.invalidate();
+            }
+
+            @Override public boolean onTouch(View v, android.view.MotionEvent e) {
+                int action = e.getActionMasked();
+                if (action == android.view.MotionEvent.ACTION_DOWN) {
+                    v.animate().cancel();
+                    v.setAlpha(1f);
+                    v.setScaleX(1f);
+                    v.setScaleY(1f);
+                    v.setTranslationX(0);
+                    v.setTranslationY(0);
+                    x = e.getRawX();
+                    y = e.getRawY();
+                    active = card.holding = true;
+                    dragging = false;
+                    card.started = android.os.SystemClock.uptimeMillis();
+                    card.setPressed(true);
+                    card.invalidate();
+                    card.postDelayed(finish, HOLD_MS);
+                    return true;
+                }
+                if (!active) return true;
+                float dx = e.getRawX() - x, dy = e.getRawY() - y;
+                if (action == android.view.MotionEvent.ACTION_MOVE) {
+                    if (Math.hypot(dx, dy) > slop) dragging = true;
+                    if (dragging) {
+                        card.holding = false;
+                        card.removeCallbacks(finish);
+                        v.setTranslationX(dx);
+                        v.setTranslationY(dy);
+                        v.setAlpha(Math.max(.25f, 1f - (float)Math.hypot(dx, dy) / dp(160)));
+                    }
+                } else if (action == android.view.MotionEvent.ACTION_UP ||
+                        action == android.view.MotionEvent.ACTION_CANCEL ||
+                        action == android.view.MotionEvent.ACTION_POINTER_DOWN) {
+                    clear();
+                    if (action == android.view.MotionEvent.ACTION_UP && dragging &&
+                            Math.max(Math.abs(dx), Math.abs(dy)) >= dp(46)) {
+                        onDismiss.run();
+                        v.setOnTouchListener(null);
+                        v.setOnClickListener(null);
+                        v.animate().translationX(dx * 1.6f).translationY(dy * 1.6f)
+                                .alpha(0f).setDuration(150).withEndAction(() -> {
+                            if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
+                            if (current == v) current = null;
+                        }).start();
+                    } else if (dragging) {
+                        v.animate().translationX(0).translationY(0).alpha(1f).setDuration(160).start();
+                    }
+                }
+                return true;
+            }
+        });
+    }
+
+    private static View rewardImage(Context c, String key, String url, Drawable fallback) {
+        android.widget.ImageView image = new android.widget.ImageView(c);
+        image.setImageDrawable(fallback);
+        if (TextUtils.isEmpty(url) && !TextUtils.isEmpty(key)) {
+            url = TelegyouBadgeModelConfig.resolveStaticIconUrl(key, -1L, null);
+        }
+        TelegyouBadgeImage.load(c, key, url, image, dp(80));
+        return image;
+    }
+
     public static void show(String questTitle, TelegyouQuests.Reward reward) {
+        showCard(questTitle, reward, null, "", "");
+    }
+
+    public static boolean isShowing() {
+        return current != null && current.isAttachedToWindow();
+    }
+
+    public static boolean showGrant(String account, String name, String key, String url) {
+        return showCard(name, null, account, key, url);
+    }
+
+    private static boolean showCard(String questTitle, TelegyouQuests.Reward reward,
+                                    String account, String badgeKey, String url) {
         Activity a = LaunchActivity.instance;
         if (a == null || a.isFinishing() || a.getWindow() == null) {
-            return;
+            return false;
         }
         final ViewGroup decor = (ViewGroup) a.getWindow().getDecorView();
         if (decor == null) {
-            return;
+            return false;
         }
+        boolean inventory = account != null;
+        if (inventory && !a.hasWindowFocus()) return false;
+        TelegyouTyping.dismissForReward();
         dismissCurrent();
         int[] cols = cardColors();
         int surface = cols[0], onSurface = cols[1], onSurfaceVar = cols[2], tonal = cols[3];
@@ -210,15 +304,21 @@ public class TelegyouQuestToast {
         Context c = a;
         LinearLayout card = buildCard(c, surface);
 
-        // медаль слева
-        View medal = new View(c);
-        medal.setBackground(new MedalDrawable(tonal, dark ? 0xFFFFFFFF : mix(0xFF000000, acc, 0.75f)));
-        card.addView(medal, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        String key=inventory ? badgeKey : reward==null ? null : reward.value;
+        boolean nick=key!=null && key.startsWith("nick:");
+        if (nick) {
+            card.addView(TelegyouNick.reward(c,key,true),new LinearLayout.LayoutParams(dp(56),dp(40)));
+        } else {
+            View medal = new View(c);
+            medal.setBackground(new MedalDrawable(tonal, dark ? 0xFFFFFFFF : mix(0xFF000000, acc, 0.75f)));
+            if (inventory) medal = rewardImage(c, badgeKey, url, medal.getBackground());
+            card.addView(medal, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        }
 
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
         TextView small = new TextView(c);
-        small.setText(TelegyouLang.t("Выполнен квест"));
+        small.setText(inventory ? TelegyouLang.t("Новая награда в инвентаре") : TelegyouLang.t("Выполнен квест"));
         small.setTextSize(12.5f);
         small.setTextColor(onSurfaceVar);
         col.addView(small);
@@ -240,9 +340,14 @@ public class TelegyouQuestToast {
             LinearLayout rw = new LinearLayout(c);
             rw.setOrientation(LinearLayout.VERTICAL);
             rw.setGravity(Gravity.CENTER_HORIZONTAL);
-            View pic = new View(c);
-            pic.setBackground(new RewardDrawable(reward, tonal));
-            rw.addView(pic, new LinearLayout.LayoutParams(dp(36), dp(36)));
+            if (!nick) {
+                View pic = new View(c);
+                pic.setBackground(new RewardDrawable(reward, tonal));
+                if (reward.type == TelegyouQuests.TYPE_BADGE || !TextUtils.isEmpty(reward.iconUrl)) {
+                    pic = rewardImage(c, TextUtils.isEmpty(key) ? reward.id : key, reward.iconUrl, pic.getBackground());
+                }
+                rw.addView(pic, new LinearLayout.LayoutParams(dp(36), dp(36)));
+            }
             TextView lbl = new TextView(c);
             String l = reward.label != null ? reward.label : "";
             if (reward.icon != null && reward.icon.length() > 0 && l.startsWith(reward.icon)) {
@@ -260,14 +365,14 @@ public class TelegyouQuestToast {
         }
 
         final View view = card;
-        current = view;
         try {
             decor.addView(view, cardLayoutParams(top));
         } catch (Throwable t) {
-            return;
+            return false;
         }
+        current = view;
         view.setAlpha(0f);
-        view.setTranslationY(top ? -dp(90) : dp(90));
+        view.setTranslationY(top ? -dp(90) : dp(8));
         view.setScaleX(0.92f);
         view.setScaleY(0.92f);
         view.animate().alpha(1f).translationY(0).scaleX(1f).scaleY(1f)
@@ -279,10 +384,14 @@ public class TelegyouQuestToast {
         final Runnable hide = new Runnable() {
             @Override
             public void run() {
+                if (view.isPressed()) {
+                    AndroidUtilities.runOnUIThread(this, 250);
+                    return;
+                }
                 if (view.getParent() == null) {
                     return;
                 }
-                view.animate().alpha(0f).translationY(top ? -dp(70) : dp(70)).setDuration(260).setListener(new AnimatorListenerAdapter() {
+                view.animate().alpha(0f).translationY(top ? -dp(70) : dp(8)).setDuration(260).setListener(new AnimatorListenerAdapter() {
                     @Override
                     public void onAnimationEnd(Animator animation) {
                         if (view.getParent() instanceof ViewGroup) {
@@ -299,8 +408,16 @@ public class TelegyouQuestToast {
         attachSwipeAndClick(view, top, () -> AndroidUtilities.cancelRunOnUIThread(hide), () -> {
             AndroidUtilities.cancelRunOnUIThread(hide);
             hide.run();
+            if (!inventory && !(LaunchActivity.getLastFragment() instanceof TelegyouQuestsFragment)) {
+                ((LaunchActivity) a).presentFragment(new TelegyouQuestsFragment());
+            }
+            if (inventory && account.equals(TelegyouAccountSession.currentAccountId())
+                    && !(LaunchActivity.getLastFragment() instanceof TelegyouInventoryFragment)) {
+                ((LaunchActivity) a).presentFragment(new TelegyouInventoryFragment());
+            }
         });
         AndroidUtilities.runOnUIThread(hide, 3800);
+        return true;
     }
 
     /** Значок для шапки профиля: кубок (уважает цвет иконок шапки). */

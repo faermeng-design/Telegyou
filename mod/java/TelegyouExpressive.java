@@ -220,6 +220,21 @@ public class TelegyouExpressive {
         return 0;
     }
 
+    private static volatile Boolean tails;
+    public static boolean messageTails() {
+        Boolean value = tails;
+        if (value == null && ApplicationLoader.applicationContext != null) {
+            tails = value = prefs().getBoolean("message_tails", false);
+        }
+        return Boolean.TRUE.equals(value);
+    }
+
+    public static void setMessageTails(boolean enabled) {
+        prefs().edit().putBoolean("message_tails", enabled).apply();
+        tails = enabled;
+        if (org.telegram.ui.LaunchActivity.instance != null) org.telegram.ui.LaunchActivity.instance.rebuildAllFragments(true);
+    }
+
     /** Внешний радиус пузыря (dp) в стиле M3 Expressive (22dp). */
     public static int bubbleRadiusDp() {
         return design() ? Math.max(22, SharedConfig.bubbleRadius) : SharedConfig.bubbleRadius;
@@ -284,10 +299,7 @@ public class TelegyouExpressive {
     }
 
     public static int chatSurface(boolean isDark) {
-        int acc = m3Accent(isDark);
-        return isDark
-                ? ColorUtils.blendARGB(0xFF0E0E13, acc, 0.05f)
-                : ColorUtils.blendARGB(0xFFF6F3FC, acc, 0.05f);
+        return 0xFF000000;
     }
 
     /** Переопределение ролей цветов Telegram для M3 Expressive (если пользователь не задал свой цвет в TelegyouColors). */
@@ -484,6 +496,7 @@ public class TelegyouExpressive {
         }
         if (key == Theme.key_chat_serviceText) return onIn;
 
+        if ((Theme.getCurrentTheme() != null && Theme.getCurrentTheme().overrideWallpaper != null) && (key == Theme.key_chat_wallpaper || key == Theme.key_chat_wallpaper_gradient_to1 || key == Theme.key_chat_wallpaper_gradient_to2 || key == Theme.key_chat_wallpaper_gradient_to3)) return null;
         if (key == Theme.key_chat_wallpaper || key == Theme.key_chat_wallpaper_gradient_to1) return chatSurface(isDark);
         if (key == Theme.key_chat_wallpaper_gradient_to2 || key == Theme.key_chat_wallpaper_gradient_to3) return 0;
 
@@ -517,7 +530,7 @@ public class TelegyouExpressive {
         }
         try {
             int customBg = TelegyouColors.get(TelegyouColors.CHAT_BG);
-            view.setBackgroundColor(customBg != 0 ? customBg : chatSurface(dark()));
+            if (customBg != 0 && !(Theme.getCurrentTheme() != null && Theme.getCurrentTheme().overrideWallpaper != null)) view.setBackgroundColor(customBg);
         } catch (Throwable ignored) {
         }
     }
@@ -624,12 +637,18 @@ public class TelegyouExpressive {
 
     // ---- нижняя панель (вкладки) ----
 
-    public static int panelSize() { return prefs().getInt("panel_size", 1); }
+    private static int panelOption(String key, int fallback) {
+        try {
+            int value = prefs().getInt(key, fallback);
+            return value >= 0 && value <= 2 ? value : fallback;
+        } catch (ClassCastException stale) { return fallback; }
+    }
+    public static int panelSize() { return panelOption("panel_size", 1); }
     public static void cyclePanelSize() {
         prefs().edit().putInt("panel_size", (panelSize() + 1) % 3).apply();
     }
 
-    public static int tabsStyle() { return prefs().getInt("main_navigation_v3", 0); }
+    public static int tabsStyle() { return panelOption("main_navigation_v3", 0); }
 
     public static void setTabsStyle(int style) {
         prefs().edit().putInt("main_navigation_v3", Math.max(0, Math.min(2, style))).apply();
