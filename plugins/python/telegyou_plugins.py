@@ -568,7 +568,7 @@ def load_all(folder, disabled_json="[]"):
                 info["enabled"] = True
         except (Exception, SystemExit) as e:
             info["error"] = "%s: %s" % (type(e).__name__, e)
-            android_utils.log(traceback.format_exc())
+            android_utils.log("[%s] %s" % (info["id"], traceback.format_exc()))
         result.append(info)
     elyx_root = os.path.join(folder, "ElyxPlugins")
     if os.path.isdir(elyx_root):
@@ -596,7 +596,7 @@ def load_all(folder, disabled_json="[]"):
                     info["enabled"] = True
             except (Exception, SystemExit) as e:
                 info["error"] = "%s: %s" % (type(e).__name__, e)
-                android_utils.log(traceback.format_exc())
+                android_utils.log("[%s] %s" % (info["id"], traceback.format_exc()))
             result.append(info)
     try:
         from org.telegram.messenger import TelegyouPlugins

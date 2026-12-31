@@ -4159,24 +4159,20 @@
   "Manual checks and Wi-Fi downloads",
   "Ручна перевірка та завантаження через Wi-Fi"
  ],
- "Плагины. Встроен каталог Kangel Plugins-Store с поиском, категориями и проверкой SHA-256. В панели владельца можно включать и отключать каталог. Проверки состояния кешируются.": [
-  "Plugins. The Kangel Plugins-Store catalog includes search, categories and SHA-256 verification. The owner can enable or disable it. Status checks are cached.",
-  "Плагіни. Вбудовано каталог Kangel Plugins-Store з пошуком, категоріями та перевіркою SHA-256. Власник може вмикати й вимикати каталог. Перевірки стану кешуються."
- ],
  "Чаты. Фон Material 3 по умолчанию чёрный, доступны свои цвета и обои. Исправлены границы ников и статусов в широкой верхней панели, аватары круглые.": [
   "Chats. Material 3 uses a black chat background by default, with custom colors and wallpapers. Titles and subtitles stay inside the wide header, with circular avatars.",
   "Чати. Типовий фон Material 3 чорний, доступні власні кольори та шпалери. Виправлено межі ніків і статусів у широкій верхній панелі, аватари круглі."
- ],
- "Профиль. Бейдж и стрик всегда возле ника. Исправлены координаты подарков при редактировании и вылет при получении пустого подарка.": [
-  "Profile. Badges and streaks remain beside the name. Fixed gift positioning during editing and a crash when receiving an empty gift.",
-  "Профіль. Бейдж і стрік завжди біля ніка. Виправлено координати подарунків під час редагування та збій через порожній подарунок."
  ],
  "Уведомления. Включённая фоновая служба теперь восстанавливает соединение при обрыве транспорта.": [
   "Notifications. The enabled background service now reconnects after a transport disconnect.",
   "Сповіщення. Увімкнена фонова служба тепер відновлює з’єднання після обриву транспорту."
  ],
- "Плагины. Встроен каталог Kangel Plugins-Store с поиском, категориями и проверкой SHA-256. В панели владельца можно включать и отключать каталог. Проверки состояния кешируются. В обычной версии меню плагинов скрыто.": [
-  "Plugins. The Kangel Plugins-Store catalog includes search, categories and SHA-256 verification. The owner can enable or disable it. Status checks are cached. The standard version hides the plugin menu.",
-  "Плагіни. Вбудовано каталог Kangel Plugins-Store з пошуком, категоріями та перевіркою SHA-256. Власник може вмикати й вимикати каталог. Перевірки стану кешуються. У звичайній версії меню плагінів приховано."
+ "Плагины. Новое меню Material 3, бирюзовые акценты безопасного режима и журнал с поиском и фильтрами. В каталоге Kangel Plugins-Store доступны группы, сортировка и локальный подбор по задаче. Установка из каталога или файла теперь включает проверку рисков. В обычной версии меню плагинов скрыто.": [
+  "Plugins. New Material 3 menu, teal safe mode accents and searchable, filterable logs. Kangel Plugins-Store adds groups, sorting and local task matching. Catalog and file installations now include a risk check. The standard version hides the plugin menu.",
+  "Плагіни. Нове меню Material 3, бірюзові акценти безпечного режиму й журнал із пошуком і фільтрами. У каталозі Kangel Plugins-Store є групи, сортування та локальний підбір за завданням. Під час встановлення з каталогу чи файлу перевіряються ризики. У звичайній версії меню плагінів приховано."
+ ],
+ "Профиль. Стрик виден только в чужих профилях и не наследует оформление ника. Исправлен вылет при загрузке подарков.": [
+  "Profile. Streaks appear only on other profiles and no longer inherit name styling. Fixed a crash when loading gifts.",
+  "Профіль. Стрік видно лише в чужих профілях, він не успадковує оформлення імені. Виправлено збій під час завантаження подарунків."
  ]
 }

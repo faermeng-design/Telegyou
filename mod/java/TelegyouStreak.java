@@ -406,7 +406,8 @@ public class TelegyouStreak {
         public void draw(android.graphics.Canvas canvas, CharSequence text, int start, int end,
                          float x, int top, int y, int bottom, android.graphics.Paint source) {
             android.graphics.Paint p = STREAK_SPAN_PAINT;
-            p.set(source);
+            p.reset();
+            p.setAntiAlias(true);
             float h = source.getTextSize() * 1.05f;
             float icon = h * 1.02f;
             float width = getSize(source, text, start, end, null);

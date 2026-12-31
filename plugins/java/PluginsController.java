@@ -102,20 +102,7 @@ public final class PluginsController {
         String target = staged ? file.getName().substring(6).replaceFirst("[.]plugin$", ".py") : file.getName();
         AndroidUtilities.runOnUIThread(() -> {
             if (host.getParentActivity() == null || !TelegyouPlugins.masterOn()) return;
-            AlertDialog.Builder dialog = new AlertDialog.Builder(host.getParentActivity());
-            dialog.setTitle(TelegyouLang.t("Установить"));
-            dialog.setMessage(target + "\n\n" + TelegyouLang.t("Ставь плагины только от тех, кому доверяешь: плагин видит твои чаты. Файл .plugin можно установить и прямо из чата."));
-            dialog.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-            dialog.setPositiveButton(TelegyouLang.t("Установить"), (d, which) ->
-                Utilities.globalQueue.postRunnable(() -> {
-                    if (!TelegyouPlugins.masterOn()) return;
-                    String name = TelegyouPlugins.install(ApplicationLoader.applicationContext, null, file, "plugin", target);
-                    if (name != null) TelegyouPlugins.reloadAsync(null);
-                    AndroidUtilities.runOnUIThread(() -> Toast.makeText(ApplicationLoader.applicationContext,
-                            name == null ? LocaleController.getString(R.string.ErrorOccurred) : name,
-                            Toast.LENGTH_SHORT).show());
-                }));
-            host.showDialog(dialog.create());
+            TelegyouPlugins.review(host.getParentActivity(), file, null, target, "plugin");
         });
     }
 }

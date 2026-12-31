@@ -2,16 +2,10 @@ package org.telegram.messenger
 
 import android.app.Activity
 import org.telegram.ui.TelegyouCatalogControl
-import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
-import android.text.Editable
-import android.text.TextWatcher
-import android.view.Gravity
 import android.widget.*
 import org.json.JSONObject
-import org.telegram.ui.ActionBar.AlertDialog
-import org.telegram.ui.ActionBar.Theme
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
@@ -45,7 +39,7 @@ object TelegyouKangelCatalog {
             val file = URI(url).path.substringAfterLast('/')
             if (!TelegyouPlugins.isSupported(file)) return@mapNotNull null
             Entry(id, p.optString("name", id), p.optString("version"), p.optString("author"),
-                p.optString("description_ru", p.optString("description")), p.optString("status"), url, hash)
+                android.text.Html.fromHtml(p.optString("description_ru").ifBlank { p.optString("description") }).toString().trim(), p.optString("status"), url, hash)
         }.sortedBy { it.name.lowercase() }.toList().also { require(it.isNotEmpty()) }
     }
     private fun allowed(value: String): Boolean = runCatching {
@@ -147,74 +141,124 @@ object TelegyouKangelCatalog {
             }
         }
     }
-    private fun dp(v:Int)=AndroidUtilities.dp(v.toFloat())
     private fun toast(a:Activity,text:String) { Toast.makeText(a,text,Toast.LENGTH_LONG).show() }
-    private fun ink()=Theme.getColor(Theme.key_dialogTextBlack)
-    private fun text(a:Activity,value:String,size:Float=14f)=TextView(a).apply {
-        text=value; textSize=size; setTextColor(ink()); setPadding(dp(12),dp(8),dp(12),dp(8))
-    }
-    private fun button(a:Activity,value:String,click:()->Unit)=text(a,value).apply {
-        gravity=Gravity.CENTER; minHeight=dp(48); setTypeface(null,Typeface.BOLD)
-        val color=Theme.getColor(Theme.key_dialogTextBlue)
-        setTextColor(color)
-        background=Theme.createSimpleSelectorRoundRectDrawable(dp(24),
-            (color and 0xffffff) or 0x18000000,(color and 0xffffff) or 0x30000000)
-        setOnClickListener { click() }
-    }
-    private fun show(a:Activity,all:List<Entry>,stale:Boolean) {
-        val panel=LinearLayout(a).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(8),dp(16),dp(8)) }
-        panel.addView(text(a,"На основе Kangel Plugins-Store · GPLv3",13f).apply {
-            setOnClickListener { org.telegram.messenger.browser.Browser.openUrl(a,SOURCE) }
-            setTextColor(Theme.getColor(Theme.key_dialogTextBlue))
-        })
-        val search=EditText(a).apply {
-            hint="Название, автор или описание"; setSingleLine(); setTextColor(ink())
-            setPadding(dp(16),dp(12),dp(16),dp(12))
-            background=Theme.createRoundRectDrawable(dp(24),Theme.getColor(Theme.key_dialogBackgroundGray))
-        }
-        panel.addView(search)
-        val categories=listOf("Все","utilities","customization","fun","informational","messages","library")
-        val category=Spinner(a)
-        category.adapter=ArrayAdapter(a,android.R.layout.simple_spinner_dropdown_item,
-            listOf("Все категории","Утилиты","Оформление","Развлечения","Информация","Сообщения","Библиотеки"))
-        panel.addView(category)
-        val status=text(a,if(stale) "Нет соединения · сохранённый каталог" else "Плагинов в каталоге · ${all.size}",12f)
-        panel.addView(status)
-        val rows=LinearLayout(a).apply { orientation=LinearLayout.VERTICAL }
-        val scroll=ScrollView(a).apply { addView(rows) }
-        panel.addView(scroll,LinearLayout.LayoutParams(-1,dp(340)))
-        var page=40
+    private fun show(activity:Activity,all:List<Entry>,stale:Boolean) = with(PluginList(activity,"Каталог плагинов","Название, автор или описание")) {
+        val categories=listOf("","utilities","customization","fun","informational","messages","library")
+        val labels=listOf("Все","Утилиты","Оформление","Развлечения","Информация","Сообщения","Библиотеки")
+        val filters=listOf("Все плагины","Установленные","Не установлены","Другая версия")
+        val sorts=listOf("По названию А–Я","По названию Я–А","По автору")
+        var category=0
+        var filter=0
+        var sort=0
+        var task=""
+        var generation=0
+        var overlay:android.app.Dialog?=null
+        val banner=box(0xff4f378b.toInt(),16,10,true)
+        val query=text("",13,FG,true).apply { maxLines=2; ellipsize=android.text.TextUtils.TruncateAt.END }
+        val installed=TelegyouPlugins.getList().associate { it.id to it.version }.toMutableMap()
+        val index by lazy { TaskIndex(all.map { it.name+" "+it.name+" "+it.description+" "+it.category }) }
+        var rankedTask=""
+        var ranked=all
         fun render() {
-            rows.removeAllViews()
-            val q=search.text.toString().trim().lowercase()
-            val selected=category.selectedItemPosition
-            val filtered=all.filter { (selected<=0 || it.category==categories[selected]) &&
-                (q.isEmpty() || "${it.name} ${it.author} ${it.description}".lowercase().contains(q)) }
-            if(filtered.isEmpty()) rows.addView(text(a,"Плагины не найдены"))
-            filtered.take(page).forEach { e ->
-                val card=LinearLayout(a).apply {
-                    orientation=LinearLayout.VERTICAL; setPadding(dp(8),dp(8),dp(8),dp(8))
-                    background=Theme.createRoundRectDrawable(dp(24),Theme.getColor(Theme.key_dialogBackgroundGray))
+            val token=++generation
+            val term=search.text.toString().trim()
+            val selected=categories[category]
+            val mode=filter
+            val order=sort
+            val prompt=task
+            val versions=installed.toMap()
+            banner.visibility=if(prompt.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+            query.text="Подбор · $prompt"
+            worker.execute {
+                if(rankedTask!=prompt) {
+                    ranked=if(prompt.isEmpty()) all else index.rank(prompt).map { all[it] }
+                    rankedTask=prompt
                 }
-                card.addView(text(a,e.name,17f).apply { setTypeface(null,Typeface.BOLD) })
-                card.addView(text(a,"${e.version} · ${e.author}",12f))
-                card.addView(text(a,android.text.Html.fromHtml(e.description,android.text.Html.FROM_HTML_MODE_LEGACY).toString()).apply { maxLines=3 })
-                card.addView(button(a,"Подробнее") { detail(a,e) })
-                rows.addView(card,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(8) })
+                val matches=ranked.filter { e ->
+                    (selected.isEmpty() || e.category==selected) &&
+                    (term.isBlank() || e.name.contains(term,true) || e.author.contains(term,true) || e.description.contains(term,true)) &&
+                    when(mode) {
+                        1 -> e.id in versions
+                        2 -> e.id !in versions
+                        3 -> e.id in versions && versions[e.id]!=e.version
+                        else -> true
+                    }
+                }
+                val shown=when {
+                    prompt.isNotEmpty() -> matches
+                    order==1 -> matches.asReversed()
+                    order==2 -> matches.sortedBy { it.author.lowercase() }
+                    else -> matches
+                }
+                main.post {
+                    if(token!=generation || !dialog.isShowing) return@post
+                    subtitle.text="Kangel Plugins · ${shown.size}/${all.size}"+if(stale)" · кеш" else ""
+                    rows(shown.size) { i ->
+                        val e=shown[i]
+                        val same=versions[e.id]==e.version
+                        put(box(row=true).apply {
+                            put(text(e.name,16,FG,true),0,1f)
+                            val label=labels.getOrNull(categories.indexOf(e.category)) ?: e.category
+                            put(if(prompt.isNotEmpty() && i==0) pill("Лучшее совпадение",GREEN,0xff1f3626.toInt()) else pill(label),6)
+                        })
+                        put(text(e.author+" · "+e.version,12,DIM),4)
+                        put(text(e.description,14).apply { maxLines=4; ellipsize=android.text.TextUtils.TruncateAt.END },10)
+                        put(box(row=true).apply {
+                            put(button("Подробнее",TILE) {
+                                overlay=sheet(e.name) { d ->
+                                    put(text(e.author+" · "+e.version,13,LILAC),8)
+                                    put(text(e.description),12)
+                                    put(button("Kangel Plugins-Store · GPLv3 ↗") { org.telegram.messenger.browser.Browser.openUrl(a,SOURCE) },12)
+                                    put(button("Скачать и проверить",LILAC,DARK) { d.dismiss(); download(a,e) },8)
+                                }
+                            },0,1f)
+                            put(if(same) pill("Установлен",GREEN,0xff1f3626.toInt()).apply { minimumHeight=px(46) }
+                                else button("Установить",LILAC,DARK) { download(a,e) },8,1f)
+                        },12)
+                    }
+                }
             }
-            if(filtered.size>page) rows.addView(button(a,"Показать ещё") { page+=40; render() })
         }
-        search.addTextChangedListener(object:TextWatcher {
-            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int) {}
-            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int) { page=40; render() }
-            override fun afterTextChanged(s:Editable?) {}
-        })
-        category.onItemSelectedListener=object:android.widget.AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(p:android.widget.AdapterView<*>?) {}
-            override fun onItemSelected(p:android.widget.AdapterView<*>?,v:android.view.View?,pos:Int,id:Long) { page=40; render() }
+        subtitle.tap { org.telegram.messenger.browser.Browser.openUrl(a,SOURCE) }
+        bar.put(button("✦",0xff4f378b.toInt()) {
+            overlay=sheet("Подбор по задаче") { d ->
+                put(text("Локальная модель ищет похожие описания. Запрос остаётся на устройстве.",13,DIM),8)
+                val field=input("Например, хочу убрать рекламу или поиграть в чате",true).apply { setText(task) }
+                put(field,12)
+                put(button("Найти похожие",LILAC,DARK) {
+                    task=field.text.toString().trim()
+                    search.setText("")
+                    d.dismiss(); render()
+                },10)
+            }
+        }.apply { minimumWidth=px(44); contentDescription="Подбор по задаче" },4)
+        bar.put(icon("M2 5H22V7H2ZM5 11H19V13H5ZM9 17H15V19H9Z","Фильтры и сортировка") {
+            overlay=sheet("Сортировка и фильтры") { d ->
+                filters.forEachIndexed { i,label ->
+                    put(button(if(filter==i)"✓  $label" else label,if(filter==i)DARK else CARD) {
+                        filter=i; d.dismiss(); render()
+                    },6)
+                }
+                put(text(if(task.isEmpty()) "Сортировка" else "Сортировка отключит подбор",13,DIM),12)
+                sorts.forEachIndexed { i,label ->
+                    put(button(if(sort==i && task.isEmpty())"✓  $label" else label,if(sort==i && task.isEmpty())DARK else CARD) {
+                        sort=i; task=""; d.dismiss(); render()
+                    },6)
+                }
+            }
+        },4)
+        header.put(tabs(labels) { category=it; render() })
+        banner.put(query,0,1f)
+        banner.put(button("Сбросить",LILAC,DARK) { task=""; render() },6)
+        header.put(banner,6)
+        onQuery=::render
+        val observer=NotificationCenter.NotificationCenterDelegate { _,_,_ ->
+            installed.clear()
+            TelegyouPlugins.getList().forEach { installed[it.id]=it.version }
+            render()
         }
-        val dialog = AlertDialog.Builder(a).setTitle("Каталог Kangel · Telegyou").setView(panel)
-            .setPositiveButton("Закрыть",null).setNeutralButton("Другие каталоги") { _,_ -> TelegyouCatalog.openRepositories(a) }.show()
+        dialog.show()
+        NotificationCenter.getGlobalInstance().addObserver(observer,NotificationCenter.pluginsUpdated)
         val poll = object: Runnable {
             override fun run() {
                 if(!dialog.isShowing || a.isFinishing || a.isDestroyed) return
@@ -229,24 +273,12 @@ object TelegyouKangelCatalog {
             }
         }
         main.postDelayed(poll,60000)
-        dialog.setOnDismissListener { main.removeCallbacks(poll) }
-        render()
-    }
-    private fun detail(a:Activity,e:Entry) {
-        val details = AlertDialog.Builder(a).setTitle(e.name)
-            .setMessage("${e.author} · ${e.version}\n\n"+android.text.Html.fromHtml(e.description,android.text.Html.FROM_HTML_MODE_LEGACY).toString()+
-                "\n\nИсточник — Kangel Plugins-Store. Совместимость с Telegyou зависит от плагина. После установки включайте только плагины, которым доверяете.")
-            .setPositiveButton("Скачать") { _,_ -> download(a,e) }
-            .setNegativeButton("Отмена",null).show()
-        val check = object:Runnable {
-            override fun run() {
-                if(!details.isShowing || a.isFinishing || a.isDestroyed)return
-                if(TelegyouCatalogControl.blocked) { details.dismiss(); return }
-                main.postDelayed(this,1000)
-            }
+        dialog.setOnDismissListener {
+            main.removeCallbacks(poll)
+            overlay?.dismiss()
+            NotificationCenter.getGlobalInstance().removeObserver(observer,NotificationCenter.pluginsUpdated)
         }
-        main.postDelayed(check,1000)
-        details.setOnDismissListener { main.removeCallbacks(check) }
+        render()
     }
     private fun download(a:Activity,e:Entry) {
         if(!busy.compareAndSet(false,true)) { toast(a,"Дождитесь текущей загрузки"); return }
@@ -267,15 +299,15 @@ object TelegyouKangelCatalog {
                     }.getOrNull()
                 } ?: error("Download failed")
                 val ext=URI(e.url).path.substringAfterLast('.').lowercase()
-                require(ext in listOf("plugin","py","elyx","eaf"))
-                val folder=File(a.cacheDir,"kangel-download").apply { mkdirs() }
-                folder.listFiles()?.filter { System.currentTimeMillis()-it.lastModified()>86400000L }?.forEach { it.delete() }
-                File(folder,"${e.hash}.$ext").apply { writeBytes(bytes) }
+                require(ext in listOf("plugin","py","elyx","eaf","zip"))
+                check(TelegyouCatalogControl.allowed())
+                val name=e.id.replace(Regex("[^a-zA-Z0-9_-]"),"_")+"."+ext
+                Triple(name,bytes,PluginAnalysis.inspect(bytes,TelegyouPlugins.isArchive(name)))
             }
             main.post {
                 busy.set(false)
                 if(a.isFinishing || a.isDestroyed) return@post
-                result.onSuccess { TelegyouPlugins.offerInstall(a,it,e.name+"."+it.extension) }
+                result.onSuccess { PluginScreens.verdict(a,it.first,it.second,"Kangel Plugins-Store",it.third) }
                     .onFailure { toast(a,"Не удалось загрузить файл или проверить SHA-256") }
             }
         }

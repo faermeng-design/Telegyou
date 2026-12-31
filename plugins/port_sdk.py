@@ -24,11 +24,15 @@ for name in ('android_utils', 'log_utils', 'hook_utils', 'extera_utils/classes',
                             'from plugin_settings import SettingsController')
         code = code[:code.index('def get_environment')] + code[code.index('__all__ ='):code.index('def _public_api')]
         code = code.replace('    "get_environment",', '').replace('    "import_module",', '')
+    if name == 'log_utils':
+        code = code.replace('    limit = _MAX_ENTRY_BYTES - len(tag.encode', '    from org.telegram.messenger import PluginJournal\n    PluginJournal.record(str(tag), text, int(priority))\n    limit = _MAX_ENTRY_BYTES - len(tag.encode')
     if name == 'android_utils':
         code = code.replace("from com.exteragram.messenger.utils import AppUtils",
-                            "from android.util import Log\nfrom collections import deque\n_LOG = deque(maxlen=300)")
-        code = code.replace("AppUtils.log(chunk)", '_LOG.append(chunk)\n        Log.i("TelegyouPlugins", chunk)')
-        code += '\ndef get_logs():\n    return "\\n".join(tuple(_LOG))\n'
+                            "from android.util import Log\nfrom org.telegram.messenger import PluginJournal")
+        code = code.replace('    for chunk in _split_for_logcat(text, _LEGACY_LOG_CHUNK_BYTES):',
+                            '    PluginJournal.record("Система", text, 4)\n    for chunk in _split_for_logcat(text, _LEGACY_LOG_CHUNK_BYTES):')
+        code = code.replace("AppUtils.log(chunk)", 'Log.i("TelegyouPlugins", chunk)')
+        code += '\ndef get_logs():\n    return PluginJournal.dump()\n'
     if name == 'ui/settings':
         code = code.replace('    default: bool\n', '    default: bool = False\n')
         code += '\nCheckBox = Checkbox = Switch\n'
@@ -83,13 +87,13 @@ if 'Tools/maven' not in s:
 
 # Use the original Kotlin callbacks and filters with Telegyou's plugin registry.
 package = Path('com/exteragram/messenger/plugins')
-for path in ('pip/PipController.kt', 'catalog/GitPluginRepository.kt', 'PluginsConstants.kt', 'utils/PyObjectUtils.kt', 'hooks/HookFilter.kt',
+for path in ('pip/PipController.kt', 'PluginsConstants.kt', 'utils/PyObjectUtils.kt', 'hooks/HookFilter.kt',
              'xposed/PyMethodHook.kt', 'xposed/PyMethodReplacement.kt',
              'models/CustomSetting.kt', 'models/SettingItem.kt'):
     dest = app / 'java' / package / path
     dest.parent.mkdir(parents=True, exist_ok=True)
     code = (source / 'TMessagesProj/src/full/java' / package / path).read_text()
-    if path.startswith(('pip/', 'catalog/')):
+    if path.startswith('pip/'):
         code = code.replace('import com.exteragram.messenger.utils.network.ExteraHttpClient', 'import okhttp3.OkHttpClient')
         code = code.replace('ExteraHttpClient.client', 'OkHttpClient()')
     if path == 'models/CustomSetting.kt':
@@ -190,6 +194,7 @@ for name, code in [('base_plugin', header + body), ('file_utils', (sdk / 'file_u
                             'next(m for m in LaunchActivity.getClass().getDeclaredMethods() if m.getName() == "handleIntent" and len(m.getParameterTypes()) == 7)')
     compile(code, name, 'exec')
     (app / 'python' / (name + '.py')).write_text(code)
-shutil.copy('plugins/java/TelegyouCatalog.kt', app / 'java/org/telegram/messenger/TelegyouCatalog.kt')
+for name in ('PluginScreens', 'PluginAnalysis', 'PluginViews'):
+    shutil.copy(f'plugins/java/{name}.kt', app / f'java/org/telegram/messenger/{name}.kt')
 
 shutil.copy('plugins/java/TelegyouKangelCatalog.kt', app / 'java/org/telegram/messenger/TelegyouKangelCatalog.kt')

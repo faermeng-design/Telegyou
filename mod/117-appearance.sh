@@ -95,8 +95,7 @@ anchor='''        fixAvatarImageInCenter();
 
         if (giftsView != null) {'''
 patch(profile,anchor,anchor.replace('        if (giftsView',applyPlacement+'        if (giftsView'))
-anchor='nameTextView.setText(myProfile || userId == getUserConfig().getClientUserId() ? newString : org.telegram.messenger.TelegyouStreak.profileName(userId, newString, nameTextView));'
-patch(profile,anchor,'''nameTextView.setText(org.telegram.messenger.TelegyouStreak.profileName(userId,newString,nameTextView));''')
+# Keep the account-aware self-profile guard from 089.
 anchor='userId = arguments.getLong("user_id", 0);'
 patch(profile,anchor,anchor+'\n        editTelegyouOnReturn=arguments.getBoolean("telegyou_edit",false);')
 # Route the complete gesture to the editor before Telegram's photo/scroll handlers.

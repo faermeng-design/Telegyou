@@ -438,34 +438,8 @@ public class TelegyouPlugins {
     }
 
     /** Копирует выбранный файл в папку плагинов. Возвращает имя файла или null. */
-    public static String install(Context c, Uri uri) {
-        return install(c, uri, null, "Из файла");
-    }
-
-    /** Установка: из выбора файла (uri) или из чата Telegram (file). */
-    public static String install(Context c, Uri uri, File file, String source) {
-        return install(c, uri, file, source, null);
-    }
-
-    /** displayName — настоящее имя файла (в кэше Telegram файл может называться иначе). */
-    public static synchronized String install(Context c, Uri uri, File file, String source, String displayName) {
-        String name = displayName != null && displayName.length() > 0 ? displayName : (file != null ? file.getName() : null);
-        if (uri != null) try {
-            Cursor cur = c.getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
-            if (cur != null) {
-                if (cur.moveToFirst()) {
-                    name = cur.getString(0);
-                }
-                cur.close();
-            }
-        } catch (Throwable ignored) {
-        }
-        if (name == null && uri != null) {
-            name = uri.getLastPathSegment();
-        }
-        if (name == null) {
-            return null;
-        }
+    static synchronized String installReviewed(byte[] bytes, String source, String name) {
+        if (bytes == null || bytes.length == 0 || bytes.length > MAX_SIZE || name == null) return null;
         name = name.replaceAll("[^A-Za-z0-9._-]", "_");
         // расширение в нижнем регистре: X.PLUGIN -> X.plugin
         int dot = name.indexOf('.');
@@ -483,22 +457,8 @@ public class TelegyouPlugins {
             FileLog.e(e);
             return null;
         }
-        try (InputStream in = file != null ? new java.io.FileInputStream(file) : c.getContentResolver().openInputStream(uri);
-             OutputStream out = new FileOutputStream(target)) {
-            if (in == null) {
-                target.delete();
-                return null;
-            }
-            byte[] buf = new byte[8192];
-            int n;
-            long total = 0;
-            while ((n = in.read(buf)) > 0) {
-                total += n;
-                if (total > MAX_SIZE) {
-                    throw new java.io.IOException("too big");
-                }
-                out.write(buf, 0, n);
-            }
+        try (OutputStream out = new FileOutputStream(target)) {
+            out.write(bytes);
             out.close();
             if (archive) {
                 String dir = name.replaceAll("(\\.zip)$", "").replaceAll("\\.(elyx|eaf)$", "");
@@ -603,148 +563,20 @@ public class TelegyouPlugins {
         return isSupported(name);
     }
 
-    /** Установка по ссылке (прямая ссылка на файл, ссылки GitHub /blob/ превращаются в raw). */
-    public static void installFromUrl(final Context c, final String link, final Runnable done) {
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                String result = null;
-                String err = null;
-                File tmp = null;
-                try {
-                    String u = link.trim();
-                    if (!u.startsWith("http://") && !u.startsWith("https://")) {
-                        u = "https://" + u;
-                    }
-                    java.util.regex.Matcher gm = java.util.regex.Pattern.compile("^https?://github\\.com/([^/]+)/([^/]+)/blob/(.+)$").matcher(u);
-                    if (gm.find()) {
-                        u = "https://raw.githubusercontent.com/" + gm.group(1) + "/" + gm.group(2) + "/" + gm.group(3);
-                    }
-                    java.net.HttpURLConnection con = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
-                    con.setConnectTimeout(15000);
-                    con.setReadTimeout(20000);
-                    con.setInstanceFollowRedirects(true);
-                    int code = con.getResponseCode();
-                    if (code != 200) {
-                        throw new java.io.IOException("HTTP " + code);
-                    }
-                    String name = null;
-                    String cd = con.getHeaderField("Content-Disposition");
-                    if (cd != null) {
-                        java.util.regex.Matcher m = java.util.regex.Pattern.compile("filename\\*?=(?:UTF-8'')?\"?([^\";]+)").matcher(cd);
-                        if (m.find()) {
-                            name = java.net.URLDecoder.decode(m.group(1), "UTF-8");
-                        }
-                    }
-                    if (name == null) {
-                        String path = con.getURL().getPath();
-                        name = path.substring(path.lastIndexOf('/') + 1);
-                        name = java.net.URLDecoder.decode(name, "UTF-8");
-                    }
-                    if (!isSupported(name)) {
-                        throw new java.io.IOException(TelegyouLang.t("по ссылке не файл плагина") + " (" + name + ")");
-                    }
-                    File dir = new File(ApplicationLoader.applicationContext.getCacheDir(), "plugin_dl");
-                    dir.mkdirs();
-                    tmp = new File(dir, name.replaceAll("[^A-Za-z0-9._-]", "_"));
-                    InputStream in = con.getInputStream();
-                    OutputStream out = new FileOutputStream(tmp);
-                    byte[] buf = new byte[8192];
-                    int n;
-                    long total = 0;
-                    while ((n = in.read(buf)) > 0) {
-                        total += n;
-                        if (total > MAX_SIZE) {
-                            out.close();
-                            in.close();
-                            throw new java.io.IOException(TelegyouLang.t("файл больше 8 МБ"));
-                        }
-                        out.write(buf, 0, n);
-                    }
-                    out.close();
-                    in.close();
-                    // Keep the download inert until the user confirms installation.
-                    File stagedDir = folder();
-                    File staged = new File(stagedDir, ".temp_" + tmp.getName());
-                    if (staged.exists()) staged.delete();
-                    if (!tmp.renameTo(staged)) throw new java.io.IOException("Cannot stage plugin download");
-                    result = staged.getName();
-                    tmp = null;
-                } catch (Throwable t) {
-                    err = t.getMessage();
-                    FileLog.e(t);
-                } finally {
-                    if (tmp != null) {
-                        tmp.delete();
-                    }
-                }
-                final String fr = result;
-                final String fe = err;
-                AndroidUtilities.runOnUIThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (fr == null) {
-                            try { android.widget.Toast.makeText(c, TelegyouLang.t("Ошибка: ") + fe, android.widget.Toast.LENGTH_LONG).show(); } catch (Throwable ignored) {}
-                            if (done != null) done.run();
-                            return;
-                        }
-                        final File staged = new File(folder(), fr);
-                        org.telegram.ui.ActionBar.AlertDialog.Builder confirm = new org.telegram.ui.ActionBar.AlertDialog.Builder(c);
-                        confirm.setTitle(TelegyouLang.t("Подтвердите установку"));
-                        confirm.setMessage(staged.getName().replaceFirst("^\\.temp_", "") + "\n\n"
-                                + TelegyouLang.t("Плагин получит доступ к данным приложения. Установить и запустить его?"));
-                        confirm.setNegativeButton(LocaleController.getString(R.string.Cancel), (d, which) -> {
-                            staged.delete();
-                            if (done != null) done.run();
-                        });
-                        confirm.setPositiveButton(TelegyouLang.t("Установить"), (d, which) -> {
-                            String displayName = staged.getName().replaceFirst("^\\.temp_", "");
-                            String installed = install(c, null, staged, TelegyouLang.t("По ссылке"), displayName);
-                            staged.delete();
-                            if (installed != null && masterOn()) reloadAsync(done);
-                            else if (done != null) done.run();
-                        });
-                        confirm.show();
-                    }
-                });
-            }
-        }, "telegyou-plugin-dl").start();
+    public static void offerInstall(android.app.Activity a, File f, String name) {
+        review(a, f, null, name, "Из чата Telegram");
     }
 
-    /** Нажали на файл плагина в чате: спросить и установить. */
-    public static void offerInstall(final android.app.Activity a, final File f, final String name) {
-        String meta = "";
+    public static void review(android.app.Activity a, File f, Uri uri, String name, String source) {
+        if (a == null || a.isFinishing() || a.isDestroyed()) return;
         try {
-            if (name.toLowerCase().endsWith(".plugin") || name.toLowerCase().endsWith(".py")) {
-                String txt = new String(readHead(f), "UTF-8");
-                for (String k : new String[]{"__name__", "__version__", "__author__", "__description__"}) {
-                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("^" + k + "\\s*=\\s*[\"'](.*?)[\"']", java.util.regex.Pattern.MULTILINE).matcher(txt);
-                    if (m.find()) {
-                        meta += k.replace("_", "") + ": " + m.group(1) + "\n";
-                    }
-                }
-            }
-        } catch (Throwable ignored) {
+            Class.forName("org.telegram.messenger.PluginScreens")
+                .getMethod("review", android.app.Activity.class, File.class, Uri.class, String.class, String.class)
+                .invoke(null, a, f, uri, name, source);
+        } catch (Exception failure) {
+            FileLog.e(failure);
+            android.widget.Toast.makeText(a, "Проверка недоступна. Установка отменена", 1).show();
         }
-        org.telegram.ui.ActionBar.AlertDialog.Builder b = new org.telegram.ui.ActionBar.AlertDialog.Builder(a);
-        b.setTitle(TelegyouLang.t("Установить плагин?"));
-        b.setMessage(name + "\n" + String.format(java.util.Locale.US, "%.1f KB", f.length() / 1024f) + "\n\n" + meta + "\n" + TelegyouLang.t("Плагины — разработка команды exteraGram. Ставьте только плагины от тех, кому доверяете."));
-        b.setPositiveButton(TelegyouLang.t(masterOn() ? "Установить" : "Установить и включить"), new org.telegram.ui.ActionBar.AlertDialog.OnButtonClickListener() {
-            @Override
-            public void onClick(org.telegram.ui.ActionBar.AlertDialog d, int w) {
-                String r = install(a, null, f, TelegyouLang.t("Из чата Telegram"), name);
-                if (r != null) {
-                    if (!masterOn()) {
-                        setMaster(true);
-                    }
-                    reloadAsync(() -> showInstallResult(a, r));
-                } else {
-                    android.widget.Toast.makeText(a, TelegyouLang.t("Не удалось установить"), android.widget.Toast.LENGTH_LONG).show();
-                }
-            }
-        });
-        b.setNegativeButton(TelegyouLang.t("Отмена"), null);
-        b.show();
     }
 
     public static void showInstallResult(Context context, String file) {
@@ -759,14 +591,6 @@ public class TelegyouPlugins {
         }
         if (message.isEmpty()) message = "Плагин не загружен. Проверьте журнал.";
         android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show();
-    }
-
-    private static byte[] readHead(File f) throws Exception {
-        java.io.FileInputStream in = new java.io.FileInputStream(f);
-        byte[] buf = new byte[(int) Math.min(f.length(), 65536)];
-        int n = in.read(buf);
-        in.close();
-        return n <= 0 ? new byte[0] : java.util.Arrays.copyOf(buf, n);
     }
 
     /** Поделиться плагином (архивы .elyx упаковываются обратно в zip). */
