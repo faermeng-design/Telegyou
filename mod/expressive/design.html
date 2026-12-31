@@ -983,6 +983,10 @@
               <button data-switch="m3" class="m3-switch is-on" type="button" aria-label="Оформление М3 в окнах Telegram"></button>
             </div>
             <div class="m3-row">
+              <span class="row-title">Хвостики сообщений</span>
+              <button data-switch="tails" class="m3-switch" type="button" aria-label="Хвостики сообщений"></button>
+            </div>
+            <div class="m3-row">
               <span class="row-title">Следовать теме телефона</span>
               <button data-switch="system" class="m3-switch is-on" type="button" aria-label="Следовать теме телефона"></button>
             </div>
@@ -1324,7 +1328,7 @@ function icons(open){
     });
   }
 }
-$('#openIconsBtn').onclick=()=>icons(true);
+$('#openIconsBtn').onclick=()=>send('iconsPage',1);
 $('#closeIconsBtn').onclick=()=>icons(false);
 function build(s){
   theme(s.dark);

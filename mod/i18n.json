@@ -4174,5 +4174,149 @@
  "Профиль. Стрик виден только в чужих профилях и не наследует оформление ника. Исправлен вылет при загрузке подарков.": [
   "Profile. Streaks appear only on other profiles and no longer inherit name styling. Fixed a crash when loading gifts.",
   "Профіль. Стрік видно лише в чужих профілях, він не успадковує оформлення імені. Виправлено збій під час завантаження подарунків."
+ ],
+ "Все": [
+  "All",
+  "Усі"
+ ],
+ "Новое": [
+  "New",
+  "Нове"
+ ],
+ "Улучшения": [
+  "Improvements",
+  "Покращення"
+ ],
+ "Исправления": [
+  "Fixes",
+  "Виправлення"
+ ],
+ "Новые функции и исправления": [
+  "New features and fixes",
+  "Нові функції та виправлення"
+ ],
+ "Ответ на удалённое сообщение": [
+  "Reply to a deleted message",
+  "Відповідь на видалене повідомлення"
+ ],
+ "В ответ можно вставить цитату. Её увидят и в обычном Telegram.": [
+  "Include a quote in your reply. It will also appear in the official Telegram app.",
+  "До відповіді можна додати цитату. Її побачать і у звичайному Telegram."
+ ],
+ "Удалённые фотографии": [
+  "Deleted photos",
+  "Видалені фотографії"
+ ],
+ "Сохранённые снимки открываются в чате и в архиве. Мод учитывает загрузки, завершившиеся после удаления.": [
+  "Saved photos open in chat and in the archive. Downloads that finish after deletion are also handled.",
+  "Збережені знімки відкриваються в чаті й архіві. Мод враховує завантаження, що завершилися після видалення."
+ ],
+ "Окно обновления": [
+  "Update notes",
+  "Вікно оновлення"
+ ],
+ "Выбирайте категорию, чтобы посмотреть только интересующие изменения.": [
+  "Select a category to see the changes that interest you.",
+  "Вибирайте категорію, щоб побачити лише потрібні зміни."
+ ],
+ "Каталог Kangel Plugins-Store": [
+  "Kangel Plugins-Store catalog",
+  "Каталог Kangel Plugins-Store"
+ ],
+ "Ищите плагины по задаче, сортируйте и проверяйте файлы перед установкой.": [
+  "Find plugins by task, sort results and check files before installation.",
+  "Шукайте плагіни за завданням, сортуйте й перевіряйте файли перед встановленням."
+ ],
+ "В безопасном режиме меняется цвет меню. В журнале появились поиск и фильтры.": [
+  "Safe mode changes the menu colors. Logs now have search and filters.",
+  "У безпечному режимі змінюється колір меню. У журналі з’явилися пошук і фільтри."
+ ],
+ "Чаты": [
+  "Chats",
+  "Чати"
+ ],
+ "Чёрный фон Material 3 можно заменить своими обоями. Верхняя панель стала шире.": [
+  "Replace the black Material 3 background with your own wallpaper. The header is wider.",
+  "Чорний фон Material 3 можна замінити власними шпалерами. Верхня панель стала ширшою."
+ ],
+ "Профиль": [
+  "Profile",
+  "Профіль"
+ ],
+ "Стрик виден только в чужих профилях и не наследует оформление ника. Исправлен вылет при загрузке подарков.": [
+  "Streaks appear only on other profiles and no longer inherit name styling. Fixed a crash when loading gifts.",
+  "Стрік видно лише в чужих профілях, він не успадковує оформлення імені. Виправлено збій під час завантаження подарунків."
+ ],
+ "Включённая фоновая служба восстанавливает соединение после обрыва.": [
+  "The background service reconnects after a disconnect when enabled.",
+  "Увімкнена фонова служба відновлює з’єднання після обриву."
+ ],
+ "На основе exteraGram · exteraSquad · GPLv3+ ↗": [
+  "Based on exteraGram · exteraSquad · GPLv3+ ↗",
+  "На основі exteraGram · exteraSquad · GPLv3+ ↗"
+ ],
+ "Позже": [
+  "Later",
+  "Пізніше"
+ ],
+ "Отлично!": [
+  "Got it!",
+  "Чудово!"
+ ],
+ "Хвостики сообщений": [
+  "Message tails",
+  "Хвостики повідомлень"
+ ],
+ "Telegyou скрыт": [
+  "Telegyou hidden",
+  "Telegyou приховано"
+ ],
+ "Telegyou виден": [
+  "Telegyou visible",
+  "Telegyou видно"
+ ],
+ "Показать Telegyou в трансляции": [
+  "Show Telegyou on stream",
+  "Показати Telegyou у трансляції"
+ ],
+ "Скрыть Telegyou в трансляции": [
+  "Hide Telegyou on stream",
+  "Сховати Telegyou у трансляції"
+ ],
+ "Главное окно скрыто от зрителей": [
+  "Main window hidden from viewers",
+  "Головне вікно приховано від глядачів"
+ ],
+ "Защита трансляции отключена": [
+  "Stream protection off",
+  "Захист трансляції вимкнено"
+ ],
+ "Демонстрация экрана": [
+  "Screen sharing",
+  "Демонстрація екрана"
+ ],
+ "В звонке можно скрыть главное окно Telegyou от зрителей. Защита включается при каждой демонстрации.": [
+  "Hide the main Telegyou window from viewers during calls. Protection starts with each screen share.",
+  "Під час дзвінка можна сховати головне вікно Telegyou від глядачів. Захист вмикається щоразу."
+ ],
+ "Хвостики скрыты по умолчанию. Вернуть их можно в разделе «Дизайн».": [
+  "Tails are hidden by default. Turn them back on in Design.",
+  "Хвостики приховано за замовчуванням. Увімкніть їх у розділі «Дизайн»."
+ ],
+ "Иконка Telegyou": [
+  "Telegyou icon",
+  "Іконка Telegyou"
+ ],
+ "Кнопка «Иконка приложения» в разделе «Дизайн» открывает тот же выбор иконок, что и настройки чатов.": [
+  "App icon in Design opens the same picker as Chat Settings.",
+  "Кнопка «Іконка застосунку» в розділі «Дизайн» відкриває той самий вибір іконок, що й налаштування чатів."
+ ],
+ "Вход по коду": [
+  "Sign in with a code",
+  "Вхід за кодом"
+ ],
+ "Экран ввода кода восстанавливается после возврата в приложение. Разблокировка больше не отменяет запрос кода у бота.": [
+  "The code screen returns when you reopen the app. Unlocking no longer cancels the bot request.",
+  "Екран введення коду відновлюється після повернення. Розблокування більше не скасовує запит коду в бота."
  ]
 }

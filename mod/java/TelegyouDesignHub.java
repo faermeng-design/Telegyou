@@ -130,6 +130,7 @@ public final class TelegyouDesignHub extends BaseFragment {
             s.put("style", TelegyouDesignSwitch.expressive() ? 0 : 1);
             s.put("glass",TelegyouTheme.glass());
             s.put("m3", TelegyouExpressive.designRaw());
+            s.put("tails", TelegyouExpressive.messageTails());
             s.put("system", Theme.selectedAutoNightType == Theme.AUTO_NIGHT_TYPE_SYSTEM);
             s.put("auto", TelegyouTheme.accentAuto());
             s.put("accent", TelegyouTheme.accentIndex());
@@ -199,6 +200,8 @@ public final class TelegyouDesignHub extends BaseFragment {
             case "back": finishFragment(); return;
             case "font": chooseFont(); return;
             case "resetFont": changeFont(null); return;
+            case "iconsPage": presentFragment(new TelegyouIconFragment()); return;
+            case "tails": TelegyouExpressive.setMessageTails(on); break;
             case "datesPage": presentFragment(new TelegyouDateDisplayFragment()); return;
             case "themes": presentFragment(new ThemeActivity(0)); return;
             case "hang": TelegyouGarland.openHangEditor(this); return;

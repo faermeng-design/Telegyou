@@ -15,6 +15,6 @@ if number and os.getenv('GITHUB_REF')=='refs/heads/feature/plugins-7391':
     p.write_text(s)
 target=Path('TMessagesProj/src/main/assets/telegyou/release.json')
 target.parent.mkdir(parents=True,exist_ok=True)
-version=re.search(r'\d+\.\d+\.\d+',next(line for line in Path('mod/java/TelegyouRelease.java').read_text().splitlines() if '.setTitle(' in line))[0]
+version=re.search(r'\d+\.\d+\.\d+',next(line for line in Path('mod/java/TelegyouRelease.java').read_text().splitlines() if 'static final String VERSION =' in line))[0]
 target.write_text(json.dumps(dict(variant='standard',version=version,build=number,run=run)))
 PY

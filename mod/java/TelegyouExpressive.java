@@ -220,6 +220,21 @@ public class TelegyouExpressive {
         return 0;
     }
 
+    private static volatile Boolean tails;
+    public static boolean messageTails() {
+        Boolean value = tails;
+        if (value == null && ApplicationLoader.applicationContext != null) {
+            tails = value = prefs().getBoolean("message_tails", false);
+        }
+        return Boolean.TRUE.equals(value);
+    }
+
+    public static void setMessageTails(boolean enabled) {
+        prefs().edit().putBoolean("message_tails", enabled).apply();
+        tails = enabled;
+        if (org.telegram.ui.LaunchActivity.instance != null) org.telegram.ui.LaunchActivity.instance.rebuildAllFragments(true);
+    }
+
     /** Внешний радиус пузыря (dp) в стиле M3 Expressive (22dp). */
     public static int bubbleRadiusDp() {
         return design() ? Math.max(22, SharedConfig.bubbleRadius) : SharedConfig.bubbleRadius;

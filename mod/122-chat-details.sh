@@ -14,24 +14,34 @@ def change(name,old,new):
     path.write_text(src.replace(old,new))
 
 anchor='        chatActivityEnterView.setSuggestionButtonVisible(!show && ChatObject.isMonoForum(currentChat), animated);'
-change('ChatActivity',anchor,r'''        // The server cannot resolve a deleted reply target. Keep a visible, editable quote in the draft.
+change('ChatActivity',anchor,r'''        // A deleted message ID cannot be resolved on the server. Send a standard blockquote.
         if (show && messageObjectToReply != null && messageObjectToReply.messageOwner != null
                 && messageObjectToReply.getDialogId() == dialog_id && !DialogObject.isEncryptedDialog(dialog_id)
                 && !messageObjectToReply.messageOwner.noforwards && !getMessagesController().isPeerNoForwards(dialog_id)
+                && !messageObjectToReply.isSecretMedia() && !messageObjectToReply.isHiddenSensitive()
                 && org.telegram.messenger.GhostMode.isDeleted(messageObjectToReply.getChannelId(), messageObjectToReply.getId())
-                && chatActivityEnterView.getEditField() != null && messageObjectToEdit == null && webPage == null) {
+                && chatActivityEnterView.getEditField() != null && messageObjectToEdit == null && editingMessageObject == null
+                && webPage == null && messageObjectsToForward == null && suggestionParams == null) {
             CharSequence source = quote == null ? messageObjectToReply.messageOwner.message : quote.getText();
-            if (!TextUtils.isEmpty(source)) {
-                String excerpt = source.toString().replace('\n',' ').trim();
-                if (excerpt.codePointCount(0,excerpt.length()) > 180) excerpt = excerpt.substring(0,excerpt.offsetByCodePoints(0,180)) + "…";
-                String prefix = "«" + excerpt + "»\n";
-                android.text.Editable draft = chatActivityEnterView.getEditField().getText();
-                if (draft != null && !draft.toString().startsWith(prefix)) {
-                    draft.insert(0, prefix);
+            if (TextUtils.isEmpty(source) && messageObjectToReply.isPhoto()) source = "Фото";
+            if (TextUtils.isEmpty(source)) source = messageObjectToReply.messageText;
+            android.text.Editable draft = chatActivityEnterView.getEditField().getText();
+            if (!TextUtils.isEmpty(source) && draft != null) {
+                String excerpt = source.toString().trim();
+                if (excerpt.codePointCount(0,excerpt.length()) > 500)
+                    excerpt = excerpt.substring(0,excerpt.offsetByCodePoints(0,500)) + "…";
+                if (!excerpt.isEmpty()) {
+                    if (replyingMessageObject != null && replyingMessageObject != threadMessageObject) hideFieldPanel(false);
+                    String prefix = excerpt + "\n";
+                    if (!draft.toString().startsWith(prefix)) draft.insert(0,prefix);
+                    if (draft.toString().startsWith(prefix) &&
+                            draft.getSpans(0,excerpt.length(),org.telegram.ui.Components.QuoteSpan.class).length == 0) {
+                        org.telegram.ui.Components.QuoteSpan.putQuoteToEditable(draft,0,excerpt.length(),false);
+                    }
                     chatActivityEnterView.getEditField().setSelection(draft.length());
+                    chatActivityEnterView.openKeyboard();
+                    return;
                 }
-                chatActivityEnterView.openKeyboard();
-                return;
             }
         }
 
@@ -58,4 +68,30 @@ change('Components/RadialProgress2',circle,'''if (pluginTile) {
                             float corner = circleRadius * .55f;
                             canvas.drawRoundRect(centerX-circleRadius,centerY-circleRadius,centerX+circleRadius,centerY+circleRadius,corner,corner,circlePaint);
                         } else '''+circle)
+anchor='''                                if (photoExist || !currentMessageObject.loadingCancelled && DownloadController.getInstance(currentAccount).canDownloadMedia(currentMessageObject) || FileLoader.getInstance(currentAccount).isLoadingFile(fileName)) {'''
+change('Cells/ChatMessageCell',anchor,'''                                java.io.File archivedPhoto = org.telegram.messenger.TelegyouDeletedArchive.photoFor(messageObject);
+                                if (archivedPhoto != null) {
+                                    messageObject.mediaExists = true;
+                                    photoNotSet = false;
+                                    DownloadController.getInstance(currentAccount).removeLoadingFileObserver(this);
+                                    photoImage.setImage(archivedPhoto.getAbsolutePath(), currentPhotoFilter, currentPhotoObjectThumbStripped, "jpg", archivedPhoto.length());
+                                } else ''' + anchor.strip())
+anchor='''                if (!TextUtils.isEmpty(messageObject.messageOwner.attachPath)) {
+                    f1 = new File(messageObject.messageOwner.attachPath);'''
+change('PhotoViewer',anchor,'''                java.io.File archivedPhoto = org.telegram.messenger.TelegyouDeletedArchive.photoFor(messageObject);
+                if (archivedPhoto != null) {
+                    f1 = archivedPhoto;
+                } else if (!TextUtils.isEmpty(messageObject.messageOwner.attachPath)) {
+                    f1 = new File(messageObject.messageOwner.attachPath);''')
+anchor='''                } else if (messageObject.isVideo()) {
+                    if (messageObject.photoThumbs != null && !messageObject.photoThumbs.isEmpty()) {'''
+change('PhotoViewer',anchor,'''                }
+                java.io.File savedPhoto = org.telegram.messenger.TelegyouDeletedArchive.photoFor(messageObject);
+                if (savedPhoto != null) {
+                    imageReceiver.setImage(savedPhoto.getAbsolutePath(), null, null, "jpg", savedPhoto.length());
+                    imageReceiver.setMark(null);
+                    return;
+                }
+                if (messageObject.isVideo()) {
+                    if (messageObject.photoThumbs != null && !messageObject.photoThumbs.isEmpty()) {''')
 PYCODE

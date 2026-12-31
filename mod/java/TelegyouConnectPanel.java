@@ -50,7 +50,7 @@ public final class TelegyouConnectPanel extends FrameLayout {
         TelegyouConnectPanel old=current.get();
         if(old!=null){
             if(old.account.equals(account)&&old.challenge.equals(nonce)){
-                if(old.activity==activity&&!old.closed){old.bringToFront();return;}
+                if(old.activity==activity&&!old.closed&&old.getParent()==activity.getWindow().getDecorView()){old.bringToFront();return;}
                 old.close(false);
             }else old.cancel();
         }
@@ -67,8 +67,8 @@ public final class TelegyouConnectPanel extends FrameLayout {
         TelegyouConnectPanel panel=current.get();
         String account=TelegyouAccountSession.currentAccountId();
         if(panel!=null&&!panel.account.equals(account))panel.cancel();
-        if(org.telegram.messenger.SharedConfig.appLocked || AndroidUtilities.needShowPasscode(false)){
-            if(panel!=null)panel.cancel();
+        if(org.telegram.messenger.SharedConfig.isWaitingForPasscodeEnter || org.telegram.messenger.SharedConfig.appLocked || AndroidUtilities.needShowPasscode(false)){
+            if(panel!=null)panel.close(false);
             return;
         }
         if(account==null||account.isEmpty()||activity.isFinishing()||activity.isDestroyed())return;

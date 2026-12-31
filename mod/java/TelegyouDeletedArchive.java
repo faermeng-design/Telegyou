@@ -106,6 +106,7 @@ public class TelegyouDeletedArchive {
         storage.getStorageQueue().postRunnable(() -> {
             final ArrayList<JSONObject> rows = new ArrayList<>();
             final ArrayList<File> sources = new ArrayList<>();
+            final java.util.HashMap<String,TLRPC.Message> photos = new java.util.HashMap<>();
             long self = UserConfig.getInstance(account).clientUserId;
             for (Integer mid : list) {
                 if (mid == null) {
@@ -156,7 +157,18 @@ public class TelegyouDeletedArchive {
                         o.put("media", mediaKind(m));
                         File src = null;
                         try {
-                            if (m.media != null) {
+                            if (m.media instanceof TLRPC.TL_messageMediaPhoto) {
+                                if (allowPhoto(account,dialog,m)) {
+                                    m.dialog_id = dialog;
+                                    o.put("photo_id",m.media.photo.id);
+                                    o.put("owner_id",self);
+                                    src = fullPhoto(account,m);
+                                    if (src == null) {
+                                        photos.put(keyOf(o),m);
+                                        src = smallerPhoto(account,m);
+                                    }
+                                }
+                            } else if (m.media != null) {
                                 src = FileLoader.getInstance(account).getPathToMessage(m);
                                 if (src == null || !src.exists() || src.length() == 0) {
                                     src = m.attachPath != null && m.attachPath.length() > 0 ? new File(m.attachPath) : null;
@@ -181,7 +193,15 @@ public class TelegyouDeletedArchive {
                 }
             }
             if (!rows.isEmpty()) {
-                Utilities.globalQueue.postRunnable(() -> write(rows, sources));
+                Utilities.globalQueue.postRunnable(() -> {
+                    write(rows,sources);
+                    for (JSONObject row : rows) {
+                        TLRPC.Message photo = photos.get(keyOf(row));
+                        if (photo != null && row.has("file")) {
+                            AndroidUtilities.runOnUIThread(() -> awaitPhoto(account,photo,row));
+                        }
+                    }
+                });
             }
         });
     }
@@ -487,6 +507,133 @@ public class TelegyouDeletedArchive {
         }
     }
 
+    private static boolean allowPhoto(int account,long dialog,TLRPC.Message m) {
+        return m.media instanceof TLRPC.TL_messageMediaPhoto && m.media.photo != null && m.media.photo.id != 0
+                && (m.restriction_reason == null || m.restriction_reason.isEmpty())
+                && !m.media.spoiler && m.media.ttl_seconds == 0 && !m.noforwards && !MessageObject.isSecretMedia(m)
+                && !DialogObject.isEncryptedDialog(dialog) && !MessagesController.getInstance(account).isPeerNoForwards(dialog);
+    }
+
+    private static boolean valid(File file) {
+        return file != null && file.isFile() && file.length() > 0 && file.length() <= MAX_FILE;
+    }
+
+    private static File fullPhoto(int account,TLRPC.Message message) {
+        FileLoader loader = FileLoader.getInstance(account);
+        File original = loader.getPathToMessage(message);
+        if (valid(original)) return original;
+        File cached = loader.getPathToMessage(message,true,true);
+        if (valid(cached)) return cached;
+        if (!android.text.TextUtils.isEmpty(message.attachPath)) {
+            File attached = new File(message.attachPath);
+            if (valid(attached)) return attached;
+        }
+        return null;
+    }
+
+    private static File smallerPhoto(int account,TLRPC.Message message) {
+        FileLoader loader = FileLoader.getInstance(account);
+        File best = null;
+        for (TLRPC.PhotoSize size : message.media.photo.sizes) {
+            if (size == null || size.location == null || size instanceof TLRPC.TL_photoStrippedSize) continue;
+            File f = loader.getPathToAttach(size);
+            if (!valid(f)) f = loader.getPathToAttach(size,true);
+            if (valid(f) && (best == null || best.length() < f.length())) best = f;
+        }
+        return best;
+    }
+
+    private static String photoName(long owner,long dialog,int mid,long photoId) {
+        return "photo_" + owner + "_" + dialog + "_" + mid + "_" + photoId + ".jpg";
+    }
+
+    /** Look up a private copy only for the same account, peer, message and photo. */
+    public static File photoFor(MessageObject object) {
+        if (object == null || object.type != MessageObject.TYPE_PHOTO || object.messageOwner == null
+                || !GhostMode.isDeleted(object.getChannelId(),object.getId()) || object.hasMediaSpoilers()
+                || !allowPhoto(object.currentAccount,object.getDialogId(),object.messageOwner)) return null;
+        long owner = UserConfig.getInstance(object.currentAccount).clientUserId;
+        if (owner == 0) return null;
+        File media = new File(ApplicationLoader.applicationContext.getFilesDir(),"telegyou_deleted/media");
+        File saved = new File(media,photoName(owner,object.getDialogId(),object.getId(),object.messageOwner.media.photo.id));
+        if (valid(saved)) return saved;
+        // Archives made before photo_id was recorded used Telegram's attachment name.
+        TLRPC.PhotoSize size = FileLoader.getClosestPhotoSizeWithSize(object.photoThumbs,AndroidUtilities.getPhotoSize(true));
+        if (size == null) return null;
+        String name = FileLoader.getAttachFileName(size);
+        if (android.text.TextUtils.isEmpty(name)) return null;
+        File legacy = new File(media,object.currentAccount+"_"+object.getDialogId()+"_"+object.getId()+"_"+name);
+        return valid(legacy) ? legacy : null;
+    }
+
+    // All observer operations run on the UI thread. Never wait on the storage queue.
+    private static int waiting;
+    private static void awaitPhoto(int account,TLRPC.Message m,JSONObject row) {
+        if (waiting >= 32 || row.optLong("owner_id") == 0 || row.optLong("owner_id") != UserConfig.getInstance(account).clientUserId
+                || !allowPhoto(account,m.dialog_id,m)) return;
+        TLRPC.PhotoSize size = FileLoader.getClosestPhotoSizeWithSize(m.media.photo.sizes,AndroidUtilities.getPhotoSize(true));
+        if (size == null || size.location == null || size.size > MAX_FILE) return;
+        String name = FileLoader.getAttachFileName(size);
+        if (android.text.TextUtils.isEmpty(name)) return;
+        NotificationCenter center = NotificationCenter.getInstance(account);
+        class Pending implements NotificationCenter.NotificationCenterDelegate, Runnable {
+            boolean finished;
+            @Override public void run() {
+                if (finished) return;
+                finished = true;
+                waiting--;
+                center.removeObserver(this,NotificationCenter.fileLoaded);
+                center.removeObserver(this,NotificationCenter.fileLoadFailed);
+                AndroidUtilities.cancelRunOnUIThread(this);
+            }
+            @Override public void didReceivedNotification(int event,int acc,Object... args) {
+                if (finished || acc != account || args.length == 0 || !name.equals(args[0])) return;
+                run();
+                if (event == NotificationCenter.fileLoaded && args.length > 1 && args[1] instanceof File) {
+                    File source = (File)args[1];
+                    Utilities.globalQueue.postRunnable(() -> finishPhoto(row,source));
+                }
+            }
+        }
+        Pending pending = new Pending();
+        waiting++;
+        center.addObserver(pending,NotificationCenter.fileLoaded);
+        center.addObserver(pending,NotificationCenter.fileLoadFailed);
+        AndroidUtilities.runOnUIThread(pending,120000);
+        // A download can finish between reading messages_v2 and registering the observer.
+        Utilities.globalQueue.postRunnable(() -> {
+            File cached = fullPhoto(account,m);
+            if (cached != null) {
+                finishPhoto(row,cached);
+                AndroidUtilities.runOnUIThread(pending);
+            }
+        });
+        try {
+            FileLoader loader = FileLoader.getInstance(account);
+            if (!loader.isLoadingFile(name) && DownloadController.getInstance(account).canDownloadMedia(m) == 1) {
+                loader.loadFile(ImageLocation.getForPhoto(size,m.media.photo),m,"jpg",FileLoader.PRIORITY_LOW,0);
+            }
+        } catch (RuntimeException e) {
+            pending.run();
+            FileLog.e(e);
+        }
+    }
+
+    private static void finishPhoto(JSONObject row,File source) {
+        synchronized (lock) {
+            File dst = new File(row.optString("file"));
+            if (!valid(source) || dst.length() >= source.length() || UserConfig.getInstance(row.optInt("acc")).clientUserId != row.optLong("owner_id")
+                    || !saveOn(false,row.optInt("kind")) || folderSize(dst.getParentFile()) + source.length() > MAX_TOTAL) return;
+            // Removing a row, trimming the archive or clearing it cancels pending copies.
+            for (String line : readLines()) {
+                if (line.contains(dst.getName()) && line.equals(row.toString())) {
+                    if (copy(source,dst)) configVersion++;
+                    return;
+                }
+            }
+        }
+    }
+
     private static long folderSize(File d) {
         long s = 0;
         File[] fs = d.listFiles();
@@ -533,7 +680,13 @@ public class TelegyouDeletedArchive {
                         continue;
                     }
                     File src = sources.get(i);
-                    if (src != null && total + src.length() < MAX_TOTAL) {
+                    if (o.has("photo_id")) {
+                        File dst = new File(media,photoName(o.optLong("owner_id"),evDialog,o.optInt("mid"),o.optLong("photo_id")));
+                        if (src == null || (valid(src) && total + src.length() <= MAX_TOTAL && copy(src,dst))) {
+                            o.put("file",dst.getAbsolutePath());
+                            total += dst.length();
+                        }
+                    } else if (src != null && total + src.length() < MAX_TOTAL) {
                         String name = o.optInt("acc") + "_" + o.optLong("dialog") + "_" + o.optInt("mid") + "_" + src.getName().replaceAll("[^A-Za-z0-9._-]", "_");
                         File dst = new File(media, name);
                         if (copy(src, dst)) {
@@ -559,16 +712,27 @@ public class TelegyouDeletedArchive {
     }
 
     private static boolean copy(File src, File dst) {
-        try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(dst)) {
-            byte[] buf = new byte[65536];
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                out.write(buf, 0, n);
+        File temp = new File(dst.getParentFile(),dst.getName()+".part");
+        long expected = src.length();
+        try {
+            if (expected <= 0 || expected > MAX_FILE) return false;
+            try (InputStream in = new FileInputStream(src); OutputStream out = new FileOutputStream(temp)) {
+                byte[] buf = new byte[65536];
+                int n;
+                long copied = 0;
+                while ((n = in.read(buf)) > 0) {
+                    copied += n;
+                    if (copied > expected) return false;
+                    out.write(buf,0,n);
+                }
+                if (copied != expected) return false;
             }
-            return true;
-        } catch (Throwable t) {
-            dst.delete();
+            return temp.renameTo(dst);
+        } catch (java.io.IOException failure) {
+            FileLog.e(failure);
             return false;
+        } finally {
+            temp.delete();
         }
     }
 
@@ -613,7 +777,15 @@ public class TelegyouDeletedArchive {
             ArrayList<String> lines = readLines();
             for (int i = lines.size() - 1; i >= 0 && out.size() < limit; i--) {
                 try {
-                    out.add(new JSONObject(lines.get(i)));
+                    JSONObject item = new JSONObject(lines.get(i));
+                    if ("photo".equals(item.optString("media")) && item.has("file")
+                            && (!item.has("owner_id") || item.optLong("owner_id") == UserConfig.getInstance(item.optInt("acc")).clientUserId)) {
+                        File image = new File(item.optString("file"));
+                        if (new File(dir(),"media").equals(image.getParentFile()) && valid(image)) {
+                            item.put("preview",image.getAbsolutePath());
+                        }
+                    }
+                    out.add(item);
                 } catch (Throwable ignored) {
                 }
             }
