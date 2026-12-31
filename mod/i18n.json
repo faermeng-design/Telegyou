@@ -4326,5 +4326,13 @@
  "При высоком риске кнопка «Принять риски и установить» доступна после подтверждения. Согласие действует только для этого файла.": [
   "For high-risk files, confirm the warning to enable “Accept risks and install”. This applies to this file only.",
   "За високого ризику кнопка «Прийняти ризики й установити» доступна після підтвердження. Згода діє лише для цього файлу."
+ ],
+ "Вход в Telegram": [
+  "Telegram login",
+  "Вхід у Telegram"
+ ],
+ "После подтверждения номера виден ход запроса. Если Telegram не ответит, можно повторить попытку.": [
+  "After confirming your number, you can see the request progress and try again if Telegram does not respond.",
+  "Після підтвердження номера видно перебіг запиту. Якщо Telegram не відповість, можна повторити спробу."
  ]
 }

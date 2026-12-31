@@ -65,7 +65,7 @@ class Test {
         self.assertIn('if (fallback != smsGeneration) return;', LOGIN)
         self.assertIn('pendingSms != smsGeneration || pendingRequest != progressRequestId', LOGIN)
         self.assertIn('watchPhoneRequest(passwordAttempt, passwordRequest);', LOGIN)
-        self.assertIn('if (passwordAttempt != sendCodeAttempt) return;', LOGIN)
+        self.assertIn('finishPhoneRequest(passwordAttempt, () -> {', LOGIN)
 
     def test_snow_cadence(self):
         method = SNOW[SNOW.index('private static long frameDelay'):SNOW.index('private boolean delayedFrame')]

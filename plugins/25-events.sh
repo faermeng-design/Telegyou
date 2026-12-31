@@ -19,7 +19,8 @@ patch('tgnet/ConnectionsManager', [
     ('private void sendRequestInternal(TLObject object,','private void sendRequestInternal(TLObject originalRequest,'),
     ('        if (org.telegram.messenger.GhostMode.shouldBlock(object)) {',
      '''        final String pluginRequestName = originalRequest.getClass().getSimpleName();
-        final TLObject object = org.telegram.messenger.TelegyouPlugins.event("pre_request", pluginRequestName, currentAccount, originalRequest, TLObject.class);
+        final boolean withoutLogin = (flags & RequestFlagWithoutLogin) != 0;
+        final TLObject object = withoutLogin ? originalRequest : org.telegram.messenger.TelegyouPlugins.event("pre_request", pluginRequestName, currentAccount, originalRequest, TLObject.class);
         if (object == null) {
             Utilities.stageQueue.postRunnable(() -> {
                 TLRPC.TL_error cancelled = new TLRPC.TL_error();
@@ -31,7 +32,7 @@ patch('tgnet/ConnectionsManager', [
             return;
         }
         if (org.telegram.messenger.GhostMode.shouldBlock(object)) {'''),
-    ('final TLObject finalResponse = resp;','''Object[] pluginResult = org.telegram.messenger.TelegyouPlugins.response(pluginRequestName, currentAccount, resp, error);
+    ('final TLObject finalResponse = resp;','''Object[] pluginResult = withoutLogin ? new Object[]{resp, error} : org.telegram.messenger.TelegyouPlugins.response(pluginRequestName, currentAccount, resp, error);
                     final TLObject finalResponse = (TLObject) pluginResult[0];'''),
     ('final TLRPC.TL_error finalError = error;', 'final TLRPC.TL_error finalError = (TLRPC.TL_error) pluginResult[1];')])
 patch('messenger/MessagesController',[

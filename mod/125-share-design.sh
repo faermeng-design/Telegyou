@@ -60,43 +60,4 @@ for side,sign,angle,sweep in [('right','-',0,90),('left','+',180,-90)]:
                 rect.set({x1}, bounds.bottom - padding - 2 * corner, {x2}, bounds.bottom - padding);
                 path.arcTo(rect, {angle}, {sweep}, false);
 '''+anchor)
-login='ui/LoginActivity'
-edit(login,'    private Runnable pendingCodePage;', '''    private Runnable pendingCodePage;
-
-    private boolean codePageUnavailable() {
-        return isPaused() || getParentActivity() == null || getParentActivity().isFinishing() || fragmentView == null;
-    }
-
-    private void deliverSmsPage(Bundle params, TLRPC.auth_SentCode sent, boolean animate) {
-        if (!codePageUnavailable()) {
-            needHideProgress(false);
-            fillNextCodeParams(params, sent, animate);
-            return;
-        }
-        final int completed = smsGeneration;
-        final int page = currentViewNum;
-        pendingCodePage = () -> {
-            if (completed != smsGeneration || page != currentViewNum) return;
-            needHideProgress(false, false);
-            fillNextCodeParams(params, sent, false);
-        };
-    }''')
-edit(login,'if (getParentActivity() == null || fragmentView == null) {\n                    final int completedAttempt', 'if (codePageUnavailable()) {\n                    final int completedAttempt')
-edit(login,'''                        needHideProgress(false);
-                        res.type.verifiedFirebase = true;
-                        fillNextCodeParams(params, res, animate);''','''                        res.type.verifiedFirebase = true;
-                        deliverSmsPage(params, res, animate);''')
-edit(login,'''                    needHideProgress(false);
-                    if (getParentActivity() == null || getParentActivity().isFinishing() || getContext() == null) return;
-                    if (response instanceof TLRPC.auth_SentCode
-                            && !(((TLRPC.auth_SentCode) response).type instanceof TLRPC.TL_auth_sentCodeTypeFirebaseSms)) {
-                        fillNextCodeParams(params, (TLRPC.auth_SentCode) response);
-                        return;
-                    }''','''                    if (response instanceof TLRPC.auth_SentCode
-                            && !(((TLRPC.auth_SentCode) response).type instanceof TLRPC.TL_auth_sentCodeTypeFirebaseSms)) {
-                        deliverSmsPage(params, (TLRPC.auth_SentCode) response, true);
-                        return;
-                    }
-                    needHideProgress(false);
-                    if (getParentActivity() == null || getParentActivity().isFinishing() || getContext() == null) return;''')
 PY
