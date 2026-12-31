@@ -238,7 +238,7 @@ object PluginScreens {
             val ink=listOf(GREEN,GOLD,RED)[r.risk]
             val fill=listOf(0xff1f3626.toInt(),0xff3a2f1b.toInt(),0xff3d1f24.toInt())[r.risk]
             sheet(name.take(100)) { dialog ->
-                val title=listOf("Явных угроз не найдено","Есть риски","Установка заблокирована")[r.risk]
+                val title=listOf("Явных угроз не найдено","Есть риски","Высокий риск")[r.risk]
                 put(box(fill,22,14).apply {
                     gravity=Gravity.CENTER_HORIZONTAL
                     addView(TelegyouUi.Icon(a,"M12 2L3 6V12Q4 20 12 23Q20 20 21 12V6ZM12 5L18 8V12Q18 17 12 20Q6 17 6 12V8Z",ink),LinearLayout.LayoutParams(px(38),px(38)))
@@ -263,21 +263,41 @@ object PluginScreens {
                 put(tabs(listOf("Обзор","Код и импорты"),onChange=::tab),10)
                 put(body,8)
                 tab(0)
-                put(box(row=true).apply {
-                    put(button("Отмена") { dialog.dismiss() },0,1f)
-                    if(r.risk<2) put(button(if(r.risk==1)"Принимаю риск, установить" else "Установить",fill,ink) {
-                        dialog.dismiss()
-                        io.execute {
-                            val installed=TelegyouPlugins.installReviewed(bytes,source,name)
-                            a.runOnUiThread {
-                                if(installed==null) Toast.makeText(a,"Не удалось установить",1).show()
-                                else {
-                                    PluginJournal.record("Система","Установлен $installed",4)
-                                    TelegyouPlugins.reloadAsync { TelegyouPlugins.showInstallResult(a.applicationContext,installed) }
-                                }
+                val highRisk = r.risk == 2
+                val label = if (r.risk == 0) "Установить" else "Принять риски и установить"
+                val install = button(label,fill,ink) {
+                    if (!dialog.isShowing) return@button
+                    dialog.dismiss()
+                    io.execute {
+                        val installed=TelegyouPlugins.installReviewed(bytes,source,name)
+                        a.runOnUiThread {
+                            if(installed==null) Toast.makeText(a,"Не удалось установить",1).show()
+                            else {
+                                PluginJournal.record("Система","Установлен $installed",4)
+                                TelegyouPlugins.reloadAsync { TelegyouPlugins.showInstallResult(a.applicationContext,installed) }
                             }
                         }
-                    },8,1f)
+                    }
+                }
+                if (highRisk) {
+                    install.isEnabled = false
+                    install.alpha = .5f
+                    put(CheckBox(a).apply {
+                        text = "Я понимаю, что плагин может прочитать переписку или получить доступ к аккаунту"
+                        textSize = 14f
+                        setTextColor(RED)
+                        buttonTintList = android.content.res.ColorStateList.valueOf(RED)
+                        minimumHeight = px(48)
+                        setOnCheckedChangeListener { _, accepted ->
+                            install.isEnabled = accepted
+                            install.alpha = if (accepted) 1f else .5f
+                        }
+                    },12)
+                }
+                val weight = if (r.risk == 0) 1f else 0f
+                put(box(row=r.risk==0).apply {
+                    put(button("Отмена") { dialog.dismiss() },0,weight)
+                    put(install,8,weight)
                 },12)
             }
         }
