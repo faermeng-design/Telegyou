@@ -1,4 +1,8 @@
 #!/bin/bash
+if [ -f TMessagesProj/src/main/java/org/telegram/utils/roundvideo/RoundVideoShapes.java ]; then
+    echo "round video: Telegram 13.5 shapes detected; legacy camera patch skipped"
+    exit 0
+fi
 set -eu
 python3 - <<'PY'
 from pathlib import Path

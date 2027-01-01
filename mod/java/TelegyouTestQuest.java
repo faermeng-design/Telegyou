@@ -215,7 +215,13 @@ public final class TelegyouTestQuest {
             }
             stream.close();
             String payload = output.toString("UTF-8");
-            if (!payload.trim().startsWith("{")) return "non_json";
+            if (!payload.trim().startsWith("{")) {
+                String contentType = connection.getContentType();
+                if (contentType != null && contentType.toLowerCase(java.util.Locale.ROOT).contains("text/html")) {
+                    return "html_response";
+                }
+                return "non_json";
+            }
             String reason = new JSONObject(payload).optString("error", "");
             return reason.matches("[a-z_]{1,48}") ? reason : "";
         } catch (Exception ignored) {

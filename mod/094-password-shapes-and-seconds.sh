@@ -22,8 +22,8 @@ if "TelegyouPasswordShapes" not in s:
     open(pv, "w", encoding="utf-8").write(s)
     print("password: PasscodeView обновлён")
 
-# 2) LoginActivity & TwoStepVerificationActivity: фигуры при вводе скрытого пароля
-for rel in ("ui/LoginActivity.java", "ui/TwoStepVerificationActivity.java"):
+# 2) Keep Telegram's native login inputs unchanged.
+for rel in ("ui/TwoStepVerificationActivity.java",):
     p = B + rel
     s = open(p, encoding="utf-8").read()
     if "TelegyouPasswordShapes" not in s:

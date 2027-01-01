@@ -40,7 +40,9 @@ public final class TelegyouNetworkRecovery {
                 state == ConnectionsManager.ConnectionStateConnected ||
                 state == ConnectionsManager.ConnectionStateUpdating) return;
         transportPending = true;
-        main.postDelayed(transportCheck, 5000);
+        // A stalled Telegram transport can delay notifications even while Android
+        // still reports a healthy network. Coalesce state flaps briefly, then wake it.
+        main.postDelayed(transportCheck, 1200);
     }
 
     static void networkChanged() {

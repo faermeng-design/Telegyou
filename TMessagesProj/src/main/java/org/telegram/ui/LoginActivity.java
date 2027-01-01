@@ -1630,6 +1630,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
             setCustomKeyboardVisible(views[page].hasCustomKeyboard(), false);
         }
+        if (page == VIEW_CODE_MESSAGE || page == VIEW_CODE_SMS || page == VIEW_CODE_CALL
+                || page == VIEW_CODE_FLASH_CALL || page == VIEW_CODE_FRAGMENT_SMS
+                || page == VIEW_CODE_MISSED_CALL || page == VIEW_CODE_EMAIL
+                || page == VIEW_CODE_WORD || page == VIEW_CODE_PHRASE) {
+            TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "code_page_opened");
+        }
     }
 
     @Override
@@ -1790,6 +1796,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     if (response instanceof TLRPC.TL_boolTrue) {
                         cancelSmsCheck();
                         res.type.verifiedFirebase = true;
+                        TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "firebase_sms_verified");
                         deliverSmsPage(params, res, animate);
                     } else {
                         resendCodeFromSafetyNet(generation, params, res, failure);
@@ -1799,6 +1806,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     private void resendCodeFromSafetyNet(int generation, Bundle params, TLRPC.auth_SentCode res, String reason) {
         if (generation != smsGeneration || !isRequestingFirebaseSms) return;
+        TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "firebase_sms_fallback");
         final int fallback = beginSmsCheck();
         TLRPC.TL_auth_resendCode req = new TLRPC.TL_auth_resendCode();
         req.phone_number = params.getString("phoneFormated");
@@ -1980,6 +1988,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     private boolean isRequestingFirebaseSms;
     private void fillNextCodeParams(Bundle params, TLRPC.auth_SentCode res, boolean animate) {
+        if (res == null) {
+            TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "sent_code_missing");
+            needHideProgress(false);
+            needShowAlert(getString(R.string.AppName), getString(R.string.ErrorOccurred));
+            return;
+        }
         if (res instanceof TLRPC.TL_auth_sentCodeSuccess) {
             final TLRPC.auth_Authorization auth = ((TLRPC.TL_auth_sentCodeSuccess) res).authorization;
             if (auth instanceof TLRPC.TL_auth_authorizationSignUpRequired) {
@@ -2007,8 +2021,15 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             setPage(VIEW_PAY, true, params, true);
             return;
         }
+        if (res.type == null) {
+            TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "code_type_missing");
+            needHideProgress(false);
+            needShowAlert(getString(R.string.AppName), getString(R.string.ErrorOccurred));
+            return;
+        }
         if (res.type instanceof TLRPC.TL_auth_sentCodeTypeFirebaseSms && !res.type.verifiedFirebase) {
             if (isRequestingFirebaseSms) return;
+            TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "firebase_sms_verification");
             needShowProgress(0);
             final int generation = beginSmsCheck();
             try {
@@ -2086,6 +2107,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 }
                 setPage(VIEW_CODE_PHRASE, animate, params, false);
             } else {
+                TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "code_type_unsupported");
                 needHideProgress(false);
                 needShowAlert(getString(R.string.AppName), getString(R.string.UpdateAppAlert));
             }
@@ -3261,7 +3283,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 }
                 if (error == null) {
                     TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "code_page_requested");
-                    fillNextCodeParams(params, (TLRPC.auth_SentCode) response);
+                    // Telegram has issued a valid sentCode. Show its entry page directly;
+                    // a running page animation must not delay the login transition.
+                    fillNextCodeParams(params, (TLRPC.auth_SentCode) response, false);
                     return;
                 }
                 TelegyouConnectionTrace.record(getParentActivity(), "telegram_login",

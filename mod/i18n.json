@@ -2419,6 +2419,14 @@
   "Material 3 in Telegram",
   "Оформлення M3 у Telegram"
  ],
+ "Оформление M3": [
+  "Material 3 appearance",
+  "Оформлення Material 3"
+ ],
+ "Включить оформление Material 3 в Telegyou": [
+  "Enable Material 3 appearance in Telegyou",
+  "Увімкнути оформлення Material 3 у Telegyou"
+ ],
  "Отключите, если нужен стандартный вид чатов и списка": [
   "Turn off to use the standard chat and list layout",
   "Вимкніть для стандартного вигляду чатів і списку"
@@ -4459,9 +4467,9 @@
   "The build supports a dedicated Firebase project. The pet helps keep the connection alive on devices with delayed notifications.",
   "Збірка підтримує окремий проєкт Firebase. Питомeць допомагає підтримувати з’єднання на пристроях із затримкою сповіщень."
  ],
- "Питомец поддерживает фоновое соединение и помогает получать сообщения на телефонах с задержкой уведомлений": [
-  "The pet keeps the background connection active and helps receive messages on phones with delayed notifications.",
-  "Улюбленець підтримує фонове з’єднання та допомагає отримувати повідомлення на телефонах із затримкою сповіщень."
+ "Push через Firebase помогает получать сообщения в фоне. Питомец поддерживает функции мода и помогает при задержках уведомлений.": [
+  "Firebase push helps deliver messages in the background. The pet keeps mod features active and helps when notifications are delayed.",
+  "Push через Firebase допомагає отримувати повідомлення у фоні. Улюбленець підтримує функції мода й допомагає, коли сповіщення затримуються."
  ],
  "В отчёте видны подтверждение номера, запрос к Telegram и этапы подключения к серверу без номера, кодов и токенов.": [
   "The report shows number confirmation, the Telegram request and server connection steps without the phone number, codes or tokens.",
@@ -4470,6 +4478,18 @@
  "Диагностика до входа": [
   "Diagnostics before sign-in",
   "Діагностика до входу"
+ ],
+ "Неизвестный формат": [
+  "Unknown format",
+  "Невідомий формат"
+ ],
+ "Этот тип сообщения пока не поддерживается Telegyou.": [
+  "Telegyou does not support this message type yet.",
+  "Telegyou поки не підтримує цей тип повідомлення."
+ ],
+ "Проверить": [
+  "Check",
+  "Перевірити"
  ],
  "Расход памяти": [
   "Memory use",
