@@ -380,9 +380,9 @@ class Delegate : public ConnectiosManagerDelegate {
         jniEnv[instanceNum]->CallStaticVoidMethod(jclass_ConnectionsManager, jclass_ConnectionsManager_onProxyError);
     }
 
-    void getHostByName(std::string domain, int32_t instanceNum, ConnectionSocket *socket) {
+    void getHostByName(std::string domain, int32_t instanceNum, int64_t lookupId) {
         jstring domainName = jniEnv[instanceNum]->NewStringUTF(domain.c_str());
-        jniEnv[instanceNum]->CallStaticVoidMethod(jclass_ConnectionsManager, jclass_ConnectionsManager_getHostByName, domainName, (jlong) (intptr_t) socket);
+        jniEnv[instanceNum]->CallStaticVoidMethod(jclass_ConnectionsManager, jclass_ConnectionsManager_getHostByName, domainName, (jlong) lookupId);
         jniEnv[instanceNum]->DeleteLocalRef(domainName);
     }
 
@@ -415,16 +415,15 @@ class Delegate : public ConnectiosManagerDelegate {
 void onHostNameResolved(JNIEnv *env, jclass c, jstring host, jlong address, jstring ip) {
     const char *ipStr = env->GetStringUTFChars(ip, 0);
     const char *hostStr = env->GetStringUTFChars(host, 0);
-    std::string i = std::string(ipStr);
-    std::string h = std::string(hostStr);
+    std::string i(ipStr ? ipStr : "");
+    std::string h(hostStr ? hostStr : "");
     if (ipStr != 0) {
         env->ReleaseStringUTFChars(ip, ipStr);
     }
     if (hostStr != 0) {
         env->ReleaseStringUTFChars(host, hostStr);
     }
-    ConnectionSocket *socket = (ConnectionSocket *) (intptr_t) address;
-    socket->onHostNameResolved(h, i, false);
+    ConnectionSocket::resolveLookup(address, h, i);
 }
 
 void discardConnection(JNIEnv *env, jclass c,  jint instanceNum, jint datacenerId, jint connectionType) {

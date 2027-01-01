@@ -11,6 +11,7 @@ class PhoneLogin501(unittest.TestCase):
 class Test {
     int currentAccount, currentViewNum, progressRequestId, VIEW_PHONE_INPUT, calls, delivered, alerts, invalid;
     boolean paused, isRequestingFirebaseSms;
+    static class TelegyouConnectionTrace { static void record(Object c, String step, String result) {} }
     Object phoneOutlineView;
     Runnable pendingCodePage;
     static class Field { String getText() { return "123"; } }

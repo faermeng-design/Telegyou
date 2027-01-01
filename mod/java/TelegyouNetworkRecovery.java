@@ -12,7 +12,11 @@ public final class TelegyouNetworkRecovery {
     private static final long[] lastSync = new long[UserConfig.MAX_ACCOUNT_COUNT];
     private static final long[] owners = new long[UserConfig.MAX_ACCOUNT_COUNT];
     private static final Runnable handover = () -> start(true);
-    private static final Runnable retry = () -> recover(false);
+    private static boolean retryScheduled;
+    private static final Runnable retry = () -> {
+        retryScheduled = false;
+        recover(false);
+    };
     private static int attempt;
     private static boolean running;
     private static long lastCheck;
@@ -32,7 +36,7 @@ public final class TelegyouNetworkRecovery {
     };
 
     public static void transportChanged(int state) {
-        if (ApplicationLoader.mainInterfacePaused && !(running && NotificationsService.isEnabled()) || transportPending ||
+        if (ApplicationLoader.mainInterfacePaused && !(running && NotificationsService.isEnabled()) || transportPending || retryScheduled ||
                 state == ConnectionsManager.ConnectionStateConnected ||
                 state == ConnectionsManager.ConnectionStateUpdating) return;
         transportPending = true;
@@ -59,6 +63,7 @@ public final class TelegyouNetworkRecovery {
     static void serviceStopped() {
         running = false;
         main.removeCallbacks(retry);
+        retryScheduled = false;
     }
 
     static void heartbeat() {
@@ -69,6 +74,7 @@ public final class TelegyouNetworkRecovery {
         main.removeCallbacks(transportCheck);
         transportPending = false;
         main.removeCallbacks(retry);
+        retryScheduled = false;
         attempt = 0;
         recover(changed);
     }
@@ -134,8 +140,10 @@ public final class TelegyouNetworkRecovery {
             }
         }
         if (pending && (online || !background) && attempt < RETRY_MS.length) {
+            retryScheduled = true;
             main.postDelayed(retry, RETRY_MS[attempt++]);
         } else if (pending && !background) {
+            retryScheduled = true;
             main.postDelayed(retry, 60000);
         }
     }

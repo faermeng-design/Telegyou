@@ -19,6 +19,14 @@ public class TelegyouProfileBanner {
     private static boolean loaded;
     private static Boolean hasVideoCache;
     private static volatile boolean decodingSelfVideo;
+    private static long videoGeneration;
+    private static long retryAfter;
+
+    private static synchronized void resetVideoDecode() {
+        videoGeneration++;
+        decodingSelfVideo = false;
+        retryAfter = 0;
+    }
     private static final Paint PAINT = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private static final Paint SHADE = new Paint();
     private static final Rect SRC = new Rect();
@@ -57,6 +65,7 @@ public class TelegyouProfileBanner {
                 tmp.delete();
                 return false;
             }
+            resetVideoDecode();
             hasVideoCache = true;
             TelegyouBannerVideo.invalidate(TelegyouBannerVideo.SELF_KEY);
             Bitmap poster = TelegyouBannerVideo.posterFrame(dst);
@@ -71,6 +80,7 @@ public class TelegyouProfileBanner {
     }
 
     public static synchronized void removeVideo() {
+        resetVideoDecode();
         hasVideoCache = false;
         TelegyouBannerVideo.invalidate(TelegyouBannerVideo.SELF_KEY);
         try {
@@ -95,7 +105,16 @@ public class TelegyouProfileBanner {
             loaded = true;
             try {
                 if (file().exists()) {
-                    cache = BitmapFactory.decodeFile(file().getAbsolutePath());
+                    String path = file().getAbsolutePath();
+                    BitmapFactory.Options opts = new BitmapFactory.Options();
+                    opts.inJustDecodeBounds = true;
+                    BitmapFactory.decodeFile(path, opts);
+                    opts.inSampleSize = 1;
+                    while (Math.max(opts.outWidth, opts.outHeight) / opts.inSampleSize > 1920) {
+                        opts.inSampleSize *= 2;
+                    }
+                    opts.inJustDecodeBounds = false;
+                    cache = BitmapFactory.decodeFile(path, opts);
                 }
             } catch (Throwable t) {
                 FileLog.e(t);
@@ -157,26 +176,30 @@ public class TelegyouProfileBanner {
         drawBitmap(canvas, get(), width, height, fade);
     }
 
-    private static void requestSelfDecode(final View view) {
-        if (decodingSelfVideo) {
-            return;
-        }
+    private static synchronized void requestSelfDecode(final View view) {
+        if (decodingSelfVideo || android.os.SystemClock.elapsedRealtime() < retryAfter) return;
         decodingSelfVideo = true;
+        final long generation = videoGeneration;
         final File f = videoFile();
-        Utilities.globalQueue.postRunnable(() -> {
+        java.lang.ref.WeakReference<View> target = new java.lang.ref.WeakReference<>(view);
+        TelegyouBannerNet.decodeLocalVideo(() -> {
             TelegyouBannerVideo.Anim a = TelegyouBannerVideo.decode(f);
-            decodingSelfVideo = false;
-            if (a != null) {
-                TelegyouBannerVideo.put(TelegyouBannerVideo.SELF_KEY, a);
-                if (view != null) {
-                    AndroidUtilities.runOnUIThread(view::invalidate);
+            synchronized (TelegyouProfileBanner.class) {
+                if (generation != videoGeneration) return;
+                decodingSelfVideo = false;
+                if (a == null) {
+                    retryAfter = android.os.SystemClock.elapsedRealtime() + 60_000;
+                    return;
                 }
+                TelegyouBannerVideo.put(TelegyouBannerVideo.SELF_KEY, a);
             }
+            View host = target.get();
+            if (host != null) host.postInvalidate();
         });
     }
 
     public static void drawBitmap(Canvas canvas, Bitmap b, int width, int height, float fade) {
-        if (b == null || width <= 0 || height <= 0) {
+        if (b == null || b.isRecycled() || width <= 0 || height <= 0) {
             return;
         }
         int alpha = (int) (255 * Math.max(0f, Math.min(1f, 1f - fade)));

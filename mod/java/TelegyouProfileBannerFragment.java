@@ -141,13 +141,15 @@ public final class TelegyouProfileBannerFragment extends BaseFragment {
     }
 
     private void openCrop(Bitmap source) {
-        android.content.Context c = getParentActivity();
+        Activity c = getParentActivity();
+        if (c == null || c.isFinishing() || c.isDestroyed()) return;
         LinearLayout panel = new LinearLayout(c);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(8), AndroidUtilities.dp(16), AndroidUtilities.dp(4));
 
         ImageView cropPreview = new ImageView(c);
-        cropPreview.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        cropPreview.setScaleType(ImageView.ScaleType.MATRIX);
+        cropPreview.setImageBitmap(source);
         cropPreview.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24), TelegyouExpressive.surfaceContainerHigh()));
         cropPreview.setClipToOutline(true);
         LinearLayout.LayoutParams image = new LinearLayout.LayoutParams(-1, AndroidUtilities.dp(220));
@@ -165,14 +167,22 @@ public final class TelegyouProfileBannerFragment extends BaseFragment {
         SeekBar vertical = new SeekBar(c);
         vertical.setMax(100);
         vertical.setProgress(50);
-        final Bitmap[] shown = new Bitmap[1];
+        android.graphics.Matrix matrix = new android.graphics.Matrix();
         Runnable update = () -> {
-            Bitmap next = crop(source, 1f + zoom.getProgress() / 100f * 1.4f,
+            if (cropPreview.getWidth() == 0 || cropPreview.getHeight() == 0) return;
+            android.graphics.Rect crop = cropBounds(source, 1f + zoom.getProgress() / 100f * 1.4f,
                     horizontal.getProgress() / 100f, vertical.getProgress() / 100f);
-            cropPreview.setImageBitmap(next);
-            if (shown[0] != null && shown[0] != source && !shown[0].isRecycled()) shown[0].recycle();
-            shown[0] = next;
+            float scale = Math.min(cropPreview.getWidth() / (float) crop.width(),
+                    cropPreview.getHeight() / (float) crop.height());
+            float dx = (cropPreview.getWidth() - crop.width() * scale) / 2f;
+            float dy = (cropPreview.getHeight() - crop.height() * scale) / 2f;
+            matrix.setScale(scale, scale);
+            matrix.postTranslate(dx - crop.left * scale, dy - crop.top * scale);
+            cropPreview.setImageMatrix(matrix);
+            cropPreview.setClipBounds(new android.graphics.Rect(Math.round(dx), Math.round(dy),
+                    Math.round(cropPreview.getWidth() - dx), Math.round(cropPreview.getHeight() - dy)));
         };
+        cropPreview.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> update.run());
         SeekBar.OnSeekBarChangeListener listener = new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) { update.run(); }
             @Override public void onStartTrackingTouch(SeekBar bar) {}
@@ -217,15 +227,15 @@ public final class TelegyouProfileBannerFragment extends BaseFragment {
         });
 
         update.run();
-        new org.telegram.ui.ActionBar.AlertDialog.Builder(c)
+        showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(c)
                 .setTitle("Кадрирование баннера")
                 .setMessage("Перетащи изображение, чтобы выбрать область. Ползунок меняет масштаб.")
                 .setView(panel)
-                .setNegativeButton("Отмена", (d, w) -> { if (shown[0] != null && shown[0] != source) shown[0].recycle(); source.recycle(); })
+                .setNegativeButton("Отмена", null)
                 .setPositiveButton("Готово", (d, w) -> {
-                    Bitmap selected = crop(source, 1f + zoom.getProgress() / 100f * 1.4f,
+                    android.graphics.Rect crop = cropBounds(source, 1f + zoom.getProgress() / 100f * 1.4f,
                             horizontal.getProgress() / 100f, vertical.getProgress() / 100f);
-                    Bitmap saved = selected.copy(Bitmap.Config.ARGB_8888, false);
+                    Bitmap saved = Bitmap.createBitmap(source, crop.left, crop.top, crop.width(), crop.height());
                     boolean ok = saved != null && TelegyouProfileBanner.save(saved);
                     if (ok) {
                         if (preview != null) preview.setImageBitmap(TelegyouProfileBanner.get());
@@ -233,10 +243,7 @@ public final class TelegyouProfileBannerFragment extends BaseFragment {
                     } else if (status != null) {
                         status.setText("Не удалось сохранить изображение.");
                     }
-                    if (selected != source && selected != shown[0] && !selected.isRecycled()) selected.recycle();
-                    if (shown[0] != null && shown[0] != source) shown[0].recycle();
-                    source.recycle();
-                }).show();
+                }).create());
     }
 
     private SeekBar seek(android.content.Context c, LinearLayout panel, String label) {
@@ -249,7 +256,7 @@ public final class TelegyouProfileBannerFragment extends BaseFragment {
         return bar;
     }
 
-    private Bitmap crop(Bitmap source, float zoom, float hx, float vy) {
+    private android.graphics.Rect cropBounds(Bitmap source, float zoom, float hx, float vy) {
         float baseWidth = Math.min(source.getWidth(), source.getHeight() * ASPECT);
         float baseHeight = baseWidth / ASPECT;
         float width = Math.max(1f, baseWidth / zoom);
@@ -258,7 +265,7 @@ public final class TelegyouProfileBannerFragment extends BaseFragment {
         height = Math.min(height, source.getHeight());
         int x = Math.max(0, Math.min(source.getWidth() - (int) width, Math.round((source.getWidth() - width) * hx)));
         int y = Math.max(0, Math.min(source.getHeight() - (int) height, Math.round((source.getHeight() - height) * vy)));
-        return Bitmap.createBitmap(source, x, y, Math.max(1, (int) width), Math.max(1, (int) height));
+        return new android.graphics.Rect(x, y, x + (int) width, y + (int) height);
     }
 
     private void publish() {

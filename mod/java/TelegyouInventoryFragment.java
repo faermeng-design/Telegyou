@@ -16,11 +16,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.TelegyouExpressive;
-import org.telegram.messenger.FileLog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 
-/** Личный инвентарь текущего Supabase-профиля. */
+/** Личный инвентарь текущего аккаунта. */
 public final class TelegyouInventoryFragment extends BaseFragment {
     private LinearLayout content;
     private TelegyouNickInventory nick;
@@ -31,7 +30,9 @@ public final class TelegyouInventoryFragment extends BaseFragment {
     private long activeBadgeId = -1;
     private boolean destroyed;
     private boolean startOnNick;
-    private boolean badgesLoaded;
+    private boolean badgesLoaded, loading, reconnect;
+    private int generation;
+    private String owner;
 
     static TelegyouInventoryFragment nickTab() {
         TelegyouInventoryFragment page = new TelegyouInventoryFragment();
@@ -135,7 +136,7 @@ public final class TelegyouInventoryFragment extends BaseFragment {
             if (showNick) nick.refresh();
             else {
                 AndroidUtilities.hideKeyboard(nick);
-                if (!badgesLoaded) load();
+                if (!badgesLoaded && !reconnect && !saving) load();
             }
         };
         badges.setOnClickListener(switchTab);
@@ -154,7 +155,10 @@ public final class TelegyouInventoryFragment extends BaseFragment {
             intro.setLineSpacing(AndroidUtilities.dp(2), 1f);
         }
         content.addView(intro, new LinearLayout.LayoutParams(-1, -2));
-        pins = new TelegyouPins.Editor(context, currentAccount);
+        generation++;
+        loading = saving = reconnect = false;
+        owner = TelegyouAccountSession.accountId(currentAccount);
+        pins = new TelegyouPins.Editor(context, currentAccount, this::retry);
         LinearLayout.LayoutParams pinParams = new LinearLayout.LayoutParams(-1, -2);
         pinParams.topMargin = AndroidUtilities.dp(12);
         content.addView(pins, pinParams);
@@ -185,8 +189,45 @@ public final class TelegyouInventoryFragment extends BaseFragment {
         return t;
     }
 
+    private boolean active(int request) {
+        return !destroyed && generation == request && getParentActivity() != null
+                && owner.equals(TelegyouAccountSession.currentAccountId());
+    }
+
+    private void retry() {
+        if (!active(generation) || saving) return;
+        if (reconnect) {
+            TelegyouDataConsent.openFromSettings(getParentActivity());
+            return;
+        }
+        pins.retryRead();
+        load();
+    }
+
+    private void showFailure(Throwable error) {
+        loading = saving = badgesLoaded = false;
+        int http = error instanceof TelegyouBannerFragment.ServiceError
+                ? ((TelegyouBannerFragment.ServiceError) error).status : 0;
+        reconnect = http == 401 || error instanceof TelegyouSessionStore.PairingRequired
+                || error instanceof java.security.GeneralSecurityException
+                || "Pairing required".equals(error.getMessage()) || "Invalid session".equals(error.getMessage());
+        if (reconnect) status.setText("Сессия недействительна. Нажмите, чтобы подключить аккаунт заново.");
+        else if (http == 429) status.setText("Слишком много запросов. Подождите и нажмите для повтора.");
+        else if (http > 0 || error instanceof org.json.JSONException)
+            status.setText("Не удалось получить данные сервера. Нажмите для повтора.");
+        else status.setText("Проверьте соединение и нажмите для повтора.");
+        if (http > 0) status.append(" (HTTP " + http + ")");
+        status.setOnClickListener(v -> retry());
+        status.setClickable(true);
+    }
+
     private void load() {
-        badgesLoaded=true;
+        if (loading || destroyed) return;
+        loading = true;
+        final int requestId = generation;
+        status.setOnClickListener(null);
+        status.setClickable(false);
+        status.setText("Загружаю инвентарь…");
         new Thread(() -> {
             try {
                 Context context = org.telegram.messenger.ApplicationLoader.applicationContext;
@@ -198,7 +239,9 @@ public final class TelegyouInventoryFragment extends BaseFragment {
                 JSONArray rows = inventory.getJSONArray("badges");
                 long selectedId = inventory.optLong("active_badge_id", -1);
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (destroyed || content == null) return;
+                    if (!active(requestId) || content == null) return;
+                    loading = reconnect = false;
+                    badgesLoaded = true;
                     pins.resetButtons();
                     badgeList.removeAllViews();
                     saving = false;
@@ -218,11 +261,9 @@ public final class TelegyouInventoryFragment extends BaseFragment {
                         }
                     }
                 });
-            } catch (Throwable e) {
-                FileLog.e(e);
+            } catch (Exception e) {
                 AndroidUtilities.runOnUIThread(() -> {
-                    saving = false;
-                    if (!destroyed && status != null) status.setText("Не удалось загрузить инвентарь. Проверь соединение и настройки Supabase.");
+                    if (active(requestId)) showFailure(e);
                 });
             }
         }, "telegyou-inventory-load").start();
@@ -375,7 +416,8 @@ public final class TelegyouInventoryFragment extends BaseFragment {
     }
 
     private void equip(long badgeId, boolean currentlyEquipped) {
-        if (saving) return;
+        if (saving || loading || !active(generation)) return;
+        final int requestId = generation;
         saving = true;
         if (status != null) status.setText("Сохраняю выбор бейджа…");
         new Thread(() -> {
@@ -388,17 +430,15 @@ public final class TelegyouInventoryFragment extends BaseFragment {
                         "/rest/v1/rpc/equip_badge", "POST", token, "application/json", body.toString().getBytes("UTF-8"));
                 TelegyouBannerFragment.read(request);
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (!destroyed) {
+                    if (active(requestId)) {
                         org.telegram.messenger.BadgeManager.refreshServerProfileBadge(
                                 org.telegram.messenger.UserConfig.getInstance(currentAccount).getClientUserId());
                         load();
                     }
                 });
-            } catch (Throwable e) {
-                FileLog.e(e);
+            } catch (Exception e) {
                 AndroidUtilities.runOnUIThread(() -> {
-                    saving = false;
-                    if (!destroyed && status != null) status.setText("Не удалось изменить бейдж. Проверь настройки Supabase и инвентарь.");
+                    if (active(requestId)) showFailure(e);
                 });
             }
         }, "telegyou-inventory-equip").start();
@@ -407,6 +447,11 @@ public final class TelegyouInventoryFragment extends BaseFragment {
     @Override public void onResume() {
         super.onResume();
         if (nick!=null && nick.getVisibility()==View.VISIBLE) nick.refresh();
+        if (reconnect && active(generation) && TelegyouDataConsent.isPaired(getParentActivity())
+                && !TelegyouAccountSession.sessionPrefs(getParentActivity(), owner).contains("challenge")) {
+            reconnect = false;
+            retry();
+        }
     }
 
     @Override

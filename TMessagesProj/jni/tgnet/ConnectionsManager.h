@@ -143,6 +143,9 @@ private:
 
     std::list<EventObject *> events;
 
+    // Accessed only on this account's network queue. A reconnect gets a fresh ID.
+    int64_t nextLookup = 0;
+    std::map<int64_t, ConnectionSocket *> pendingLookups;
     std::map<uint32_t, Datacenter *> datacenters;
     std::map<int32_t, std::vector<std::int32_t>> quickAckIdToRequestIds;
     int32_t pingTime;

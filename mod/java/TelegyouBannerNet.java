@@ -37,7 +37,13 @@ public class TelegyouBannerNet {
         WeakReference<View> scheduled;
     }
 
-    private static final LruCache<Long, Entry> CACHE = new LruCache<>(12);
+    private static final int POSTER_BYTES = (int) Math.min(16L << 20, Runtime.getRuntime().maxMemory() / 12);
+    private static final LruCache<Long, Entry> CACHE = new LruCache<Long, Entry>(POSTER_BYTES) {
+        @Override protected int sizeOf(Long key, Entry entry) {
+            int size = entry.bitmap == null ? 0 : entry.bitmap.getAllocationByteCount();
+            return Math.max(POSTER_BYTES / 12, size);
+        }
+    };
     private static final class Request {
         WeakReference<View> view;
         Request(View view) { this.view = new WeakReference<>(view); }
@@ -50,6 +56,10 @@ public class TelegyouBannerNet {
     private static final long REFRESH_MS = 30 * 60_000L;
     private static final ExecutorService NET = Executors.newFixedThreadPool(4);
     private static final ExecutorService VIDEO_NET = Executors.newFixedThreadPool(2);
+
+    static void decodeLocalVideo(Runnable task) {
+        VIDEO_NET.execute(task);
+    }
 
     private static android.content.SharedPreferences prefs() {
         return ApplicationLoader.applicationContext.getSharedPreferences("telegyou_banner", 0);
@@ -74,7 +84,6 @@ public class TelegyouBannerNet {
             return;
         }
         Entry e = CACHE.get(userId);
-        if (e == null) { e = readCachedEntry(userId); if (e != null) CACHE.put(userId, e); }
         if (e == null || e.until < System.currentTimeMillis()) load(null, userId);
     }
 
@@ -94,7 +103,6 @@ public class TelegyouBannerNet {
         }
         // Prefer the published server banner for the signed-in user as well as other users. // telegyou:server-banner-first-for-self
         Entry e = CACHE.get(userId);
-        if (e == null) { e = readCachedEntry(userId); if (e != null) CACHE.put(userId, e); }
         if (e == null || e.until < System.currentTimeMillis()) load(view, userId);
         if (e == null) e = CACHE.get(userId);
         if (e != null && e.until > System.currentTimeMillis()
@@ -136,8 +144,27 @@ public class TelegyouBannerNet {
         }
         Request request = new Request(view);
         LOADING.put(userId, request);
-        Entry old = CACHE.get(userId);
         NET.execute(() -> {
+            Entry old = CACHE.get(userId);
+            if (old == null) {
+                try {
+                    old = readCachedEntry(userId);
+                } catch (SecurityException inaccessible) {
+                    FileLog.e(inaccessible);
+                }
+                synchronized (TelegyouBannerNet.class) {
+                    if (LOADING.get(userId) != request) return;
+                    if (old != null) {
+                        CACHE.put(userId, old);
+                        View target = request.view.get();
+                        if (target != null) target.postInvalidate();
+                        if (old.until > System.currentTimeMillis()) {
+                            LOADING.remove(userId);
+                            return;
+                        }
+                    }
+                }
+            }
             Entry e = new Entry();
             long ttl = 120_000L;
             boolean confirmed = false;
@@ -319,7 +346,8 @@ public class TelegyouBannerNet {
             return null;
         }
         int sample = 1;
-        while (o.outWidth / sample > 1200 || o.outHeight / sample > 1200) {
+        while (o.outWidth / sample > 1200 || o.outHeight / sample > 1200
+                || (long) (o.outWidth / sample) * (o.outHeight / sample) > POSTER_BYTES / 16) {
             sample *= 2;
         }
         o.inJustDecodeBounds = false;

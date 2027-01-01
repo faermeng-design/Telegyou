@@ -72,11 +72,17 @@ public class TelegyouPlugins {
 
     /** Общий выключатель всех плагинов. */
     public static boolean masterOn() {
-        return prefs().getBoolean("master", false);
+        try {
+            return prefs().getBoolean("master", false);
+        } catch (ClassCastException invalidPreference) {
+            return false;
+        }
     }
 
     public static void setMaster(boolean on) {
-        prefs().edit().putBoolean("master", on).apply();
+        SharedPreferences.Editor editor = prefs().edit().putBoolean("master", on);
+        if (!on) editor.remove("plugins_active_since").remove("plugins_last_crash");
+        editor.apply();
     }
 
     /** Показывали ли предупреждение про дизайн. */
@@ -89,7 +95,11 @@ public class TelegyouPlugins {
     }
 
     public static boolean safeMode() {
-        return prefs().getBoolean("safe_mode", false);
+        try {
+            return prefs().getBoolean("safe_mode", false);
+        } catch (ClassCastException invalidPreference) {
+            return true;
+        }
     }
 
     public static boolean canRun() {
@@ -97,7 +107,8 @@ public class TelegyouPlugins {
     }
 
     public static void setSafeMode(boolean safe) {
-        prefs().edit().putBoolean("safe_mode", safe).apply();
+        prefs().edit().putBoolean("safe_mode", safe)
+                .remove("plugins_active_since").remove("plugins_last_crash").apply();
         if (!safe) lastError = "";
     }
 
@@ -208,17 +219,68 @@ public class TelegyouPlugins {
         });
     }
 
+    // Only inspect the previous process on the plugin worker, before opening Python.
+    private static boolean checkedPreviousExit;
+    private static boolean engineStarted;
+
+    private static boolean repeatedCrash(long previous, long activeSince, long crash, long now) {
+        return previous > 0 && activeSince > previous && crash >= activeSince && crash <= now
+                && crash - previous <= 10 * 60_000L;
+    }
+
+    private static boolean recoverAfterCrashes(SharedPreferences settings) {
+        if (checkedPreviousExit) return false;
+        checkedPreviousExit = true;
+        long since = settings.getLong("plugins_active_since", 0);
+        if (since <= 0) return false;
+        Context app = ApplicationLoader.applicationContext;
+        long crash = new File(app.getNoBackupFilesDir(), "last-java-failure.txt").lastModified();
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            try {
+                android.app.ActivityManager am = (android.app.ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE);
+                for (android.app.ApplicationExitInfo exit : am.getHistoricalProcessExitReasons(null, 0, 12)) {
+                    if (!app.getPackageName().equals(exit.getProcessName())) continue;
+                    int reason = exit.getReason();
+                    if (reason == android.app.ApplicationExitInfo.REASON_CRASH
+                            || reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                        crash = Math.max(crash, exit.getTimestamp());
+                    } else {
+                        crash = 0;
+                    }
+                    break;
+                }
+            } catch (RuntimeException ignored) {
+                // Some vendors deny access to exit history. Use the local Java report.
+            }
+        }
+        long previous = settings.getLong("plugins_last_crash", 0);
+        long now = System.currentTimeMillis();
+        boolean stop = repeatedCrash(previous, since, crash, now);
+        SharedPreferences.Editor editor = settings.edit().remove("plugins_active_since");
+        if (stop || crash < since || crash > now) editor.remove("plugins_last_crash");
+        else editor.putLong("plugins_last_crash", crash);
+        if (stop) editor.putBoolean("safe_mode", true);
+        editor.commit();
+        return stop;
+    }
+
     private static void reloadNow() {
         ArrayList<Info> out = new ArrayList<>();
         boolean active = false;
         boolean failed = false;
         hasActivePlugins = false;
-        final boolean run = canRun();
         try {
+            if (canRun() && recoverAfterCrashes(prefs())) {
+                lastError = "После двух сбоев включён безопасный режим";
+                return;
+            }
+            final boolean run = canRun();
+            if (!run && !engineStarted) return;
             if (run && !prefs().edit().putBoolean("loading_crash_guard", true).commit()) {
                 throw new IllegalStateException("Cannot persist plugin recovery marker");
             }
             Context c = ApplicationLoader.applicationContext;
+            engineStarted = true;
             engine = (String) bridge("engineInfo", Context.class).invoke(null, c);
             String disabled = run ? prefs().getString("disabled", "[]") : "[\"*\"]";
             String json = (String) bridge("loadAll", Context.class, String.class, String.class)
@@ -242,6 +304,8 @@ public class TelegyouPlugins {
             }
             SharedPreferences.Editor saved = prefs().edit().putString("inventory", json)
                     .putBoolean("loading_crash_guard", false);
+            if (run && active) saved.putLong("plugins_active_since", System.currentTimeMillis());
+            else saved.remove("plugins_active_since").remove("plugins_last_crash");
             if (run && failed && !active) {
                 saved.putBoolean("safe_mode", true);
                 lastError = "Плагины остановлены после ошибки загрузки";

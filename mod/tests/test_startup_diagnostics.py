@@ -15,7 +15,7 @@ class Startup(unittest.TestCase):
 
     def test_crash_handler_does_not_store_messages_or_swallow_errors(self):
         source = (JAVA/'TelegyouCrash.java').read_text()
-        code = source[source.index('    private static final String NAME'):source.index('    static void show')]
+        code = source[source.index('    private static final String NAME'):source.index('    private static String reasonName')]
         harness = '''
 import java.io.*;
 import java.nio.charset.StandardCharsets;

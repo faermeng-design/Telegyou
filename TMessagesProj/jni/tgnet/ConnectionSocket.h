@@ -33,7 +33,7 @@ public:
     bool isDisconnected();
     void dropConnection();
     void setOverrideProxy(std::string address, uint16_t port, std::string username, std::string password, std::string secret);
-    void onHostNameResolved(std::string host, std::string ip, bool ipv6);
+    static void resolveLookup(int64_t id, std::string host, std::string ip);
 
 protected:
     int32_t instanceNum;
@@ -67,6 +67,9 @@ private:
     std::string currentAddress;
     uint16_t currentPort;
 
+    int64_t lookupId = 0;
+    void cancelLookup();
+    void onHostNameResolved(std::string host, std::string ip, bool ipv6);
     std::string waitingForHostResolve;
     bool adjustWriteOpAfterResolve;
 

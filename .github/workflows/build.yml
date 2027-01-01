@@ -59,6 +59,11 @@ jobs:
       - name: Apply Telegyou mod
         run: bash telegyou-mod.sh && bash telegyou-ui.sh
 
+      - name: Configure Android Firebase client
+        env:
+          TELEGYOU_GOOGLE_SERVICES_JSON: ${{ secrets.TELEGYOU_GOOGLE_SERVICES_JSON }}
+        run: python3 Tools/configure_fcm.py
+
       - name: Rename app to Telegyou
         run: |
           for f in $(grep -rl --include=strings.xml 'name="AppName' TMessagesProj TMessagesProj_App 2>/dev/null); do
@@ -102,6 +107,12 @@ jobs:
       - name: Report compiler cache hits
         if: steps.native.outputs.tree != ''
         run: ccache --show-stats
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Telegyou-build-mapping
+          path: TMessagesProj_App/build/outputs/mapping/afatDebug/mapping.txt
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         with:

@@ -44,22 +44,34 @@ public final class TelegyouCrash {
         });
     }
 
+    private static String reasonName(int reason) {
+        switch (reason) {
+            case ApplicationExitInfo.REASON_ANR: return "ANR";
+            case ApplicationExitInfo.REASON_CRASH: return "Java crash";
+            case ApplicationExitInfo.REASON_CRASH_NATIVE: return "Native crash";
+            case ApplicationExitInfo.REASON_LOW_MEMORY: return "Low memory";
+            case ApplicationExitInfo.REASON_SIGNALED: return "Signal";
+            default: return null;
+        }
+    }
+
     static void show(Activity a) {
         Utilities.globalQueue.postRunnable(() -> {
             StringBuilder report = new StringBuilder("Telegyou ").append(TelegyouRelease.BUILD)
-                    .append(" • Android ").append(Build.VERSION.RELEASE).append(" • ").append(Build.MODEL);
+                    .append(" • Android ").append(Build.VERSION.RELEASE).append(" • ").append(Build.MODEL)
+                    .append(org.telegram.messenger.TelegyouPluginOpen.available() ? " • plugins" : " • standard");
             if (Build.VERSION.SDK_INT >= 30) {
                 try {
                     ActivityManager am = (ActivityManager) a.getSystemService(Activity.ACTIVITY_SERVICE);
-                    for (ApplicationExitInfo info : am.getHistoricalProcessExitReasons(null, 0, 10)) {
+                    int shown = 0;
+                    for (ApplicationExitInfo info : am.getHistoricalProcessExitReasons(null, 0, 12)) {
                         if (!a.getPackageName().equals(info.getProcessName())) continue;
-                        int reason = info.getReason();
-                        if (reason != ApplicationExitInfo.REASON_ANR && reason != ApplicationExitInfo.REASON_CRASH
-                                && reason != ApplicationExitInfo.REASON_CRASH_NATIVE && reason != ApplicationExitInfo.REASON_LOW_MEMORY
-                                && reason != ApplicationExitInfo.REASON_SIGNALED) continue;
+                        String reason = reasonName(info.getReason());
+                        if (reason == null) continue;
                         report.append("\n").append(new java.util.Date(info.getTimestamp()))
-                                .append("\nAndroid exit reason=").append(reason).append(" status=").append(info.getStatus());
-                        break;
+                                .append(" • ").append(reason).append(" status=").append(info.getStatus());
+                        if (info.getPss() > 0) report.append(" PSS=").append(info.getPss()).append(" KiB");
+                        if (++shown == 3) break;
                     }
                 } catch (RuntimeException ignored) {}
             }
@@ -72,6 +84,8 @@ public final class TelegyouCrash {
                             .append('\n').append(new String(data, 0, count, StandardCharsets.UTF_8));
                 }
             } catch (Exception ignored) {}
+            String connection = TelegyouConnectionTrace.report(a);
+            if (!connection.isEmpty()) report.append("\n\nВход и подключение\n").append(connection);
             AndroidUtilities.runOnUIThread(() -> {
                 if (a.isFinishing() || a.isDestroyed()) return;
                 try {

@@ -3605,6 +3605,7 @@ public class StarsController {
 
         public int findGiftToUpgrade(int fromIndex) {
             if (!StarGiftSheet.isMineWithActions(currentAccount, dialogId)) return -1;
+            fromIndex = Math.max(-1, Math.min(fromIndex, gifts.size()));
             for (int index = fromIndex + 1; index < gifts.size(); ++index) {
                 final TL_stars.SavedStarGift gift = gifts.get(index);
                 if (gift.can_upgrade) {
@@ -3621,12 +3622,9 @@ public class StarsController {
         }
 
         public void set(int index, Object obj) {
-            if (obj instanceof TL_stars.SavedStarGift) {
-                try {
-                    this.gifts.set(index, (TL_stars.SavedStarGift) obj);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
+            if (index >= 0 && index < gifts.size() && obj instanceof TL_stars.SavedStarGift
+                    && ((TL_stars.SavedStarGift) obj).gift != null) {
+                gifts.set(index, (TL_stars.SavedStarGift) obj);
             }
         }
 
@@ -3876,6 +3874,7 @@ public class StarsController {
                         MessagesController.getInstance(currentAccount).putChats(r.chats, false);
                         if (r.gifts.size() > 0) {
                             final TL_stars.SavedStarGift savedGift = r.gifts.get(0);
+                            if (savedGift == null || savedGift.gift == null) return;
                             int index = 0;
                             while (index < gifts.size() && gifts.get(index).pinned_to_top) index++;
                             gifts.add(index, savedGift);
@@ -3926,6 +3925,10 @@ public class StarsController {
         }
 
         public void setPinned(ArrayList<TL_stars.SavedStarGift> newPinned) {
+            if (newPinned == null) return;
+            for (TL_stars.SavedStarGift item : newPinned) {
+                if (item == null || item.gift == null) return;
+            }
             gifts.removeAll(newPinned);
             if (sort_by_date && !isCollection) {
                 Collections.sort(gifts, (a, b) -> b.date - a.date);
@@ -3936,7 +3939,7 @@ public class StarsController {
         }
 
         public boolean togglePinned(TL_stars.SavedStarGift gift, boolean pin, boolean fixLimit) {
-            if (gift == null) {
+            if (gift == null || gift.gift == null) {
                 return false;
             }
             boolean hitLimit = false;
@@ -3984,15 +3987,11 @@ public class StarsController {
         }
 
         public void reorder(int fromPosition, int toPosition) {
-            fromPosition = Utilities.clamp(fromPosition, gifts.size() - 1, 0);
-            if (fromPosition < 0 || fromPosition >= gifts.size()) return;
-
-            final TL_stars.SavedStarGift g = gifts.remove(fromPosition);
-
-            toPosition = Utilities.clamp(toPosition, gifts.size() - 1, 0);
-            if (toPosition < 0 || toPosition >= gifts.size()) return;
-
-            gifts.add(toPosition, g);
+            int size = gifts.size();
+            if (fromPosition < 0 || fromPosition >= size || toPosition < 0 || toPosition >= size
+                    || fromPosition == toPosition) return;
+            TL_stars.SavedStarGift moving = gifts.remove(fromPosition);
+            gifts.add(toPosition, moving);
         }
 
         public void reorderDone() {

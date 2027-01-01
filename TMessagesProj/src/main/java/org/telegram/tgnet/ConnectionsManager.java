@@ -937,7 +937,20 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static void getHostByName(String hostName, long address) {
-        AndroidUtilities.runOnUIThread(() -> {
+        AndroidUtilities.runOnUIThread(new HostLookup(hostName, address));
+    }
+
+    // Keep the JNI arguments strongly typed across the main-thread handoff.
+    private static final class HostLookup implements Runnable {
+        private final String hostName;
+        private final long address;
+
+        HostLookup(String hostName, long address) {
+            this.hostName = hostName;
+            this.address = address;
+        }
+
+        @Override public void run() {
             ResolvedDomain resolvedDomain = dnsCache.get(hostName);
             if (resolvedDomain != null && SystemClock.elapsedRealtime() - resolvedDomain.ttl < 5 * 60 * 1000) {
                 native_onHostNameResolved(hostName, address, resolvedDomain.getAddress());
@@ -956,7 +969,7 @@ public class ConnectionsManager extends BaseController {
                 }
                 task.addAddress(address);
             }
-        });
+        }
     }
 
     public static void onBytesReceived(int amount, int networkType, final int currentAccount) {

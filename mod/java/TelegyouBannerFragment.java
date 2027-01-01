@@ -250,6 +250,14 @@ public final class TelegyouBannerFragment extends BaseFragment {
 
     private static String baseUrl() { return TelegyouBannerConfig.PROJECT_URL.trim().replaceAll("/+$", ""); }
 
+    static final class ServiceError extends java.io.IOException {
+        final int status;
+        ServiceError(int status) {
+            super("Telegyou HTTP " + status);
+            this.status = status;
+        }
+    }
+
     static HttpURLConnection request(String path, String method, String token, String contentType, byte[] body) throws Exception {
         boolean neon=token!=null && token.startsWith("tg1_") || path.equals("/rest/v1/rpc/profile_badge_pins");
         HttpURLConnection connection = (HttpURLConnection) new URL((neon?TelegyouTestQuest.API:baseUrl()) + path).openConnection();
@@ -267,6 +275,10 @@ public final class TelegyouBannerFragment extends BaseFragment {
         }
         int code = connection.getResponseCode();
         if (code < 200 || code >= 300) {
+            if (neon) {
+                connection.disconnect();
+                throw new ServiceError(code);
+            }
             String message = read(connection);
             connection.disconnect();
             throw new java.io.IOException("Supabase HTTP " + code + ": " + message);

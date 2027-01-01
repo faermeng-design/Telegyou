@@ -32,12 +32,29 @@ public final class TelegyouConnectPanel extends FrameLayout {
     private final Activity activity;
     private final String account,challenge;
     private final EditText code;
-    private final TextView error,submit,title,paste;
+    private final TextView error,submit,title,paste,renew;
     private TextView help;
     private int insetTop;
     private final ProgressBar progress;
     private boolean busy,closed;
-    private final Runnable expire=()->{if(!closed)cancel();};
+    private final Runnable expire = () -> {
+        if (!closed && !busy) expired();
+    };
+
+    private boolean ownsRequest() {
+        return account.equals(TelegyouAccountSession.currentAccountId())
+                && challenge.equals(TelegyouAccountSession.sessionPrefs(activity,account).getString("challenge",""));
+    }
+
+    private void expired() {
+        if (!ownsRequest()) { close(false); return; }
+        error.setText("Время запроса истекло. Получите новый код.");
+        error.setVisibility(VISIBLE);
+        renew.setVisibility(VISIBLE);
+        code.setEnabled(false);
+        paste.setEnabled(false);
+        submit.setEnabled(false);
+    }
 
     public static void show(Activity activity,String account) {
         if(activity.isFinishing()||activity.isDestroyed())return;
@@ -89,16 +106,38 @@ public final class TelegyouConnectPanel extends FrameLayout {
         ImageView logo=new ImageView(activity);logo.setImageResource(R.drawable.telegyou_notify);logo.setColorFilter(TelegyouPalette.primary(),PorterDuff.Mode.SRC_IN);heading.addView(logo,new LinearLayout.LayoutParams(dp(26),dp(26)));
         title=text("Введите код от бота",17);title.setTypeface(AndroidUtilities.bold());title.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);LinearLayout.LayoutParams hp=new LinearLayout.LayoutParams(0,-2,1);hp.leftMargin=dp(10);heading.addView(title,hp);
         TextView close=button("✕");close.setContentDescription("Отменить подключение");close.setOnClickListener(v->cancel());heading.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44)));card.addView(heading);
-        TextView hint=text("Откройте бота через инвентарь или квесты профиля. Нажмите Start и вставьте код с того же аккаунта в течение 10 минут.",13);help=hint;hint.setTextColor(TelegyouPalette.muted());hint.setPadding(0,dp(2),0,dp(10));card.addView(hint);
+        TextView hint=text("Нажмите Start в этом чате и вставьте последний код. Запрос действует 10 минут с открытия бота через приложение.",13);help=hint;hint.setTextColor(TelegyouPalette.muted());hint.setPadding(0,dp(2),0,dp(10));card.addView(hint);
         LinearLayout field=new LinearLayout(activity);field.setGravity(Gravity.CENTER_VERTICAL);field.setBackground(round(TelegyouPalette.background(),20));
         code=new EditText(activity);code.setTextSize(17);code.setSingleLine(true);code.setSaveEnabled(false);code.setSelectAllOnFocus(false);code.setBackgroundColor(android.graphics.Color.TRANSPARENT);code.setTextColor(TelegyouPalette.ink());code.setHintTextColor(TelegyouPalette.muted());code.setHint("Код от бота");code.setContentDescription("Одноразовый код подключения к серверу");code.setPadding(dp(14),dp(12),dp(8),dp(12));
         code.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS|android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);code.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE|android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);code.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(128)});
+        // Fit the full 20-character code on narrow displays without changing the input.
+        code.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            float space = r - l - code.getPaddingLeft() - code.getPaddingRight() - dp(4);
+            if (space <= 0 || r-l == or-ol) return;
+            float scale = getResources().getDisplayMetrics().scaledDensity;
+            float nominal = 17f * scale;
+            float width = code.getPaint().measureText("00000000000000000000");
+            if (width > 0) code.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                    Math.max(12f * scale, Math.min(nominal, code.getTextSize() * space / width)));
+        });
         field.addView(code,new LinearLayout.LayoutParams(0,dp(56),1));
         paste=button("Вставить");paste.setOnClickListener(v->{
             ClipboardManager clipboard=(ClipboardManager)activity.getSystemService(Context.CLIPBOARD_SERVICE);ClipData clip=clipboard==null?null:clipboard.getPrimaryClip();
             if(clip!=null&&clip.getItemCount()>0){CharSequence value=clip.getItemAt(0).coerceToText(activity);if(value!=null){String extracted=extractCode(value);code.setText(extracted.isEmpty()?value:extracted);code.setSelection(code.length());}}
         });field.addView(paste,new LinearLayout.LayoutParams(-2,dp(48)));card.addView(field);
         error=text("",12);error.setTextColor(TelegyouPalette.onWarning());error.setVisibility(GONE);error.setPadding(dp(4),dp(7),dp(4),0);error.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);card.addView(error);
+        renew=button("Новый код");
+        renew.setVisibility(GONE);
+        renew.setOnClickListener(v -> {
+            if (closed || busy) return;
+            if (!ownsRequest()) { close(false); return; }
+            cancel();
+            TelegyouDataConsent.start(activity);
+        });
+        card.addView(renew,new LinearLayout.LayoutParams(-1,dp(44)));
+        TextView diagnostics=button("Диагностика подключения");
+        diagnostics.setOnClickListener(v -> TelegyouCrash.show(activity));
+        card.addView(diagnostics,new LinearLayout.LayoutParams(-1,dp(44)));
         LinearLayout actions=new LinearLayout(activity);actions.setGravity(Gravity.CENTER_VERTICAL);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,-2);ap.topMargin=dp(10);card.addView(actions,ap);
         TextView cancel=button("Отмена");cancel.setOnClickListener(v->cancel());actions.addView(cancel,new LinearLayout.LayoutParams(0,dp(46),1));
         progress=new ProgressBar(activity);progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(TelegyouPalette.primary()));progress.setVisibility(GONE);actions.addView(progress,new LinearLayout.LayoutParams(dp(24),dp(24)));
@@ -131,18 +170,48 @@ public final class TelegyouConnectPanel extends FrameLayout {
     }
     private void send(){
         if(closed||busy)return;
+        if (!ownsRequest()) { close(false); return; }
+        if (!TelegyouTestQuest.validChallenge(challenge)) { expired(); return; }
         String value=extractCode(code.getText());
         if(!value.matches("[a-f0-9]{20}")){error.setText("Нужен полный код из бота длиной 20 символов.");error.setVisibility(VISIBLE);return;}
-        if(!account.equals(TelegyouAccountSession.currentAccountId())||TelegyouTestQuest.loginTimeMillis()-nonceTime(challenge)>=600000L){cancel();return;}
+        renew.setVisibility(GONE);
         busy=true;code.setEnabled(false);paste.setEnabled(false);submit.setEnabled(false);progress.setVisibility(VISIBLE);title.setText("Подключение…");
         InputMethodManager keyboard=(InputMethodManager)activity.getSystemService(Context.INPUT_METHOD_SERVICE);if(keyboard!=null)keyboard.hideSoftInputFromWindow(code.getWindowToken(),0);
-        TelegyouTestQuest.redeem(account,value,(result,failure)->{
-            if(closed)return;
+        TelegyouTestQuest.redeem(account,challenge,value,(result,failure)->{
+            if (closed) {
+                TelegyouConnectPanel restored = current.get();
+                if (failure == null && restored != null && restored != this
+                        && account.equals(restored.account) && challenge.equals(restored.challenge)) {
+                    restored.close(false);
+                    org.telegram.messenger.TelegyouQuests.reportWelcome();
+                    restored.success();
+                }
+                return;
+            }
             busy=false;code.setEnabled(true);paste.setEnabled(true);submit.setEnabled(true);progress.setVisibility(GONE);
-            if(failure!=null){title.setText("Введите код от бота");String detail=String.valueOf(failure.getMessage());
-                if(detail.startsWith("Telegyou HTTP 429"))error.setText("Слишком много попыток. Подождите перед повтором.");
-                else if(detail.startsWith("Telegyou HTTP 4"))error.setText("Проверьте аккаунт и последний код. Для нового запроса нажмите «Отмена» и откройте бота через инвентарь или квесты.");
-                else error.setText("Не удалось подключиться к серверу. Проверьте сеть и повторите попытку.");error.setVisibility(VISIBLE);return;}
+            if(failure!=null){
+                if (!ownsRequest()) { close(false); return; }
+                title.setText("Введите код от бота");
+                if (!TelegyouTestQuest.validChallenge(challenge)) { expired(); return; }
+                int status = failure instanceof TelegyouTestQuest.LoginHttpError
+                        ? ((TelegyouTestQuest.LoginHttpError) failure).status : 0;
+                if (status == 429) {
+                    error.setText("Слишком много попыток. Подождите перед повтором.");
+                } else if (status == 400 || status == 401 || status == 403 || status == 409 || status == 410 || status == 422) {
+                    error.setText("Сервер отклонил запрос. Вставьте последний код из этого чата или нажмите «Новый код».");
+                    renew.setVisibility(VISIBLE);
+                } else if (status != 0) {
+                    error.setText("Сервер временно недоступен. Повторите попытку позже.");
+                } else if ("Login failed".equals(failure.getMessage())) {
+                    error.setText("Телефон не смог сохранить вход. Разблокируйте устройство и запросите новый код.");
+                    renew.setVisibility(VISIBLE);
+                } else {
+                    error.setText("Не удалось подключиться к серверу. Проверьте сеть и повторите попытку.");
+                }
+                if (status > 0) error.append(" (HTTP " + status + ")");
+                error.setVisibility(VISIBLE);
+                return;
+            }
             close(false);org.telegram.messenger.TelegyouQuests.reportWelcome();success();
         });
     }

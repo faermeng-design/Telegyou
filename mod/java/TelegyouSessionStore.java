@@ -32,6 +32,12 @@ final class TelegyouSessionStore {
     }
 
     private static SecretKey key() throws Exception {
+        synchronized (TelegyouSessionStore.class) {
+            return loadOrCreateKey();
+        }
+    }
+
+    private static SecretKey loadOrCreateKey() throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
         SecretKey existing = (SecretKey) store.getKey(ALIAS, null);

@@ -67,13 +67,14 @@ public class TelegyouBannerVideo {
         }
     }
 
-    // храним кадры максимум для нескольких одновременно видимых баннеров — это уже прилично памяти
-    private static final LruCache<Long, Anim> CACHE = new LruCache<Long, Anim>(3) {
-        @Override
-        protected void entryRemoved(boolean evicted, Long key, Anim oldValue, Anim newValue) {
-            if (oldValue != null && oldValue != newValue) {
-                oldValue.recycle();
-            }
+    // RenderThread can still reference a frame after eviction. Let Android release it.
+    private static final int CACHE_BYTES = (int) Math.min(24L << 20, Runtime.getRuntime().maxMemory() / 12);
+    private static final int ANIM_BYTES = Math.min(10 << 20, CACHE_BYTES / 2);
+    private static final LruCache<Long, Anim> CACHE = new LruCache<Long, Anim>(CACHE_BYTES) {
+        @Override protected int sizeOf(Long key, Anim anim) {
+            int bytes = 0;
+            for (Bitmap frame : anim.frames) bytes += frame.getAllocationByteCount();
+            return Math.max(bytes, CACHE_BYTES / 3);
         }
     };
 
@@ -102,8 +103,9 @@ public class TelegyouBannerVideo {
         if (file.length() > MAX_VIDEO_BYTES) {
             return "Видео слишком тяжёлое — выбери покороче или полегче (до " + (MAX_VIDEO_BYTES / 1024 / 1024) + " МБ)";
         }
-        MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+        MediaMetadataRetriever mmr = null;
         try {
+            mmr = new MediaMetadataRetriever();
             mmr.setDataSource(file.getAbsolutePath());
             String durStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
             long duration = durStr != null ? Long.parseLong(durStr) : 0;
@@ -118,7 +120,7 @@ public class TelegyouBannerVideo {
             return "Не получилось открыть это видео";
         } finally {
             try {
-                mmr.release();
+                if (mmr != null) mmr.release();
             } catch (Throwable ignored) {
             }
         }
@@ -126,12 +128,13 @@ public class TelegyouBannerVideo {
     }
 
     /** Тяжёлая операция — вызывать только с фонового потока. Возвращает null при ошибке. */
-    public static Anim decode(File file) {
+    public static synchronized Anim decode(File file) {
         if (file == null || !file.exists()) {
             return null;
         }
-        MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+        MediaMetadataRetriever mmr = null;
         try {
+            mmr = new MediaMetadataRetriever();
             mmr.setDataSource(file.getAbsolutePath());
             String durStr = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
             long duration = durStr != null ? Long.parseLong(durStr) : 0;
@@ -140,36 +143,46 @@ public class TelegyouBannerVideo {
             }
             long useDuration = Math.min(duration, MAX_DURATION_MS);
             int frameCount = Math.max(1, Math.min(MAX_FRAMES, (int) (useDuration / FRAME_INTERVAL_MS)));
+            int bytes = 0;
+            int stride = 1;
             ArrayList<Bitmap> frames = new ArrayList<>(frameCount);
-            for (int i = 0; i < frameCount; i++) {
+            for (int i = 0; i < frameCount; i += stride) {
                 long t = (long) i * FRAME_INTERVAL_MS;
                 Bitmap full;
                 try {
-                    full = mmr.getFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST);
+                    full = readFrame(mmr, t * 1000, MediaMetadataRetriever.OPTION_CLOSEST);
                     if (full == null) {
-                        full = mmr.getFrameAtTime(t * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                        full = readFrame(mmr, t * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
                     }
-                } catch (Throwable t2) {
-                    full = null;
+                } catch (RuntimeException t2) {
+                    break;
                 }
                 if (full == null) {
                     continue;
                 }
-                frames.add(downscale(full));
+                Bitmap frame = downscale(full);
+                int cost = frame.getAllocationByteCount();
+                if (frames.isEmpty()) {
+                    int capacity = Math.max(1, ANIM_BYTES / cost);
+                    stride = (frameCount + capacity - 1) / capacity;
+                }
+                if (cost > ANIM_BYTES - bytes) break;
+                bytes += cost;
+                frames.add(frame);
             }
             if (frames.isEmpty()) {
                 return null;
             }
             Anim a = new Anim();
             a.frames = frames.toArray(new Bitmap[0]);
-            a.frameDelayMs = FRAME_INTERVAL_MS;
+            a.frameDelayMs = Math.max(FRAME_INTERVAL_MS, (int) useDuration / frames.size());
             return a;
         } catch (Throwable t) {
             FileLog.e(t);
             return null;
         } finally {
             try {
-                mmr.release();
+                if (mmr != null) mmr.release();
             } catch (Throwable ignored) {
             }
         }
@@ -180,28 +193,36 @@ public class TelegyouBannerVideo {
         if (file == null || !file.exists()) {
             return null;
         }
-        MediaMetadataRetriever mmr = new MediaMetadataRetriever();
+        MediaMetadataRetriever mmr = null;
         try {
+            mmr = new MediaMetadataRetriever();
             mmr.setDataSource(file.getAbsolutePath());
-            Bitmap b = mmr.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+            Bitmap b = readFrame(mmr, 0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
             return b != null ? downscale(b) : null;
         } catch (Throwable t) {
             FileLog.e(t);
             return null;
         } finally {
             try {
-                mmr.release();
+                if (mmr != null) mmr.release();
             } catch (Throwable ignored) {
             }
         }
     }
 
-    private static Bitmap downscale(Bitmap full) {
-        if (full.getWidth() <= FRAME_MAX_WIDTH) {
-            return full;
+    private static Bitmap readFrame(MediaMetadataRetriever mmr, long time, int mode) {
+        if (android.os.Build.VERSION.SDK_INT >= 27) {
+            return mmr.getScaledFrameAtTime(time, mode, FRAME_MAX_WIDTH, FRAME_MAX_WIDTH);
         }
-        int w = FRAME_MAX_WIDTH;
-        int h = Math.max(1, Math.round(full.getHeight() * (w / (float) full.getWidth())));
+        return mmr.getFrameAtTime(time, mode);
+    }
+
+    private static Bitmap downscale(Bitmap full) {
+        int side = Math.max(full.getWidth(), full.getHeight());
+        if (side <= FRAME_MAX_WIDTH) return full;
+        float scale = FRAME_MAX_WIDTH / (float) side;
+        int w = Math.max(1, Math.round(full.getWidth() * scale));
+        int h = Math.max(1, Math.round(full.getHeight() * scale));
         Bitmap small = Bitmap.createScaledBitmap(full, w, h, true);
         if (small != full) {
             full.recycle();

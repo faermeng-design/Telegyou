@@ -264,7 +264,7 @@ public final class TelegyouDataConsent {
         return LaunchActivity.instance;
     }
 
-    private static void start(Context c) {
+    static void start(Context c) {
         Activity activity=pairingActivity(c);
         if(activity==null||activity.isFinishing())return;
         String account=TelegyouAccountSession.currentAccountId();
@@ -272,8 +272,11 @@ public final class TelegyouDataConsent {
             String url=TelegyouTestQuest.beginLogin(activity,account);
             TelegyouConnectPanel.show(activity,account);
             Intent intent=new Intent(Intent.ACTION_VIEW,Uri.parse(url)).setPackage(activity.getPackageName());
+            intent.putExtra("currentAccount", org.telegram.messenger.UserConfig.selectedAccount);
             activity.startActivity(intent);
+            TelegyouConnectionTrace.record(activity, "pairing", "bot_opened");
         } catch(Exception error){
+            TelegyouConnectionTrace.record(activity, "pairing", "bot_open_failed");
             android.widget.Toast.makeText(activity,"Не удалось открыть бота. Попробуйте ещё раз.",android.widget.Toast.LENGTH_LONG).show();
         }
     }

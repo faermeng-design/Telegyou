@@ -28,6 +28,15 @@ public final class TelegyouTestQuest {
     // A service outage affects all accounts. Never suppress events, pairing or edits.
     private static volatile long readsPausedUntil;
 
+    private static final java.util.concurrent.ThreadPoolExecutor REQUESTS =
+            new java.util.concurrent.ThreadPoolExecutor(4, 4, 30, java.util.concurrent.TimeUnit.SECONDS,
+                    new java.util.concurrent.ArrayBlockingQueue<>(64),
+                    r -> new Thread(r, "telegyou-test-quest"));
+
+    static {
+        REQUESTS.allowCoreThreadTimeOut(true);
+    }
+
     private static void execute(String path, String action, JSONObject params, Callback callback) {
         if (android.os.SystemClock.elapsedRealtime() < readsPausedUntil &&
                 ("quest_sync".equals(action) || "server_stats".equals(action) || "admin_status".equals(action))) {
@@ -36,7 +45,7 @@ public final class TelegyouTestQuest {
             return;
         }
         final String account = TelegyouAccountSession.currentAccountId();
-        new Thread(() -> {
+        Runnable requestTask = () -> {
             JSONObject result = null;
             Throwable error = null;
             try {
@@ -53,7 +62,13 @@ public final class TelegyouTestQuest {
                 if (account.equals(TelegyouAccountSession.currentAccountId())) callback.done(answer, failure);
                 else callback.done(null, new IllegalStateException("Account changed"));
             });
-        }, "telegyou-test-quest").start();
+        };
+        try {
+            REQUESTS.execute(requestTask);
+        } catch (java.util.concurrent.RejectedExecutionException busy) {
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(() ->
+                    callback.done(null, new java.io.IOException("Request queue busy")));
+        }
     }
 
     public static void profileBadge(long telegramUserId, Callback callback) {
@@ -100,10 +115,13 @@ public final class TelegyouTestQuest {
     }
 
     static String beginLogin(Context c,String account) {
-        String active=TelegyouAccountSession.sessionPrefs(c,account).getString("challenge","");
-        if(validChallenge(active))return "https://t.me/TelegyouServerconnectionbot?start="+active;
+        // An explicit Start gets a full lifetime. Resuming the panel keeps its existing nonce.
+        if (!account.equals(TelegyouAccountSession.currentAccountId()) || !account.matches("[1-9][0-9]{0,15}")) {
+            throw new IllegalStateException("No active Telegram account");
+        }
         String nonce="n1_"+(loginTimeMillis()/1000L)+"_"+java.util.UUID.randomUUID().toString().replace("-","");
         TelegyouAccountSession.sessionPrefs(c,account).edit().putString("challenge",nonce).apply();
+        TelegyouConnectionTrace.record(c, "pairing", "bot_open_requested");
         return "https://t.me/TelegyouServerconnectionbot?start="+nonce;
     }
 
@@ -118,40 +136,67 @@ public final class TelegyouTestQuest {
         if(challenge.equals(p.getString("challenge","")))p.edit().remove("challenge").apply();
     }
 
-    static void redeem(final String account,final String input,final Callback callback) {
+    static void redeem(final String account,final String nonce,final String input,final Callback callback) {
         final Context app=ApplicationLoader.applicationContext;
         final android.content.SharedPreferences p=TelegyouAccountSession.sessionPrefs(app,account);
-        final String nonce=p.getString("challenge","");
+        if (!account.equals(TelegyouAccountSession.currentAccountId()) || !validChallenge(nonce)
+                || !nonce.equals(p.getString("challenge",""))) {
+            TelegyouConnectionTrace.record(app, "pairing", "challenge_invalid");
+            callback.done(null, new java.io.IOException("Pairing cancelled"));
+            return;
+        }
         new Thread(()->{
-            JSONObject accepted=null;
+            android.content.SharedPreferences.Editor prepared=null;
             Exception reason=null;
             try {
                 String code=input.trim().toLowerCase(java.util.Locale.ROOT);
                 if(!code.matches("[a-f0-9]{20}")||nonce.isEmpty())throw new java.io.IOException();
+                TelegyouConnectionTrace.record(app, "pairing", "request_started");
                 String body=new JSONObject().put("uid",account).put("nonce",nonce).put("code",code).toString();
                 JSONObject reply=new JSONObject(read(request("/v1/login","POST",null,body)));
                 if(!account.equals(reply.getString("uid"))||!reply.getBoolean("linked")
                         ||!reply.getString("access_token").matches("tg1_[a-f0-9]{64}"))throw new java.io.IOException();
-                accepted=reply;
-            }catch(Exception problem){reason=problem;}
+                // Preparing an editor performs Android Keystore I/O. Only apply it after
+                // cancellation and account checks on the main queue.
+                try {
+                    prepared=TelegyouSessionStore.write(p,account,reply.getString("access_token"),"neon");
+                } catch (Exception storage) {
+                    throw new java.io.IOException("Login failed",storage);
+                }
+            }catch(Exception problem){
+                reason=problem;
+                String result = problem instanceof LoginHttpError ? "http_" + ((LoginHttpError)problem).status
+                        : problem instanceof java.net.SocketTimeoutException ? "timeout"
+                        : problem instanceof java.net.UnknownHostException ? "dns_failed"
+                        : "request_or_storage_failed";
+                TelegyouConnectionTrace.record(app, "pairing", result);
+            }
             final Exception failure=reason;
-            final JSONObject reply=accepted;
+            final android.content.SharedPreferences.Editor session=prepared;
             // Commit on the UI queue so cancellation and credential installation cannot race.
             org.telegram.messenger.AndroidUtilities.runOnUIThread(()->{
                 if(!account.equals(TelegyouAccountSession.currentAccountId())||!nonce.equals(p.getString("challenge",""))){
                     callback.done(null,new java.io.IOException("Pairing cancelled"));return;
                 }
                 try {
-                    if(reply==null){callback.done(null,failure==null?new java.io.IOException():failure);return;}
-                    TelegyouSessionStore.write(p,account,reply.getString("access_token"),"neon")
-                        .putLong("expires",System.currentTimeMillis()+89L*86400000L).remove("challenge")
+                    if(session==null){callback.done(null,failure==null?new java.io.IOException():failure);return;}
+                    session.putLong("expires",System.currentTimeMillis()+89L*86400000L).remove("challenge")
                         .remove("requires_pairing").apply();
                     TelegyouDataConsent.markPairedForAccount(app,account);
+                    TelegyouConnectionTrace.record(app, "pairing", "linked");
                     TelegyouEdgeClient.invalidateAndRefreshBadges();
                     callback.done(new JSONObject().put("linked",true),null);
                 }catch(Exception error){callback.done(null,new java.io.IOException("Login failed"));}
             });
         },"telegyou-link").start();
+    }
+
+    static final class LoginHttpError extends java.io.IOException {
+        final int status;
+        LoginHttpError(int status) {
+            super("Telegyou HTTP " + status);
+            this.status = status;
+        }
     }
 
     private static HttpURLConnection request(String path, String method, String token, String json) throws Exception {
@@ -171,6 +216,10 @@ public final class TelegyouTestQuest {
         if ("/functions/v1/test-quest".equals(path) && (code == 429 || code >= 500)) {
             readsPausedUntil = android.os.SystemClock.elapsedRealtime() + 300000L
                     + java.util.concurrent.ThreadLocalRandom.current().nextInt(60000);
+        }
+        if ("/v1/login".equals(path) && (code < 200 || code >= 300)) {
+            c.disconnect();
+            throw new LoginHttpError(code);
         }
         if (code < 200 || code >= 300) throw new java.io.IOException("Telegyou HTTP " + code + ": " + read(c));
         return c;

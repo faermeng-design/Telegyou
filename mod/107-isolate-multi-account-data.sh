@@ -226,7 +226,7 @@ if p.exists():
         cache = null;
         loaded = false;
         hasVideoCache = null;
-        decodingSelfVideo = false;
+        resetVideoDecode();
     }
 
 """

@@ -305,7 +305,7 @@ public class TelegyouStreak {
                     return (int) c[0];
                 }
             }
-            Entry e = get(dialogId);
+            Entry e = readEntry(dialogId, true);
             int v = active(e) ? e.days : 0;
             synchronized (BADGE_CACHE) {
                 BADGE_CACHE.put(dialogId, new long[]{v, now});
@@ -501,7 +501,7 @@ public class TelegyouStreak {
             if (c != null && now - (Long) c[1] < PILL_TTL) {
                 return (Boolean) c[0];
             }
-            boolean v = active(get(dialogId));
+            boolean v = active(readEntry(dialogId, true));
             PILL_CACHE.put(dialogId, new Object[]{v, now});
             return v;
         } catch (Throwable t) {

@@ -148,7 +148,7 @@ final class TelegyouPins {
         private final Set<Long> selected = new HashSet<>();
         private boolean busy, hidden, ready;
 
-        Editor(Context c, int slot) {
+        Editor(Context c, int slot, Runnable retry) {
             super(c);
             account = TelegyouAccountSession.accountId(slot);
             setOrientation(VERTICAL);
@@ -161,7 +161,10 @@ final class TelegyouPins {
             hint.setTextColor(TelegyouPalette.muted());
             addView(hint);
             addView(toggle = button());
-            toggle.setOnClickListener(v -> change(!ready ? "read" : hidden ? "show" : "hide",0));
+            toggle.setOnClickListener(v -> {
+                if (!ready) retry.run();
+                else change(hidden ? "show" : "hide", 0);
+            });
             change("read",0);
         }
 
@@ -172,6 +175,10 @@ final class TelegyouPins {
             v.setBackground(Theme.createRoundRectDrawable(dp(23),TelegyouPalette.tonal()));
             v.setTextColor(TelegyouPalette.onTonal());
             return v;
+        }
+
+        void retryRead() {
+            if (!ready && !busy) change("read", 0);
         }
 
         void resetButtons() { buttons.clear(); }

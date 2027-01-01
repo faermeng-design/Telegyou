@@ -121,6 +121,8 @@ class Run {
         TelegyouNetworkRecovery.transportChanged(4);
         Handler.step(5000);
         Handler.step(5000); Handler.step(15000); Handler.step(45000);
+        // State flapping must not reset the retry budget every five seconds.
+        TelegyouNetworkRecovery.transportChanged(4);
         ApplicationLoader.online=false;
         Handler.step(60000);
         ApplicationLoader.mainInterfacePaused=true;

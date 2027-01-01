@@ -47,6 +47,7 @@ ConnectionSocket::ConnectionSocket(int32_t instance) {
 }
 
 ConnectionSocket::~ConnectionSocket() {
+    cancelLookup();
     if (outgoingByteStream != nullptr) {
         delete outgoingByteStream;
         outgoingByteStream = nullptr;
@@ -70,7 +71,7 @@ void ConnectionSocket::openConnection(std::string address, uint16_t port, std::s
     isIpv6 = ipv6;
     currentAddress = address;
     currentPort = port;
-    waitingForHostResolve = "";
+    cancelLookup();
     adjustWriteOpAfterResolve = false;
     tlsState = 0;
     ConnectionsManager::getInstance(instanceNum).attachConnection(this);
@@ -136,7 +137,10 @@ void ConnectionSocket::openConnection(std::string address, uint16_t port, std::s
             if (continueCheckAddress) {
 #ifdef USE_DELEGATE_HOST_RESOLVE
                 waitingForHostResolve = *proxyAddress;
-                ConnectionsManager::getInstance(instanceNum).delegate->getHostByName(*proxyAddress, instanceNum, this);
+                auto &manager = ConnectionsManager::getInstance(instanceNum);
+                lookupId = ++manager.nextLookup * MAX_ACCOUNT_COUNT + instanceNum;
+                manager.pendingLookups.emplace(lookupId, this);
+                manager.delegate->getHostByName(*proxyAddress, instanceNum, lookupId);
                 return;
 #else
                 struct hostent *he;
@@ -267,7 +271,7 @@ void ConnectionSocket::closeSocket(int32_t reason, int32_t error) {
         }
         socketFd = -1;
     }
-    waitingForHostResolve = "";
+    cancelLookup();
     adjustWriteOpAfterResolve = false;
     proxyAuthState = 0;
     tlsState = 0;
@@ -742,17 +746,32 @@ void ConnectionSocket::setOverrideProxy(std::string address, uint16_t port, std:
     overrideProxySecret = secret;
 }
 
-void ConnectionSocket::onHostNameResolved(std::string host, std::string ip, bool ipv6) {
-    ConnectionsManager::getInstance(instanceNum).scheduleTask([&, host, ip, ipv6] {
-        if (waitingForHostResolve == host) {
-            waitingForHostResolve = "";
-            if (ip.empty() || inet_pton(AF_INET, ip.c_str(), &socketAddress.sin_addr.s_addr) != 1) {
-                if (LOGS_ENABLED) DEBUG_E("connection(%p) can't resolve host %s address via delegate", this, host.c_str());
-                closeSocket(1, -1);
-                return;
-            }
-            if (LOGS_ENABLED) DEBUG_D("connection(%p) resolved host %s address %s via delegate", this, host.c_str(), ip.c_str());
-            openConnectionInternal(ipv6);
-        }
+void ConnectionSocket::cancelLookup() {
+    if (lookupId != 0) {
+        ConnectionsManager::getInstance(instanceNum).pendingLookups.erase(lookupId);
+        lookupId = 0;
+    }
+    waitingForHostResolve.clear();
+}
+
+void ConnectionSocket::resolveLookup(int64_t id, std::string host, std::string ip) {
+    if (id < MAX_ACCOUNT_COUNT) return;
+    auto &manager = ConnectionsManager::getInstance(id % MAX_ACCOUNT_COUNT);
+    manager.scheduleTask([&manager, id, host, ip] {
+        auto it = manager.pendingLookups.find(id);
+        if (it == manager.pendingLookups.end()) return;
+        auto *socket = it->second;
+        if (socket->waitingForHostResolve != host) return;
+        socket->cancelLookup();
+        socket->onHostNameResolved(host, ip, false);
     });
+}
+
+void ConnectionSocket::onHostNameResolved(std::string host, std::string ip, bool ipv6) {
+    if (ip.empty() || inet_pton(AF_INET, ip.c_str(), &socketAddress.sin_addr.s_addr) != 1) {
+        if (LOGS_ENABLED) DEBUG_E("connection(%p) can't resolve host %s address via delegate", this, host.c_str());
+        closeSocket(1, -1);
+        return;
+    }
+    openConnectionInternal(ipv6);
 }

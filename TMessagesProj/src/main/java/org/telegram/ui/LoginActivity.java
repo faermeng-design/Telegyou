@@ -2112,6 +2112,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         if (attempt != sendCodeAttempt) return;
         clearSendCodeAttempt();
         if (currentViewNum != VIEW_PHONE_INPUT) return;
+        TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "response_received");
         final int completed = sendCodeAttempt;
         Runnable deliver = () -> {
             if (completed != sendCodeAttempt || currentViewNum != VIEW_PHONE_INPUT) return;
@@ -2119,6 +2120,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             result.run();
         };
         if (codePageUnavailable()) {
+            TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "code_page_deferred");
             pendingCodePage = deliver;
         } else {
             deliver.run();
@@ -2255,6 +2257,18 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             subtitleView.setGravity(Gravity.CENTER);
             subtitleView.setLineSpacing(dp(2), 1.0f);
             addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 8, 32, 0));
+
+            if (activityMode == MODE_LOGIN) {
+                TextView loginDiagnostics = new TextView(context);
+                loginDiagnostics.setText("Диагностика входа");
+                loginDiagnostics.setContentDescription("Открыть и скопировать диагностику входа");
+                loginDiagnostics.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+                loginDiagnostics.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+                loginDiagnostics.setGravity(Gravity.CENTER);
+                loginDiagnostics.setMinHeight(dp(48));
+                loginDiagnostics.setOnClickListener(v -> TelegyouCrash.show(getParentActivity()));
+                addView(loginDiagnostics, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 8, 16, 0));
+            }
 
             countryButton = new TextViewSwitcher(context);
             countryButton.setFactory(() -> {
@@ -3055,11 +3069,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         @Override
         public void onNextPressed(String code) {
+            TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "next_pressed");
             if (getParentActivity() == null || phoneRequestPending || isRequestingFirebaseSms) {
+                TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "request_already_pending");
                 return;
             }
 
             if (codeField.length() == 0 || phoneField.length() == 0) {
+                TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "number_incomplete");
                 onFieldError(phoneOutlineView, false);
                 return;
             }
@@ -3067,6 +3084,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             boolean confirmed = phoneNumber.equals(confirmedNumber);
             confirmedNumber = null;
             if (!confirmed) {
+                TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "confirmation_shown");
                 // Keep confirmation independent of keyboard visibility and floating button animations.
                 AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
                 builder.setTitle(getString(R.string.ConfirmCorrectNumber));
@@ -3224,6 +3242,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
 
         private void sendPhoneRequest(TLObject req, Bundle params, String phone, PhoneInputData phoneInputData, boolean allowRestart) {
+            TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "send_code_started");
             phoneRequestPending = true;
             final int attempt = ++sendCodeAttempt;
             int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) ->
@@ -3241,9 +3260,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     return;
                 }
                 if (error == null) {
+                    TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "code_page_requested");
                     fillNextCodeParams(params, (TLRPC.auth_SentCode) response);
                     return;
                 }
+                TelegyouConnectionTrace.record(getParentActivity(), "telegram_login",
+                        error.text != null && error.text.matches("[A-Z][A-Z_0-9]{1,40}") ? error.text.toLowerCase(java.util.Locale.ROOT) : "telegram_error");
                 if (error.text.contains("SESSION_PASSWORD_NEEDED")) {
                     TL_account.getPassword req2 = new TL_account.getPassword();
                     phoneRequestPending = true;
@@ -3297,6 +3319,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             needShowProgress(reqId, false);
             sendCodeTimeout = () -> {
                 if (attempt != sendCodeAttempt || progressRequestId != reqId) return;
+                TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "send_code_timeout");
                 ConnectionsManager.getInstance(currentAccount).cancelRequest(reqId, true);
                 finishPhoneRequest(attempt, () ->
                         needShowAlert(getString(R.string.AppName), getString(R.string.ErrorOccurred) + " (TIMEOUT)"));
