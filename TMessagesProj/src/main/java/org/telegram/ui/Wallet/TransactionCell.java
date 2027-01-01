@@ -43,9 +43,9 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.WebFile;
-import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.tgnet.tl.TL_wallet;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AvatarDrawable;
@@ -73,6 +73,11 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
     private final AvatarDrawable avatarDrawable = new AvatarDrawable();
     private final ImageView iconView;
     private final BackupImageView avatarView;
+    /** The clock over the icon of a staking withdrawal waiting for the round to close. */
+    private final ImageView badgeView;
+    private final GradientDrawable badgeBackground = new GradientDrawable();
+    private boolean awaitingPayout;
+    private final Runnable payoutTicker = this::updatePayoutCountdown;
     private final TextView titleView;
     private final TextView subtitleView;
     private final TextView dateView;
@@ -131,6 +136,16 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
                 Gravity.LEFT | Gravity.TOP,
                 13, 12, 0, 15
         ));
+
+        badgeView = new ImageView(context);
+        badgeView.setScaleType(ImageView.ScaleType.CENTER);
+        badgeView.setImageResource(R.drawable.msg_mini_autodelete_timer);
+        badgeView.setColorFilter(0xFFFFFFFF);
+        badgeView.setVisibility(View.GONE);
+        badgeBackground.setShape(GradientDrawable.OVAL);
+        badgeBackground.setColor(IconBackgroundColors.BLUE.bottom);
+        badgeView.setBackground(badgeBackground);
+        addView(badgeView, LayoutHelper.createFrame(20, 20, Gravity.LEFT | Gravity.TOP, 13 + 46 - 18, 12 + 46 - 18, 0, 0));
 
         final LinearLayout contentLayout = new LinearLayout(context);
         contentLayout.setClipChildren(false);
@@ -264,7 +279,7 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
             titleView.setText(getString(R.string.WalletKeyUpdate));
             subtitleView.setText(TextUtils.isEmpty(transaction.peer.address) ? getString(R.string.WalletUnknown) : addressFormatter.format(transaction.peer.address));
         } else if (transaction.peer instanceof TL_wallet.walletTransactionPeerUser) {
-            final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(((TL_wallet.walletTransactionPeerUser) transaction.peer).user_id);
+            final TLGen_User user = MessagesController.getInstance(currentAccount).getUser(((TL_wallet.walletTransactionPeerUser) transaction.peer).user_id);
             if (user != null) {
                 avatarView.setVisibility(View.VISIBLE);
                 avatarDrawable.setInfo(user);
@@ -277,7 +292,7 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
                 titleView.setText(addressTitle(addressFormatter, transaction.peer.address));
             }
         } else if (transaction.peer instanceof TL_wallet.walletTransactionPeerChannel) {
-            final TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(transaction.peer.channel_id);
+            final TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(transaction.peer.channel_id);
             if (chat != null) {
                 avatarView.setVisibility(View.VISIBLE);
                 avatarDrawable.setInfo(currentAccount, chat);
@@ -318,6 +333,14 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
                 titleView.setText(getString(R.string.WalletTransactionTopUp));
             }
             subtitleView.setText(CurrenciesController.capitalizeFirstLetter(peer.provider_name, Locale.getDefault()));
+        } else if (transaction.peer instanceof TL_wallet.walletTransactionPeerStaking) {
+            // a deposit goes out to the pool, both kinds of withdrawal come back from it
+            final boolean deposit = ((TL_wallet.walletTransactionPeerStaking) transaction.peer).action == TLGen_WalletStakingAction.walletStakingActionDeposit;
+            incoming = !deposit;
+            avatarView.setVisibility(View.GONE);
+            setIconColor(deposit ? IconBackgroundColors.BLUE : IconBackgroundColors.GREEN);
+            iconView.setImageResource(deposit ? R.drawable.wallet_transaction_out : R.drawable.wallet_transaction_in);
+            titleView.setText(getString(R.string.WalletStakingRowTitle));
         } else {
             // Plain address peers have no avatar: outgoing transfers use the green icon like gift transfers.
             avatarView.setVisibility(View.GONE);
@@ -329,7 +352,8 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
                 titleView.setText(TextUtils.isEmpty(transaction.peer.address) ? getString(R.string.WalletUnknown) : addressTitle(addressFormatter, transaction.peer.address));
             }
         }
-        final String address = transaction.peer.address;
+        final boolean stakingRow = transaction.peer instanceof TL_wallet.walletTransactionPeerStaking;
+        final String address = stakingRow ? null : transaction.peer.address;
         final boolean addressChips = WalletAddressChipsSpan.isChips(titleView.getText());
         expandedAddress = !addressChips && address != null && TextUtils.equals(titleView.getText(), addressFormatter.format(address)) && titleView.length() > 9;
         titleView.setSingleLine(!expandedAddress);
@@ -348,6 +372,8 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
             }
         } else if (transaction.peer instanceof EarningsWithdrawPeer) {
             subtitleView.setText(getString(R.string.GramEarningsWithdrawButton));
+        } else if (stakingRow) {
+            subtitleView.setText(stakingSubtitle(((TL_wallet.walletTransactionPeerStaking) transaction.peer).action));
         } else if (transaction.key_change || transaction.peer instanceof TL_wallet.walletTransactionPeerOnramp) {
 
         } else if (transaction.peer instanceof TL_wallet.walletTransactionPeerTelegramGift && ((TL_wallet.walletTransactionPeerTelegramGift) transaction.peer).own_profile) {
@@ -357,9 +383,15 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
         } else {
             subtitleView.setText(incoming ? getString(R.string.WalletIncomingTransfer) : getString(R.string.WalletOutgoingTransfer));
         }
+        awaitingPayout = !transaction.pending && !transaction.failed && stakingRow
+                && GramWalletStaking.getInstance(currentAccount).isAwaitingPayout(transaction);
+        badgeView.setVisibility(awaitingPayout ? View.VISIBLE : View.GONE);
         if (transaction.pending) {
             dateView.setText(UploadingDotsSpannable.replace(getString(R.string.WalletSending), dateView));
+        } else if (awaitingPayout) {
+            updatePayoutCountdown();
         } else {
+            removeCallbacks(payoutTicker);
             dateView.setText(transaction.date == 0 ? "" : LocaleController.formatShortDateTime(transaction.date));
         }
 
@@ -375,7 +407,7 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
             nftThumbBackground = Theme.createRoundRectDrawable(dp(8), Theme.multAlpha(thumbColor, 0.10f));
             ThemeBind.custom(this, 100, ThemeBind.multAlpha(Theme.key_windowBackgroundWhiteGrayText, 0.10f), resourcesProvider, TransactionCell::getNftThumbBackgroundColor, TransactionCell::setNftThumbBackgroundColor);
             final CombinedDrawable thumb = new CombinedDrawable(nftThumbBackground, thumbIcon);
-            final TLRPC.WebDocument imageDocument = transaction.nft.image_small != null ? transaction.nft.image_small : transaction.nft.image != null ? transaction.nft.image : transaction.nft.image_small;
+            final TLGen_WebDocument imageDocument = transaction.nft.image_small != null ? transaction.nft.image_small : transaction.nft.image != null ? transaction.nft.image : transaction.nft.image_small;
             // A collectible gift is drawn on its backdrop whatever the peer: a fixed price sale purchase comes as a plain
             // transfer from the sale contract, and test NFTs have no image of their own.
             final boolean uniqueGift = transaction.nft.gift instanceof TL_stars.TL_starGiftUnique;
@@ -405,7 +437,8 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
 
         final boolean itemAmount = onchain != null ? onchain.item != 0 : transaction.nft != null;
 
-        if (transaction.amount == 0 && transaction.key_change) {
+        if (transaction.amount == 0 && (transaction.key_change || stakingRow)) {
+            // a staking withdrawal request moves nothing yet: its payout comes as a row of its own
             amountView.setVisibility(View.GONE);
         } else if (onchain != null && onchain.kind == OnchainGiftTransaction.KIND_PRICE_CHANGED) {
             // a new price moves nothing: the designs leave the amount column empty (the network fee is in the sheet)
@@ -505,6 +538,7 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
     @Override
     public void updateColors() {
         updatePendingBackground();
+        badgeBackground.setStroke(dp(2), Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
         titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         dateView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
@@ -731,8 +765,30 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
                 dp(51) + (float) Math.sin(angle) * length, pendingPaint);
     }
 
+    private static CharSequence stakingSubtitle(TLGen_WalletStakingAction action) {
+        if (action == TLGen_WalletStakingAction.walletStakingActionDeposit) {
+            return getString(R.string.WalletStakingDeposit);
+        } else if (action == TLGen_WalletStakingAction.walletStakingActionWithdrawPending) {
+            return getString(R.string.WalletStakingRowRequested);
+        }
+        return getString(R.string.WalletStakingWithdrawal);
+    }
+
+    private void updatePayoutCountdown() {
+        removeCallbacks(payoutTicker);
+        if (!awaitingPayout) return;
+        final int seconds = GramWalletStaking.getInstance(currentAccount).secondsToRoundClose();
+        dateView.setText(seconds > 0
+                ? LocaleController.formatString(R.string.WalletStakingReturningIn, GramWalletStaking.formatCountdown(seconds))
+                : getString(R.string.WalletStakingReturningSoon));
+        if (seconds > 0 && isAttachedToWindow()) {
+            postDelayed(payoutTicker, 1000);
+        }
+    }
+
     @Override
     protected void onDetachedFromWindow() {
+        removeCallbacks(payoutTicker);
         cancelLanding();
         sparks.clear();
         if (pendingAnimator != null) {
@@ -750,6 +806,7 @@ public class TransactionCell extends FrameLayout implements Theme.Colorable {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         animatePending(sending || flightHeld ? 1f : 0f, true);
+        if (awaitingPayout) updatePayoutCountdown();
     }
 
     @Override

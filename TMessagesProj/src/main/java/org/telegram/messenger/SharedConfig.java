@@ -34,7 +34,7 @@ import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.InputSerializedData;
 import org.telegram.tgnet.OutputSerializedData;
 import org.telegram.tgnet.SerializedData;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.SwipeGestureSettingsView;
@@ -220,7 +220,6 @@ public class SharedConfig {
     public static byte[] pushAuthKey;
     public static byte[] pushAuthKeyId;
     public static boolean forceForumTabs;
-    public static boolean fastWallpaperDisabled;
     public static boolean frameMetricsEnabled;
 
     public static String directShareHash;
@@ -261,7 +260,6 @@ public class SharedConfig {
     public static boolean disableVoiceAudioEffects;
     public static boolean forceDisableTabletMode;
     public static boolean updateStickersOrderOnSend = true;
-    public static boolean useNewBlur;
     public static boolean useSurfaceInStories;
     public static boolean photoViewerBlur = true;
     public static boolean payByInvoice;
@@ -300,6 +298,23 @@ public class SharedConfig {
     public static boolean pauseMusicOnRecord = false;
     public static boolean pauseMusicOnMedia = false;
     public static boolean compactMode = false;
+    private static int bubblesForced;
+    private static boolean bubblesForcedSaved;
+
+    /** Lays out and draws what follows as bubbles whatever the message style (previews built for bubbles); pair with {@link #popBubbles()}. */
+    public static void pushBubbles() {
+        if (bubblesForced++ == 0) {
+            bubblesForcedSaved = compactMode;
+            compactMode = false;
+        }
+    }
+
+    public static void popBubbles() {
+        if (bubblesForced > 0 && --bubblesForced == 0) {
+            compactMode = bubblesForcedSaved;
+        }
+    }
+
     public static boolean noiseSupression;
     public static boolean debugWebView;
     /** Experimental: a widget frame unchanged for a third of a second is drawn from a compositing layer. */
@@ -329,7 +344,7 @@ public class SharedConfig {
     public static boolean photoHighQualityDefault;
     public static boolean photoLiveDefault;
 
-    public static TLRPC.TL_help_appUpdate pendingAppUpdate;
+    public static TLGen_help_AppUpdate_appUpdate pendingAppUpdate;
     public static int pendingAppUpdateBuildVersion;
     public static long lastUpdateCheckTime;
 
@@ -565,7 +580,7 @@ public class SharedConfig {
                     byte[] arr = Base64.decode(update, Base64.DEFAULT);
                     if (arr != null) {
                         SerializedData data = new SerializedData(arr);
-                        pendingAppUpdate = (TLRPC.TL_help_appUpdate) TLRPC.help_AppUpdate.TLdeserialize(data, data.readInt32(false), false);
+                        pendingAppUpdate = (TLGen_help_AppUpdate_appUpdate) TLGen_help_AppUpdate.TLdeserialize(data, data.readInt32(false), false);
                         data.cleanup();
                     }
                 }
@@ -619,7 +634,6 @@ public class SharedConfig {
             useSystemEmoji = preferences.getBoolean("useSystemEmoji", false);
             useSystemBoldFont = preferences.getBoolean("useSystemBoldFont", false);
             forceForumTabs = preferences.getBoolean("forceForumTabs", false);
-            fastWallpaperDisabled = preferences.getBoolean("fastWallpaperDisabled", false);
             frameMetricsEnabled = preferences.getBoolean("frameMetricsEnabled", false);
             if (useSystemBoldFont) {
                 AndroidUtilities.mediumTypeface = null;
@@ -628,7 +642,6 @@ public class SharedConfig {
             saveStreamMedia = preferences.getBoolean("saveStreamMedia", true);
             pauseMusicOnRecord = preferences.getBoolean("pauseMusicOnRecord", true);
             pauseMusicOnMedia = preferences.getBoolean("pauseMusicOnMedia", false);
-            // compact mode is still in development: private beta only
             compactMode = preferences.getBoolean("compactMode", false);
             forceDisableTabletMode = preferences.getBoolean("forceDisableTabletMode", false);
             streamAllVideo = preferences.getBoolean("streamAllVideo", BuildVars.DEBUG_VERSION);
@@ -676,7 +689,6 @@ public class SharedConfig {
             isFloatingDebugActive = preferences.getBoolean("floatingDebugActive", false);
             updateStickersOrderOnSend = preferences.getBoolean("updateStickersOrderOnSend", true);
             dayNightWallpaperSwitchHint = preferences.getInt("dayNightWallpaperSwitchHint", 0);
-            useNewBlur = preferences.getBoolean("useNewBlur", true);
             useSurfaceInStories = preferences.getBoolean("useSurfaceInStories", Build.VERSION.SDK_INT >= 30);
             payByInvoice = preferences.getBoolean("payByInvoice", false);
             photoViewerBlur = preferences.getBoolean("photoViewerBlur", true);
@@ -793,7 +805,7 @@ public class SharedConfig {
         return pendingAppUpdateBuildVersion == currentVersion;
     }
 
-    public static boolean setNewAppVersionAvailable(TLRPC.TL_help_appUpdate update) {
+    public static boolean setNewAppVersionAvailable(TLGen_help_AppUpdate_appUpdate update) {
         String updateVersionString = null;
         int versionCode = 0;
         try {
@@ -1142,14 +1154,6 @@ public class SharedConfig {
         editor.apply();
     }
 
-    public static void toggleFastWallpaperDisabled() {
-        fastWallpaperDisabled = !fastWallpaperDisabled;
-        SharedPreferences preferences = MessagesController.getGlobalMainSettings();
-        SharedPreferences.Editor editor = preferences.edit();
-        editor.putBoolean("fastWallpaperDisabled", fastWallpaperDisabled);
-        editor.apply();
-    }
-
     public static void toggleFrameMetricsEnabled() {
         frameMetricsEnabled = !frameMetricsEnabled;
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
@@ -1386,9 +1390,19 @@ public class SharedConfig {
         editor.apply();
     }
 
-    /** Compact mode of a dialog: the app's setting, and agent bot chats are always compact. */
-    public static boolean isCompactMode(int currentAccount, long dialogId) {
-        return compactMode || dialogId > 0 && AppGlobalConfig.getInstance(currentAccount).agentBotIds.contains(dialogId);
+    // [STYLE-PICKER] Bubbles: every chat in bubbles, Plain: every chat without bubbles; the values are the picker's order
+    public static final int MESSAGE_STYLE_BUBBLES = 0;
+    public static final int MESSAGE_STYLE_PLAIN = 1;
+
+    public static int getMessageStyle() {
+        return compactMode ? MESSAGE_STYLE_PLAIN : MESSAGE_STYLE_BUBBLES;
+    }
+
+    public static void setMessageStyle(int style) {
+        compactMode = style == MESSAGE_STYLE_PLAIN;
+        MessagesController.getGlobalMainSettings().edit()
+            .putBoolean("compactMode", compactMode)
+            .apply();
     }
 
     public static void toggleCompactMode() {
@@ -1397,10 +1411,6 @@ public class SharedConfig {
         SharedPreferences.Editor editor = preferences.edit();
         editor.putBoolean("compactMode", compactMode);
         editor.apply();
-    }
-
-    public static void toggleChatBlur() {
-        LiteMode.toggleFlag(LiteMode.FLAG_CHAT_BLUR);
     }
 
     public static void toggleForceDisableTabletMode() {
@@ -1743,7 +1753,7 @@ public class SharedConfig {
     }
 
     public static boolean canBlurChat() {
-        return getDevicePerformanceClass() >= (Build.VERSION.SDK_INT >= 31 ? PERFORMANCE_CLASS_AVERAGE : PERFORMANCE_CLASS_HIGH) || BuildVars.DEBUG_PRIVATE_VERSION;
+        return LiteMode.isBlurSupported() && (getDevicePerformanceClass() >= PERFORMANCE_CLASS_AVERAGE || BuildVars.DEBUG_PRIVATE_VERSION);
     }
 
     public static boolean chatBlurEnabled() {
@@ -1803,13 +1813,6 @@ public class SharedConfig {
         return getDevicePerformanceClass() <= PERFORMANCE_CLASS_AVERAGE;
     }
 
-    public static void toggleUseNewBlur() {
-        useNewBlur = !useNewBlur;
-        ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE)
-                .edit()
-                .putBoolean("useNewBlur", useNewBlur)
-                .apply();
-    }
 
 
 

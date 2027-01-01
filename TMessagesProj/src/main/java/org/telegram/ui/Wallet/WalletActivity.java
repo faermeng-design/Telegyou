@@ -71,6 +71,7 @@ import androidx.core.view.NestedScrollingParent3;
 import androidx.core.view.NestedScrollingParentHelper;
 import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.SnapHelper;
 
 import com.google.zxing.EncodeHintType;
@@ -85,16 +86,15 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.TelegramQRCodeWriter;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_account;
-import org.telegram.tgnet.tl.TL_toncenter;
 import org.telegram.tgnet.tl.TL_wallet;
 import org.telegram.tgnet.tl.TL_stars;
+import org.telegram.tlgen.*;
 import org.telegram.ui.Gifts.GiftSheet;
 import org.telegram.ui.Gifts.OnchainGiftSale;
 import org.telegram.ui.Stars.StarGiftSheet;
@@ -109,6 +109,7 @@ import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.SimpleActionBarMenu;
 import org.telegram.ui.ActionBar.SimpleActionBarMenuItem;
 import org.telegram.ui.ActionBar.SimpleActionBarMenuOverlay;
+import org.telegram.ui.ActionBar.SimpleCellMenuHost;
 import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
@@ -132,6 +133,7 @@ import org.telegram.ui.Components.IconBackgroundColors;
 import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.LoadingSpan;
 import org.telegram.ui.Components.ItemOptions;
+import org.telegram.ui.Components.ShareAlert;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
@@ -145,6 +147,7 @@ import org.telegram.ui.Components.UniversalFragment;
 import org.telegram.ui.Components.UniversalRecyclerView;
 import org.telegram.ui.Components.spoilers.SpoilersTextView;
 import org.telegram.ui.LaunchActivity;
+import org.telegram.ui.UsernameAssign;
 import org.telegram.ui.LinkManager;
 import org.telegram.ui.PasscodeActivity;
 import org.telegram.ui.Stars.StarsController;
@@ -220,6 +223,11 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     private TextView oldWalletsButtonText;
     private FrameLayout gramEarningsButton;
     private TextView gramEarningsButtonText;
+    private FrameLayout stakingPayoutButton;
+    private TextView stakingPayoutButtonText;
+    private WalletStakingUI.Card stakingCard;
+    private boolean stakingCardShown;
+    private final Runnable stakingPayoutTicker = this::updateStakingPayoutText;
     private LinkSpanDrawable.LinksTextView tosText;
     private View tosSpacer;
     private boolean termsVisible;
@@ -399,7 +407,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             final Runnable layoutCurrencies = () -> {
                 currenciesLayout.removeAllViews();
                 final String currency = wallet.currencies.getCurrency();
-                final TL_wallet.currencyRates rates = wallet.currencies.getCurrencies();
+                final TLGen_payments_CurrencyRates rates = wallet.currencies.getCurrencies();
                 if (rates == null) {
                     for (int i = 0; i < 3; ++i) {
                         final FlickerLoadingView flickerView = new FlickerLoadingView(getContext(), getResourceProvider());
@@ -410,7 +418,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                     return;
                 }
 
-                final Utilities.Callback<TL_wallet.currencyRate> addCurrency = rate -> {
+                final Utilities.Callback<TLGen_CurrencyRate> addCurrency = rate -> {
                     if (rate == null) return;
                     final ActionBarMenuSubItem button = new ActionBarMenuSubItem(getContext(), 2, false, false, resourceProvider);
                     button.setPadding(dp(18), 0, dp(18), 0);
@@ -426,10 +434,10 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                     currenciesLayout.addView(button, LayoutHelper.createLinear(200, LayoutHelper.WRAP_CONTENT));
                 };
 
-                final ArrayList<TL_wallet.currencyRate> hintCurrencies = wallet.currencies.getHintCurrencies();
+                final ArrayList<TLGen_CurrencyRate> hintCurrencies = wallet.currencies.getHintCurrencies();
                 final HashSet<String> hintedCurrencyCodes = new HashSet<>();
                 for (int i = 0; i < hintCurrencies.size(); ++i) {
-                    final TL_wallet.currencyRate rate = hintCurrencies.get(i);
+                    final TLGen_CurrencyRate rate = hintCurrencies.get(i);
                     if (rate != null && hintedCurrencyCodes.add(rate.currency)) {
                         addCurrency.run(rate);
                     }
@@ -443,7 +451,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                 }
 
                 for (int i = 0; i < rates.rates.size(); ++i) {
-                    final TL_wallet.currencyRate rate = rates.rates.get(i);
+                    final TLGen_CurrencyRate rate = rates.rates.get(i);
                     if (rate != null && !hintedCurrencyCodes.contains(rate.currency)) {
                         addCurrency.run(rate);
                     }
@@ -465,7 +473,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             currencyItem.setSubtext(currencyTitle);
             final boolean[] loaded = new boolean[] { wallet.currencies.getCurrencies() != null };
             final Runnable currenciesLoaded = () -> {
-                final TL_wallet.currencyRates rates = wallet.currencies.getCurrencies();
+                final TLGen_payments_CurrencyRates rates = wallet.currencies.getCurrencies();
                 if (rates == null || loaded[0]) return;
                 currencyItem.setSubtext(wallet.currencies.getCurrencyTitle());
                 layoutCurrencies.run();
@@ -492,12 +500,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             });
 
             // the menu grows out of the header's pill; its rows dismissing it pour it back
-            final SimpleActionBarMenuOverlay overlay = getSimpleMenuOverlay();
-            if (overlay != null) {
-                // over the card, as the header
-                overlay.setOutlineProvider(null);
-                overlay.setTranslationZ(dp(HEADER_Z_DP));
-            }
+            final SimpleActionBarMenuOverlay overlay = getWalletMenuOverlay();
             if (overlay != null && o.getLayout() instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout
                     && simpleActionBar.openMenu(otherItem, (ActionBarPopupWindow.ActionBarPopupWindowLayout) o.getLayout())) {
                 // without a popup window ItemOptions#dismiss only runs this
@@ -558,6 +561,19 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         gramEarningsButtonText = new TextView(context);
         gramEarningsButton = createWalletNoticeRow(gramEarningsButtonText,
                 () -> presentFragment(new TONIntroActivity()));
+        stakingPayoutButtonText = new TextView(context);
+        stakingPayoutButton = createWalletNoticeRow(stakingPayoutButtonText, () -> {
+            final TL_wallet.walletTransaction payout = GramWalletStaking.getInstance(currentAccount).pendingPayoutTransaction();
+            if (payout != null) openTransactionSheet(getContext(), currentAccount, payout, null, null, getResourceProvider());
+        });
+        stakingCard = new WalletStakingUI.Card(context, getResourceProvider(), () -> {
+            final TL_wallet.walletStakingInfo info = GramWalletStaking.getInstance(currentAccount).getInfo();
+            if (info != null && info.staked > 0) {
+                WalletStakingUI.showPosition(getContext(), currentAccount, getResourceProvider(), () -> openStake(true), () -> openStake(false));
+            } else {
+                WalletStakingUI.showIntro(getContext(), currentAccount, getResourceProvider(), () -> openStake(false));
+            }
+        }, () -> openStake(false));
         walletTopPanelContainer.addView(walletTopPanel, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         tosText = new LinkSpanDrawable.LinksTextView(context);
@@ -832,6 +848,11 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             @Override
             public boolean isCardShown() {
                 return cardFloatTarget > 0 || isCardOnScreen();
+            }
+
+            @Override
+            public void showCellMenu(View cell, ItemOptions menu) {
+                WalletActivity.this.showCellMenu(cell, menu);
             }
 
             @Override
@@ -1546,14 +1567,44 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             if (!userSnapPending) return null;
             userSnapPending = false;
             if (!hasAttachedHistoryPager()) return null;
-            // Expand the whole header, including the optional Walt row above the card.
-            final View headerRow = layoutManager.findViewByPosition(0);
-            final View historyRow = layoutManager.findViewByPosition(layoutManager.getItemCount() - 1);
-            if (headerRow == null) return historyRow;
-            if (historyRow == null) return headerRow;
-            final int headerDistance = Math.abs(calculateDistanceToFinalSnap(layoutManager, headerRow)[1]);
-            final int historyDistance = Math.abs(calculateDistanceToFinalSnap(layoutManager, historyRow)[1]);
-            return headerDistance < historyDistance ? headerRow : historyRow;
+            // the nearest stop: the whole header (with the optional Walt row above the card), the staking cell
+            // under the collapsed card, or the history
+            View nearest = null;
+            int nearestDistance = Integer.MAX_VALUE;
+            for (int position : stops(layoutManager)) {
+                final View row = layoutManager.findViewByPosition(position);
+                if (row == null) continue;
+                final int distance = Math.abs(calculateDistanceToFinalSnap(layoutManager, row)[1]);
+                if (distance < nearestDistance) {
+                    nearest = row;
+                    nearestDistance = distance;
+                }
+            }
+            return nearest;
+        }
+
+        /** Adapter positions the header stops at, top to bottom. */
+        private int[] stops(RecyclerView.LayoutManager layoutManager) {
+            final int last = layoutManager.getItemCount() - 1;
+            final int staking = stakingPosition();
+            return staking > 0 && staking < last ? new int[] {0, staking, last} : new int[] {0, last};
+        }
+
+        private int stakingPosition() {
+            if (!stakingCardShown || stakingCard == null || recyclerView == null || recyclerView.adapter == null) return RecyclerView.NO_POSITION;
+            for (int i = 0; i < recyclerView.adapter.getItemCount(); i++) {
+                final UItem item = recyclerView.adapter.getItem(i);
+                if (item != null && item.view == stakingCard) return i;
+            }
+            return RecyclerView.NO_POSITION;
+        }
+
+        /** How far the stop's row is below (positive) or above (negative) the top of the list. */
+        private int distanceTo(RecyclerView.LayoutManager layoutManager, int position) {
+            final View row = layoutManager.findViewByPosition(position);
+            if (row != null) return calculateDistanceToFinalSnap(layoutManager, row)[1];
+            final int first = ((LinearLayoutManager) layoutManager).findFirstVisibleItemPosition();
+            return position < first ? Integer.MIN_VALUE / 2 : Integer.MAX_VALUE / 2;
         }
 
         @Override
@@ -1570,9 +1621,19 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                 // A downward fling must reach the start of that list before revealing the card.
                 return RecyclerView.NO_POSITION;
             }
-            // Let SnapHelper's SmoothScroller go straight to the endpoint on release,
+            // Let SnapHelper's SmoothScroller go straight to the next stop on release,
             // rather than running a free fling followed by a separate snap animation.
-            return direction > 0 ? layoutManager.getItemCount() - 1 : 0;
+            final int[] stops = stops(layoutManager);
+            if (direction > 0) {
+                for (int position : stops) {
+                    if (distanceTo(layoutManager, position) > dp(2)) return position;
+                }
+            } else {
+                for (int i = stops.length - 1; i >= 0; i--) {
+                    if (distanceTo(layoutManager, stops[i]) < -dp(2)) return stops[i];
+                }
+            }
+            return RecyclerView.NO_POSITION;
         }
 
         private final Runnable snapWhenIdle = () -> {
@@ -1602,6 +1663,38 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             super(context);
         }
 
+        /** The menu opened by the long press that is still held: it gets the rest of the gesture, nothing scrolls under it. */
+        private ItemOptions longPressMenu;
+        private boolean longPressMoved;
+        private float lastDownX, lastDownY;
+
+        void handLongPressTo(ItemOptions menu) {
+            cancelChildTouches();
+            longPressMenu = menu;
+            longPressMoved = false;
+        }
+
+        private boolean dispatchToLongPressMenu(MotionEvent event) {
+            final int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                longPressMenu = null;
+                lastDownX = event.getRawX();
+                lastDownY = event.getRawY();
+            }
+            if (longPressMenu == null) {
+                return false;
+            }
+            // a menu may open right under the finger: only a finger that moves chooses
+            longPressMoved |= Math.hypot(event.getRawX() - lastDownX, event.getRawY() - lastDownY) > AndroidUtilities.touchSlop;
+            if (longPressMoved) {
+                longPressMenu.onLongPressTouchEvent(event);
+            }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                longPressMenu = null;
+            }
+            return true;
+        }
+
         void cancelChildTouches() {
             final long now = SystemClock.uptimeMillis();
             final MotionEvent cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0, 0, 0);
@@ -1612,7 +1705,9 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
 
         @Override
         public boolean dispatchTouchEvent(MotionEvent event) {
-            if (giftStickers != null && giftStickers.touch(event)) return true;
+            if (dispatchToLongPressMenu(event)) return true;
+            // an open menu is over the gifts and the card
+            if (giftStickers != null && !closeOpenMenuOverlay(false) && giftStickers.touch(event)) return true;
             if (headerSnapHelper != null) headerSnapHelper.onTouchEvent(event);
             final boolean handled = super.dispatchTouchEvent(event);
             if (event.getActionMasked() == MotionEvent.ACTION_UP && headerSnapHelper != null) {
@@ -1797,9 +1892,9 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     }
 
     /** The user behind a username, or null when it is not a user. */
-    static void resolveWalletQrUser(int account, String username, Utilities.Callback<TLRPC.User> done) {
+    static void resolveWalletQrUser(int account, String username, Utilities.Callback<TLGen_User> done) {
         MessagesController.getInstance(account).getUserNameResolver().resolve(username, peerId -> {
-            final TLRPC.User user = peerId != null && peerId > 0 && peerId != Long.MAX_VALUE
+            final TLGen_User user = peerId != null && peerId > 0 && peerId != Long.MAX_VALUE
                     ? MessagesController.getInstance(account).getUser(peerId) : null;
             done.run(user);
         });
@@ -1911,6 +2006,10 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             // Floated over the list the card is shown flat with its balance; leaving, it folds back into the bar.
             progress = cardFloatTarget > 0 ? 0 : progress * (1f - cardFloat);
         }
+        // Floated, the card covers the pinned tabs and their fade (under its 16dp layer then); the header stays over it.
+        final float tabsZ = dp(floating ? 15 : HEADER_Z_DP);
+        if (historyTabsContainer != null) historyTabsContainer.setTranslationZ(tabsZ);
+        if (listTopOverlay != null) listTopOverlay.setTranslationZ(tabsZ);
         balanceTransitionProgress = progress;
         updateCardTilt();
 
@@ -2113,7 +2212,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
         wallet.whenReady(() -> {
             final ConnectionsManager connectionsManager = ConnectionsManager.getInstance(currentAccount);
-            connectionsManager.sendRequestTyped(new TL_toncenter.getOnrampProviders(), AndroidUtilities::runOnUIThread, (res, err) -> {
+            connectionsManager.sendRequestTyped(new TLMethod_payments_getOnrampProviders(), AndroidUtilities::runOnUIThread, (res, err) -> {
                 if (res == null) {
                     whenDone.run(err != null && err.text != null ? err.text : "NULL_ERROR");
                     BulletinFactory.showError(err != null && err.text != null ? err.text : "NULL_ERROR");
@@ -2124,21 +2223,21 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                     BulletinFactory.showError("NO_PROVIDERS");
                     return;
                 }
-                final ArrayList<TL_toncenter.onrampProviderInfo> providers = res.objects;
-                TL_toncenter.onrampProviderInfo _provider = null;
-                for (TL_toncenter.onrampProviderInfo p : providers) {
+                final ArrayList<TLGen_OnrampProviderInfo> providers = res.objects;
+                TLGen_OnrampProviderInfo _provider = null;
+                for (TLGen_OnrampProviderInfo p : providers) {
                     if (p.supports_base_currencies && (p.crypto_currencies.contains("GRAM") || p.crypto_currencies.contains("gram"))) {
                         _provider = p;
                         break;
                     }
                 }
-                final TL_toncenter.onrampProviderInfo provider = _provider;
+                final TLGen_OnrampProviderInfo provider = _provider;
                 if (provider == null) {
                     whenDone.run("NO_SUITABLE_PROVIDER");
                     BulletinFactory.showError("NO_SUITABLE_PROVIDER");
                     return;
                 }
-                final TL_toncenter.createOnrampSession req = new TL_toncenter.createOnrampSession();
+                final TLMethod_payments_createOnrampSession req = new TLMethod_payments_createOnrampSession();
                 req.address = wallet.getAddress();
                 req.crypto_currency = "gram";
                 req.base_currency = wallet.currencies.getCurrency();
@@ -2519,6 +2618,11 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         Theme.ResourcesProvider resourceProvider
     ) {
         if (context == null || collectible == null) return;
+        final String username = UsernameAssign.usernameOf(UserConfig.selectedAccount, collectible);
+        if (username != null) {
+            UsernameAssign.openCard(context, UserConfig.selectedAccount, username, resourceProvider);
+            return;
+        }
 
         final int backgroundColor = Theme.getColor(Theme.key_windowBackgroundGray, resourceProvider);
         final int textColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider);
@@ -2615,7 +2719,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         if (collectible.attributes != null && !collectible.attributes.isEmpty()) {
             final TableView table = new TableView(context, resourceProvider);
             ThemeBind.fillBackground(table, Theme.createRoundRectDrawable(dp(10), Theme.getColor(Theme.key_windowBackgroundWhite, resourceProvider)), ThemeBind.of(Theme.key_windowBackgroundWhite), resourceProvider);
-            for (TL_wallet.nftAttribute attr : collectible.attributes) {
+            for (TLGen_wallet_NftAttribute attr : collectible.attributes) {
                 table.addRow(attr.trait_type, attr.value);
             }
             layout.addView(table, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 14));
@@ -3279,7 +3383,15 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                     && layout.getParent().getParent() instanceof ViewPagerFixed)
                     || ((ViewPagerFixed) layout.getParent().getParent()).getViewPages()[0] == layout.getParent();
 
-            if (!t.key_change && t.nft == null) {
+            final boolean stakingRequest = t.amount == 0 && t.peer instanceof TL_wallet.walletTransactionPeerStaking;
+            amountView.setVisibility(stakingRequest ? View.GONE : View.VISIBLE);
+            if (stakingRequest) {
+                // a withdrawal request moves nothing yet: its payout comes as a row of its own
+                usdView.setText(LocaleController.getString(R.string.WalletStakingWithdrawalRequested));
+                if (currentPage && sheet[0] != null && sheet[0].actionBar != null) {
+                    sheet[0].actionBar.setTitle(LocaleController.getString(R.string.WalletStakingRowTitle));
+                }
+            } else if (!t.key_change && t.nft == null) {
                 ThemeBind.textColor(amountView, unsettled ? Theme.key_windowBackgroundWhiteGrayText2 : Theme.key_featuredStickers_addButton, resourceProvider);
                 final SpannableStringBuilder formattedAmount = GramWallet.formatGramsScaled(amount, 30f / 40f);
                 formattedAmount.insert(0, incoming ? "+" : "–");
@@ -3323,7 +3435,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             table.clear();
             if (t.peer instanceof TL_wallet.walletTransactionPeerUser) {
                 final TL_wallet.walletTransactionPeerUser peer = (TL_wallet.walletTransactionPeerUser) t.peer;
-                final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(peer.user_id);
+                final TLGen_User user = MessagesController.getInstance(currentAccount).getUser(peer.user_id);
                 if (user != null && !UserObject.isService(user.id)) {
                     table.addRowUser(incoming ? LocaleController.getString(R.string.WalletSender) : LocaleController.getString(R.string.WalletRecipient), currentAccount, peer.user_id, () -> {
                         if (onSend != null) return;
@@ -3354,7 +3466,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                 }
             } else if (t.peer instanceof TL_wallet.walletTransactionPeerChannel) {
                 final TL_wallet.WalletTransactionPeer peer = t.peer;
-                final TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(peer.channel_id);
+                final TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(peer.channel_id);
                 if (chat != null) {
                     table.addRowUser(incoming ? LocaleController.getString(R.string.WalletSender) : LocaleController.getString(R.string.WalletRecipient), currentAccount, -peer.channel_id, () -> {
                         if (onSend != null) return;
@@ -3429,6 +3541,10 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                         }), 14, null, null, null);
                     }
                 }
+            }
+
+            if (t.peer instanceof TL_wallet.walletTransactionPeerStaking) {
+                addStakingRows(context, currentAccount, table, t, resourceProvider);
             }
 
             if (t.peer instanceof TL_wallet.walletTransactionPeerUser || t.peer instanceof TL_wallet.walletTransactionPeerChannel || t.peer instanceof TL_wallet.walletTransactionPeerAddress) {
@@ -3719,10 +3835,12 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         if (!wallet.isReady()) {
             balanceView.setText(loading(0));
             usdBalanceView.setText(loading(1));
+            card.setStaking(0, 0);
             return;
         }
 
-        updateBalance(wallet.getBalance());
+        GramWalletStaking.getInstance(currentAccount).load(false);
+        updateStaking();
         if (nftsList != null && !nftsList.isLoaded() && !nftsList.isLoading() && nftsList.getError() == null) {
             nftsList.load();
         }
@@ -3744,9 +3862,11 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             }
         } else if (id == NotificationCenter.starBalanceUpdated) {
             updateWalletTopPanel();
+        } else if (id == NotificationCenter.walletStakingUpdate) {
+            updateStaking();
         } else if (id == NotificationCenter.didSetOrRemoveTwoStepPassword) {
-            if (args.length > 0 && args[0] instanceof TL_account.Password) {
-                updatePasswordState((TL_account.Password) args[0]);
+            if (args.length > 0 && args[0] instanceof TLGen_account_Password) {
+                updatePasswordState((TLGen_account_Password) args[0]);
             } else {
                 requestPassword();
             }
@@ -3760,6 +3880,15 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             }
             updateHistory(true);
         }
+    }
+
+    /** The card shows free + staked Grams and the staked part in its chip, the same as the profile's card. */
+    private void updateCardBalance() {
+        if (!GramWallet.getInstance(currentAccount).isReady() || balanceView == null || card == null) return;
+        final GramWalletStaking staking = GramWalletStaking.getInstance(currentAccount);
+        final long staked = staking.getStaked();
+        updateBalance(staking.getTotalBalance());
+        card.setStaking(staked, staked > 0 ? staking.getMonthlyProfit() : 0);
     }
 
     private CharSequence gramIcon;
@@ -3820,6 +3949,53 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         return formatted.toString();
     }
 
+    /** The terms of a staking row in the transaction sheet: what it was and, while it waits for the round, when it pays. */
+    private static void addStakingRows(Context context, int currentAccount, TableView table, TL_wallet.walletTransaction t, Theme.ResourcesProvider resourceProvider) {
+        final TLGen_WalletStakingAction action = ((TL_wallet.walletTransactionPeerStaking) t.peer).action;
+        final GramWalletStaking staking = GramWalletStaking.getInstance(currentAccount);
+        final int reason;
+        if (action == TLGen_WalletStakingAction.walletStakingActionDeposit) {
+            reason = R.string.WalletStakingReasonDeposit;
+        } else if (action == TLGen_WalletStakingAction.walletStakingActionWithdrawPending) {
+            reason = R.string.WalletStakingReasonWithdrawalRequest;
+        } else {
+            reason = R.string.WalletStakingReasonWithdrawal;
+        }
+        table.addRow(LocaleController.getString(R.string.WalletStakingRowReason), LocaleController.getString(reason));
+        final boolean payout = t.peer instanceof GramWalletStaking.PendingPayoutPeer;
+        if (payout || !t.pending && staking.isAwaitingPayout(t)) {
+            final TextView status = new TextView(context) {
+                private final Runnable tick = this::tick;
+
+                private void tick() {
+                    removeCallbacks(tick);
+                    final int seconds = staking.secondsToRoundClose();
+                    setText(seconds > 0
+                            ? LocaleController.formatString(R.string.WalletStakingStatusUnlocksIn, GramWalletStaking.formatCountdown(seconds))
+                            : LocaleController.getString(R.string.WalletStakingStatusUnlocksSoon));
+                    if (seconds > 0 && isAttachedToWindow()) postDelayed(tick, 1000);
+                }
+
+                @Override
+                protected void onAttachedToWindow() {
+                    super.onAttachedToWindow();
+                    tick();
+                }
+
+                @Override
+                protected void onDetachedFromWindow() {
+                    removeCallbacks(tick);
+                    super.onDetachedFromWindow();
+                }
+            };
+            status.setGravity(Gravity.CENTER_VERTICAL);
+            status.setIncludeFontPadding(false);
+            status.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            ThemeBind.textColor(status, Theme.key_windowBackgroundWhiteBlackText, resourceProvider);
+            table.addRow(LocaleController.getString(R.string.WalletStakingRowStatus), status);
+        }
+    }
+
     private FrameLayout createWalletNoticeRow(TextView text, Runnable onClick) {
         final Context context = text.getContext();
         final FrameLayout row = new FrameLayout(context);
@@ -3872,6 +4048,59 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             gramEarningsButtonText.setText(formatWalletNoticeBalance(earningsBalance, R.string.WalletGramEarningsBalance));
         }
         walletTopPanel.setViewVisible(gramEarningsButton, showEarnings, animated);
+        final boolean showPayout = GramWalletStaking.getInstance(currentAccount).hasPendingPayout();
+        updateStakingPayoutText();
+        walletTopPanel.setViewVisible(stakingPayoutButton, showPayout, animated);
+    }
+
+    /** "💎200 unlocks in 44:24": the staking payout waiting for the round to close, ticking while it shows. */
+    private void updateStakingPayoutText() {
+        AndroidUtilities.cancelRunOnUIThread(stakingPayoutTicker);
+        if (stakingPayoutButtonText == null) return;
+        final GramWalletStaking staking = GramWalletStaking.getInstance(currentAccount);
+        final TL_wallet.walletStakingInfo info = staking.getInfo();
+        if (info == null || info.pending_ton <= 0) return;
+        final SpannableStringBuilder amount = new SpannableStringBuilder();
+        amount.append('\uFFFC');
+        final ColoredImageSpan icon = new ColoredImageSpan(R.drawable.mini_gram_16);
+        icon.recolorDrawable = false;
+        amount.setSpan(icon, 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        amount.append(" ");
+        final int amountStart = amount.length();
+        amount.append(GramWallet.formatGrams(info.pending_ton));
+        amount.setSpan(new org.telegram.ui.Components.ForegroundColorSpanThemable(Theme.key_featuredStickers_addButton, getResourceProvider()), amountStart, amount.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        final int seconds = staking.secondsToRoundClose();
+        stakingPayoutButtonText.setText(seconds > 0
+                ? LocaleController.formatSpannable(R.string.WalletStakingUnlocks, amount, GramWalletStaking.formatCountdown(seconds))
+                : LocaleController.formatSpannable(R.string.WalletStakingUnlocksSoon, amount));
+        if (seconds > 0) AndroidUtilities.runOnUIThread(stakingPayoutTicker, 1000);
+    }
+
+    private void openStake(boolean unstake) {
+        if (GramWalletStaking.getInstance(currentAccount).isUpdating()) {
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.WalletStakingUpdating)).show();
+            return;
+        }
+        presentFragment(new WalletStakeFragment(unstake));
+    }
+
+    /** The staking card is shown while there is a position, or while the pool takes deposits. */
+    private boolean shouldShowStakingCard() {
+        final TL_wallet.walletStakingInfo info = GramWalletStaking.getInstance(currentAccount).getInfo();
+        return info != null && (info.staked > 0 || !info.halted && !info.deposits_closed);
+    }
+
+    private void updateStaking() {
+        final GramWalletStaking staking = GramWalletStaking.getInstance(currentAccount);
+        final boolean show = shouldShowStakingCard();
+        if (show && stakingCard != null) {
+            stakingCard.set(staking.getInfo(), GramWallet.getInstance(currentAccount).getBalance(), staking.isUpdating());
+        }
+        updateCardBalance();
+        updateWalletTopPanel();
+        if (show != stakingCardShown && listView != null && listView.adapter != null) {
+            listView.adapter.update(true);
+        }
     }
 
     @Override
@@ -3884,6 +4113,12 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         cardItemPosition = items.size();
         items.add(UItem.asCustomShadow(cardShadowView, true));
         items.add(UItem.asCustomShadow(buttonsContainer));
+        stakingCardShown = stakingCard != null && shouldShowStakingCard();
+        if (stakingCardShown) {
+            final GramWalletStaking staking = GramWalletStaking.getInstance(currentAccount);
+            stakingCard.set(staking.getInfo(), wallet.getBalance(), staking.isUpdating());
+            items.add(UItem.asCustomShadow(stakingCard));
+        }
         showingLearnCells = shouldShowLearnCells();
         if (showingLearnCells) {
             items.add(LearnCell.Factory.of(R.drawable.wallet_learn_instant, LocaleController.getString(R.string.WalletSendInstantly), LocaleController.getString(R.string.WalletSendInstantlyInfo)));
@@ -3907,14 +4142,14 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
 
     private boolean loadedPassword, hasPassword;
     private void requestPassword() {
-        getConnectionsManager().sendRequestTyped(new TL_account.getPassword(), AndroidUtilities::runOnUIThread, (password, err) -> {
+        getConnectionsManager().sendRequestTyped(new TLMethod_account_getPassword(), AndroidUtilities::runOnUIThread, (password, err) -> {
             if (password != null) {
                 updatePasswordState(password);
             }
         });
     }
 
-    private void updatePasswordState(TL_account.Password password) {
+    private void updatePasswordState(TLGen_account_Password password) {
         loadedPassword = true;
         hasPassword = password.has_password;
         if (listView != null && listView.adapter != null) {
@@ -3992,6 +4227,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         getNotificationCenter().addWeakObserver(this, NotificationCenter.walletUpdate);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.starBalanceUpdated);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.walletTransactionsUpdate);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.walletStakingUpdate);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.didSetOrRemoveTwoStepPassword);
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
         nftsList = wallet.getCollectibles();
@@ -4083,7 +4319,9 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         getNotificationCenter().removeObserver(this, NotificationCenter.walletUpdate);
         getNotificationCenter().removeObserver(this, NotificationCenter.starBalanceUpdated);
         getNotificationCenter().removeObserver(this, NotificationCenter.walletTransactionsUpdate);
+        getNotificationCenter().removeObserver(this, NotificationCenter.walletStakingUpdate);
         getNotificationCenter().removeObserver(this, NotificationCenter.didSetOrRemoveTwoStepPassword);
+        AndroidUtilities.cancelRunOnUIThread(stakingPayoutTicker);
         AndroidUtilities.removeFromParent(balanceOverlay);
         if (transactionsList != null) {
             transactionsList.cancel();
@@ -4153,7 +4391,63 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             giftStickers.showMenu((WalletGiftCell) view);
             return true;
         }
+        if (view instanceof CollectibleCell && item.object instanceof TL_wallet.nftItem) {
+            final TL_wallet.nftItem nft = (TL_wallet.nftItem) item.object;
+            final String username = UsernameAssign.usernameOf(currentAccount, nft);
+            if (username != null) {
+                showUsernameMenu(view, nft, username);
+                return true;
+            }
+        }
         return false;
+    }
+
+    private void showUsernameMenu(View view, TL_wallet.nftItem nft, String username) {
+        final String link = "https://" + MessagesController.getInstance(currentAccount).linkPrefix + "/" + username;
+        showCellMenu(view, ItemOptions.makeOptions(this, view)
+            .add(R.drawable.msg_mention, LocaleController.getString(R.string.FragmentUsernameAssign), () ->
+                UsernameAssign.openCard(getContext(), currentAccount, username, true, getResourceProvider()))
+            .add(R.drawable.msg_link, LocaleController.getString(R.string.CopyLink), () -> {
+                AndroidUtilities.addToClipboard(link);
+                BulletinFactory.of(this).createCopyLinkBulletin().show();
+            })
+            .add(R.drawable.msg_share, LocaleController.getString(R.string.ShareFile), () ->
+                showDialog(new ShareAlert(getContext(), null, link, false, link, false, getResourceProvider())))
+            .add(R.drawable.menu_transfer, LocaleController.getString(R.string.WalletTransfer), () ->
+                presentFragment(new WalletSendSelectSender().setCollectible(nft))));
+    }
+
+    @Nullable
+    private SimpleActionBarMenuOverlay getWalletMenuOverlay() {
+        final SimpleActionBarMenuOverlay overlay = getSimpleMenuOverlay();
+        if (overlay != null) {
+            // over the card, as the header
+            overlay.setOutlineProvider(null);
+            overlay.setTranslationZ(dp(HEADER_Z_DP));
+        }
+        return overlay;
+    }
+
+    @Nullable
+    private SimpleCellMenuHost cellMenuHost;
+
+    /** The long press menu of a collectible: on glass, growing out of its tile. */
+    private void showCellMenu(View cell, ItemOptions options) {
+        final SimpleActionBarMenuOverlay overlay = getWalletMenuOverlay();
+        if (overlay == null) {
+            options.show();
+            return;
+        }
+        if (cellMenuHost == null || !cellMenuHost.isFor(overlay)) {
+            cellMenuHost = new SimpleCellMenuHost(overlay, getBaseSimpleGlass(), getResourceProvider(), () -> {
+                final int header = simpleActionBar.getBottom();
+                return historyTabsContainer != null ? Math.max(header, (int) (historyTabsContainer.getY() + historyTabsContainer.getHeight())) : header;
+            }).setCard(dpf2(GiftSheet.CardBackground.PADDING_HORIZONTAL_DP), dp(GiftSheet.CardBackground.PADDING_VERTICAL_DP), dp(11));
+        }
+        cellMenuHost.show(cell, options);
+        if (fragmentView instanceof WalletNestedLayout) {
+            ((WalletNestedLayout) fragmentView).handLongPressTo(options);
+        }
     }
 
     private static Typeface getWalletAddressTypeface(Context context) {
