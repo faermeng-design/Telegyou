@@ -119,7 +119,7 @@ class Run {
         a.state=4;
         TelegyouNetworkRecovery.transportChanged(4);
         TelegyouNetworkRecovery.transportChanged(4);
-        Handler.step(5000);
+        Handler.step(1200);
         Handler.step(5000); Handler.step(15000); Handler.step(45000);
         // State flapping must not reset the retry budget every five seconds.
         TelegyouNetworkRecovery.transportChanged(4);
@@ -136,7 +136,7 @@ class Run {
         int backgroundChecks=a.checks;
         a.state=4;
         TelegyouNetworkRecovery.transportChanged(4);
-        Handler.step(5000);
+        Handler.step(1200);
         assert a.checks>backgroundChecks;
         TelegyouNetworkRecovery.serviceStopped();
         Handler.callbacks.clear();

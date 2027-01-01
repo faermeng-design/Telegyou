@@ -129,7 +129,8 @@ public final class TelegyouDesignHub extends BaseFragment {
             s.put("dark", Theme.isCurrentThemeDark());
             s.put("style", TelegyouDesignSwitch.expressive() ? 0 : 1);
             s.put("glass",TelegyouTheme.glass());
-            s.put("m3", TelegyouExpressive.designRaw());
+            s.put("m3", TelegyouExpressive.design());
+            s.put("roundVideo", TelegyouExpressive.roundVideoDesignRaw());
             s.put("tails", TelegyouExpressive.messageTails());
             s.put("system", Theme.selectedAutoNightType == Theme.AUTO_NIGHT_TYPE_SYSTEM);
             s.put("auto", TelegyouTheme.accentAuto());
@@ -214,7 +215,8 @@ public final class TelegyouDesignHub extends BaseFragment {
                 TelegyouDesignSwitch.apply();
                 break;
             case "glass": TelegyouTheme.setGlass(on); break;
-            case "m3": TelegyouExpressive.setDesign(on); break;
+            case "m3": TelegyouDesignSwitch.setM3Enabled(on); break;
+            case "roundVideo": TelegyouExpressive.setRoundVideoDesign(on); break;
             case "system":
                 Theme.selectedAutoNightType = on ? Theme.AUTO_NIGHT_TYPE_SYSTEM : Theme.AUTO_NIGHT_TYPE_NONE;
                 Theme.saveAutoNightThemeConfig();

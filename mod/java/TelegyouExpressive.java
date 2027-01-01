@@ -81,6 +81,39 @@ public class TelegyouExpressive {
         changed();
     }
 
+    private static volatile int roundVideoVersion = Integer.MIN_VALUE;
+    private static volatile boolean roundVideoEnabled;
+
+    public static boolean roundVideoDesign() {
+        if (!design()) return false;
+        int version = TelegyouDesignSwitch.version;
+        if (roundVideoVersion != version) {
+            try {
+                roundVideoEnabled = prefs().getBoolean("round_video_m3", true);
+            } catch (Throwable t) {
+                roundVideoEnabled = false;
+            }
+            roundVideoVersion = version;
+        }
+        return roundVideoEnabled;
+    }
+
+    public static boolean roundVideoDesignRaw() {
+        try {
+            return prefs().getBoolean("round_video_m3", true);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static void setRoundVideoDesign(boolean on) {
+        try {
+            prefs().edit().putBoolean("round_video_m3", on).apply();
+        } catch (Throwable ignored) {
+        }
+        TelegyouDesignSwitch.version++;
+    }
+
     /** Карточки Material 3 Expressive в списке чатов. */
     private static int cardsVersion = Integer.MIN_VALUE;
     private static boolean cardsEnabled;

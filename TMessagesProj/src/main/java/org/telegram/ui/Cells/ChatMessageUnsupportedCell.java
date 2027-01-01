@@ -16,6 +16,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ServiceType;
 import org.telegram.ui.ActionBar.ServiceFill;
+import org.telegram.messenger.TelegyouLang;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.UnsupportedBlockDrawable;
 
@@ -33,9 +34,9 @@ public class ChatMessageUnsupportedCell extends View implements Theme.Colorable 
 
         unsupportedBlockDrawable = new UnsupportedBlockDrawable(resourcesProvider);
         unsupportedBlockDrawable.setCallback(this);
-        unsupportedBlockDrawable.setTitle(LocaleController.getString(R.string.UnsupportedMessageTitle));
-        unsupportedBlockDrawable.setSubtitle(LocaleController.getString(R.string.UnsupportedMessageMessage));
-        unsupportedBlockDrawable.setButtonText(LocaleController.getString(R.string.UnsupportedUpdate));
+        unsupportedBlockDrawable.setTitle(TelegyouLang.t("Неизвестный формат"));
+        unsupportedBlockDrawable.setSubtitle(TelegyouLang.t("Этот тип сообщения пока не поддерживается Telegyou."));
+        unsupportedBlockDrawable.setButtonText(TelegyouLang.t("Проверить"));
         unsupportedBlockDrawable.setOnClickListener(() -> {
             if (delegate != null) {
                 delegate.didPressAppUpdateButton();

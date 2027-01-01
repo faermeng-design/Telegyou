@@ -87,16 +87,15 @@ public class TelegyouDesignFragment extends TelegyouPage {
         bp.topMargin = TelegyouUi.dp(10);
         list.addView(optB, bp);
 
-        if (ex) {
             LinearLayout swCard = TelegyouUi.card(c);
             swCard.addView(new TelegyouUi.SwitchRow(c,
-                    TelegyouLang.t("Оформление M3 в окнах Telegram"),
-                    TelegyouLang.t("Отключите, если нужен стандартный вид чатов и списка"),
-                    TelegyouExpressive.designRaw(),
+                    TelegyouLang.t("Оформление M3"),
+                    TelegyouLang.t("Включить оформление Material 3 в Telegyou"),
+                    TelegyouExpressive.design(),
                     new TelegyouUi.OnBool() {
                         @Override
                         public void on(boolean v) {
-                            TelegyouExpressive.setDesign(v);
+                            TelegyouDesignSwitch.setM3Enabled(v);
                             Theme.refreshThemeColors();
                             if (getParentLayout() != null) {
                                 getParentLayout().rebuildAllFragmentViews(false, false);
@@ -107,7 +106,19 @@ public class TelegyouDesignFragment extends TelegyouPage {
             LinearLayout.LayoutParams sp = TelegyouUi.matchWrap();
             sp.topMargin = TelegyouUi.dp(12);
             list.addView(swCard, sp);
-        }
+
+            LinearLayout roundVideoCard = TelegyouUi.card(c);
+            roundVideoCard.addView(new TelegyouUi.SwitchRow(c,
+                    TelegyouLang.t("Оформление кружков M3"),
+                    TelegyouLang.t("Цвета записи кружков в стиле Material 3"),
+                    TelegyouExpressive.roundVideoDesignRaw(),
+                    new TelegyouUi.OnBool() {
+                        @Override public void on(boolean enabled) {
+                            TelegyouExpressive.setRoundVideoDesign(enabled);
+                            rebuild();
+                        }
+                    }));
+            list.addView(roundVideoCard, TelegyouUi.matchWrap());
 
         list.addView(TelegyouUi.section(c, TelegyouLang.t("Тема телефона")));
         LinearLayout phoneThemeCard = TelegyouUi.card(c);

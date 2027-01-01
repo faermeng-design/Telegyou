@@ -124,16 +124,6 @@ patch_once(
     "IntroActivity стилизован",
 )
 
-# 8) LoginActivity: экран регистрации и входа (squircle FAB)
-patch_once(
-    "LoginActivity.java",
-    "TelegyouExpressive.styleFab",
-    "        floatingButton = new FragmentFloatingButton(context, resourceProvider);\n",
-    "        floatingButton = new FragmentFloatingButton(context, resourceProvider);\n"
-    "        org.telegram.messenger.TelegyouExpressive.styleFab(floatingButton); // telegyou:m3e\n",
-    "LoginActivity стилизован",
-)
-
 # 9) Switch: переключатели Material 3 с расширяющимся кружком и галочкой внутри
 patch_once(
     "Components/Switch.java",

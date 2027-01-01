@@ -44,6 +44,23 @@ public class TelegyouDesignSwitch {
         return LOOK.equals(mode());
     }
 
+    /** Toggle the M3 appearance without replacing a user's unrelated Telegram theme. */
+    public static void setM3Enabled(boolean enabled) {
+        if (enabled) {
+            setMode(EXPRESSIVE);
+            TelegyouExpressive.setDesign(true);
+            apply();
+            return;
+        }
+        TelegyouExpressive.setDesign(false);
+        Theme.ThemeInfo current = Theme.getCurrentTheme();
+        if (current != null && current.name != null && current.name.startsWith("Telegyou Expressive")) {
+            boolean dark = Theme.isCurrentThemeDark();
+            Theme.ThemeInfo nativeTheme = Theme.getTheme(dark ? "Night" : "Blue");
+            if (nativeTheme != null) Theme.applyTheme(nativeTheme, true, dark);
+        }
+    }
+
     /** Растёт при смене дизайна, чтобы страницы перерисовывались. */
     public static int version = 0;
 

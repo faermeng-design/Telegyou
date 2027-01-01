@@ -4933,9 +4933,9 @@ public class RichMessageLayout {
 
             unsupportedBlockDrawable = new UnsupportedBlockDrawable(root.resourcesProvider);
             unsupportedBlockDrawable.setCallback(this);
-            unsupportedBlockDrawable.setTitle(LocaleController.getString(R.string.UnsupportedBlockTitle));
-            unsupportedBlockDrawable.setSubtitle(LocaleController.getString(R.string.UnsupportedBlockMessage));
-            unsupportedBlockDrawable.setButtonText(LocaleController.getString(R.string.UnsupportedUpdate));
+            unsupportedBlockDrawable.setTitle(TelegyouLang.t("Неизвестный формат"));
+            unsupportedBlockDrawable.setSubtitle(TelegyouLang.t("Этот тип сообщения пока не поддерживается Telegyou."));
+            unsupportedBlockDrawable.setButtonText(TelegyouLang.t("Проверить"));
             unsupportedBlockDrawable.setOnClickListener(() -> {
                 if (root.delegate != null) {
                     root.delegate.didPressAppUpdateButton();

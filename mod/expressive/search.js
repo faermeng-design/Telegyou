@@ -9,7 +9,7 @@ function openSettingsSearch() {
     ['Дизайн','design','внешний вид стиль и чаты оформление интерфейс эффекты design appearance'],
     ['Иконка приложения','hub:openIconsBtn','значок аватар логотип icon'],
     ['Material 3 Expressive','hub:uiStyleGrid','glassmorphism пузыри стекло м3 темы'],
-    ['Оформление M3 в окнах Telegram','hub:m3','дизайн м3 чаты'],
+    ['Оформление M3','hub:m3','дизайн м3 чаты'],
     ['Следовать теме телефона','hub:system','система светлая темная'],
     ['Цвета как в Android (Material You)','hub:auto','динамический акцент'],
     ['Стекло в меню мода','hub:glass','прозрачность glassmorphism'],

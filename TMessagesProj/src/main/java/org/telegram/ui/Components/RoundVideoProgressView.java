@@ -54,12 +54,23 @@ public final class RoundVideoProgressView extends FrameLayout {
 
     /** The front light's white behind it (0 … 1): the arc turns black on a black-alpha track. */
     public void setFlashK(float k) {
-        if (flashK == k) return;
+        if (flashK == k && !m3Pending) return;
+        m3Pending = false;
         flashK = k;
-        final int c = ColorUtils.blendARGB(Color.WHITE, Color.BLACK, k);
+        final int c = ColorUtils.blendARGB(m3 ? m3Accent : Color.WHITE, Color.BLACK, k); // telegyou:m3-arc-color
         progressPaint.setColor(Color.argb(progressPaint.getAlpha(), Color.red(c), Color.green(c), Color.blue(c)));
         backgroundPaint.setColor(Color.argb(backgroundPaint.getAlpha(), Color.red(c), Color.green(c), Color.blue(c)));
         invalidate();
+    }
+
+    private boolean m3, m3Pending;
+    private int m3Accent;
+
+    public void setM3Accent(int color) {
+        m3 = true;
+        m3Accent = color;
+        m3Pending = true;
+        setFlashK(flashK);
     }
 
     /** Returns the paint controlling the whole arc's opacity. */

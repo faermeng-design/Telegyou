@@ -170,7 +170,7 @@ public class TelegyouPetFragment extends TelegyouPage {
         add(list, TelegyouUi.section(c, "Уведомление"), 18);
         LinearLayout sw = TelegyouUi.card(c);
         final TelegyouUi.SwitchRow[] row = new TelegyouUi.SwitchRow[1];
-        row[0] = new TelegyouUi.SwitchRow(c, "Постоянное уведомление", "Питомец поддерживает фоновое соединение и помогает получать сообщения на телефонах с задержкой уведомлений", serviceOn(), new TelegyouUi.OnBool() {
+        row[0] = new TelegyouUi.SwitchRow(c, "Постоянное уведомление", "Push через Firebase помогает получать сообщения в фоне. Питомец поддерживает функции мода и помогает при задержках уведомлений.", serviceOn(), new TelegyouUi.OnBool() {
             @Override
             public void on(boolean v) {
                 if (v) {

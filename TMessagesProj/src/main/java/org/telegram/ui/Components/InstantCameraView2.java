@@ -198,6 +198,10 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         addView(frontLight, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
         cameraContainer = new CameraContainer(context);
         progressView = new RoundVideoProgressView(context);
+        if (org.telegram.messenger.TelegyouExpressive.roundVideoDesign()) {
+            progressView.setM3Accent(org.telegram.ui.TelegyouPalette.primary());
+        } // telegyou:m3-round-progress
+
         previewContainer = new FrameLayout(context) {
             @Override
             protected void dispatchDraw(Canvas canvas) {
@@ -371,6 +375,10 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         // shapes: an island before the stop, opening to the left into the shapes
         shapeIsland = new VideoMessageShapeIsland(context);
         if (resourcesProvider != null && resourcesProvider.isDark()) shapeIsland.setColors(0xFFD0D0D0, 0xFFF2F2F2);
+        if (org.telegram.messenger.TelegyouExpressive.roundVideoDesign()) {
+            shapeIsland.setColors(org.telegram.ui.TelegyouPalette.muted(),
+                    org.telegram.ui.TelegyouPalette.primary());
+        } // telegyou:m3-round-shapes
         currentShape = MessagesController.getGlobalMainSettings().getInt("vm_last_shape", 0);
         shapeIsland.setSelected(currentShape);
         shapeIsland.setListener(new VideoMessageShapeIsland.Listener() {
