@@ -1854,6 +1854,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     private boolean isRequestingFirebaseSms;
     private void fillNextCodeParams(Bundle params, TLGen_auth_SentCode res, boolean animate) {
+        if (res == null) {
+            TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "sent_code_missing");
+            needHideProgress(false);
+            needShowAlert(getString(R.string.AppName), getString(R.string.ErrorOccurred));
+            return;
+        }
         if (res instanceof TLGen_auth_SentCode_sentCodePaymentRequired) {
             final TLGen_auth_SentCode_sentCodePaymentRequired auth = (TLGen_auth_SentCode_sentCodePaymentRequired) res;
             params.putString("product", auth.store_product);
@@ -1864,6 +1870,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             params.putInt("premium_days", auth.premium_days);
             params.putLong("amount", auth.amount);
             setPage(VIEW_PAY, true, params, true);
+            return;
+        }
+        if (res.type == null) {
+            TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "code_type_missing");
+            needHideProgress(false);
+            needShowAlert(getString(R.string.AppName), getString(R.string.ErrorOccurred));
             return;
         }
         if (res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeFirebaseSms && !res.type.verifiedFirebase && !isRequestingFirebaseSms) {
@@ -2045,6 +2057,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     params.putString("beginning", res.type.beginning);
                 }
                 setPage(VIEW_CODE_PHRASE, animate, params, false);
+            } else {
+                TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "code_type_unsupported");
+                needHideProgress(false);
+                needShowAlert(getString(R.string.AppName), getString(R.string.ErrorOccurred));
             }
         }
     }

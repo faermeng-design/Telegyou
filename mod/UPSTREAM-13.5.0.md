@@ -17,4 +17,4 @@ Additional user reports from builds 7884–7885 show repeated pairing HTTP 403 o
 
 At 2027-01-01 19:11:03–06 UTC, matching one reported 403 window, the Neon function invocation log contained 13 completed requests, all with status 200; no 403 reached the function in that interval. This does not identify the rejecting hop, but it argues against the function itself returning that 403. Pairing diagnostics now distinguish a non-JSON HTML response from other non-JSON responses without recording the response body, code, or account identifier.
 
-The upgrade branch is not a release. No APK has been built or tested from it.
+The upgrade branch is not a release. Quick Java check run 53198061874 failed during `compileDebugJavaWithJavac`: the first 100 errors include Telegyou and fork classes still referring to protocol types removed from `TLRPC` in favor of `TLGen`, plus changed profile APIs. No APK has been built or tested from this branch. Complete the protocol migration and repeat the Java check before merging into master.
