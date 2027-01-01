@@ -175,6 +175,8 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         }
     };
 
+    private final boolean m3RoundStyle; // telegyou:m3-round-style
+
     public InstantCameraView2(
             Context context,
             Delegate delegate,
@@ -182,6 +184,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
             boolean isNewDesign
     ) {
         super(context);
+        m3RoundStyle = org.telegram.messenger.TelegyouExpressive.roundVideoDesign();
         this.delegate = delegate;
         this.resourcesProvider = resourcesProvider;
         recordingGuid = delegate.getClassGuid();
@@ -198,7 +201,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         addView(frontLight, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
         cameraContainer = new CameraContainer(context);
         progressView = new RoundVideoProgressView(context);
-        if (org.telegram.messenger.TelegyouExpressive.roundVideoDesign()) {
+        if (m3RoundStyle) {
             progressView.setM3Accent(org.telegram.ui.TelegyouPalette.primary());
         } // telegyou:m3-round-progress
 
@@ -375,7 +378,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         // shapes: an island before the stop, opening to the left into the shapes
         shapeIsland = new VideoMessageShapeIsland(context);
         if (resourcesProvider != null && resourcesProvider.isDark()) shapeIsland.setColors(0xFFD0D0D0, 0xFFF2F2F2);
-        if (org.telegram.messenger.TelegyouExpressive.roundVideoDesign()) {
+        if (m3RoundStyle) {
             shapeIsland.setColors(org.telegram.ui.TelegyouPalette.muted(),
                     org.telegram.ui.TelegyouPalette.primary());
         } // telegyou:m3-round-shapes
@@ -395,8 +398,9 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
                 // the islands on its left make room (the flash partly off the edge), on the island's own spring
                 final float shift = open ? -(openWidthPx - dp(VideoMessageShapeIsland.CLOSED_DP)) : 0f;
                 buttonsLayout.animate().translationXBy(0).cancel();
-                buttonsLayout.animate().translationX(rowBaseX + shift).setDuration(380)
-                        .setInterpolator(CubicBezierInterpolator.EASE_OUT_BACK).start();
+                buttonsLayout.animate().translationX(rowBaseX + shift).setDuration(m3RoundStyle ? 420 : 380)
+                        .setInterpolator(m3RoundStyle ? CubicBezierInterpolator.EASE_OUT_QUINT
+                                : CubicBezierInterpolator.EASE_OUT_BACK).start(); // telegyou:m3-round-island
             }
         });
         addView(shapeIsland, LayoutHelper.createFrame(VideoMessageShapeIsland.OPEN_DP + 6, ISLAND + 6, Gravity.LEFT | Gravity.TOP));
@@ -1627,7 +1631,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
             final float dt = shapeLastMs == 0 ? 1f / 60f : Math.min(0.033f, (now - shapeLastMs) / 1000f);
             shapeLastMs = now;
             final float[] target = RoundVideoShapes.profile(currentShape);
-            final float w0 = (float) (2 * Math.PI / 0.46f), z = 1f;
+            final float w0 = (float) (2 * Math.PI / (m3RoundStyle ? 0.56f : 0.46f)), z = 1f; // telegyou:m3-round-morph
             boolean moving = false;
             final float[] out = new float[shapeR.length];
             for (int i = 0; i < shapeR.length; i++) {

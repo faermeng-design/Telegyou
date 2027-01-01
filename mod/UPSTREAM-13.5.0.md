@@ -11,7 +11,7 @@ For the round-video redesign, use the upstream shape and timeline architecture a
 
 `mod/121-camera-header.sh` now skips its legacy recorder edits when `RoundVideoShapes` is present. `mod/122-round-video-135.sh` applies Telegyou's Material 3 colors to the upstream shape selector and recording progress only when that module exists. The patch was checked twice against the upstream 13.5.0 source to verify repeatable application. The current 13.4.0 build keeps its existing round-video controls.
 
-The round-video Material 3 colors now have their own `round_video_m3` switch in Design. This switch controls the optional Telegyou palette; upstream shape selection still depends on Telegram's server capability and is not forced on.
+The round-video Material 3 style now has its own `round_video_m3` switch in Design. It controls the Telegyou palette and a gentler shape spring and selector movement. The shape mask and progress arc both use Telegram's new round-video architecture, as shown in the user-supplied recording. Upstream shape selection still depends on Telegram's server capability and is not forced on.
 
 Additional user reports from builds 7884–7885 show repeated pairing HTTP 403 on several Android versions, with both JSON and non-JSON responses. The same reports contain native exits with signal/status 6 and 11 but no native backtrace. Two Java stacks attached to build 7885 reports identify older builds 7862 and 7866; they must not be treated as current crash causes. The local crash diagnostics change filters stale Java stacks and attempts to attach native backtraces. The 403 responses need server-side request logs and regional network checks before their cause can be assigned.
 
