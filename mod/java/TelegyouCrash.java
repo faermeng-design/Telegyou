@@ -55,6 +55,12 @@ public final class TelegyouCrash {
                 Throwable cause = failure;
                 for (int n = 0; n < 3 && cause != null; n++, cause = cause.getCause()) {
                     report.append(cause.getClass().getName()).append('\n');
+                    if (cause instanceof ClassCastException || cause instanceof IncompatibleClassChangeError) {
+                        String detail = cause.getMessage();
+                        if (detail != null && detail.matches("[A-Za-z0-9_.$/ ;<>:-]{1,180}")) {
+                            report.append(detail).append('\n');
+                        }
+                    }
                     StackTraceElement[] frames = cause.getStackTrace();
                     for (int i = 0; i < Math.min(8, frames.length); i++) {
                         StackTraceElement frame = frames[i];
