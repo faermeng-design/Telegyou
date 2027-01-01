@@ -91,17 +91,24 @@ final class TelegyouPlacement {
     boolean inBanner(float y) { return y>=top && y<=top+height; }
 
     // Smooth endpoints prevent a visible kink when the direction reverses.
+    private static float unit(float value) {
+        return !Float.isNaN(value) && !Float.isInfinite(value) ? Math.max(0f, Math.min(1f, value)) : 0f;
+    }
+
+    private static float safeScale(float value) {
+        return !Float.isNaN(value) && !Float.isInfinite(value) && value > 0f ? Math.min(value, 4f) : 1f;
+    }
+
     static float weight(float expandedHeader,float photo,float media) {
-        float t=Math.max(0f,Math.min(1f,expandedHeader)) *
-                (1f-Math.max(0f,Math.min(1f,Math.max(photo,media))));
+        float t=unit(expandedHeader) * (1f-Math.max(unit(photo),unit(media)));
         return t*t*(3f-2f*t);
     }
 
     // Drag starts before Telegram launches its full-photo animator at 33%.
     // Combine the two continuous inputs, including a reversal mid-animation.
     static float photoProgress(float drag,float animated) {
-        float follow=Math.min(.33f,Math.max(0f,drag));
-        return follow+(1f-follow)*animated;
+        float follow=Math.min(.33f,unit(drag));
+        return follow+(1f-follow)*unit(animated);
     }
 
     private float mix;
@@ -111,8 +118,8 @@ final class TelegyouPlacement {
     private void capture(View v,int i) {
         nativePose[i]=v.getTranslationX();
         nativePose[i+1]=v.getTranslationY();
-        nativePose[i+2]=v.getScaleX();
-        nativePose[i+3]=v.getScaleY();
+        nativePose[i+2]=safeScale(v.getScaleX());
+        nativePose[i+3]=safeScale(v.getScaleY());
     }
 
     private void restore(View v,int i) {
@@ -167,8 +174,8 @@ final class TelegyouPlacement {
             ty=y-v.getTop()-v.getPivotY()*(1-sy);
             v.setTranslationX(v.getTranslationX()*(1-mix)+tx*mix);
             v.setTranslationY(v.getTranslationY()*(1-mix)+ty*mix);
-            v.setScaleX(v.getScaleX()*(1-mix)+sx*mix);
-            v.setScaleY(v.getScaleY()*(1-mix)+sy*mix);
+            v.setScaleX(safeScale(v.getScaleX())*(1-mix)+sx*mix);
+            v.setScaleY(safeScale(v.getScaleY())*(1-mix)+sy*mix);
             return;
         }
         if (part==2 || part==3) {
@@ -184,7 +191,7 @@ final class TelegyouPlacement {
         } else {
             tx=v.getTranslationX()*(1-mix)+tx*mix;
             ty=v.getTranslationY()*(1-mix)+ty*mix;
-            scale=v.getScaleX()*(1-mix)+scale*mix;
+            scale=safeScale(v.getScaleX())*(1-mix)+scale*mix;
         }
         v.setScaleX(scale);
         v.setScaleY(scale);
@@ -221,7 +228,7 @@ final class TelegyouPlacement {
 
     void position(int width,int top,int height,View avatar,View name,View status,View rating,int statusWidth,float weight) {
         restoreNative();
-        mix=draft!=null ? 1f : weight;
+        mix=draft!=null ? 1f : unit(weight);
         this.width=width;
         this.height=height;
         this.top=top;
@@ -257,8 +264,8 @@ final class TelegyouPlacement {
         JSONArray item = p.optJSONArray(4);
         place(4,status,item,width-inset-dp(8),height,top,Math.max(dp(24),statusWidth),status.getHeight(),inset);
         if (rating!=null) {
-            rating.setScaleX(status.getScaleX());
-            rating.setScaleY(status.getScaleY());
+            rating.setScaleX(safeScale(status.getScaleX()));
+            rating.setScaleY(safeScale(status.getScaleY()));
         }
     }
 }
