@@ -3114,9 +3114,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 builder.setNegativeButton(getString(R.string.Edit), null);
                 builder.setPositiveButton(getString(R.string.CheckPhoneNumberYes), (dialog, which) ->
                         AndroidUtilities.runOnUIThread(() -> {
-                            if (currentViewNum == VIEW_PHONE_INPUT && views[VIEW_PHONE_INPUT] instanceof PhoneView) {
-                                ((PhoneView) views[VIEW_PHONE_INPUT]).submitConfirmedNumber(phoneNumber);
-                            }
+                            TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "confirmation_accepted");
+                            if (currentViewNum != VIEW_PHONE_INPUT) return;
+                            PhoneView.this.submitConfirmedNumber(phoneNumber);
                         }));
                 showDialog(builder.create());
                 return;
@@ -3125,7 +3125,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
 
         private void submitConfirmedNumber(String confirmed) {
-            if (getParentActivity() == null || phoneRequestPending || isRequestingFirebaseSms) return;
+            if (getParentActivity() == null) {
+                TelegyouConnectionTrace.record(ApplicationLoader.applicationContext, "telegram_login", "confirmation_ui_unavailable");
+                return;
+            }
+            if (phoneRequestPending || isRequestingFirebaseSms) {
+                TelegyouConnectionTrace.record(getParentActivity(), "telegram_login", "request_already_pending");
+                return;
+            }
             String digits = PhoneFormat.stripExceptNumbers("" + codeField.getText() + phoneField.getText());
             if (TextUtils.isEmpty(digits) || !digits.equals(PhoneFormat.stripExceptNumbers(confirmed))) {
                 onFieldError(phoneOutlineView, false);
