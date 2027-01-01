@@ -165,7 +165,7 @@ public final class TelegyouTestQuest {
                 }
             }catch(Exception problem){
                 reason=problem;
-                String result = problem instanceof LoginHttpError ? "http_" + ((LoginHttpError)problem).status
+                String result = problem instanceof LoginHttpError ? ((LoginHttpError) problem).traceReason()
                         : problem instanceof java.net.SocketTimeoutException ? "timeout"
                         : problem instanceof java.net.UnknownHostException ? "dns_failed"
                         : "request_or_storage_failed";
@@ -193,9 +193,33 @@ public final class TelegyouTestQuest {
 
     static final class LoginHttpError extends java.io.IOException {
         final int status;
-        LoginHttpError(int status) {
+        final String reason;
+        LoginHttpError(int status, String reason) {
             super("Telegyou HTTP " + status);
             this.status = status;
+            this.reason = reason;
+        }
+        String traceReason() { return "http_" + status + (reason.isEmpty() ? "" : "_" + reason); }
+    }
+
+    private static String loginErrorReason(HttpURLConnection connection) {
+        // Only a small, known server error identifier may enter local diagnostics.
+        try {
+            InputStream stream = connection.getErrorStream();
+            if (stream == null) return "";
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            byte[] buffer = new byte[512];
+            int count;
+            while (output.size() <= 2048 && (count = stream.read(buffer)) != -1) {
+                output.write(buffer, 0, Math.min(count, 2049 - output.size()));
+            }
+            stream.close();
+            String payload = output.toString("UTF-8");
+            if (!payload.trim().startsWith("{")) return "non_json";
+            String reason = new JSONObject(payload).optString("error", "");
+            return reason.matches("[a-z_]{1,48}") ? reason : "";
+        } catch (Exception ignored) {
+            return "";
         }
     }
 
@@ -218,8 +242,9 @@ public final class TelegyouTestQuest {
                     + java.util.concurrent.ThreadLocalRandom.current().nextInt(60000);
         }
         if ("/v1/login".equals(path) && (code < 200 || code >= 300)) {
+            String reason = loginErrorReason(c);
             c.disconnect();
-            throw new LoginHttpError(code);
+            throw new LoginHttpError(code, reason);
         }
         if (code < 200 || code >= 300) throw new java.io.IOException("Telegyou HTTP " + code + ": " + read(c));
         return c;

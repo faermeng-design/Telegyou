@@ -197,7 +197,17 @@ public final class TelegyouConnectPanel extends FrameLayout {
                         ? ((TelegyouTestQuest.LoginHttpError) failure).status : 0;
                 if (status == 429) {
                     error.setText("Слишком много попыток. Подождите перед повтором.");
-                } else if (status == 400 || status == 401 || status == 403 || status == 409 || status == 410 || status == 422) {
+                } else if (status == 403) {
+                    String reason = ((TelegyouTestQuest.LoginHttpError) failure).reason;
+                    if ("non_json".equals(reason)) {
+                        error.setText("Сервер вернул нестандартный ответ 403. Проверьте сеть или VPN и повторите попытку позже.");
+                    } else if (reason.contains("expired") || reason.contains("code") || reason.contains("proof")) {
+                        error.setText("Код отклонён сервером. Откройте бота из приложения заново и вставьте новый код.");
+                        renew.setVisibility(VISIBLE);
+                    } else {
+                        error.setText("Сервер отклонил подключение. Скопируйте диагностику входа и отправьте её в тему багов.");
+                    }
+                } else if (status == 400 || status == 401 || status == 409 || status == 410 || status == 422) {
                     error.setText("Сервер отклонил запрос. Вставьте последний код из этого чата или нажмите «Новый код».");
                     renew.setVisibility(VISIBLE);
                 } else if (status != 0) {

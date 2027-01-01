@@ -4511,7 +4511,10 @@ public class MediaDataController extends BaseController {
                 ArrayList<MessageObject> objects = new ArrayList<>();
                 for (int a = 0; a < res.messages.size(); a++) {
                     TLRPC.Message message = res.messages.get(a);
-                    MessageObject messageObject = new MessageObject(currentAccount, message, usersDict, true, false);
+                    // Shared media is loaded in batches. Laying out every caption and
+                    // message here retains large StaticLayouts for offscreen entries.
+                    // ChatMessageCell.checkLayout() creates the layout when displayed.
+                    MessageObject messageObject = new MessageObject(currentAccount, message, usersDict, false, false);
                     messageObject.createStrippedThumb();
                     objects.add(messageObject);
                 }

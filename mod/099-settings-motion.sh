@@ -27,7 +27,7 @@ change(marker, """      <div class="grid-2">
         </button>
       </div>
 """ + marker)
-s=s.replace('<strong>4.1.0</strong>', '<strong>5.0.1</strong>')
+s=s.replace('<strong>4.1.0</strong>', '<strong>5.0.2</strong>')
 change("</head>", """<style>
 #serverCountCard { flex-wrap:nowrap; gap:6px; justify-content:space-between; max-width:100%; box-sizing:border-box }
 #serverCountCard .server-count-caption { flex:1 1 auto; min-width:0; overflow-wrap:anywhere }
@@ -55,7 +55,7 @@ change("""onclick="toggleKey('${k}')\"""", """role="switch" aria-checked="${!!st
 change("  saveState();\n  render();\n}\n\nfunction switchTab", "  saveState();\n  updateSettingsSwitches();\n}\n\nfunction switchTab")
 build = int(next(line.split("=")[1] for line in Path("gradle.properties").read_text().splitlines()
                  if line.startswith("APP_VERSION_CODE=")))
-change("Telegyou · 4.1.0", f"Telegyou · 5.0.1 ({build})")
+change("Telegyou · 4.1.0", f"Telegyou · 5.0.2 ({build})")
 # Avoid repeated synchronous WebView-to-Java calls for the same setting labels.
 change("function T(s) {", """var labelCache;
 function T(s) {""")

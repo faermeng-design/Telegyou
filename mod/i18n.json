@@ -4471,6 +4471,30 @@
   "Diagnostics before sign-in",
   "Діагностика до входу"
  ],
+ "Расход памяти": [
+  "Memory use",
+  "Використання пам’яті"
+ ],
+ "Каталог медиа больше не создаёт разметку текста сразу для всей партии сообщений. Это устраняет путь вылета, найденный в отчёте о нехватке памяти.": [
+  "Shared media no longer lays out an entire batch of messages at once. This addresses the crash path found in the out-of-memory report.",
+  "Спільні медіа більше не створюють розмітку для всієї партії повідомлень одразу. Це усуває шлях збою зі звіту про нестачу пам’яті."
+ ],
+ "При HTTP 403 отчёт сохраняет безопасный код ошибки сервера либо пометку нестандартного ответа. Коды входа и личные данные не записываются.": [
+  "For HTTP 403, the report records a safe server error code or a nonstandard-response marker. Sign-in codes and personal data are not recorded.",
+  "Для HTTP 403 звіт зберігає безпечний код помилки сервера або позначку нестандартної відповіді. Коди входу й особисті дані не записуються."
+ ],
+ "Подсказки при подключении": [
+  "Connection guidance",
+  "Підказки під час підключення"
+ ],
+ "Приложение различает отклонённый код и нестандартный ответ сервера. При ошибке кода можно запросить новый; при другом отказе — отправить диагностику.": [
+  "The app distinguishes a rejected code from a nonstandard server response. Request a new code for code errors, or send diagnostics for other failures.",
+  "Застосунок розрізняє відхилений код і нестандартну відповідь сервера. У разі помилки коду можна запросити новий, а за іншої відмови — надіслати діагностику."
+ ],
+ "При нативном сбое отчёт показывает системный статус. Для поиска причины потребуется системный стек сбоя.": [
+  "For native crashes, the report shows the system status. A system crash stack is needed to identify the cause.",
+  "У разі нативного збою звіт показує системний статус. Для пошуку причини потрібен системний стек збою."
+ ],
  "Кнопка диагностики доступна прямо на экране ввода номера, даже если перейти к вводу кода не удалось.": [
   "The diagnostics button is on the phone number screen, even if the code entry screen never opens.",
   "Кнопка діагностики є на екрані введення номера, навіть якщо екран введення коду не відкрився."
