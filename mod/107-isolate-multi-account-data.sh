@@ -255,6 +255,13 @@ if p.exists():
 
     private void switchToAvailableAccountOrLogout() {"""
     if "TelegyouDataConsent.maybeShowFirstRun();" not in s:
+        if s.count(old) != 1 and 'checkSimBindRoot();\n        showSimBindSuggest();' in s:
+            old = '        switchingAccount = false;\n        checkSimBindRoot();\n        showSimBindSuggest();'
+            new = '''        switchingAccount = false;
+        org.telegram.ui.TelegyouDataConsent.maybeShowFirstRun();
+        org.telegram.messenger.TelegyouProfileBanner.accountChanged();
+        checkSimBindRoot();
+        showSimBindSuggest();'''
         if s.count(old) != 1: raise SystemExit("account switch completion anchor missing")
         s = s.replace(old, new, 1)
         p.write_text(s, encoding="utf-8")
