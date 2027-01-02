@@ -14,8 +14,8 @@ class LocalPinsTest(unittest.TestCase):
 public interface SharedPreferences { long getLong(String k,long d); Editor edit();
 interface Editor { Editor putLong(String k,long v); Editor remove(String k); void apply(); } }''',
                 'org/telegram/messenger/UserConfig.java': '''package org.telegram.messenger;
-public class UserConfig { public static UserConfig getInstance(int a){return new UserConfig();}
-public long getClientUserId(){return 123;} }''',
+public class UserConfig { public static long userId=123; public static UserConfig getInstance(int a){return new UserConfig();}
+public long getClientUserId(){return userId;} }''',
                 'org/telegram/messenger/ApplicationLoader.java': '''package org.telegram.messenger;
 import java.util.*; import android.content.SharedPreferences;
 public class ApplicationLoader { public static final Context applicationContext=new Context();
@@ -29,6 +29,8 @@ public class TestPins { public static void main(String[] args) {
 TelegyouLocalPins.set(0, 10, true); long first=TelegyouLocalPins.order(0,10);
 TelegyouLocalPins.set(0, 20, true); if(first<=0 || TelegyouLocalPins.order(0,20)<=first) throw new AssertionError("order");
 if(TelegyouLocalPins.contains(1,10)) throw new AssertionError("account isolation");
+UserConfig.userId=456; if(TelegyouLocalPins.contains(0,10)) throw new AssertionError("user isolation");
+UserConfig.userId=123;
 TelegyouLocalPins.set(0,10,false); if(TelegyouLocalPins.contains(0,10) || !TelegyouLocalPins.contains(0,20)) throw new AssertionError("unpin"); } }''',
             }
             for name, value in sources.items():
