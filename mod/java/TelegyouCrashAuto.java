@@ -30,7 +30,14 @@ public final class TelegyouCrashAuto {
     public static void activate(Application app) {
         try {
             SharedPreferences prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            if (!prefs.contains(SINCE)) prefs.edit().putLong(SINCE, System.currentTimeMillis()).commit();
+            if (!prefs.contains(SINCE)) {
+                long now = System.currentTimeMillis(), since = now;
+                try {
+                    long updated = app.getPackageManager().getPackageInfo(app.getPackageName(), 0).lastUpdateTime;
+                    if (updated > 0 && updated <= now) since = updated;
+                } catch (Exception ignored) { }
+                prefs.edit().putLong(SINCE, since).commit();
+            }
         } catch (RuntimeException ignored) { }
     }
 

@@ -18,6 +18,7 @@ public class Context {
  public SharedPreferences getSharedPreferences(String n,int m){return prefs;}
  public Object getSystemService(String n){return n.equals(ACTIVITY_SERVICE)?manager:clipboard;}
  public String getPackageName(){return "com.telegyou.app.beta";}
+ public android.content.pm.PackageManager getPackageManager(){return new android.content.pm.PackageManager();}
  public java.io.File getNoBackupFilesDir(){return new java.io.File(".");}
 }''',
             'android/content/SharedPreferences.java': '''package android.content; import java.util.*;
@@ -25,6 +26,9 @@ public class SharedPreferences {Map<String,Long> data=new HashMap<>();
  public boolean contains(String k){return data.containsKey(k);} public long getLong(String k,long v){return data.getOrDefault(k,v);}
  public Editor edit(){return new Editor();} public class Editor {public Editor putLong(String k,long v){data.put(k,v);return this;}public boolean commit(){return true;}public void apply(){}}
 }''',
+            'android/content/pm/PackageManager.java': '''package android.content.pm;public class PackageManager {
+ public PackageInfo getPackageInfo(String name,int flags){return new PackageInfo();}}''',
+            'android/content/pm/PackageInfo.java': '''package android.content.pm;public class PackageInfo {public long lastUpdateTime=System.currentTimeMillis();}''',
             'android/content/DialogInterface.java': '''package android.content; public interface DialogInterface {interface OnClickListener {void onClick(DialogInterface d,int i);}}''',
             'android/content/ClipData.java': '''package android.content; public class ClipData {public String text;public static ClipData newPlainText(String label,CharSequence text){ClipData c=new ClipData();c.text=text.toString();return c;}}''',
             'android/content/ClipboardManager.java': '''package android.content; public class ClipboardManager {public int copies;public String text; public void setPrimaryClip(ClipData c){copies++;text=c.text;}}''',

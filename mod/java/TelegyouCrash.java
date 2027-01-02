@@ -37,10 +37,13 @@ public final class TelegyouCrash {
                 Throwable cause = failure;
                 for (int n = 0; n < 3 && cause != null; n++, cause = cause.getCause()) {
                     report.append(cause.getClass().getName()).append('\n');
-                    if (cause instanceof ClassCastException || cause instanceof IncompatibleClassChangeError) {
+                    if (cause instanceof ClassCastException) {
                         String detail = cause.getMessage();
-                        if (detail != null && detail.matches("[A-Za-z0-9_.$/ ;<>:-]{1,180}")) {
-                            report.append(detail).append('\n');
+                        if (detail != null && detail.length() <= 500) {
+                            java.util.regex.Matcher mismatch = java.util.regex.Pattern.compile(
+                                    "(?:class )?([A-Za-z0-9_.$/]+) cannot be cast to (?:class )?([A-Za-z0-9_.$/]+)").matcher(detail);
+                            if (mismatch.find()) report.append("ClassCast: ").append(mismatch.group(1))
+                                    .append(" -> ").append(mismatch.group(2)).append('\n');
                         }
                     }
                     StackTraceElement[] frames = cause.getStackTrace();

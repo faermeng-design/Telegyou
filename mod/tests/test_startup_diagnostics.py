@@ -39,6 +39,13 @@ class Run {
         install(new Application() { File getNoBackupFilesDir() { throw new SecurityException(); } });
         Thread.getDefaultUncaughtExceptionHandler().uncaughtException(Thread.currentThread(), e);
         if (!ok || calls != 2) System.exit(1);
+        Thread.setDefaultUncaughtExceptionHandler((t,th) -> calls++);
+        install(new Application());
+        Thread.getDefaultUncaughtExceptionHandler().uncaughtException(Thread.currentThread(), new ClassCastException("private text"));
+        String privateReport = Files.readString(new File(NAME).toPath());
+        if (privateReport.contains("private")) System.exit(2);
+        Thread.getDefaultUncaughtExceptionHandler().uncaughtException(Thread.currentThread(), new ClassCastException("class a.A cannot be cast to class b.B"));
+        if (!Files.readString(new File(NAME).toPath()).contains("ClassCast: a.A -> b.B")) System.exit(3);
     }
 }
 '''
