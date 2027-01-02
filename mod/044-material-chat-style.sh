@@ -7,6 +7,14 @@ B = "TMessagesProj/src/main/java/org/telegram/"
 
 def patch(path, old, new, what, count=1):
     s = open(path, encoding="utf-8").read()
+    if what == 'M3 top chat panel' and 'Theme.compactNightLift(' in s:
+        before = '''return ColorUtils.setAlphaComponent(Theme.getColor(isDark ?
+                            Theme.key_actionBarDefault : Theme.key_chat_topPanelBackground, r), 255);'''
+        after = '''return Theme.compactNightLift(ColorUtils.setAlphaComponent(Theme.getColor(isDark ?
+                            Theme.key_actionBarDefault : Theme.key_chat_topPanelBackground, r), 255), r);'''
+        old, new = old.replace(before, after), new.replace(before, after)
+        old = old.replace('return Theme.multAlpha(colorBg, alpha);', 'return Theme.compactNightLift(Theme.multAlpha(colorBg, alpha), r);')
+        new = new.replace('return Theme.multAlpha(colorBg, alpha);', 'return Theme.compactNightLift(Theme.multAlpha(colorBg, alpha), r);')
     if new in s:
         print("chat: уже сделано:", what)
         return
