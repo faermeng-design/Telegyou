@@ -188,33 +188,51 @@ patch(main, """            case INDEX_SETTINGS:
             case INDEX_CALLS: return POSITION_CALLS_OR_SETTINGS;""",
 """            case INDEX_CALLS: return POSITION_CALLS;
             case INDEX_SETTINGS: return POSITION_SETTINGS;""")
-patch(main, """    /** What the pages at {@link #POSITION_NEWS_OR_CONTACTS} and {@link #POSITION_CALLS_OR_SETTINGS} are now. */
-    private boolean newsTabShown, callsTabShown;""", "    private boolean newsTabShown;")
-patch(main, """        } else if (position == POSITION_CALLS_OR_SETTINGS) {
+if (ui / "../utils/roundvideo/RoundVideoShapes.java").exists():
+    patch(main, """        } else if (position == POSITION_CALLS_OR_SETTINGS) {
             if (callsTabShown) {
                 Bundle args = new Bundle();
                 args.putBoolean("needFinishFragment", false);
                 args.putBoolean("hasMainTabs", true);
                 return new CallLogActivity(args);
-            }""",
-"""        } else if (position == POSITION_CALLS) {
+            }""", """        } else if (position == POSITION_CALLS) {
             Bundle args = new Bundle();
             args.putBoolean("needFinishFragment", false);
             args.putBoolean("hasMainTabs", true);
             return new CallLogActivity(args);
         } else if (position == POSITION_SETTINGS) {""")
-patch(main, """        final boolean calls = getMessagesController().callsTabShown();
-        final boolean newsChanged = news != newsTabShown, callsChanged = calls != callsTabShown;
-        if (!newsChanged && !callsChanged) {
-            return;
-        }
-        newsTabShown = news;
-        callsTabShown = calls;
-        if (newsChanged) replaceFragmentAtPosition[POSITION_NEWS_OR_CONTACTS] = true;
-        if (callsChanged) replaceFragmentAtPosition[POSITION_CALLS_OR_SETTINGS] = true;""",
-"""        if (news == newsTabShown) return;
-        newsTabShown = news;
-        replaceFragmentAtPosition[POSITION_NEWS_OR_CONTACTS] = true;""")
+    patch(main, "final boolean newsChanged = news != newsTabShown, callsChanged = calls != callsTabShown;",
+          "final boolean newsChanged = news != newsTabShown, callsChanged = false;")
+    patch(main, "        if (callsChanged) replaceFragmentAtPosition[POSITION_CALLS_OR_SETTINGS] = true;",
+          "        // Calls and settings have independent pages.")
+else:
+    patch(main, """    /** What the pages at {@link #POSITION_NEWS_OR_CONTACTS} and {@link #POSITION_CALLS_OR_SETTINGS} are now. */
+        private boolean newsTabShown, callsTabShown;""", "    private boolean newsTabShown;")
+    patch(main, """        } else if (position == POSITION_CALLS_OR_SETTINGS) {
+                if (callsTabShown) {
+                    Bundle args = new Bundle();
+                    args.putBoolean("needFinishFragment", false);
+                    args.putBoolean("hasMainTabs", true);
+                    return new CallLogActivity(args);
+                }""",
+    """        } else if (position == POSITION_CALLS) {
+                Bundle args = new Bundle();
+                args.putBoolean("needFinishFragment", false);
+                args.putBoolean("hasMainTabs", true);
+                return new CallLogActivity(args);
+            } else if (position == POSITION_SETTINGS) {""")
+    patch(main, """        final boolean calls = getMessagesController().callsTabShown();
+            final boolean newsChanged = news != newsTabShown, callsChanged = calls != callsTabShown;
+            if (!newsChanged && !callsChanged) {
+                return;
+            }
+            newsTabShown = news;
+            callsTabShown = calls;
+            if (newsChanged) replaceFragmentAtPosition[POSITION_NEWS_OR_CONTACTS] = true;
+            if (callsChanged) replaceFragmentAtPosition[POSITION_CALLS_OR_SETTINGS] = true;""",
+    """        if (news == newsTabShown) return;
+            newsTabShown = news;
+            replaceFragmentAtPosition[POSITION_NEWS_OR_CONTACTS] = true;""")
 patch(main, """            tabsView.setViewVisible(tabs[INDEX_SETTINGS], !callsTabShown, animated);
             tabsView.setViewVisible(tabs[INDEX_CALLS], callsTabShown, animated);""",
 """            tabsView.setViewVisible(tabs[INDEX_SETTINGS], true, animated);

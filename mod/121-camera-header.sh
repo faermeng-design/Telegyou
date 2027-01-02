@@ -4,7 +4,25 @@ if [ -f TMessagesProj/src/main/java/org/telegram/utils/roundvideo/RoundVideoShap
 import sys
 sys.path.insert(0, 'mod')
 from _ascii import install
+from pathlib import Path
 install('TelegyouZoom.java', 'TMessagesProj/src/main/java/org/telegram/ui/')
+path = Path('TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java')
+source = path.read_text()
+if 'telegyouProjectionOwner' not in source:
+    anchor = '    public void refreshTelegyouCapturePolicy() {'
+    if source.count(anchor) != 1:
+        raise ValueError('screen capture policy hook missing')
+    source = source.replace(anchor, '    public static java.lang.ref.WeakReference<VoIPService> telegyouProjectionOwner;\n' + anchor, 1)
+    anchor = '''        if (requestCode == SCREEN_CAPTURE_REQUEST_CODE) {
+            if (resultCode == Activity.RESULT_OK && data != null) {'''
+    if source.count(anchor) != 1:
+        raise ValueError('screen capture result hook missing')
+    source = source.replace(anchor, '''        if (requestCode == SCREEN_CAPTURE_REQUEST_CODE) {
+            java.lang.ref.WeakReference<VoIPService> pending = telegyouProjectionOwner;
+            telegyouProjectionOwner = null;
+            if (pending != null && (pending.get() == null || pending.get() != VoIPService.getSharedInstance())) return;
+            if (resultCode == Activity.RESULT_OK && data != null) {''', 1)
+    path.write_text(source)
 PY
     echo "round video: Telegram 13.5 shapes detected; legacy camera patch skipped"
     exit 0

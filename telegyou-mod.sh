@@ -353,16 +353,21 @@ PY
 python3 - <<'PY'
 p = "TMessagesProj/src/main/java/org/telegram/messenger/GhostMode.java"
 s = open(p, encoding="ascii").read()
+from pathlib import Path
+generated_tl = Path('TMessagesProj/src/main/java/org/telegram/utils/roundvideo/RoundVideoShapes.java').exists()
 out = []
 fixed = 0
 for ln in s.split("\n"):
     t = ln.strip()
     if t.startswith("org.telegram.tgnet.TLRPC.TL_account_updateStatus r ="):
-        out.append('Class<?> cls; try { cls = Class.forName("org.telegram.tgnet.tl.TL_account$updateStatus"); } catch (Throwable e1) { cls = Class.forName("org.telegram.tgnet.TLRPC$TL_account_updateStatus"); }')
-        out.append('TLObject r = (TLObject) cls.newInstance();')
+        if generated_tl:
+            out.append('org.telegram.tlgen.TLMethod_account_updateStatus r = new org.telegram.tlgen.TLMethod_account_updateStatus();')
+        else:
+            out.append('Class<?> cls; try { cls = Class.forName("org.telegram.tgnet.tl.TL_account$updateStatus"); } catch (Throwable e1) { cls = Class.forName("org.telegram.tgnet.TLRPC$TL_account_updateStatus"); }')
+            out.append('TLObject r = (TLObject) cls.newInstance();')
         fixed += 1
     elif t == "r.offline = true;":
-        out.append('cls.getField("offline").setBoolean(r, true);')
+        out.append('r.offline = true;' if generated_tl else 'cls.getField("offline").setBoolean(r, true);')
         fixed += 1
     elif t.startswith("org.telegram.tgnet.ConnectionsManager.getInstance(account).sendRequest(r, null);"):
         out.append('org.telegram.tgnet.ConnectionsManager.getInstance(account).sendRequest(r, (org.telegram.tgnet.RequestDelegate) null);')
