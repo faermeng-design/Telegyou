@@ -29,3 +29,8 @@ jobs:
           grep -n "WARNING" modlog.txt || echo "WARNING нет"
           grep -n "zz-fixes" modlog.txt || echo "строк zz-fixes нет"
           tail -3 modlog.txt
+
+  crash_investigation:
+    uses: ./.github/workflows/crash-investigation.yml
+    with:
+      source_run: '53327674724'

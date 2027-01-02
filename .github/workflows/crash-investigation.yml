@@ -1,11 +1,11 @@
 name: Android crash investigation
 on:
-  workflow_dispatch:
+  workflow_call:
     inputs:
       source_run:
         description: Successful build run containing both APK artifacts
         required: true
-        default: '53327674724'
+        type: string
 permissions:
   actions: read
   contents: read
