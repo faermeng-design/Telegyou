@@ -90,7 +90,10 @@ jobs:
             adb shell monkey -p "$PACKAGE" --ignore-crashes --ignore-timeouts --throttle 80 -s 8417 1800 > crash-results/monkey.txt 2>&1 || true
             adb logcat -b crash -d -v threadtime > crash-results/crashes.txt
             adb shell dumpsys activity exit-info "$PACKAGE" > crash-results/exit-info.txt 2>&1 || true
+            tail -30 crash-results/monkey.txt
             cat crash-results/crashes.txt
+            grep -q 'Events injected: 1800' crash-results/monkey.txt
+            if grep -q 'Process: com.telegyou.app.beta' crash-results/crashes.txt; then echo '::error::Application crash detected'; exit 1; fi
       - name: Upload crash evidence
         if: always()
         uses: actions/upload-artifact@v4
