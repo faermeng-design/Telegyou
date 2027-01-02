@@ -22,7 +22,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 public final class TelegyouRelease {
     static final int BUILD = 0; // filled by 098-release
-    static final String VERSION = "5.0.2";
+    static final String VERSION = "5.0.4";
     private static final int PANEL = 0xff24212e, CARD = 0xff1d1a22, HIGH = 0xff2e2a3a;
     private static final int FG = 0xffe6e1e5, DIM = 0xffb6b0c4, PRIMARY = 0xffd0bcff, DARK = 0xff381e72;
     private static final int[] FILLS = {CARD, 0xff1f3626, 0xff4f378b, 0xff3a2f1b};
@@ -227,8 +227,9 @@ public final class TelegyouRelease {
         strip.addView(group);
         add(header,strip,14);
         rows.setPadding(dp(18),dp(3),dp(18),dp(12));
+        change(2,"Меню видеосообщений","Обновлены кнопки и выбор формы кружка: тональные цвета, плавное движение и поддержка светлой и тёмной темы. Оформление можно отключить в разделе «Дизайн».");
         change(1,"Закреплённые чаты","Дополнительные закрепления в основном списке сохраняются на этом устройстве отдельно для каждого аккаунта.");
-        change(2,"Установка обновления","Обновлён код сборки; версия Telegyou остаётся 5.0.2.");
+        change(2,"Установка обновления","Обновлён код сборки для установки Telegyou 5.0.4 поверх предыдущей версии.");
         change(3,"Расход памяти","Каталог медиа больше не создаёт разметку текста сразу для всей партии сообщений. Это устраняет путь вылета, найденный в отчёте о нехватке памяти.");
         change(2,"Диагностика подключения","При HTTP 403 отчёт сохраняет безопасный код ошибки сервера либо пометку нестандартного ответа. Коды входа и личные данные не записываются.");
         change(2,"Подсказки при подключении","Приложение различает отклонённый код и нестандартный ответ сервера. При ошибке кода можно запросить новый; при другом отказе — отправить диагностику.");

@@ -4515,6 +4515,10 @@
   "For native crashes, the report shows the system status. A system crash stack is needed to identify the cause.",
   "У разі нативного збою звіт показує системний статус. Для пошуку причини потрібен системний стек збою."
  ],
+ "Форма видеосообщения": [
+  "Video message shape",
+  "Форма відеоповідомлення"
+ ],
  "Кнопка диагностики доступна прямо на экране ввода номера, даже если перейти к вводу кода не удалось.": [
   "The diagnostics button is on the phone number screen, even if the code entry screen never opens.",
   "Кнопка діагностики є на екрані введення номера, навіть якщо екран введення коду не відкрився."

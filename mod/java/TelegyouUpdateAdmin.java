@@ -50,7 +50,7 @@ public final class TelegyouUpdateAdmin extends BaseFragment {
     private void announcement() {
         if (closed || getParentActivity()==null || !account.equals(TelegyouAccountSession.currentAccountId())) return;
         EditText draft = new EditText(getParentActivity());
-        draft.setText("Обновление Telegyou 5.0.2\n");
+        draft.setText("Обновление Telegyou 5.0.4\n");
         draft.setMinLines(3);
         draft.setSelection(draft.length());
         new AlertDialog.Builder(getParentActivity()).setTitle("Сообщение для канала").setView(draft)
