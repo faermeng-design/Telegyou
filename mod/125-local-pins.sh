@@ -43,7 +43,7 @@ patch('ui/DialogsActivity', '''        } else {
         }
 
 
-        if (updated) {''', '''        } else if (folderId == 0 && (pin || org.telegram.messenger.TelegyouLocalPins.contains(currentAccount, selectedDialog))) {
+        if (updated) {''', '''        } else if (folderId == 0 && !pin && org.telegram.messenger.TelegyouLocalPins.contains(currentAccount, selectedDialog)) {
             org.telegram.messenger.TelegyouLocalPins.set(currentAccount, selectedDialog, pin);
             TLGen_Dialog selected = getMessagesController().dialogs_dict.get(selectedDialog);
             if (!pin && selected != null && selected.pinned) {
@@ -52,6 +52,23 @@ patch('ui/DialogsActivity', '''        } else {
             getMessagesController().sortDialogs(null);
             getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
             updated = true;
+        } else if (folderId == 0 && pin) {
+            boolean secret = DialogObject.isEncryptedDialog(selectedDialog);
+            int serverPinned = 0;
+            for (TLGen_Dialog existing : getMessagesController().getDialogs(folderId)) {
+                if (!(existing instanceof TLGen_Dialog_dialogFolder) && existing.pinned &&
+                        DialogObject.isEncryptedDialog(existing.id) == secret) serverPinned++;
+            }
+            int limit = getUserConfig().isPremium() ? getMessagesController().config.dialogFiltersPinnedLimitPremium.get()
+                    : getMessagesController().config.dialogFiltersPinnedLimitDefault.get();
+            if (serverPinned < limit) {
+                updated = getMessagesController().pinDialog(selectedDialog, true, null, -1);
+            } else {
+                org.telegram.messenger.TelegyouLocalPins.set(currentAccount, selectedDialog, true);
+                getMessagesController().sortDialogs(null);
+                getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+                updated = true;
+            }
         } else {
             updated = getMessagesController().pinDialog(selectedDialog, pin, null, -1);
         }
