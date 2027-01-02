@@ -7,6 +7,10 @@ def edit(file, changes):
     s = p.read_text()
     if "// telegyou:dialog-recovery" in s: return
     for old,new in changes:
+        if 'TLGen_messages_PeerDialogs' in s:
+            for before, after in (('TLRPC.TL_messages_peerDialogs', 'TLGen_messages_PeerDialogs'),
+                                  ('TLRPC.messages_Dialogs', 'TLGen_messages_Dialogs')):
+                old, new = old.replace(before, after), new.replace(before, after)
         if s.count(old) != 1:
             raise ValueError((file,old,s.count(old)))
         s = s.replace(old,new)
