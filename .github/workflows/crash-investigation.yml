@@ -38,11 +38,14 @@ jobs:
         run: |
           mkdir -p /tmp/crash-apk
           gh run download "$SOURCE_RUN" --repo "$GH_REPO" -n "$ARTIFACT_NAME" -D /tmp/crash-apk
-          find /tmp/crash-apk -type f -name '*.apk' -print
+          APK=$(find /tmp/crash-apk -type f -name '*.apk' -print -quit)
+          test -n "$APK"
+          echo "APK=$APK" >> "$GITHUB_ENV"
       - name: Run Android startup and navigation stress test
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ARTIFACT_NAME: ${{ matrix.artifact }}
+          PACKAGE: com.telegyou.app.beta
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
@@ -52,12 +55,8 @@ jobs:
           script: |
             mkdir -p crash-results
             adb logcat -c -b all
-            APK=$(find /tmp/crash-apk -type f -name '*arm64*.apk' -print -quit)
-            if [ -z "$APK" ]; then APK=$(find /tmp/crash-apk -type f -name '*.apk' -print -quit); fi
-            test -n "$APK"
             echo "Testing artifact: $ARTIFACT_NAME"
             adb install "$APK"
-            PACKAGE=com.telegyou.app.beta
             adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
             adb shell monkey -p "$PACKAGE" --ignore-crashes --ignore-timeouts --throttle 80 -s 8417 1800 > crash-results/monkey.txt 2>&1 || true
             adb logcat -b crash -d -v threadtime > crash-results/crashes.txt
