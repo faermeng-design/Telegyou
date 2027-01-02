@@ -14,7 +14,7 @@ class PairingCancellation(unittest.TestCase):
         source=(MOD/'java/TelegyouTestQuest.java').read_text()
         methods=source[source.index('    static String beginLogin'):source.index('    private static HttpURLConnection request')]
         harness='''package org.telegram.ui;
-        import android.content.Context;import org.json.JSONObject;import org.telegram.messenger.ApplicationLoader;
+        import android.content.Context;import org.json.JSONObject;import org.telegram.messenger.ApplicationLoader;import java.io.*;import java.net.*;
         public class Run {
         interface Callback {void done(JSONObject result,Throwable error);}
         static class TelegyouAccountSession {

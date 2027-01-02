@@ -9,7 +9,7 @@ import java.util.Locale;
 /** Reads only bounded, non-personal native frames from Android tombstone protobufs. */
 final class TelegyouTombstone {
     private static final int LIMIT = 4 * 1024 * 1024;
-    private static final int MAX_FRAMES = 12;
+    private static final int MAX_FRAMES = 24;
     private final byte[] data;
     private int pos;
     private final int end;

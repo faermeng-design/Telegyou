@@ -17,7 +17,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 public final class TelegyouCrash {
     private static final String NAME = "last-java-failure.txt";
 
-    private static String nativeBacktrace(ApplicationExitInfo info) {
+    static String nativeBacktrace(ApplicationExitInfo info) {
         if (info.getReason() != ApplicationExitInfo.REASON_CRASH_NATIVE) return "";
         try (InputStream stream = info.getTraceInputStream()) {
             String frames = TelegyouTombstone.read(stream);
@@ -44,7 +44,7 @@ public final class TelegyouCrash {
                         }
                     }
                     StackTraceElement[] frames = cause.getStackTrace();
-                    for (int i = 0; i < Math.min(8, frames.length); i++) {
+                    for (int i = 0; i < Math.min(20, frames.length); i++) {
                         StackTraceElement frame = frames[i];
                         report.append(frame.getClassName()).append('.').append(frame.getMethodName())
                                 .append(':').append(frame.getLineNumber()).append('\n');
@@ -52,7 +52,7 @@ public final class TelegyouCrash {
                 }
                 byte[] data = report.toString().getBytes(StandardCharsets.UTF_8);
                 try (FileOutputStream out = new FileOutputStream(new File(app.getNoBackupFilesDir(), NAME))) {
-                    out.write(data, 0, Math.min(data.length, 4096));
+                    out.write(data, 0, Math.min(data.length, 8192));
                 }
             } catch (Throwable ignored) {
             } finally {
@@ -72,11 +72,17 @@ public final class TelegyouCrash {
         }
     }
 
+    static String deviceHeader() {
+        return "Telegyou " + TelegyouRelease.VERSION + " (" + TelegyouRelease.BUILD + ") • Android "
+                + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ") • " + Build.MANUFACTURER + " " + Build.MODEL
+                + " • " + (Build.SUPPORTED_ABIS.length == 0 ? "?" : Build.SUPPORTED_ABIS[0])
+                + (org.telegram.messenger.TelegyouPluginOpen.available() ? " • plugins" : " • standard");
+    }
+
     static void show(Activity a) {
         Utilities.globalQueue.postRunnable(() -> {
-            StringBuilder report = new StringBuilder("Telegyou ").append(TelegyouRelease.BUILD)
-                    .append(" • Android ").append(Build.VERSION.RELEASE).append(" • ").append(Build.MODEL)
-                    .append(org.telegram.messenger.TelegyouPluginOpen.available() ? " • plugins" : " • standard");
+            StringBuilder report = new StringBuilder(deviceHeader())
+                    .append("\nСеть сейчас: ").append(TelegyouConnectionTrace.network(a));
             if (Build.VERSION.SDK_INT >= 30) {
                 try {
                     ActivityManager am = (ActivityManager) a.getSystemService(Activity.ACTIVITY_SERVICE);
@@ -98,7 +104,7 @@ public final class TelegyouCrash {
             try {
                 File file = new File(a.getNoBackupFilesDir(), NAME);
                 try (FileInputStream in = new FileInputStream(file)) {
-                    byte[] data = new byte[4096];
+                    byte[] data = new byte[8192];
                     int count = in.read(data);
                     if (count > 0) {
                         String javaReport = new String(data, 0, count, StandardCharsets.UTF_8);

@@ -8,6 +8,7 @@ from _ascii import install
 ui = Path("TMessagesProj/src/main/java/org/telegram/ui")
 install("TelegyouRelease.java", str(ui)+"/")
 install("TelegyouCrash.java", str(ui)+"/")
+install("TelegyouCrashAuto.java", str(ui)+"/")
 install("TelegyouTombstone.java", str(ui)+"/")
 install("TelegyouConnectionTrace.java", str(ui)+"/")
 def patch(file, old, new):
@@ -22,9 +23,12 @@ build = int(next(line.split("=",1)[1] for line in Path("gradle.properties").read
 patch("TelegyouRelease", "BUILD = 0; // filled by 098-release", f"BUILD = {build};")
 patch("../messenger/ApplicationLoader", "        IconGuard.ensureAsync(this);", "        // Main process hooks follow the isolated widget guard.")
 patch("../messenger/ApplicationLoader", "        // AndroidUtilities must be initialized before FileLog",
-      """        org.telegram.ui.TelegyouCrash.install(this);
+      """        org.telegram.ui.TelegyouCrashAuto.activate(this);
+        org.telegram.ui.TelegyouCrash.install(this);
         IconGuard.ensureAsync(this);
         // AndroidUtilities must be initialized before FileLog""")
+patch("LaunchActivity", "        isResumed = true;", """        isResumed = true;
+        TelegyouCrashAuto.afterResume(this);""")
 patch("SettingsActivity", "R.drawable.settings_telegyou,", "R.drawable.settings_sounds, /* Telegyou */")
 patch("MainTabsActivity", "        showAccountChangeHint();", """        showAccountChangeHint();
         if (TelegyouRelease.pending(getParentActivity())) {

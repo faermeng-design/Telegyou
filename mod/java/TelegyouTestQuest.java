@@ -230,6 +230,10 @@ public final class TelegyouTestQuest {
     }
 
     private static HttpURLConnection request(String path, String method, String token, String json) throws Exception {
+        boolean login = "/v1/login".equals(path);
+        long started = android.os.SystemClock.elapsedRealtime();
+        if (login) TelegyouConnectionTrace.record(ApplicationLoader.applicationContext, "pairing_network",
+                TelegyouConnectionTrace.network(ApplicationLoader.applicationContext));
         HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();
         c.setRequestMethod(method);
         c.setInstanceFollowRedirects(false);
@@ -243,6 +247,18 @@ public final class TelegyouTestQuest {
             try (java.io.OutputStream out = c.getOutputStream()) { out.write(json.getBytes("UTF-8")); }
         }
         int code = c.getResponseCode();
+        if (login) {
+            long duration = android.os.SystemClock.elapsedRealtime() - started;
+            TelegyouConnectionTrace.record(ApplicationLoader.applicationContext, "pairing_timing",
+                    duration < 1000 ? "under_1s" : duration < 5000 ? "under_5s" : duration < 15000 ? "under_15s" : "over_15s");
+            if (code == 403) {
+                String server = c.getHeaderField("Server");
+                boolean cloudflare = c.getHeaderField("CF-Ray") != null ||
+                        (server != null && server.toLowerCase(java.util.Locale.ROOT).contains("cloudflare"));
+                TelegyouConnectionTrace.record(ApplicationLoader.applicationContext, "pairing_edge",
+                        cloudflare ? "cloudflare_header_present" : "cloudflare_header_absent");
+            }
+        }
         if ("/functions/v1/test-quest".equals(path) && (code == 429 || code >= 500)) {
             readsPausedUntil = android.os.SystemClock.elapsedRealtime() + 300000L
                     + java.util.concurrent.ThreadLocalRandom.current().nextInt(60000);
