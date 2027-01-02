@@ -15,6 +15,8 @@ types = {
     'TL_contacts_resolvedPeer': 'TLGen_contacts_ResolvedPeer',
     'TL_langPackLanguage': 'TLGen_LangPackLanguage',
     'TL_outboxReadDate': 'TLGen_OutboxReadDate',
+    'TL_webViewResultUrl': 'TLGen_WebViewResult',
+    'TL_messages_translateResult': 'TLGen_messages_TranslatedText',
     'TL_messages_affectedMessages': 'TLGen_messages_AffectedMessages',
     'TL_channels_deleteMessages': 'TLMethod_channels_deleteMessages',
     'TL_messages_deleteMessages': 'TLMethod_messages_deleteMessages',

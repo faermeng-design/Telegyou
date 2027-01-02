@@ -21,8 +21,10 @@ def styled(call,paint,uid):
                 android.text.TextPaint savedNick = org.telegram.ui.TelegyouNick.begin(this,nickPaint,{uid},currentAccount);
                 try {{ {call} }} finally {{ org.telegram.ui.TelegyouNick.end(nickPaint,savedNick); }}'''
 
+dialog_call = ('nameLayout.draw(canvas);' if (ui/'../utils/roundvideo/RoundVideoShapes.java').exists()
+               else 'SpoilerEffect.layoutDrawMaybe(nameLayout, canvas);')
 for file,call,uid in [
-    ('Cells/DialogCell.java','SpoilerEffect.layoutDrawMaybe(nameLayout, canvas);','currentDialogId'),
+    ('Cells/DialogCell.java',dialog_call,'currentDialogId'),
     ('Cells/ChatMessageCell.java','nameLayout.draw(canvas);','currentUser == null ? 0L : currentUser.id')]:
     patch(file,call,styled(call,'nameLayout.getPaint()',uid))
 anchor='private class SimpleTextConnectedView extends SimpleTextView {'
