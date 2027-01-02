@@ -5,6 +5,9 @@ from pathlib import Path
 root=Path('TMessagesProj/src/main/java/org/telegram')
 def patch(file,old,new):
  p=root/(file+'.java');s=p.read_text()
+ if 'TLGen_help_PromoData_promoData res = ' in s:
+  old=old.replace('TLRPC.TL_help_promoData', 'TLGen_help_PromoData_promoData')
+  new=new.replace('TLRPC.TL_help_promoData', 'TLGen_help_PromoData_promoData')
  if new in s:return
  if s.count(old)!=1:raise ValueError((file,old[:80],s.count(old)))
  p.write_text(s.replace(old,new))
