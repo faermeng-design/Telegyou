@@ -23,7 +23,8 @@ s = mc.read_text()
 c = chat.read_text()
 if 'telegyouHistoryIndex' in c and 'telegyou:history' in s:
     sys.exit()
-start = s.index('TLRPC.TL_messages_getPeerDialogs req',s.index('final boolean skipPeerDialog ='))
+method_prefix = 'TLMethod_messages_' if 'TLMethod_messages_getPeerDialogs req' in s else 'TLRPC.TL_messages_'
+start = s.index(method_prefix+'getPeerDialogs req',s.index('final boolean skipPeerDialog ='))
 end = s.index('getConnectionsManager().bindRequestToGuid(reqId, classGuid);',start)
 block = s[start:end]
 # An empty peer list is valid for a new/cleared conversation. Continue without
@@ -44,8 +45,8 @@ assert block.count(fail) == 2
 s = s[:start] + block.replace(fail,fail[:-1]+', loadIndex)') + s[end:]
 
 # Replies and monoforum requests also need a load index.
-a=s.index('TLRPC.TL_messages_getSavedHistory req',s.index('private void loadMessagesInternal('))
-b=s.index('TLRPC.TL_messages_getScheduledHistory req',a)
+a=s.index(method_prefix+'getSavedHistory req',s.index('private void loadMessagesInternal('))
+b=s.index(method_prefix+'getScheduledHistory req',a)
 assert s[a:b].count(fail)==2
 s=s[:a]+s[a:b].replace(fail,fail[:-1]+', loadIndex)')+s[b:]
 
