@@ -23,14 +23,15 @@ edit(avatar,'        avatarImageView.layout(1 + leftPadding, 1 + viewTop, 1 + le
 '''        avatarImageView.layout(1 + leftPadding, 1 + viewTop, 1 + leftPadding + avatarImageView.getMeasuredWidth(), 1 + viewTop + avatarImageView.getMeasuredHeight());
         if(glassMode && parentFragment!=null)avatarImageView.setRoundRadius(Math.max(1,avatarImageView.getMeasuredWidth()/2));''')
 bar='ActionBar/ActionBar'
-edit(bar,'            measureChildWithMargins(child, widthMeasureSpec, 0, MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY), 0);',
+if 'boolean telegyouHeader;' in (root/(bar+'.java')).read_text():
+ edit(bar,'            measureChildWithMargins(child, widthMeasureSpec, 0, MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY), 0);',
 '''            if(telegyouHeader && !isSearchFieldVisible && child instanceof org.telegram.ui.Components.ChatAvatarContainer){
                 int rightInset=menu!=null && menu.getVisibility()!=GONE ? menu.getMeasuredWidth()+dp(8) : dp(8);
                 int headerWidth=Math.max(0,width-dp(64)-rightInset);
                 child.measure(MeasureSpec.makeMeasureSpec(headerWidth,MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(getMeasuredHeight(),MeasureSpec.EXACTLY));
             }else measureChildWithMargins(child, widthMeasureSpec, 0, MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY), 0);''')
-edit(bar,'            child.layout(childLeft, childTop, childLeft + width, childTop + height);',
+ edit(bar,'            child.layout(childLeft, childTop, childLeft + width, childTop + height);',
 '''            if(telegyouHeader && !isSearchFieldVisible && child instanceof org.telegram.ui.Components.ChatAvatarContainer)childLeft=dp(64);
             child.layout(childLeft, childTop, childLeft + width, childTop + height);''')
 edit('ChatActivity','        avatarContainer.setClipChildren(false);','        avatarContainer.setClipChildren(true);')

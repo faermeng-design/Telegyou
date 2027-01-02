@@ -1,5 +1,11 @@
 #!/bin/bash
 if [ -f TMessagesProj/src/main/java/org/telegram/utils/roundvideo/RoundVideoShapes.java ]; then
+    python3 - <<'PY'
+import sys
+sys.path.insert(0, 'mod')
+from _ascii import install
+install('TelegyouZoom.java', 'TMessagesProj/src/main/java/org/telegram/ui/')
+PY
     echo "round video: Telegram 13.5 shapes detected; legacy camera patch skipped"
     exit 0
 fi
