@@ -199,7 +199,7 @@ public final class TelegyouConnectPanel extends FrameLayout {
                     error.setText("Слишком много попыток. Подождите перед повтором.");
                 } else if (status == 403) {
                     String reason = ((TelegyouTestQuest.LoginHttpError) failure).reason;
-                    if ("non_json".equals(reason)) {
+                    if ("non_json".equals(reason) || "html_response".equals(reason)) {
                         error.setText("Сервер вернул нестандартный ответ 403. Проверьте сеть или VPN и повторите попытку позже.");
                     } else if (reason.contains("expired") || reason.contains("code") || reason.contains("proof")) {
                         error.setText("Код отклонён сервером. Откройте бота из приложения заново и вставьте новый код.");

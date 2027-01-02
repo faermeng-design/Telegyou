@@ -8,6 +8,7 @@ from _ascii import install
 ui = Path("TMessagesProj/src/main/java/org/telegram/ui")
 install("TelegyouRelease.java", str(ui)+"/")
 install("TelegyouCrash.java", str(ui)+"/")
+install("TelegyouTombstone.java", str(ui)+"/")
 install("TelegyouConnectionTrace.java", str(ui)+"/")
 def patch(file, old, new):
     path = ui / (file+".java")
