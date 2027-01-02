@@ -28,6 +28,7 @@ public Editor putLong(String k,long v){map.put(k,v);return this;} public Editor 
 public class TestPins { public static void main(String[] args) {
 TelegyouLocalPins.set(0, 10, true); long first=TelegyouLocalPins.order(0,10);
 TelegyouLocalPins.set(0, 20, true); if(first<=0 || TelegyouLocalPins.order(0,20)<=first) throw new AssertionError("order");
+TelegyouLocalPins.swap(0,10,20); if(TelegyouLocalPins.order(0,10)<=TelegyouLocalPins.order(0,20)) throw new AssertionError("reorder");
 if(TelegyouLocalPins.contains(1,10)) throw new AssertionError("account isolation");
 UserConfig.userId=456; if(TelegyouLocalPins.contains(0,10)) throw new AssertionError("user isolation");
 UserConfig.userId=123;

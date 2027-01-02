@@ -76,4 +76,31 @@ patch('ui/DialogsActivity', '''        } else {
 
         if (updated) {''')
 patch('ui/Cells/DialogCell', '                            drawPin = currentDialogFolderId == 0 && dialog.pinned;', '                            drawPin = currentDialogFolderId == 0 && (dialog.pinned || org.telegram.messenger.TelegyouLocalPins.contains(currentAccount, dialog.id));')
+patch('ui/Adapters/DialogsAdapter', '                    pinned = dialog.pinned;', '''                    pinned = dialog.pinned || (dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT && dialog.folder_id == 0 &&
+                            org.telegram.messenger.TelegyouLocalPins.contains(currentAccount, dialog.id));''')
+patch('ui/DialogsActivity', '''            int fromIndex = source.getAdapterPosition();
+            int toIndex = target.getAdapterPosition();''', '''            if (folderId == 0 && viewPages[0].dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT && source.itemView instanceof DialogCell) {
+                long sourceId = ((DialogCell) source.itemView).getDialogId();
+                TLGen_Dialog sourceDialog = getMessagesController().dialogs_dict.get(sourceId);
+                boolean localSource = sourceDialog != null && !sourceDialog.pinned && org.telegram.messenger.TelegyouLocalPins.contains(currentAccount, sourceId);
+                boolean localTarget = !dialog.pinned && org.telegram.messenger.TelegyouLocalPins.contains(currentAccount, dialogId);
+                if (localSource != localTarget) return false;
+            }
+            int fromIndex = source.getAdapterPosition();
+            int toIndex = target.getAdapterPosition();''')
+patch('ui/Adapters/DialogsAdapter', '''        } else {
+            int oldNum = fromDialog.pinnedNum;
+            fromDialog.pinnedNum = toDialog.pinnedNum;
+            toDialog.pinnedNum = oldNum;
+        }
+        Collections.swap(dialogs, fromIndex, toIndex);''', '''        } else if (!fromDialog.pinned && !toDialog.pinned &&
+                org.telegram.messenger.TelegyouLocalPins.contains(currentAccount, fromDialog.id) &&
+                org.telegram.messenger.TelegyouLocalPins.contains(currentAccount, toDialog.id)) {
+            org.telegram.messenger.TelegyouLocalPins.swap(currentAccount, fromDialog.id, toDialog.id);
+        } else {
+            int oldNum = fromDialog.pinnedNum;
+            fromDialog.pinnedNum = toDialog.pinnedNum;
+            toDialog.pinnedNum = oldNum;
+        }
+        Collections.swap(dialogs, fromIndex, toIndex);''')
 PY

@@ -31,4 +31,12 @@ public final class TelegyouLocalPins {
         }
         editor.apply();
     }
+
+    public static synchronized void swap(int account, long first, long second) {
+        SharedPreferences prefs = preferences(account);
+        String firstKey = "dialog_" + first, secondKey = "dialog_" + second;
+        long firstOrder = prefs.getLong(firstKey, 0L), secondOrder = prefs.getLong(secondKey, 0L);
+        if (firstOrder == 0 || secondOrder == 0) return;
+        prefs.edit().putLong(firstKey, secondOrder).putLong(secondKey, firstOrder).apply();
+    }
 }
