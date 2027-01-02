@@ -33,7 +33,63 @@ jobs:
           grep -n "zz-fixes" modlog.txt || echo "строк zz-fixes нет"
           tail -3 modlog.txt
 
-  crash_investigation:
-    uses: ./.github/workflows/crash-investigation.yml
-    with:
-      source_run: '53327674724'
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 34
+            artifact: Telegyou-apk
+          - api: 35
+            artifact: Telegyou-apk
+          - api: 35
+            artifact: Telegyou-plugins-apk
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Download APK from successful build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_RUN: 53327674724
+          ARTIFACT_NAME: ${{ matrix.artifact }}
+        run: |
+          mkdir -p /tmp/crash-apk
+          gh run download "$SOURCE_RUN" --repo "$GH_REPO" -n "$ARTIFACT_NAME" -D /tmp/crash-apk
+          find /tmp/crash-apk -type f -name '*.apk' -print
+      - name: Run Android startup and navigation stress test
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ARTIFACT_NAME: ${{ matrix.artifact }}
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            mkdir -p crash-results
+            adb logcat -c -b all
+            APK=$(find /tmp/crash-apk -type f -name '*arm64*.apk' -print -quit)
+            if [ -z "$APK" ]; then APK=$(find /tmp/crash-apk -type f -name '*.apk' -print -quit); fi
+            test -n "$APK"
+            echo "Testing artifact: $ARTIFACT_NAME"
+            adb install "$APK"
+            PACKAGE=com.telegyou.app.beta
+            adb shell monkey -p "$PACKAGE" -c android.intent.category.LAUNCHER 1
+            adb shell monkey -p "$PACKAGE" --ignore-crashes --ignore-timeouts --throttle 80 -s 8417 1800 > crash-results/monkey.txt 2>&1 || true
+            adb logcat -b crash -d -v threadtime > crash-results/crashes.txt
+            adb shell dumpsys activity exit-info "$PACKAGE" > crash-results/exit-info.txt 2>&1 || true
+            cat crash-results/crashes.txt
+      - name: Upload crash evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-investigation-${{ matrix.api }}-${{ matrix.artifact }}
+          path: crash-results/
+          if-no-files-found: warn
