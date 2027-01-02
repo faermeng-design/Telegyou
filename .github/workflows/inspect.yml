@@ -1,5 +1,11 @@
 name: inspect
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: Build run containing the APKs
+        required: true
+        default: '53298451481'
 permissions:
   actions: read
   contents: read
@@ -56,7 +62,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          SOURCE_RUN: 53327674724
+          SOURCE_RUN: ${{ inputs.source_run }}
           ARTIFACT_NAME: ${{ matrix.artifact }}
         run: |
           mkdir -p /tmp/crash-apk
