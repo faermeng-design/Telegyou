@@ -3,10 +3,19 @@ set -eu
 python3 - <<'PY'
 from pathlib import Path
 root = Path('TMessagesProj/src/main/java/org/telegram')
+generated_tl = (root / 'utils/roundvideo/RoundVideoShapes.java').exists()
 def patch(file, edits):
     path = root / (file + '.java')
     s = path.read_text()
     for old,new in edits:
+        if generated_tl and file == 'tgnet/ConnectionsManager':
+            old = old.replace('sendRequestInternal(TLObject object,', 'sendRequestInternal(TLMethod<?> object,')
+            new = new.replace('sendRequestInternal(TLObject originalRequest,', 'sendRequestInternal(TLMethod<?> originalRequest,')
+            new = new.replace('final TLObject object = withoutLogin', 'final TLMethod<?> object = withoutLogin')
+            new = new.replace('originalRequest, TLObject.class)', 'originalRequest, TLMethod.class)')
+        if generated_tl and file == 'messenger/MessagesController':
+            for before, after in (('TLRPC.Updates', 'TLGen_Updates'), ('TLRPC.Update', 'TLGen_Update')):
+                old, new = old.replace(before, after), new.replace(before, after)
         if new in s: continue
         if s.count(old)!=1: raise RuntimeError(f'{file}: unmatched hook {old}')
         s = s.replace(old,new)
